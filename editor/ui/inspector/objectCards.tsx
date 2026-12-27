@@ -2,8 +2,8 @@
 
 import { questDepth } from '../../../src/content/depth';
 import { TRADERS } from '../../../src/content/traders';
-import type { KeyColor, QuestDef, TrapType } from '../../../src/engine/types';
-import { FURNITURE_CATALOG, goodsLabel, KEY_CATALOG, KEY_COLORS, PIECE_CATALOG, PROP_CATALOG, TRADER_CATALOG, TRADER_IDS, traderDeals, TRAP_CATALOG } from '../../core/catalog';
+import type { KeyColor, PieceType, QuestDef, TrapType } from '../../../src/engine/types';
+import { FURNITURE_CATALOG, goodsLabel, KEY_CATALOG, KEY_COLORS, PIECE_CATALOG, PIECE_TYPES, PROP_CATALOG, TRADER_CATALOG, TRADER_IDS, traderDeals, TRAP_CATALOG } from '../../core/catalog';
 import { moveFurniture, moveKey, movePiece, moveProp, moveTrader, moveTrap, rotateFurniture, updateFurniture, updateKey, updatePiece, updateProp, updateTrader, updateTrap } from '../../core/ops';
 import { ALL_FURNITURE, ALL_TRAPS } from '../../core/types';
 import { EdIcon } from '../icons';
@@ -110,6 +110,14 @@ export function PieceCard({ q, index, edit, tools }: CardProps) {
     <div className="ed-card">
       <ObjectHead title={`${PIECE_CATALOG[p.type].label} (s${index + 1})`} onDuplicate={tools.onDuplicate} onDelete={tools.onDelete} />
       <CoordRow q={q} x={p.x} y={p.y} onMove={(nx, ny) => edit((q) => movePiece(q, index, nx, ny))} />
+      {p.type !== 'bridge' && (
+        <label className="ed-field">
+          <span className="ed-label">Type</span>
+          <select className="ed-select" value={p.type} onChange={(e) => edit((q) => updatePiece(q, index, { type: e.target.value as PieceType, door: undefined, hidden: undefined }))}>
+            {PIECE_TYPES.filter((t) => t !== 'bridge').map((t) => <option key={t} value={t}>{PIECE_CATALOG[t].label}</option>)}
+          </select>
+        </label>
+      )}
       {(p.type === 'lever' || p.type === 'runestone' || p.type === 'sconce') && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <label className="ed-field">
@@ -123,7 +131,7 @@ export function PieceCard({ q, index, edit, tools }: CardProps) {
               ))}
             </select>
           </label>
-                    <button
+          <button
             type="button"
             className="ed-btn ed-btn-sm"
             onClick={() =>

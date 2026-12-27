@@ -3,7 +3,7 @@ import { ITEMS } from '../src/content/items';
 import { describe, expect, it } from 'vitest';
 import { ASHGATE, SUNKEN } from './fixtures/quests';
 import { SPELL_NUMBERS } from '../src/content/spells';
-import { activateCustomScenario, deactivateCustomScenario, listCustomScenarios } from '../src/content/customScenarios';
+import { activateCustomScenario, deactivateCustomScenario, listScenarios } from '../src/content/customScenarios';
 import { finishQuest, newCampaign, resolvePendingTrinket, setHeroSchools, transferGold } from '../src/engine/campaign';
 import { buy, canBuy, tradeInRefund } from '../src/engine/gear';
 import { KEYS, loadQuest } from '../src/game/storage';
@@ -292,13 +292,13 @@ describe('Wave 1 & 2 overhaul rules', () => {
     });
 
     it('registers and cleans up relic.* i18n keys for custom scenarios', () => {
-      const pack = listCustomScenarios().find((p) => p.id === 'pack_ossuary_choir');
+      const pack = listScenarios().find((x) => x.pack.id === 'pack_ossuary_choir')?.pack;
       expect(pack).toBeDefined();
       const qid = activateCustomScenario(pack!);
       expect(t(`quest.${qid}.title`, undefined, 'en')).not.toBe(`quest.${qid}.title`);
       expect(t('relic.ossuary_bell', undefined, 'en')).not.toBe('relic.ossuary_bell');
       expect(t('relic.ossuary_bell', undefined, 'fr')).not.toBe('relic.ossuary_bell');
-      deactivateCustomScenario(qid);
+      deactivateCustomScenario();
       expect(t(`quest.${qid}.title`, undefined, 'en')).toBe(`quest.${qid}.title`);
       expect(t('relic.ossuary_bell', undefined, 'en')).toBe('relic.ossuary_bell');
       expect(t('relic.ossuary_bell', undefined, 'fr')).toBe('relic.ossuary_bell');

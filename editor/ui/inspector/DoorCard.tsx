@@ -1,8 +1,9 @@
 // The Inspector's card for a door, and what opens it.
 
 import { MONSTER_CATALOG, PIECE_CATALOG } from '../../core/catalog';
-import { updateDoor } from '../../core/ops';
-import { type CardProps, CheckField, KeySelect, ObjectHead, OptionalNumberField } from './fields';
+import { moveDoor, updateDoor } from '../../core/ops';
+import type { DoorSide } from '../../core/types';
+import { type CardProps, CheckField, CoordRow, KeySelect, ObjectHead, OptionalNumberField } from './fields';
 
 export function DoorCard({ q, index, edit, tools }: CardProps) {
   const d = q.doors[index];
@@ -21,9 +22,16 @@ export function DoorCard({ q, index, edit, tools }: CardProps) {
   return (
     <div className="ed-card">
       <ObjectHead title={`Door ${doorId}`} onDelete={tools.onDelete} />
-      <div className="ed-mono" style={{ color: 'var(--ed-text-3)', fontSize: '0.6875rem' }}>
-        Tile ({d.x}, {d.y}) · Facing {d.d}
-      </div>
+      <CoordRow q={q} x={d.x} y={d.y} onMove={(x, y) => edit((q) => moveDoor(q, index, x, y, d.d))} />
+      <label className="ed-field">
+        <span className="ed-label">Side of the tile</span>
+        <select className="ed-select" value={d.d} onChange={(e) => edit((q) => moveDoor(q, index, d.x, d.y, e.target.value as DoorSide))}>
+          <option value="N">North</option>
+          <option value="E">East</option>
+          <option value="S">South</option>
+          <option value="W">West</option>
+        </select>
+      </label>
       <CheckField label="Secret door" checked={Boolean(d.secret)} onChange={(on) => edit((q) => updateDoor(q, index, { secret: on || undefined }))} />
       <CheckField label="Illusory wall" checked={Boolean(d.illusory)} onChange={(on) => edit((q) => updateDoor(q, index, { illusory: on, ...(on ? { secret: true } : {}) }))} />
       <CheckField label="Portcullis (lever-driven)" checked={Boolean(d.portcullis)} onChange={(on) => edit((q) => updateDoor(q, index, { portcullis: on || undefined }))} />

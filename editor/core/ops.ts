@@ -28,15 +28,10 @@ import {
   type TriggerDef,
 } from '../../src/engine/types';
 import { FURNITURE_CATALOG } from './catalog';
-import { ensureUniqueId, isFloorChar, mapSize } from './grid';
+import { ensureUniqueId, isValidFloorTile, mapSize } from './grid';
+import { removeFolk, removeScenery } from './places';
 import { clearTerrainOnTiles, terrainMapFromQuest } from './terrain';
 import type { DoorPreset, DoorSide, Selection } from './types';
-
-function isValidFloorTile(q: QuestDef, x: number, y: number): boolean {
-  const { w, h } = mapSize(q);
-  if (x < 0 || y < 0 || x >= w || y >= h) return false;
-  return isFloorChar(q.map[y]?.[x] ?? '#');
-}
 
 function edgeKey(x: number, y: number, d: DoorSide): string {
   const dir = DIR_OF[d];
@@ -130,6 +125,14 @@ export function updateDoor(q: QuestDef, index: number, patch: Partial<DoorDef>):
   return setDoor(q, index, merged);
 }
 
+/** Moves a door to another edge of the map, if there is none there. */
+export function moveDoor(q: QuestDef, index: number, x: number, y: number, d: DoorSide): QuestDef {
+  const { w, h } = mapSize(q);
+  const at = doorAtEdge(q, x, y, d);
+  if (x < 0 || y < 0 || x >= w || y >= h || (at >= 0 && at !== index)) return q;
+  return updateDoor(q, index, { x, y, d });
+}
+
 /** Removes a door and shifts `d<n>` references in pieces & sidequests so links stay accurate. */
 export function removeDoor(q: QuestDef, index: number): QuestDef {
   if (index < 0 || index >= q.doors.length) return q;
@@ -146,7 +149,7 @@ export function placeMonster(
   x: number,
   y: number,
   type: MonsterType,
-  opts: { boss?: boolean; key?: KeyColor; fixed?: boolean } = {}
+  opts: { boss?: boolean; key?: KeyColor; fixed?: boolean; band?: string } = {}
 ): { quest: QuestDef; index: number } {
   const existing = q.monsters.findIndex((m) => m.x === x && m.y === y);
   const entry: MonsterPlacement = { type, x, y };
@@ -156,6 +159,7 @@ export function placeMonster(
   }
   if (opts.key) entry.key = opts.key;
   if (opts.fixed) entry.fixed = true;
+  if (opts.band) entry.band = opts.band;
   if (existing >= 0) {
     const monsters = q.monsters.slice();
     monsters[existing] = entry;
@@ -179,6 +183,7 @@ export function updateMonster(q: QuestDef, index: number, patch: Partial<Monster
   if (!next.key) delete next.key;
   if (!next.fixed) delete next.fixed;
   if (!next.awake) delete next.awake;
+  if (!next.band) delete next.band;
   monsters[index] = next;
   return { ...q, monsters };
 }
@@ -655,6 +660,19 @@ export function addTriggerSpawn(q: QuestDef, triggerId: string, type: MonsterTyp
   return updateTrigger(q, idx, { spawn: [...triggers[idx].spawn, { type, x, y }] });
 }
 
+export function updateTriggerSpawn(q: QuestDef, triggerIndex: number, spawnIndex: number, patch: Partial<TriggerDef['spawn'][number]>): QuestDef {
+  const cur = q.triggers?.[triggerIndex]?.spawn;
+  if (!cur?.[spawnIndex]) return q;
+  const next = { ...cur[spawnIndex], ...patch };
+  if (next.body === undefined) delete next.body;
+  if (next.atk === undefined) delete next.atk;
+  return updateTrigger(q, triggerIndex, { spawn: cur.map((sp, i) => (i === spawnIndex ? next : sp)) });
+}
+
+export function moveTriggerSpawn(q: QuestDef, triggerIndex: number, spawnIndex: number, x: number, y: number): QuestDef {
+  return isValidFloorTile(q, x, y) ? updateTriggerSpawn(q, triggerIndex, spawnIndex, { x, y }) : q;
+}
+
 export function removeTriggerSpawn(q: QuestDef, triggerIndex: number, spawnIndex: number): QuestDef {
   const triggers = q.triggers ?? [];
   if (triggerIndex < 0 || triggerIndex >= triggers.length) return q;
@@ -699,133 +717,6 @@ export function removeSidequest(q: QuestDef, index: number): QuestDef {
 
 // ---------------------------------------------------------------- duplicate & hit-testing & erase
 
-function findNearbyFreeTile(q: QuestDef, ox: number, oy: number, w = 1, h = 1): [number, number] | null {
-  const { w: mw, h: mh } = mapSize(q);
-  const fits = (x: number, y: number) => {
-    for (let dy = 0; dy < h; dy++) {
-      for (let dx = 0; dx < w; dx++) {
-        if (!isValidFloorTile(q, x + dx, y + dy)) return false;
-      }
-    }
-    return true;
-  };
-  const occupied = (x: number, y: number) => {
-    for (let dy = 0; dy < h; dy++) {
-      for (let dx = 0; dx < w; dx++) {
-        const hit = entityAtTile(q, x + dx, y + dy);
-        if (hit.kind !== 'tile' && hit.kind !== 'none') return true;
-      }
-    }
-    return false;
-  };
-  for (let r = 1; r <= Math.max(mw, mh); r++) {
-    for (let dy = -r; dy <= r; dy++) {
-      for (let dx = -r; dx <= r; dx++) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-        const tx = ox + dx;
-        const ty = oy + dy;
-        if (fits(tx, ty) && !occupied(tx, ty)) return [tx, ty];
-      }
-    }
-  }
-  return null;
-}
-
-export function duplicateSelection(q: QuestDef, sel: Selection): { quest: QuestDef; selection: Selection } {
-  switch (sel.kind) {
-    case 'monster': {
-      const m = q.monsters[sel.index];
-      if (!m) return { quest: q, selection: sel };
-      const pos = findNearbyFreeTile(q, m.x, m.y) ?? [m.x, m.y];
-      const copy: MonsterPlacement = { ...structuredClone(m), x: pos[0], y: pos[1] };
-      if (copy.id) copy.id = ensureUniqueId(copy.id, q.monsters.map((x) => x.id ?? '').filter(Boolean));
-      return {
-        quest: { ...q, monsters: [...q.monsters, copy] },
-        selection: { kind: 'monster', index: q.monsters.length },
-      };
-    }
-    case 'chest': {
-      const c = q.chests[sel.index];
-      if (!c) return { quest: q, selection: sel };
-      const pos = findNearbyFreeTile(q, c.x, c.y) ?? [c.x, c.y];
-      const copy: ChestDef = { ...structuredClone(c), x: pos[0], y: pos[1] };
-      if (copy.id) copy.id = ensureUniqueId(copy.id, q.chests.map((x) => x.id ?? '').filter(Boolean));
-      return {
-        quest: { ...q, chests: [...q.chests, copy] },
-        selection: { kind: 'chest', index: q.chests.length },
-      };
-    }
-    case 'trader': {
-      const traders = q.traders ?? [];
-      const t = traders[sel.index];
-      if (!t) return { quest: q, selection: sel };
-      const pos = findNearbyFreeTile(q, t.x, t.y) ?? [t.x, t.y];
-      return {
-        quest: { ...q, traders: [...traders, { ...t, x: pos[0], y: pos[1] }] },
-        selection: { kind: 'trader', index: traders.length },
-      };
-    }
-    case 'furniture': {
-      const f = q.furniture[sel.index];
-      if (!f) return { quest: q, selection: sel };
-      const pos = findNearbyFreeTile(q, f.x, f.y, f.w ?? 1, f.h ?? 1) ?? [f.x, f.y];
-      const copy: FurnitureDef = { ...structuredClone(f), x: pos[0], y: pos[1] };
-      return {
-        quest: { ...q, furniture: [...q.furniture, copy] },
-        selection: { kind: 'furniture', index: q.furniture.length },
-      };
-    }
-    case 'trap': {
-      const t = q.traps[sel.index];
-      if (!t) return { quest: q, selection: sel };
-      const pos = findNearbyFreeTile(q, t.x, t.y) ?? [t.x, t.y];
-      return {
-        quest: { ...q, traps: [...q.traps, { ...t, x: pos[0], y: pos[1] }] },
-        selection: { kind: 'trap', index: q.traps.length },
-      };
-    }
-    case 'prop': {
-      const props = q.props ?? [];
-      const p = props[sel.index];
-      if (!p) return { quest: q, selection: sel };
-      const pos = findNearbyFreeTile(q, p.x, p.y) ?? [p.x, p.y];
-      const copy: PropDef = { ...p, id: ensureUniqueId(p.id, props.map((x) => x.id)), x: pos[0], y: pos[1] };
-      return {
-        quest: { ...q, props: [...props, copy] },
-        selection: { kind: 'prop', index: props.length },
-      };
-    }
-    case 'piece': {
-      const pieces = q.pieces ?? [];
-      const p = pieces[sel.index];
-      if (!p) return { quest: q, selection: sel };
-      const pos = findNearbyFreeTile(q, p.x, p.y) ?? [p.x, p.y];
-      const copy: PieceDef = { ...structuredClone(p), x: pos[0], y: pos[1] };
-      if (copy.type === 'bridge') {
-        const dx = pos[0] - p.x;
-        const dy = pos[1] - p.y;
-        copy.tiles = (p.tiles ?? [[p.x, p.y]]).map(([tx, ty]): [number, number] => [tx + dx, ty + dy]);
-      }
-      return {
-        quest: { ...q, pieces: [...pieces, copy] },
-        selection: { kind: 'piece', index: pieces.length },
-      };
-    }
-    case 'key': {
-      const keys = q.keys ?? [];
-      const k = keys[sel.index];
-      if (!k) return { quest: q, selection: sel };
-      const pos = findNearbyFreeTile(q, k.x, k.y) ?? [k.x, k.y];
-      return {
-        quest: { ...q, keys: [...keys, { ...k, x: pos[0], y: pos[1] }] },
-        selection: { kind: 'key', index: keys.length },
-      };
-    }
-    default:
-      return { quest: q, selection: sel };
-  }
-}
-
 export function entitiesAtTile(q: QuestDef, x: number, y: number): Selection[] {
   const out: Selection[] = [];
   const startIdx = q.start.findIndex(([sx, sy]) => sx === x && sy === y);
@@ -841,6 +732,9 @@ export function entitiesAtTile(q: QuestDef, x: number, y: number): Selection[] {
   });
   (q.traders ?? []).forEach((t, i) => {
     if (t.x === x && t.y === y) out.push({ kind: 'trader', index: i });
+  });
+  (q.folk ?? []).forEach((f, i) => {
+    if (f.x === x && f.y === y) out.push({ kind: 'folk', index: i });
   });
   (q.keys ?? []).forEach((k, i) => {
     if (k.x === x && k.y === y) out.push({ kind: 'key', index: i });
@@ -863,6 +757,9 @@ export function entitiesAtTile(q: QuestDef, x: number, y: number): Selection[] {
   });
   (q.triggers ?? []).forEach((tr, i) => {
     if (tr.spawn.some((sp) => sp.x === x && sp.y === y)) out.push({ kind: 'trigger', index: i });
+  });
+  (q.scenery ?? []).forEach((s, i) => {
+    if (furnitureTiles(s).some(([sx, sy]) => sx === x && sy === y)) out.push({ kind: 'scenery', index: i });
   });
   return out;
 }
@@ -887,6 +784,10 @@ export function eraseAtTile(q: QuestDef, x: number, y: number, keep: (what: Sele
         return removeChest(q, hit.index);
       case 'trader':
         return removeTrader(q, hit.index);
+      case 'folk':
+        return removeFolk(q, hit.index);
+      case 'scenery':
+        return removeScenery(q, hit.index);
       case 'key':
         return removeKey(q, hit.index);
       case 'prop':
@@ -916,37 +817,4 @@ export function eraseAtTile(q: QuestDef, x: number, y: number, keep: (what: Sele
     }
   }
   return keep('terrain') ? q : clearTerrainOnTiles(q, [[x, y]]);
-}
-
-export function removeSelection(q: QuestDef, sel: Selection): QuestDef {
-  switch (sel.kind) {
-    case 'door':
-      return removeDoor(q, sel.index);
-    case 'monster':
-      return removeMonster(q, sel.index);
-    case 'chest':
-      return removeChest(q, sel.index);
-    case 'trader':
-      return removeTrader(q, sel.index);
-    case 'furniture':
-      return removeFurniture(q, sel.index);
-    case 'trap':
-      return removeTrap(q, sel.index);
-    case 'prop':
-      return removeProp(q, sel.index);
-    case 'piece':
-      return removePiece(q, sel.index);
-    case 'key':
-      return removeKey(q, sel.index);
-    case 'exit':
-      return { ...q, exit: undefined };
-    case 'companion':
-      return { ...q, companion: undefined };
-    case 'trigger':
-      return removeTrigger(q, sel.index);
-    case 'sidequest':
-      return removeSidequest(q, sel.index);
-    default:
-      return q;
-  }
 }

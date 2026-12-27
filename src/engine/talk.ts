@@ -10,16 +10,19 @@ import type { Ctx } from './ctx';
 import { addConsumable } from './party';
 import { holds } from './folk';
 import { folkOf, heroById, onBoard, touching } from './queries';
-import type { FolkDef, GameState, HeroClass, HeroState } from './types';
+import type { FolkDef, GameState, HeroClass, HeroState, QuestDef } from './types';
 
 /** The villagers a hero stands next to. */
 export const folkNear = (s: GameState, b: Board, h: HeroState): FolkDef[] =>
   onBoard(h) ? folkOf(s).filter((f) => touching(s, b, h.x, h.y, f.x, f.y)) : [];
 
-/** What a villager says first, as things stand. */
-export const greeting = (folk: FolkId, facts: readonly string[]): TalkNode => TALKS[folk].find((n) => !n.sub && holds(n.when, facts))!;
+/** What a villager has to say on this quest: its own words for them, else the vale's on the vale's boards, else nothing. */
+export const talksOf = (q: Pick<QuestDef, 'talks' | 'world'>, folk: FolkId): readonly TalkNode[] => q.talks?.[folk] ?? (q.world ? TALKS[folk] : []);
 
-export const nodeOf = (folk: FolkId, id: string): TalkNode | undefined => TALKS[folk].find((n) => n.id === id);
+/** What they say first, as things stand; nothing, when no first words hold. */
+export const greeting = (nodes: readonly TalkNode[], facts: readonly string[]): TalkNode | undefined => nodes.find((n) => !n.sub && holds(n.when, facts));
+
+export const nodeOf = (nodes: readonly TalkNode[], id: string): TalkNode | undefined => nodes.find((n) => n.id === id);
 
 /** The answers the company may give now. */
 export const replies = (node: TalkNode, facts: readonly string[]): Reply[] => node.replies.filter((r) => holds(r.when, facts));
@@ -59,7 +62,7 @@ export function talkTo(ctx: Ctx, who: HeroClass, folk: FolkId, node: string, rep
   const h = heroById(s, who);
   if (!h || !folkNear(s, b, h).some((f) => f.id === folk)) return 'err.noFolk';
   const facts = s.facts ?? [];
-  const said = nodeOf(folk, node);
+  const said = nodeOf(talksOf(q, folk), node);
   const r = said && holds(said.when, facts) ? replies(said, facts).find((x) => x.id === reply) : undefined;
   if (!r) return 'err.noFolk';
   const gold = r.gold ? pledge(r.gold, q.order) : 0;

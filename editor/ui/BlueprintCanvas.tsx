@@ -3,35 +3,41 @@
 
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { shapeMask } from '../../src/content/delve/roomShapes';
-import { buildBoard, DIR_OF, EDGE_WALL, type Board } from '../../src/engine/board';
+import { buildBoard, DIR_OF, EDGE_WALL, furnitureTiles, type Board } from '../../src/engine/board';
 import { isStoryFoe, type Cast } from '../../src/engine/casting';
-import { DX, DY, type QuestDef } from '../../src/engine/types';
+import { DX, DY, type QuestDef, type SceneryDef } from '../../src/engine/types';
 import { castAt } from '../core/cast';
 import {
   DOOR_PRESET_CATALOG,
+  FOLK_CATALOG,
   FURNITURE_CATALOG,
   KEY_CATALOG,
   MONSTER_CATALOG,
   PIECE_CATALOG,
   FIND_CATALOG,
   PROP_CATALOG,
+  SCENERY_CATALOG,
   TRADER_CATALOG,
   TERRAIN_CATALOG,
   THEME_CATALOG,
   TRAP_CATALOG,
 } from '../core/catalog';
-import { isFloorChar, mapSize, resolveChar } from '../core/grid';
-import { ALL_ROWS, type AnyKind, type Tile } from '../core/objects';
+import { isFloorChar, isOpenChar, mapSize, resolveChar } from '../core/grid';
+import { ALL_ROWS, type Tile } from '../core/objects';
 import { doorAtEdge, doorIsPreset } from '../core/ops';
+import { placeScenery } from '../core/places';
 import { boundsOf } from '../core/selecting';
 import { terrainMapFromQuest } from '../core/terrain';
-import type { Area, DoorSide, LayerFlags, Selection, ToolId, ToolOptions } from '../core/types';
+import type { Area, DoorSide, LayerFlags, ObjectKind, Selection, ToolId, ToolOptions } from '../core/types';
 import type { ReachabilityMap } from '../core/validate';
+import type { Heat } from './HeatBar';
+import { isOpenAir } from '../runtime/previewCatalog';
 import { EdIcon } from './icons';
 import { drawRulers, MapGestures, type GestureHost } from './mapGestures';
 import { MiniMap, type MiniMapHandle } from './MiniMap';
 import { drawSpecks, floorImage } from './plan';
 import { titleOf } from './shortcuts';
+import { SCENERY_ART } from './sceneryArt';
 
 export interface BlueprintHandle {
   fit(): void;
@@ -52,7 +58,7 @@ export interface BlueprintHandle {
 /** What the workspace adds to the map: the piece in hand, what is hidden, and what the wider gestures do. */
 export interface MapWork extends Omit<GestureHost, 'quest' | 'tool' | 'opts' | 'selection' | 'redraw' | 'onSelect' | 'onStrokeEnd'> {
   /** Kinds the outliner hides. */
-  hidden: ReadonlySet<AnyKind>;
+  hidden: ReadonlySet<ObjectKind>;
   /** The sight tool takes the doors as open. */
   doorsOpen: boolean;
   minimap: boolean;
@@ -68,6 +74,8 @@ interface BlueprintProps {
   reachability: ReachabilityMap | null;
   /** What one game would draw, shown instead of what was placed. */
   cast: Cast | null;
+  /** What the simulated games did here, tile by tile. */
+  heat?: Heat | null;
   pickMode?: 'door' | 'tile' | null;
   work: MapWork;
   ref?: Ref<BlueprintHandle>;
@@ -225,8 +233,55 @@ function roomSpots(b: Board): Array<{ letter: string; x: number; y: number; size
   });
 }
 
+/** A villager: a head over shoulders, with the letters of their name. */
+function drawVillager(ctx: CanvasRenderingContext2D, cx: number, cy: number, z: number, color: string, short: string, selected: boolean) {
+  const s = z * 0.38;
+  ctx.fillStyle = color;
+  ctx.strokeStyle = selected ? '#f5a05c' : '#120f0c';
+  ctx.lineWidth = selected ? 3 : 1.6;
+  ctx.beginPath();
+  ctx.arc(cx, cy - s * 0.5, s * 0.5, Math.PI * 0.75, Math.PI * 0.25);
+  ctx.quadraticCurveTo(cx + s, cy + s * 0.1, cx + s, cy + s);
+  ctx.lineTo(cx - s, cy + s);
+  ctx.quadraticCurveTo(cx - s, cy + s * 0.1, cx - s * 0.35, cy - s * 0.15);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = contrastText(color);
+  ctx.font = `800 ${Math.max(7, z * 0.23)}px system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(short, cx, cy + s * 0.52);
+}
+
+/** A plot of scenery: its line drawing, and a bar along the side its front looks to. */
+function drawScenery(ctx: CanvasRenderingContext2D, s: SceneryDef, z: number, selected: boolean) {
+  const { color } = SCENERY_CATALOG[s.kind];
+  const [px, py, w, h] = [s.x * z, s.y * z, (s.w ?? 1) * z, (s.h ?? 1) * z];
+  ctx.save();
+  ctx.fillStyle = color + '66';
+  ctx.strokeStyle = selected ? '#f5a05c' : color;
+  ctx.lineWidth = selected ? 3 : 1.6;
+  ctx.beginPath();
+  ctx.roundRect(px + 2, py + 2, w - 4, h - 4, Math.max(2, z * 0.12));
+  ctx.fill();
+  ctx.stroke();
+  const front = DIR_OF[s.face ?? 'S'];
+  const along = front % 2 === 0 ? [w * 0.3, 3] : [3, h * 0.3];
+  ctx.fillStyle = '#f5dfb8';
+  ctx.fillRect(px + w / 2 + DX[front] * (w / 2 - 6) - along[0] / 2, py + h / 2 + DY[front] * (h / 2 - 6) - along[1] / 2, along[0], along[1]);
+  const size = Math.min(w, h, z * 2.4) * 0.62;
+  ctx.translate(px + w / 2 - size / 2, py + h / 2 - size / 2);
+  ctx.scale(size / 24, size / 24);
+  ctx.strokeStyle = '#f5e4c3';
+  ctx.lineWidth = 1.5;
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.stroke(new Path2D(SCENERY_ART[s.kind]));
+  ctx.restore();
+}
+
 export function BlueprintCanvas(props: BlueprintProps) {
-  const { quest, fitKey, tool, toolOpts, selection, layers, reachability, cast, pickMode, work } = props;
+  const { quest, fitKey, tool, toolOpts, selection, layers, reachability, cast, heat, pickMode, work } = props;
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const layersWrapRef = useRef<HTMLDivElement>(null);
@@ -394,7 +449,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
     const far = z < FAR_ZOOM;
     const inView = (x: number, y: number, w = 1, h = 1) => x + w >= vx0 && y + h >= vy0 && x <= vx1 && y <= vy1;
     /** Whether an object is drawn in full: near, in view, and not hidden. */
-    const vis = (kind: AnyKind, x: number, y: number, w?: number, h?: number) => !far && !work.hidden.has(kind) && inView(x, y, w, h);
+    const vis = (kind: ObjectKind, x: number, y: number, w?: number, h?: number) => !far && !work.hidden.has(kind) && inView(x, y, w, h);
     if (far) {
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(floorImage(quest), 0, 0, mapW * z, mapH * z);
@@ -418,6 +473,9 @@ export function BlueprintCanvas(props: BlueprintProps) {
         }
         if (ch === '.') {
           ctx.fillStyle = (x + y) % 2 === 0 ? '#2b2622' : '#26221e';
+          ctx.fillRect(px, py, z, z);
+        } else if (ch === ',') {
+          ctx.fillStyle = (x + y) % 2 === 0 ? '#57452f' : '#50402c';
           ctx.fillRect(px, py, z, z);
         } else {
           const theme = quest.themes[ch] ?? 'hall';
@@ -444,6 +502,16 @@ export function BlueprintCanvas(props: BlueprintProps) {
           else ctx.fillStyle = 'rgba(240, 96, 80, 0.34)';
           ctx.fillRect(x * z, y * z, z, z);
         }
+      }
+    }
+
+    if (heat) {
+      // the root: a few tiles of the way everybody takes would leave all the others pale
+      const most = Math.sqrt(Math.max(1, ...Object.values(heat.counts)));
+      for (const [k, n] of Object.entries(heat.counts)) {
+        const i = Number(k);
+        ctx.fillStyle = `rgba(${heat.rgb}, ${0.12 + 0.7 * (Math.sqrt(n) / most)})`;
+        ctx.fillRect((i % mapW) * z, Math.floor(i / mapW) * z, z, z);
       }
     }
 
@@ -561,6 +629,11 @@ export function BlueprintCanvas(props: BlueprintProps) {
       ctx.restore();
     }
     if (far) drawSpecks(ctx, quest, z, (kind, x, y) => layers[LAYER_OF.get(kind)!] && !work.hidden.has(kind) && inView(x, y));
+
+    // 6b. Scenery on its plots of rock
+    quest.scenery?.forEach((s, i) => {
+      if (layers.furniture && vis('scenery', s.x, s.y, s.w, s.h)) drawScenery(ctx, s, z, selection.kind === 'scenery' && selection.index === i);
+    });
 
     // 7. Bridges
     if (layers.furniture) {
@@ -746,6 +819,21 @@ export function BlueprintCanvas(props: BlueprintProps) {
           ctx.closePath();
           ctx.fill();
           ctx.stroke();
+        }
+      });
+
+      quest.folk?.forEach((f, idx) => {
+        if (!vis('folk', f.x, f.y)) return;
+        const { color, short } = FOLK_CATALOG[f.id];
+        drawVillager(ctx, (f.x + 0.5) * z, (f.y + 0.5) * z, z, color, short, selection.kind === 'folk' && selection.index === idx);
+        if (f.when) {
+          // a ring for one who is not always here
+          ctx.strokeStyle = '#f5e4c3';
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.arc((f.x + 0.5) * z, (f.y + 0.5) * z, z * 0.47, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
         }
       });
 
@@ -1184,18 +1272,22 @@ export function BlueprintCanvas(props: BlueprintProps) {
       } else if (hover.x >= 0 && hover.y >= 0 && hover.x < mapW && hover.y < mapH) {
         const size = tool === 'paint' || tool === 'terrain' ? toolOpts.brushSize : 1;
         const off = -Math.floor((size - 1) / 2);
-        const wTiles = tool === 'furniture' ? toolOpts.furnitureW : size;
-        const hTiles = tool === 'furniture' ? toolOpts.furnitureH : size;
-        const gx = tool === 'furniture' ? hover.x : hover.x + off;
-        const gy = tool === 'furniture' ? hover.y : hover.y + off;
+        const wTiles = tool === 'furniture' ? toolOpts.furnitureW : tool === 'scenery' ? toolOpts.sceneryW : size;
+        const hTiles = tool === 'furniture' ? toolOpts.furnitureH : tool === 'scenery' ? toolOpts.sceneryH : size;
+        // (these have a brush of one, so they start at the tile itself)
+        const changed = tool === 'scenery' ? quest.scenery?.find((s) => furnitureTiles(s).some(([x, y]) => x === hover.x && y === hover.y)) : undefined;
+        const gx = (changed?.x ?? hover.x) + off;
+        const gy = (changed?.y ?? hover.y) + off;
         const needsFloor =
           tool !== 'paint' &&
           tool !== 'rect' &&
           tool !== 'fill' &&
           tool !== 'select' &&
           tool !== 'erase' &&
+          tool !== 'scenery' &&
           tool !== 'eyedropper';
-        let ok = true;
+        const placed = tool === 'scenery' ? placeScenery(quest, hover.x, hover.y, toolOpts.sceneryKind, { w: toolOpts.sceneryW, h: toolOpts.sceneryH, face: toolOpts.sceneryFace }) : null;
+        let ok = tool !== 'scenery' || placed !== null;
         if (needsFloor) {
           for (let dy = 0; dy < hTiles; dy++) {
             for (let dx = 0; dx < wTiles; dx++) {
@@ -1251,6 +1343,11 @@ export function BlueprintCanvas(props: BlueprintProps) {
             ctx.beginPath();
             ctx.arc(gcx, gcy, z * 0.22, 0, Math.PI * 2);
             ctx.fill();
+          } else if (tool === 'folk') {
+            const { color, short } = FOLK_CATALOG[toolOpts.folkId];
+            drawVillager(ctx, gcx, gcy, z, color, short, false);
+          } else if (placed) {
+            drawScenery(ctx, placed.quest.scenery![placed.index], z, false);
           } else if (tool === 'trader') {
             const t = TRADER_CATALOG[toolOpts.traderType];
             ctx.fillStyle = t.color;
@@ -1294,7 +1391,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
     miniRef.current?.show({ x: -ox / z, y: -oy / z, w: vw / z, h: vh / z });
 
     ctx.restore();
-  }, [quest, cast, board, walls, letterSpots, terrainMap, layers, reachability, selection, tool, toolOpts, pickMode, mapW, mapH, gestures, work.held, work.hidden, work.doorsOpen]);
+  }, [quest, cast, heat, board, walls, letterSpots, terrainMap, layers, reachability, selection, tool, toolOpts, pickMode, mapW, mapH, gestures, work.held, work.hidden, work.doorsOpen]);
 
   // One drawing a frame, however many moves of the pointer ask for it
   const latestDraw = useRef(draw);
@@ -1585,6 +1682,8 @@ export function BlueprintCanvas(props: BlueprintProps) {
         hit.kind === 'monster' ||
         hit.kind === 'chest' ||
         hit.kind === 'trader' ||
+        hit.kind === 'folk' ||
+        hit.kind === 'scenery' ||
         hit.kind === 'furniture' ||
         hit.kind === 'trap' ||
         hit.kind === 'prop' ||
@@ -1595,8 +1694,9 @@ export function BlueprintCanvas(props: BlueprintProps) {
         hit.kind === 'companion' ||
         hit.kind === 'sidequest'
       ) {
-        const grabDx = hit.kind === 'furniture' ? x - quest.furniture[hit.index].x : 0;
-        const grabDy = hit.kind === 'furniture' ? y - quest.furniture[hit.index].y : 0;
+        const wide = hit.kind === 'furniture' ? quest.furniture[hit.index] : hit.kind === 'scenery' ? quest.scenery?.[hit.index] : undefined;
+        const grabDx = wide ? x - wide.x : 0;
+        const grabDy = wide ? y - wide.y : 0;
         const ck = `move:${hit.kind}:${'index' in hit ? hit.index : 0}:${Date.now()}`;
         dragRef.current = { kind: 'move', sel: hit, lastX: x, lastY: y, grabDx, grabDy, coalesceKey: ck };
       }
@@ -1683,6 +1783,10 @@ export function BlueprintCanvas(props: BlueprintProps) {
     }
     const t = quest.traders?.find((o) => o.x === x && o.y === y);
     if (t) return TRADER_CATALOG[t.trader].label;
+    const f = quest.folk?.find((o) => o.x === x && o.y === y);
+    if (f) return FOLK_CATALOG[f.id].label;
+    const s = quest.scenery?.find((o) => furnitureTiles(o).some(([sx, sy]) => sx === x && sy === y));
+    if (s) return SCENERY_CATALOG[s.kind].label;
     const c = (cast?.chests ?? quest.chests).find((o) => o.x === x && o.y === y);
     if (c) return ['Chest', ...(c.finds ?? []).map((id) => FIND_CATALOG[id].label)].join(', ');
     return null;
@@ -1693,10 +1797,10 @@ export function BlueprintCanvas(props: BlueprintProps) {
         const [hx, hy] = hoverTile;
         const ch = quest.map[hy]?.[hx] ?? '#';
         const label =
-          ch === '#' || ch === ' '
+          !isFloorChar(ch)
             ? 'Rock'
-            : ch === '.'
-              ? 'Corridor'
+            : isOpenChar(ch)
+              ? ch === ',' ? 'Path' : isOpenAir(quest.biome) ? 'Open ground' : 'Corridor'
               : `Room ${ch} (${quest.themes[ch] ?? 'hall'})`;
         const who = nameAt(hx, hy);
         return `(${hx}, ${hy}) · ${label}${who ? ` · ${who}` : ''}`;
@@ -1708,7 +1812,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
   const layerItems: Array<[keyof LayerFlags, string]> = [
     ['rooms', 'Rooms'],
     ['terrain', 'Terrain'],
-    ['furniture', 'Furniture & Pieces'],
+    ['furniture', 'Furniture & Scenery'],
     ['doors', 'Doors'],
     ['links', 'Wiring Links'],
     ['entities', 'Entities'],
@@ -1723,8 +1827,10 @@ export function BlueprintCanvas(props: BlueprintProps) {
     toolOpts.paintTarget === 'rock'
       ? 'Rock'
       : toolOpts.paintTarget === 'corridor'
-        ? 'Hall'
-        : `Room ${toolOpts.roomLetter}`;
+        ? isOpenAir(quest.biome) ? 'Ground' : 'Hall'
+        : toolOpts.paintTarget === 'path'
+          ? 'Path'
+          : `Room ${toolOpts.roomLetter}`;
 
   return (
     <div ref={wrapRef} className="ed-pane">

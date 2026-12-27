@@ -11,7 +11,7 @@ import { LEVEL_BODY } from '../content/growth';
 import { foesAwake, monsterVisible, visibleOf } from '../engine/queries';
 import { BELT_ITEMS, type BeltItem, type Biome, type ConsumableId, type GameEvent, type GameState, type HeroClass, type ItemId, OPEN_AIR, type ValuableId } from '../engine/types';
 import { BELT_UI, EVENT_TOLD_BY_DESC, eventDescParams, eventIsGood, eventIsQuiet, gainKey, roomIsGood } from './contentText';
-import { TextRef, actorName, captiveName, heroName, monsterName, ref } from './text';
+import { TextRef, actorName, captiveName, folkName, heroName, monsterName, ref } from './text';
 import { goodsKey } from './goodsText';
 import { messageKey, phaseKey } from '../i18n';
 import { TIDE_EFFECTS } from './tide';
@@ -190,8 +190,8 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         break;
       case 'talk':
         // only what changed hands: the words were on screen
-        if (e.gold) push(ref(e.gold > 0 ? 'log.talkGold' : 'log.talkPaid', { hero: heroName(e.hero), folk: ref(`folk.${e.folk}.name`), gold: Math.abs(e.gold) }), 'treasure');
-        for (const item of e.items ?? []) push(ref('log.talkItem', { hero: heroName(e.hero), folk: ref(`folk.${e.folk}.name`), item: ref(`item.${item}.name`) }), 'treasure');
+        if (e.gold) push(ref(e.gold > 0 ? 'log.talkGold' : 'log.talkPaid', { hero: heroName(e.hero), folk: folkName(s.questId, e.folk), gold: Math.abs(e.gold) }), 'treasure');
+        for (const item of e.items ?? []) push(ref('log.talkItem', { hero: heroName(e.hero), folk: folkName(s.questId, e.folk), item: ref(`item.${item}.name`) }), 'treasure');
         break;
       case 'flare':
         push(ref('log.flare', { hero: heroName(e.hero) }), 'info');

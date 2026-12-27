@@ -34,6 +34,8 @@ export type EdIconName =
   | 'monster'
   | 'chest'
   | 'trader'
+  | 'folk'
+  | 'scenery'
   | 'cast'
   | 'furniture'
   | 'trap'
@@ -48,6 +50,7 @@ export type EdIconName =
   | 'undo'
   | 'redo'
   | 'play'
+  | 'speech'
   | 'download'
   | 'template'
   | 'library'
@@ -67,6 +70,8 @@ export type EdIconName =
   | 'refresh'
   | 'sun'
   | 'eye'
+  | 'campaign'
+  | 'grip'
   | 'up'
   | 'down'
   | 'area'
@@ -108,6 +113,8 @@ const PATHS: Record<EdIconName, ReactNode> = {
     </>
   ),
   trader: <path d="M8 8a4 4 0 0 1 8 0M7 8h10l2 12H5L7 8zM12 12v4M10.5 13h3M10.5 15.5h3" />,
+  folk: <path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-4 2.5-6 6-6s6 2 6 6M15 5h6v5h-3l-2 2v-2h-1" />,
+  scenery: <path d="M3 12l9-7 9 7M5.5 10.5V20h13v-9.5M10 20v-5h4v5M16 8V4.5h2v5" />,
   cast: (
     <>
       <rect x="4" y="4" width="16" height="16" rx="3" />
@@ -196,6 +203,9 @@ const PATHS: Record<EdIconName, ReactNode> = {
       <circle cx="12" cy="12" r="2.5" />
     </>
   ),
+  speech: <path d="M4 5h16v11h-9l-5 4v-4H4zM8 9h8M8 12h5" />,
+  campaign: <path d="M5 4v16M5 6h5M5 13h5M10 3h10v6H10zM10 10.5h10v6H10zM5 20h15" />,
+  grip: <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" strokeWidth="2.6" />,
   up: <path d="M6 15l6-6 6 6" />,
   down: <path d="M6 9l6 6 6-6" />,
   area: <path d="M4 8V5a1 1 0 0 1 1-1h3M11 4h2M16 4h3a1 1 0 0 1 1 1v3M20 11v2M20 16v3a1 1 0 0 1-1 1h-3M13 20h-2M8 20H5a1 1 0 0 1-1-1v-3M4 13v-2" />,

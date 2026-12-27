@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { moveCompanion, moveExit, moveStart } from '../core/ops';
 import type { Selection } from '../core/types';
+import { isOpenAir } from '../runtime/previewCatalog';
 import { ChestCard } from './inspector/ChestCard';
 import { DoorCard } from './inspector/DoorCard';
 import { EventsTab } from './inspector/EventsTab';
@@ -11,6 +12,7 @@ import { NoneCard, RoomCard, TileCard } from './inspector/mapCards';
 import { AreaCard, ManyCard, RoomTools, type RunCommand } from './inspector/ManyCard';
 import { MonsterCard } from './inspector/MonsterCard';
 import { FurnitureCard, KeyCard, MarkerCard, PieceCard, PropCard, TraderCard, TrapCard, TriggerCard } from './inspector/objectCards';
+import { FolkCard, SceneryCard } from './inspector/placeCards';
 import { QuestTab } from './inspector/QuestTab';
 import { ScenarioTab, type ScenarioTabProps } from './inspector/ScenarioTab';
 import { SidequestCard } from './inspector/SidequestCard';
@@ -35,6 +37,7 @@ const CARDS = {
   monster: MonsterCard,
   chest: ChestCard,
   trader: TraderCard,
+  scenery: SceneryCard,
   furniture: FurnitureCard,
   trap: TrapCard,
   prop: PropCard,
@@ -44,7 +47,7 @@ const CARDS = {
   trigger: TriggerCard,
 };
 
-function InspectTab({ pack, chapterIndex, selection, edit, tools, run, onJoinRooms }: InspectorProps) {
+function InspectTab({ pack, chapterIndex, selection, edit, editChapter, onStory, tools, run, onJoinRooms }: InspectorProps) {
   const q = pack.chapters[chapterIndex].quest;
   switch (selection.kind) {
     case 'none':
@@ -64,8 +67,10 @@ function InspectTab({ pack, chapterIndex, selection, edit, tools, run, onJoinRoo
       return <AreaCard q={q} selection={selection} run={run} onSelect={tools.onSelect} />;
     case 'start':
       return <MarkerCard key={selection.index} title={`Hero Start #${selection.index + 1}`} q={q} at={q.start[selection.index]} onMove={(x, y) => edit((q) => moveStart(q, selection.index, x, y))} />;
+    case 'folk':
+      return <FolkCard key={selection.index} q={q} index={selection.index} edit={edit} tools={tools} pack={pack} chapterIndex={chapterIndex} editChapter={editChapter} onStory={onStory} />;
     case 'exit':
-      return <MarkerCard title="Exit Stair" q={q} at={q.exit} onMove={(x, y) => edit((q) => moveExit(q, x, y))} onDelete={tools.onDelete} />;
+      return <MarkerCard title={isOpenAir(q.biome) ? 'Way Out' : 'Exit Stair'} q={q} at={q.exit} onMove={(x, y) => edit((q) => moveExit(q, x, y))} onDelete={tools.onDelete} />;
     case 'companion':
       return <MarkerCard title="Companion / Prisoner" q={q} at={q.companion && [q.companion.x, q.companion.y]} onMove={(x, y) => edit((q) => moveCompanion(q, x, y))} onDelete={tools.onDelete} />;
     default: {

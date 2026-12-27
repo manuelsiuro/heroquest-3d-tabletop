@@ -19,6 +19,7 @@ import { MEETING_IDS } from '../content/world/meetings';
 import { PLACE_IDS, TRACKS } from '../content/world/places';
 import { boardFor } from '../engine/board';
 import type { Campaign } from '../engine/campaign';
+import type { ScenarioRun } from '../engine/scenario';
 import { freshParty } from '../engine/state';
 import {
   BELT_ITEMS, DIFFICULTIES, GROWTH_STATS, HERO_ORDER, TALENTS, TRINKETS, VALUABLES,
@@ -144,7 +145,28 @@ export function mendCampaign(raw: unknown): Campaign | null {
   if (!oneOf(ROAD_IDS, c.road)) delete c.road;
   if (c.roads !== undefined) c.roads = known(ROAD_IDS, c.roads);
   if (c.world !== undefined) put(c, 'world', mendWorld(c.world));
+  if (c.past !== undefined) c.past = count(c.past);
   return c;
+}
+
+/** How far a scenario was played, or null. Its chapters are its author's: which of them there still are is for the pack to say. */
+export function mendRun(raw: unknown): ScenarioRun | null {
+  if (!isRaw(raw) || raw.v !== 1 || typeof raw.pack !== 'string' || typeof raw.print !== 'string') return null;
+  const campaign = mendCampaign(raw.campaign);
+  if (!campaign) return null;
+  campaign.completed = [...new Set(strings((raw.campaign as Raw).completed))];
+  const title = isRaw(raw.title) ? raw.title : {};
+  return {
+    v: 1,
+    pack: raw.pack,
+    title: { en: String(title.en ?? raw.pack), fr: String(title.fr ?? title.en ?? raw.pack) },
+    print: raw.print,
+    campaign,
+    done: strings(raw.done),
+    facts: strings(raw.facts),
+    tales: list(raw.tales).filter(isRaw).map((x) => ({ quest: String(x.quest), rounds: count(x.rounds), slain: count(x.slain), fallen: count(x.fallen) })),
+    ...(raw.over === true ? { over: true } : {}),
+  };
 }
 
 // ---------------------------------------------------------------- a game under way

@@ -1,6 +1,6 @@
 // Fullscreen live Playtest Modal wrapping the REAL <Game> component inside sandbox mode.
 
-import { type ComponentType, useCallback, useEffect, useRef, useState } from 'react';
+import { type ComponentType, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { newCampaign, type Campaign } from '../../src/engine/campaign';
 import { createGame } from '../../src/engine/state';
 import type { GameState } from '../../src/engine/types';
@@ -13,28 +13,45 @@ import { ErrorBoundary } from '../../src/ui/components/ErrorBoundary';
 import { Game, type QuestEnd } from '../../src/ui/screens/Game';
 import { Help } from '../../src/ui/screens/Help';
 import { SettingsPanel } from '../../src/ui/screens/Settings';
+import { t } from '../../src/i18n';
+import { aftermath } from '../../src/ui/text';
+import { nextChapter } from '../core/campaign';
 import type { PartyPreset, ScenarioChapter } from '../core/types';
+import { afterWin } from '../runtime/campaignSimulator';
+import { startingAt, type PlaytestRun } from '../runtime/playtestRun';
 import { registerEditorQuest, type RegisteredQuest } from '../runtime/questRegistry';
 import { partyForPreset } from '../runtime/simulator';
 import { EdIcon } from './icons';
 
 export function PlaytestModal({
-  chapter,
+  chapter: first,
+  run,
   defaultPreset,
   initialSeed = 42,
   initialFinds = true,
+  facts,
   onClose,
 }: {
   chapter: ScenarioChapter;
+  /** Its own company or start, and whether the next chapters follow. */
+  run?: PlaytestRun;
   defaultPreset: PartyPreset;
   initialSeed?: number;
   /** The heroes keep the finds of their kit, as in the balance simulator. */
   initialFinds?: boolean;
+  /** What the company may know from the chapters before this one. */
+  facts: readonly string[];
   onClose(): void;
 }) {
+  /** The chapter being played, and what the company brings to it. */
+  const [leg, setLeg] = useState({ chapter: first, company: run?.company, facts: run?.facts ?? [], done: run?.done ?? [], from: run?.from });
+  const { chapter } = leg;
+  const campaignSet = run?.chain?.campaign;
+  const [tale, setTale] = useState(() => (run?.chain && !run.done.length && campaignSet?.prologue.en) || '');
   const [preset, setPreset] = useState<PartyPreset>(defaultPreset);
   const [seed, setSeed] = useState(initialSeed);
   const [finds, setFinds] = useState(initialFinds);
+  const [knows, setKnows] = useState(true);
   const [runKey, setRunKey] = useState(0);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -105,13 +122,13 @@ export function PlaytestModal({
     setEnded(null);
     setError(null);
 
-    const reg = registerEditorQuest(chapter);
+    const reg = registerEditorQuest(leg.from ? { ...chapter, quest: startingAt(chapter.quest, leg.from) } : chapter);
     regRef.current = reg;
     const begin = async () => {
-      const party = partyForPreset(preset, chapter.quest.order, seedRef.current, finds);
-      const game = createGame(reg.quest, party, seedRef.current);
+      const company = leg.company ?? { ...newCampaign(), party: partyForPreset(preset, chapter.quest.order, seedRef.current, finds) };
+      const game = createGame(reg.quest, company.party, seedRef.current, { blessing: company.blessing, facts: run ? leg.facts : knows ? [...facts] : [] });
       setStart(game);
-      setCampaign({ ...newCampaign(), party });
+      setCampaign(company);
       await loadFigures(gameFigures(game));
     };
     begin()
@@ -128,7 +145,19 @@ export function PlaytestModal({
       regRef.current = null;
       setSandbox(false);
     };
-  }, [chapter, preset, finds, runKey]);
+  }, [leg, chapter, preset, finds, facts, knows, runKey]);
+
+  /** The chapter after a victory (what the game's people said counts too), and what the company brings to it; null at the end. */
+  const next = useMemo(() => {
+    const pack = run?.chain;
+    if (!pack || !ended?.won) return null;
+    const at = afterWin(pack, { company: campaign, facts: leg.facts, done: leg.done }, pack.chapters.findIndex((c) => c.quest.id === chapter.quest.id), ended.state);
+    const i = nextChapter(pack, at.done, at.facts);
+    return i < 0 ? null : { ...at, chapter: pack.chapters[i] };
+  }, [run, ended, campaign, leg, chapter]);
+  const goOn = () => next && setLeg({ ...next, from: undefined });
+
+  const spoken = ended && aftermath(ended.state.questId);
 
   const restart = () => {
     setRunKey((k) => k + 1);
@@ -157,7 +186,7 @@ export function PlaytestModal({
           </span>
         )}
         <span style={{ flex: 1 }} />
-        <select
+        {!leg.company && <select
           className="ed-select"
           aria-label="Playtest party preset"
           style={{ width: '8.25rem', minHeight: '1.625rem', fontSize: '0.71875rem' }}
@@ -171,11 +200,17 @@ export function PlaytestModal({
           <option value="chapter">By Chapter ({chapter.quest.order})</option>
           <option value="mid">Mid-Campaign</option>
           <option value="veteran">Veteran</option>
-        </select>
-        <label className="ed-check" style={{ fontSize: '0.6875rem' }} title="The heroes keep the finds of their kit: another company's for each seed">
+        </select>}
+        {!leg.company && <label className="ed-check" style={{ fontSize: '0.6875rem' }} title="The heroes keep the finds of their kit: another company's for each seed">
           Finds
           <input type="checkbox" checked={finds} onChange={(e) => setFinds(e.target.checked)} />
-        </label>
+        </label>}
+        {!run && facts.length > 0 && (chapter.quest.folk || chapter.quest.talks) && (
+          <label className="ed-check" style={{ fontSize: '0.6875rem' }} title="On: every chapter before this one is won, and all that can be said there was said. Off: nothing was.">
+            Past known
+            <input type="checkbox" checked={knows} onChange={(e) => setKnows(e.target.checked)} />
+          </label>
+        )}
         <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: '0.6875rem', color: 'var(--ed-text-3)' }}>
           Seed
           <input
@@ -204,6 +239,11 @@ export function PlaytestModal({
             <div>{error}</div>
             <button type="button" className="ed-btn" onClick={exitToEditor}>Back to Editor</button>
           </div>
+        ) : tale ? (
+          <div className="ed-viewport-overlay ed-tale">
+            <p>{tale}</p>
+            <button type="button" className="ed-btn ed-btn-primary" onClick={() => setTale('')}>Set out</button>
+          </div>
         ) : !ready || !start ? (
           <div className="ed-viewport-overlay">
             <div style={{ color: 'var(--ed-brass)', fontFamily: 'var(--ed-display)', fontSize: '1rem' }}>Preparing Playtest…</div>
@@ -214,6 +254,7 @@ export function PlaytestModal({
             <div style={{ fontFamily: 'var(--ed-display)', fontSize: '1.75rem', color: ended.won ? 'var(--ed-ok)' : 'var(--ed-fail)' }}>
               {ended.won ? 'Victory' : 'Defeat'}
             </div>
+            {ended.won && spoken && <p style={{ maxWidth: '30rem', textAlign: 'center', fontStyle: 'italic' }}>{t(spoken)}</p>}
             <div className="ed-mono" style={{ display: 'flex', gap: 16, fontSize: '0.8125rem' }}>
               <span>Seed: {seed}</span>
               <span>Rounds: {ended.stats.rounds}</span>
@@ -221,6 +262,18 @@ export function PlaytestModal({
               <span>Fallen: {ended.stats.fallen}</span>
               <span>Gold: {ended.stats.gold}</span>
             </div>
+            {run?.chain && ended.won && (
+              <div className="ed-tale">
+                {next ? (
+                  <>
+                    <p>Next: {next.chapter.i18n.title.en || next.chapter.quest.id}.{campaignSet?.camp !== false && ' At the camp, the bot sells, buys and learns for the company.'}</p>
+                    <button type="button" className="ed-btn ed-btn-primary" onClick={goOn}>Next chapter</button>
+                  </>
+                ) : (
+                  <p>{campaignSet?.epilogue.en || 'The campaign is won to its end.'}</p>
+                )}
+              </div>
+            )}
             <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
               <button type="button" className="ed-btn" onClick={exitToEditor}>Return to Editor</button>
               <button type="button" className="ed-btn" onClick={restart}>Replay Seed {seed}</button>

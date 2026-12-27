@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { createBlankQuest } from '../../editor/core/grid';
+import { duplicate } from '../../editor/core/fragment';
+import { createBlankChapter, createBlankQuest } from '../../editor/core/grid';
 import { canRedo, canUndo, createHistory, pushHistory, redoHistory, resetCoalesce, undoHistory } from '../../editor/core/history';
 import {
   addSidequest,
   addTrigger,
   addTriggerSpawn,
   doorAtEdge,
-  duplicateSelection,
   entitiesAtTile,
   entityAtTile,
   eraseAtTile,
@@ -173,7 +173,7 @@ describe('editor/core/ops', () => {
     expect(h.present).toBe(4);
   });
 
-  it('supports duplicateSelection, movePiece, bridge chasm clear, rack auto-gear, updateKey, and sidequest sync', () => {
+  it('supports duplicating, movePiece, bridge chasm clear, rack auto-gear, updateKey, and sidequest sync', () => {
     let q = createBlankQuest();
     q = paintTerrainTile(q, 9, 4, 'chasm', 1);
     const bRes = placePiece(q, 9, 4, 'bridge');
@@ -195,8 +195,8 @@ describe('editor/core/ops', () => {
     q = moveChest(q, cRes.index, 7, 4);
     expect(q.sidequests![sqRes.index].x).toBe(7);
 
-    const dup = duplicateSelection(q, { kind: 'monster', index: 0 });
-    expect(dup.quest.monsters.length).toBe(q.monsters.length + 1);
+    const dup = duplicate({ ...createBlankChapter(), quest: q }, { kind: 'monster', index: 0 });
+    expect(dup.chapter!.quest.monsters.length).toBe(q.monsters.length + 1);
     expect(entitiesAtTile(q, q.monsters[0].x, q.monsters[0].y).length).toBeGreaterThanOrEqual(1);
   });
 });

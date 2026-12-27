@@ -8,15 +8,52 @@ import { FINDS, type FindId } from '../../src/content/finds/finds';
 import { ITEMS } from '../../src/content/items';
 import { MONSTERS } from '../../src/content/monsters';
 import { TRADERS } from '../../src/content/traders';
-import { BIOMES, CHEST_KINDS, ELITE_TRAITS, KEY_COLORS, PIECE_TYPES, ROOM_SHAPES, SIDEQUEST_KINDS, TERRAINS, VALUABLES } from '../../src/engine/types';
-import { ALL_FURNITURE, ALL_PROPS, ALL_THEMES, ALL_TRAPS, MAP_MAX } from './types';
+import { FOLK_IDS, type Condition } from '../../src/content/world/folk';
+import type { Reply, TalkNode } from '../../src/content/world/talks';
+import {
+  BIOMES,
+  CHEST_KINDS,
+  ELITE_TRAITS,
+  KEY_COLORS,
+  PIECE_TYPES,
+  ROOM_SHAPES,
+  SCENERY,
+  SIDEQUEST_KINDS,
+  TERRAINS,
+  VALUABLES,
+  type ChestDef,
+  type DoorDef,
+  type FolkDef,
+  type FurnitureDef,
+  type KeyDef,
+  type MonsterPlacement,
+  type PieceDef,
+  type PropDef,
+  type QuestDef,
+  type SceneryDef,
+  type SidequestDef,
+  type TraderDef,
+  type TrapDef,
+  type TriggerDef,
+} from '../../src/engine/types';
+import { ALL_FURNITURE, ALL_PROPS, ALL_THEMES, ALL_TRAPS, MAP_MAX, SCENERY_MAX } from './types';
 
 export type Raw = Record<string, unknown>;
 
 export const isRaw = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** What is wrong with a value, or null; `what` names it in the message. */
-type Check = (v: unknown, what: string) => string | null;
+/** A field no part of the game knows, and what holds it. */
+interface Stray {
+  owner: Raw;
+  key: string;
+  what: string;
+}
+
+/** What is wrong with a value, or null; `what` names it in the message. Fields nobody knows are no fault: they go to `strays`. */
+type Check = (v: unknown, what: string, strays: Stray[]) => string | null;
+
+/** A check for every field of a type: a new field that no check knows does not compile. */
+type Shape<T> = Record<keyof T, Check>;
 
 /** A value as the message shows it: short, whatever the file holds. */
 const shown = (v: unknown) => {
@@ -24,7 +61,7 @@ const shown = (v: unknown) => {
   return `"${s.length > 40 ? `${s.slice(0, 40)}…` : s}"`;
 };
 
-const optional = (check: Check): Check => (v, what) => (v === undefined ? null : check(v, what));
+const optional = (check: Check): Check => (v, what, strays) => (v === undefined ? null : check(v, what, strays));
 const whole = (min: number, max = 1e6): Check => (v, what) => (Number.isInteger(v) && (v as number) >= min && (v as number) <= max ? null : `${what} must be a whole number, ${min} to ${max}`);
 const flag: Check = (v, what) => (typeof v === 'boolean' ? null : `${what} must be true or false`);
 const onlyTrue: Check = (v, what) => (v === true ? null : `${what} can only be true`);
@@ -35,28 +72,30 @@ const among = (list: readonly unknown[]): Check => (v, what) => (list.includes(v
 const keyOf = (table: object, but: (id: never) => boolean = () => true): Check => (v, what) =>
   typeof v === 'string' && Object.hasOwn(table, v) && but(v as never) ? null : `${what}: unknown ${shown(v)}`;
 
-const list = (check: Check, one?: string): Check => (v, what) => {
+/** `one`: what each of them is called; `within`: named with its owner too, where many owners have such a list. */
+const list = (check: Check, one?: string, within = false): Check => (v, what, strays) => {
   if (!Array.isArray(v)) return `${what} must be a list`;
   for (let i = 0; i < v.length; i++) {
-    const err = check(v[i], one ? `${one} ${i + 1}` : what);
+    const err = check(v[i], one ? `${within ? `${what}: ` : ''}${one} ${i + 1}` : what, strays);
     if (err) return err;
   }
   return null;
 };
-const table = (check: Check): Check => (v, what) => {
+const table = (check: Check, keys?: Check): Check => (v, what, strays) => {
   if (!isRaw(v)) return `${what} must be a table`;
   for (const [k, val] of Object.entries(v)) {
-    const err = check(val, `${what} ${k}`);
+    const err = keys?.(k, what, strays) ?? check(val, `${what} ${k}`, strays);
     if (err) return err;
   }
   return null;
 };
-const fields = (shape: Record<string, Check>): Check => (v, what) => {
+const fields = (shape: Record<string, Check>): Check => (v, what, strays) => {
   if (!isRaw(v)) return `${what} must be an object`;
   for (const [k, check] of Object.entries(shape)) {
-    const err = check(v[k], what ? `${what}: ${k}` : k);
+    const err = check(v[k], what ? `${what}: ${k}` : k, strays);
     if (err) return err;
   }
+  for (const key of Object.keys(v)) if (!Object.hasOwn(shape, key)) strays.push({ owner: v, key, what: what ? `${what}: ${key}` : key });
   return null;
 };
 
@@ -65,22 +104,51 @@ const consumables = optional(list(keyOf(ITEMS, (id: keyof typeof ITEMS) => ITEMS
 const rune = keyOf(FINDS, (id: FindId) => FINDS[id].kind === 'rune');
 
 const OBJECTIVES: Record<string, Check> = {
-  escape: () => null,
-  rescue: () => null,
-  seal: () => null,
-  slay: fields({ target: name }),
-  slayEscape: fields({ target: name }),
-  hold: fields({ rounds: whole(1) }),
-  retrieve: fields({ relic: name }),
+  escape: fields({ kind: name }),
+  rescue: fields({ kind: name }),
+  seal: fields({ kind: name }),
+  slay: fields({ kind: name, target: name }),
+  slayEscape: fields({ kind: name, target: name }),
+  hold: fields({ kind: name, rounds: whole(1) }),
+  retrieve: fields({ kind: name, relic: name }),
 };
 const TRIGGER_TIMES: Record<string, Check> = {
-  round: fields({ n: whole(0) }),
-  sealed: fields({ count: whole(0) }),
-  every: fields({ n: whole(1), from: optional(whole(0)) }),
+  round: fields({ kind: name, n: whole(0) }),
+  sealed: fields({ kind: name, count: whole(0) }),
+  every: fields({ kind: name, n: whole(1), from: optional(whole(0)) }),
 };
+
+const CONDITION: Shape<Condition> = { has: optional(list(name)), not: optional(list(name)) };
+const condition = optional(fields(CONDITION));
+const REPLY: Shape<Reply> = {
+  id: name,
+  when: condition,
+  facts: optional(list(name)),
+  gold: optional(whole(1)),
+  cost: optional(whole(1)),
+  items: consumables,
+  to: optional(name),
+  bye: optional(onlyTrue),
+};
+/** One step of a conversation. That its answers lead somewhere is for the editor to say, as with a quest. */
+const NODE: Shape<TalkNode> = { id: name, when: condition, sub: optional(onlyTrue), replies: list(fields(REPLY), 'answer', true) };
 /** One of the shapes above, told by its `kind`. */
-const byKind = (kinds: Record<string, Check>): Check => (v, what) =>
-  !isRaw(v) ? `${what} must be an object` : (keyOf(kinds)(v.kind, what) ?? kinds[v.kind as string](v, what));
+const byKind = (kinds: Record<string, Check>): Check => (v, what, strays) =>
+  !isRaw(v) ? `${what} must be an object` : (keyOf(kinds)(v.kind, what, strays) ?? kinds[v.kind as string](v, what, strays));
+
+/** A chapter's condition, or none: the facts it asks for, and those it must not find. */
+export const conditionError = (v: unknown, what: string): string | null => condition(v, what, []);
+/** A quest's own conversations: by villager, each of their lines under an id of its own. */
+const talks: Check = (v, what, strays) => {
+  const bad = table(list(fields(NODE), 'step', true), among(FOLK_IDS))(v, what, strays);
+  if (bad) return bad;
+  for (const [folk, nodes] of Object.entries(v as Record<string, TalkNode[]>)) {
+    const ids = nodes.map((n) => n.id);
+    const twice = ids.find((id, i) => ids.indexOf(id) !== i);
+    if (twice !== undefined) return `${what} ${folk}: two lines are named ${shown(twice)}`;
+  }
+  return null;
+};
 
 function mapError(map: unknown): string | null {
   if (!Array.isArray(map) || !map.every((row) => typeof row === 'string')) return 'map must be a list of rows of text';
@@ -93,18 +161,32 @@ function mapError(map: unknown): string | null {
   return y < 0 ? null : `map row ${y} holds a character that is no tile`;
 }
 
-/** The first thing in a raw quest that would break the editor or the game, or null. */
-export function questError(q: Raw): string | null {
+/**
+ * Reads a raw quest: the first thing in it that would break the editor or the game, or the quest, and
+ * the fields left out of it because the game knows none of that name.
+ */
+export function readQuest(raw: Raw): { quest: Raw; ignored: string[] } | { error: string } {
+  const quest = structuredClone(raw);
+  const strays: Stray[] = [];
+  const error = questError(quest, strays);
+  if (error) return { error };
+  for (const { owner, key } of strays) delete owner[key];
+  return { quest, ignored: strays.map((s) => s.what) };
+}
+
+function questError(q: Raw, strays: Stray[]): string | null {
   const bad = mapError(q.map);
   if (bad) return bad;
   const map = q.map as string[];
   const right = Math.max(...map.map((row) => row.length)) - 1;
   const at = { x: whole(0, right), y: whole(0, map.length - 1) };
-  const tile: Check = (v, what) => (!Array.isArray(v) || v.length !== 2 ? `${what} must be [x, y]` : (at.x(v[0], `${what} x`) ?? at.y(v[1], `${what} y`)));
+  const tile: Check = (v, what) => (!Array.isArray(v) || v.length !== 2 ? `${what} must be [x, y]` : (at.x(v[0], `${what} x`, strays) ?? at.y(v[1], `${what} y`, strays)));
   const size = { w: optional(whole(1, MAP_MAX)), h: optional(whole(1, MAP_MAX)) };
-  const spawn = fields({ ...at, type: monsterKind, body: optional(whole(1)), atk: optional(whole(0)) });
+  const spawn = fields({ ...at, type: monsterKind, body: optional(whole(1)), atk: optional(whole(0)) } satisfies Shape<TriggerDef['spawn'][number]>);
 
-  return fields({
+  // `world` is left out on purpose: only the game's own places are part of the vale
+  const shape: Shape<Omit<QuestDef, 'world'>> = {
+    map: () => null,
     id: name,
     order: optional(whole(0)),
     themes: optional(table(among(ALL_THEMES))),
@@ -122,7 +204,7 @@ export function questError(q: Raw): string | null {
       rune: optional(flag),
       illusory: optional(flag),
       hint: optional(among(['draught', 'cracks'])),
-    }), 'door'),
+    } satisfies Shape<DoorDef>), 'door'),
     monsters: list(fields({
       ...at,
       type: monsterKind,
@@ -137,7 +219,8 @@ export function questError(q: Raw): string | null {
       key: optional(among(KEY_COLORS)),
       fixed: optional(onlyTrue),
       awake: optional(onlyTrue),
-    }), 'monster'),
+      band: optional(name),
+    } satisfies Shape<MonsterPlacement>), 'monster'),
     chests: list(fields({
       ...at,
       id: optional(name),
@@ -153,10 +236,10 @@ export function questError(q: Raw): string | null {
       trinket: optional(flag),
       finds: optional(list(keyOf(FINDS))),
       bounty: optional(onlyTrue),
-    }), 'chest'),
-    furniture: list(fields({ ...at, ...size, type: among(ALL_FURNITURE), rot: optional(whole(0, 3)) }), 'furniture'),
-    traps: list(fields({ ...at, type: among(ALL_TRAPS) }), 'trap'),
-    props: optional(list(fields({ ...at, id: name, type: among(ALL_PROPS) }), 'prop')),
+    } satisfies Shape<ChestDef>), 'chest'),
+    furniture: list(fields({ ...at, ...size, type: among(ALL_FURNITURE), rot: optional(whole(0, 3)) } satisfies Shape<FurnitureDef>), 'furniture'),
+    traps: list(fields({ ...at, type: among(ALL_TRAPS) } satisfies Shape<TrapDef>), 'trap'),
+    props: optional(list(fields({ ...at, id: name, type: among(ALL_PROPS) } satisfies Shape<PropDef>), 'prop')),
     terrain: optional(list(fields({ ...at, ...size, type: among(TERRAINS) }), 'terrain')),
     companion: optional(fields(at)),
     objective: optional(byKind(OBJECTIVES)),
@@ -167,9 +250,9 @@ export function questError(q: Raw): string | null {
       spawn: list(spawn, 'spawn'),
       flood: optional(fields({ spread: whole(0), chill: optional(whole(0)) })),
       message: optional(name),
-    }), 'trigger')),
-    pieces: optional(list(fields({ ...at, type: among(PIECE_TYPES), tiles: optional(list(tile)), door: optional(name), hidden: optional(flag) }), 'piece')),
-    keys: optional(list(fields({ ...at, key: among(KEY_COLORS) }), 'key')),
+    } satisfies Shape<TriggerDef>), 'trigger')),
+    pieces: optional(list(fields({ ...at, type: among(PIECE_TYPES), tiles: optional(list(tile)), door: optional(name), hidden: optional(flag) } satisfies Shape<PieceDef>), 'piece')),
+    keys: optional(list(fields({ ...at, key: among(KEY_COLORS) } satisfies Shape<KeyDef>), 'key')),
     tutorial: optional(flag),
     reward: optional(whole(0)),
     roomShapes: optional(table(among(ROOM_SHAPES))),
@@ -185,11 +268,22 @@ export function questError(q: Raw): string | null {
       vault: optional(name),
       gold: whole(0),
       items: consumables,
-    }), 'side quest')),
+    } satisfies Shape<SidequestDef>), 'side quest')),
     habitats: optional(list(keyOf(HABITATS))),
     depth: optional(whole(0, MAX_DEPTH)),
-    prize: optional((v, what) => (v === 'random' ? null : keyOf(FINDS)(v, what))),
+    prize: optional((v, what) => (v === 'random' ? null : among(Object.keys(FINDS))(v, what, strays))),
     rune: optional(rune),
-    traders: optional(list(fields({ ...at, trader: keyOf(TRADERS) }), 'trader')),
-  })(q, '');
+    traders: optional(list(fields({ ...at, trader: keyOf(TRADERS) } satisfies Shape<TraderDef>), 'trader')),
+    peaceful: optional(onlyTrue),
+    folk: optional(list(fields({ ...at, id: among(FOLK_IDS), name: optional(name), when: condition } satisfies Shape<FolkDef>), 'villager')),
+    talks: optional(talks),
+    scenery: optional(list(fields({
+      ...at,
+      kind: among(SCENERY),
+      w: optional(whole(1, SCENERY_MAX)),
+      h: optional(whole(1, SCENERY_MAX)),
+      face: optional(among(['N', 'E', 'S', 'W'])),
+    } satisfies Shape<SceneryDef>), 'scenery')),
+  };
+  return fields(shape)(q, '', strays);
 }

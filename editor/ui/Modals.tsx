@@ -3,6 +3,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DELVE_SIZE_IDS, type DelveSize } from '../../src/content/delve/spec';
 import { QUESTS } from '../../src/content/quests';
+import { WORLD_QUESTS } from '../../src/content/world/quests';
+import type { QuestDef } from '../../src/engine/types';
+import { en } from '../../src/i18n/en';
+import { BIOME_CATALOG } from '../core/catalog';
 import {
   exportAsciiOverview,
   exportI18nSnippets,
@@ -13,8 +17,11 @@ import {
   serializeScenario,
 } from '../core/codec';
 import { createBlankChapter } from '../core/grid';
+import { PLACE_TEMPLATES } from '../core/placeTemplates';
 import type { PartyPreset, ScenarioChapter, ScenarioPack } from '../core/types';
 import { runBalanceSimulation, type SimulationReport } from '../runtime/simulator';
+import type { Trace } from '../runtime/trace';
+import { downloadText } from './download';
 import { EdIcon } from './icons';
 
 export function Dialog({
@@ -112,13 +119,7 @@ export function ImportExportModal({
   const download = () => {
     const ext = tab === 'ts' ? 'ts' : tab === 'json' ? 'json' : 'txt';
     const name = tab === 'json' ? `${pack.id}.scenario.json` : `${chapter.quest.id}.${ext}`;
-    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadText(name, content);
     onToast(`Downloaded ${name}`);
   };
 
@@ -129,7 +130,8 @@ export function ImportExportModal({
       return;
     }
     onImportPack(res.pack);
-    onToast(`Imported "${res.pack.title.en}"`);
+    const left = res.ignored ?? [];
+    onToast(left.length ? `Imported "${res.pack.title.en}" without what the editor does not know: ${left.slice(0, 3).join('; ')}${left.length > 3 ? ` and ${left.length - 3} more` : ''}` : `Imported "${res.pack.title.en}"`);
     onClose();
   };
 
@@ -213,6 +215,23 @@ export function ImportExportModal({
 
 // ---------------------------------------------------------------- Templates
 
+const TITLES = en as unknown as Record<string, string>;
+
+/** A quest in a few words. */
+const sketch = (q: QuestDef): string => `${q.biome} · ${q.map[0].length}×${q.map.length} · ${q.peaceful ? `${q.folk?.length ?? 0} villagers` : `${q.monsters.length} foes · ${q.objective.kind}`}`;
+
+function TemplateCard({ badge, title, meta, onClick }: { badge: string; title: string; meta: string; onClick(): void }) {
+  return (
+    <button type="button" className="ed-palette-card ed-template" onClick={onClick}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%' }}>
+        <span className="ed-badge ed-badge-brass">{badge}</span>
+        <b style={{ fontSize: '0.75rem' }}>{title}</b>
+      </div>
+      <div className="ed-palette-card-meta">{meta}</div>
+    </button>
+  );
+}
+
 export function TemplatesModal({
   onLoadChapter,
   onClose,
@@ -225,12 +244,17 @@ export function TemplatesModal({
   const [delveFloors, setDelveFloors] = useState(3);
   const [delveFloor, setDelveFloor] = useState(0);
   const [delveSeed, setDelveSeed] = useState(1);
+  const load = (ch: ScenarioChapter | null) => {
+    if (!ch) return;
+    onLoadChapter(ch, mode);
+    onClose();
+  };
 
   return (
     <Dialog title="Templates & Procedural Generator" wide onClose={onClose}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
         <div style={{ fontSize: '0.75rem', color: 'var(--ed-text-2)' }}>
-          Start from a blank dungeon, clone any official campaign quest (with EN/FR texts), or generate a Deep Vaults floor.
+          Start from a blank dungeon or a place in the open air, clone a quest of the campaign or a place of the vale (with EN/FR texts), or generate a Deep Vaults floor.
         </div>
         <div className="ed-segmented">
           <button type="button" className={mode === 'replace' ? 'is-active' : ''} onClick={() => setMode('replace')}>
@@ -292,30 +316,28 @@ export function TemplatesModal({
       </div>
 
       <div className="ed-card">
+        <div className="ed-card-title">Under the Open Sky</div>
+        <div className="ed-template-grid">
+          {PLACE_TEMPLATES.map((p) => (
+            <TemplateCard key={p.label} badge={BIOME_CATALOG[p.chapter.quest.biome].label} title={p.label} meta={p.desc} onClick={() => load(structuredClone(p.chapter))} />
+          ))}
+        </div>
+      </div>
+
+      <div className="ed-card">
         <div className="ed-card-title">Official Campaign Quests (Read-Only Clones)</div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(11.875rem, 1fr))', gap: 6 }}>
+        <div className="ed-template-grid">
           {QUESTS.map((q) => (
-            <button
-              key={q.id}
-              type="button"
-              className="ed-palette-card"
-              style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 3, padding: 8 }}
-              onClick={() => {
-                const ch = importCampaignQuest(q.id);
-                if (ch) {
-                  onLoadChapter(ch, mode);
-                  onClose();
-                }
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%' }}>
-                <span className="ed-badge ed-badge-brass">#{q.order}</span>
-                <b style={{ fontSize: '0.75rem' }}>{q.id}</b>
-              </div>
-              <div className="ed-palette-card-meta">
-                {q.biome} · {q.map[0].length}×{q.map.length} · {q.monsters.length} foes · {q.objective.kind}
-              </div>
-            </button>
+            <TemplateCard key={q.id} badge={`#${q.order}`} title={q.id} meta={sketch(q)} onClick={() => load(importCampaignQuest(q.id))} />
+          ))}
+        </div>
+      </div>
+
+      <div className="ed-card">
+        <div className="ed-card-title">Places of Harrow Vale (Read-Only Clones)</div>
+        <div className="ed-template-grid">
+          {[...WORLD_QUESTS.values()].map((q) => (
+            <TemplateCard key={q.id} badge={BIOME_CATALOG[q.biome].label} title={TITLES[`quest.${q.id}.title`] ?? q.id} meta={sketch(q)} onClick={() => load(importCampaignQuest(q.id))} />
           ))}
         </div>
       </div>
@@ -458,11 +480,14 @@ export function BalanceModal({
   chapter,
   defaultPreset,
   onPlaytestSeed,
+  onTrace,
   onClose,
 }: {
   chapter: ScenarioChapter;
   defaultPreset: PartyPreset;
   onPlaytestSeed?(seed: number, preset: PartyPreset, finds: boolean): void;
+  /** Where the games took place, for the plan's heatmap. */
+  onTrace(trace: Trace, games: number): void;
   onClose(): void;
 }) {
   const [preset, setPreset] = useState<PartyPreset>(defaultPreset);
@@ -493,6 +518,7 @@ export function BalanceModal({
         startSeed,
         maxRounds,
         signal: ac.signal,
+        onTrace,
         onProgress: (done, total, partial) => {
           setProgress({ done, total });
           setReport(partial);

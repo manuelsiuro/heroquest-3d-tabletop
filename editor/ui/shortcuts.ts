@@ -21,13 +21,15 @@ const TOOLS: { [K in ToolId as `tool.${K}`]: CommandMeta } = {
   'tool.rect': tool('Rectangle Fill', 'r', 'rect'),
   'tool.shape': tool('Stamp Room Shape', 's', 'shape'),
   'tool.fill': tool('Flood Fill', 'g', 'fill'),
-  'tool.corridor': tool('Corridor', 'j', 'corridor'),
+  'tool.corridor': tool('Corridor', 'shift+c', 'corridor'),
   'tool.erase': tool('Erase', 'e', 'erase'),
   'tool.eyedropper': tool('Eyedropper', 'i', 'eyedropper'),
   'tool.door': tool('Door', 'd', 'door'),
   'tool.monster': tool('Monster', 'm', 'monster'),
   'tool.chest': tool('Chest', 'c', 'chest'),
   'tool.trader': tool('Trader', 'h', 'trader'),
+  'tool.folk': tool('Villager', 'j', 'folk'),
+  'tool.scenery': tool('Scenery', 'y', 'scenery'),
   'tool.furniture': tool('Furniture', 'f', 'furniture'),
   'tool.trap': tool('Trap', 't', 'trap'),
   'tool.prop': tool('Altar / Shrine', 'p', 'prop'),
@@ -38,8 +40,8 @@ const TOOLS: { [K in ToolId as `tool.${K}`]: CommandMeta } = {
   'tool.exit': tool('Exit Stair', 'x', 'exit'),
   'tool.companion': tool('Companion', 'n', 'companion'),
   'tool.triggerSpawn': tool('Trigger Spawn', 'u', 'trigger'),
-  'tool.measure': tool('Measure', 'y', 'measure'),
-  'tool.sight': tool('Line of Sight', 'shift+y', 'eye'),
+  'tool.measure': tool('Measure', 'shift+d', 'measure'),
+  'tool.sight': tool('Line of Sight', 'shift+l', 'eye'),
 };
 
 const OTHERS = {
@@ -47,6 +49,7 @@ const OTHERS = {
   start2: { label: 'Place Hero Start 2', group: 'Tools', keys: ['2'] },
   start3: { label: 'Place Hero Start 3', group: 'Tools', keys: ['3'] },
   start4: { label: 'Place Hero Start 4', group: 'Tools', keys: ['4'] },
+  paintPath: { label: 'Paint a Path', group: 'Tools', keys: [','], icon: 'paint' },
   brushSmaller: { label: 'Smaller Brush', group: 'Tools', keys: ['['] },
   brushLarger: { label: 'Larger Brush', group: 'Tools', keys: [']'] },
 
@@ -104,6 +107,10 @@ const OTHERS = {
   io: { label: 'Import / Export…', group: 'Scenario', icon: 'download' },
   balance: { label: 'Balance Simulation…', group: 'Scenario', icon: 'bot' },
   playtest: { label: 'Playtest', group: 'Scenario', icon: 'play' },
+  playFrom: { label: 'Play From…', group: 'Scenario', icon: 'play' },
+  campaign: { label: 'Campaign…', group: 'Scenario', icon: 'campaign' },
+  story: { label: 'Story: Conversations…', group: 'Scenario', icon: 'speech' },
+  texts: { label: 'Story: All Texts…', group: 'Scenario', icon: 'speech' },
   addChapter: { label: 'Add a Chapter', group: 'Scenario', icon: 'plus' },
   nextChapter: { label: 'Next Chapter', group: 'Scenario', keys: ['pagedown'] },
   previousChapter: { label: 'Previous Chapter', group: 'Scenario', keys: ['pageup'] },
@@ -151,7 +158,7 @@ const BY_KEY = new Map<string, CommandId>(COMMAND_IDS.flatMap((id) => (COMMANDS[
 function keyName(e: KeyPress): { name: string; typed: boolean } {
   if (/^[a-z]$/i.test(e.key)) return { name: e.key.toLowerCase(), typed: false };
   const place = /^(?:Key([A-Z])|Digit(\d)|Numpad(\d))$/.exec(e.code);
-  if (/^[?+=[\]-]$/.test(e.key)) return { name: e.key, typed: true };
+  if (/^[?,+=[\]-]$/.test(e.key)) return { name: e.key, typed: true };
   if (place) return { name: (place[1] ?? place[2] ?? place[3]).toLowerCase(), typed: false };
   if (e.code === 'BracketLeft' || e.code === 'BracketRight') return { name: e.code === 'BracketLeft' ? '[' : ']', typed: true };
   return { name: e.key.toLowerCase(), typed: false };

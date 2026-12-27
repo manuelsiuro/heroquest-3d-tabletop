@@ -8,7 +8,7 @@ import { pieceSummary } from '../core/fragment';
 import { EdIcon } from './icons';
 import { Dialog } from './Modals';
 import { drawPlan } from './plan';
-import { saveFile } from './saveFile';
+import { downloadText } from './download';
 
 const STORAGE_FULL = 'Not saved: the browser’s storage is full or blocked.';
 
@@ -81,7 +81,7 @@ export function PiecesDialog({ saving, onTake, onToast, onClose }: {
           ) : (
             <>
               <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" title="Rename" aria-label={`Rename ${p.name}`} onClick={() => setRenaming(p.id)}><EdIcon name="edit" size={12} /></button>
-              <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" title="Export" aria-label={`Export ${p.name}`} onClick={() => saveFile('map-piece.json', exportPrefabs([p]))}><EdIcon name="download" size={12} /></button>
+              <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" title="Export" aria-label={`Export ${p.name}`} onClick={() => downloadText('map-piece.json', exportPrefabs([p]), 'application/json;charset=utf-8')}><EdIcon name="download" size={12} /></button>
               <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" title="Delete" aria-label={`Delete ${p.name}`} onClick={() => setDoomed(p.id)}><EdIcon name="trash" size={12} /></button>
             </>
           )}
@@ -112,7 +112,7 @@ export function PiecesDialog({ saving, onTake, onToast, onClose }: {
               if (res.added) change(true, `Added ${res.added} piece${res.added > 1 ? 's' : ''}`);
             }}
           />
-          <button type="button" className="ed-btn" disabled={!own.length} onClick={() => saveFile('map-pieces.json', exportPrefabs(ownPrefabs()))}>Export Mine</button>
+          <button type="button" className="ed-btn" disabled={!own.length} onClick={() => downloadText('map-pieces.json', exportPrefabs(ownPrefabs()), 'application/json;charset=utf-8')}>Export Mine</button>
           <button type="button" className="ed-btn" onClick={onClose}>Close</button>
         </>
       }

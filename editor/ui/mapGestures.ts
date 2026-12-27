@@ -78,7 +78,7 @@ type Drag =
   | { kind: 'side'; side: Side; sides: Sides };
 
 /** Tools whose right click opens the menu; the others erase with it. */
-export const MENU_TOOLS: ReadonlySet<ToolId> = new Set(['select', 'area', 'measure', 'sight', 'corridor', 'line']);
+const MENU_TOOLS: ReadonlySet<ToolId> = new Set(['select', 'area', 'measure', 'sight', 'corridor', 'line']);
 const TWO_POINTS: ReadonlySet<ToolId> = new Set(['line', 'corridor', 'measure']);
 
 const ACCENT = '#f5a05c';

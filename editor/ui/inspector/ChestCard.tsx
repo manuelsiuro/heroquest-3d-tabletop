@@ -22,7 +22,7 @@ export function ChestCard({ q, index, edit, tools }: CardProps) {
         <NumberField label="Trap Dmg" min={0} value={c.trap ?? 0} onChange={(n) => edit((q) => updateChest(q, index, { trap: n || undefined }), `chest:${index}:trap`)} />
       </div>
       <div className="ed-field-row">
-        <TextField label="Relic ID" value={c.relic} placeholder="e.g. ember_crown" onChange={(text) => edit((q) => updateChest(q, index, { relic: text || undefined }), `chest:${index}:relic`)} />
+        <TextField label="Relic ID" value={c.relic} placeholder="e.g. ember_crown" options={q.objective.kind === 'retrieve' ? [q.objective.relic] : undefined} onChange={(text) => edit((q) => updateChest(q, index, { relic: text || undefined }), `chest:${index}:relic`)} />
         <KeySelect label="Contains Key" none="none" value={c.key} onChange={(key) => edit((q) => updateChest(q, index, { key }))} />
       </div>
       <label className="ed-field">

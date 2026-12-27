@@ -6,8 +6,9 @@ import type { QuestDef } from '../../src/engine/types';
 import { digWay, doorsToNeighbours, joinRooms, paintLine, wallOff } from '../core/digging';
 import { copyOf, duplicate, lay, mirroredPiece, misfit, pieceSummary, turnedRight, type Fragment } from '../core/fragment';
 import { autoCropMap, mapSize, relayMap, resizeSides, resolveChar } from '../core/grid';
-import { countObjects, inTurn, isObject, KINDS, lockIds, mirrored, quarterTurn, shiftBy, type AnyKind, type LockId, type Tile, type Turn } from '../core/objects';
+import { countObjects, inTurn, isObject, KINDS, lockIds, mirrored, quarterTurn, shiftBy, type LockId, type Tile, type Turn } from '../core/objects';
 import { rotateFurniture } from '../core/ops';
+import { rotateScenery } from '../core/places';
 import { allAlike, boundsOf, clearObjects, moveObjects, objectsIn, objectsInRoom, objectsOf, objectsWhere, removeSelected, selectionOf, turnArea, turnedArea } from '../core/selecting';
 import { takeSnapshot } from '../core/snapshots';
 import type { Area, LayerFlags, ObjectKind, ScenarioChapter, ScenarioPack, Selection, ToolId, ToolOptions } from '../core/types';
@@ -51,12 +52,26 @@ function aboutMiddle(a: Area, how: 'right' | 'mirror'): Turn {
   return inTurn(shiftBy(-a.x, -a.y), turn, shiftBy(a.x + dx, a.y + dy));
 }
 
+interface Hand {
+  fragment: Fragment;
+  x: number;
+  y: number;
+  over: boolean;
+  join: boolean;
+}
+
 export function useMapStudio(deps: StudioDeps) {
   const { pack, chapter, selection, layers, prefs } = deps;
   const live = useRef(deps);
   live.current = deps;
 
-  const [hand, setHand] = useState<{ fragment: Fragment; x: number; y: number; over: boolean; join: boolean } | null>(null);
+  const [hand, showHand] = useState<Hand | null>(null);
+  // the truth between two renders: a quick click moves the piece and puts it down at once
+  const handNow = useRef<Hand | null>(null);
+  const setHand = useCallback((next: Hand | null | ((was: Hand | null) => Hand | null)) => {
+    handNow.current = typeof next === 'function' ? next(handNow.current) : next;
+    showHand(handNow.current);
+  }, []);
   const [menu, setMenu] = useState<MenuAt | null>(null);
   const [hidden, setHidden] = useState(() => lockIds(prefs.hidden));
   const [locked, setLocked] = useState(() => lockIds(prefs.locked));
@@ -99,6 +114,19 @@ export function useMapStudio(deps: StudioDeps) {
     return boundsOf(chapter.quest, selection);
   };
 
+  /**
+   * Moves objects a step further in one sweep (a drag, or arrow keys in a row), always from where it began:
+   * scenery takes the ground it stands on, and what it only passes over must stay as it was.
+   */
+  const sweep = useRef<{ key: string; from: QuestDef; to: QuestDef; dx: number; dy: number } | null>(null);
+  const moveOn = (q: QuestDef, key: string, dx: number, dy: number) => {
+    const was = sweep.current?.key === key && sweep.current.to === q ? sweep.current : { from: q, dx: 0, dy: 0 };
+    const [sx, sy] = [was.dx + dx, was.dy + dy];
+    const res = moveObjects(was.from, objectsOf(was.from, selection), shiftBy(sx, sy));
+    if (res.quest) sweep.current = { key, from: was.from, to: res.quest, dx: sx, dy: sy };
+    return res;
+  };
+
   /** Moves or turns what is selected. */
   const relocate = (t: Turn, coalesceKey?: string): boolean => {
     const word = lockedWord();
@@ -128,6 +156,10 @@ export function useMapStudio(deps: StudioDeps) {
       return true;
     }
     if (selection.kind === 'furniture' && how === 'right') return deps.editQuest((q) => rotateFurniture(q, selection.index)) || true;
+    if (selection.kind === 'scenery' && how === 'right') {
+      if (!deps.editQuest((q) => rotateScenery(q, selection.index))) deps.onToast('There is no room to turn it.');
+      return true;
+    }
     const box = boundsOf(chapter.quest, selection);
     if (!box || !(selection.kind === 'many' || selection.kind === 'area' || selection.kind === 'room' || isObject(selection))) return false;
     relocate(aboutMiddle(box, how));
@@ -185,9 +217,14 @@ export function useMapStudio(deps: StudioDeps) {
     nudge: (dx: number, dy: number): void => {
       if (hand) setHand({ ...hand, x: hand.x + dx, y: hand.y + dy });
       else if (selection.kind === 'none' || selection.kind === 'tile') deps.blueprint.current?.pan(dx, dy);
-      else relocate(shiftBy(dx, dy), `nudge:${selection.kind}:${'index' in selection ? selection.index : selection.kind === 'many' ? selection.items.length : ''}`);
+      else {
+        const key = `nudge:${selection.kind}:${'index' in selection ? selection.index : selection.kind === 'many' ? selection.items.length : ''}`;
+        if (pieceArea()) relocate(shiftBy(dx, dy), key);
+        else tryEdit((c) => moveOn(c.quest, key, dx, dy), key);
+      }
     },
     putDown: (keep = false): boolean => {
+      const hand = handNow.current;
       if (!hand) return false;
       if (locked.has('tiles') && hand.fragment.quest.map.some((r) => /[^ ]/.test(r))) {
         deps.onToast('The floors are locked (Outliner).');
@@ -272,14 +309,14 @@ export function useMapStudio(deps: StudioDeps) {
 
   const work: MapWork = {
     held,
-    hidden: hidden as ReadonlySet<AnyKind>,
+    hidden: hidden as ReadonlySet<ObjectKind>,
     doorsOpen,
     minimap,
     shut,
     onMoveMany: (dx, dy, stroke) => {
       let moved = false;
       deps.editQuest((q) => {
-        const res = moveObjects(q, objectsOf(q, selection), shiftBy(dx, dy));
+        const res = moveOn(q, stroke, dx, dy);
         moved = Boolean(res.quest);
         return res.quest ?? q;
       }, stroke);

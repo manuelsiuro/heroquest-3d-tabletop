@@ -31,12 +31,13 @@ import {
   traderDeals,
 } from '../core/catalog';
 import { nextFreeRoomLetter, usedRoomLetters } from '../core/grid';
+import { FolkPalette, SceneryPalette } from './PlacePalettes';
 import type { QuestDef } from '../../src/engine/types';
 import type { Quality } from '../../src/render/types';
-import { resolvePreviewSpec, resolveSelectionPreviewSpec } from '../runtime/previewCatalog';
+import { isOpenAir, resolvePreviewSpec, resolveSelectionPreviewSpec } from '../runtime/previewCatalog';
 import { EdIcon } from './icons';
 import { ModelPreview3D } from './ModelPreview3D';
-import { NumberField } from './inspector/fields';
+import { NumberField, TextField } from './inspector/fields';
 import { MonsterPicker } from './Pickers';
 import { COMMANDS, keyOf, titleOf } from './shortcuts';
 
@@ -58,6 +59,8 @@ const TOOLS: Array<{ id: ToolId; sepAfter?: boolean }> = [
   { id: 'monster' },
   { id: 'chest' },
   { id: 'trader' },
+  { id: 'folk' },
+  { id: 'scenery' },
   { id: 'furniture' },
   { id: 'trap' },
   { id: 'prop' },
@@ -138,7 +141,7 @@ export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch,
               <div>
                 <div className="ed-section-label">Target</div>
                 <div className="ed-segmented" style={{ width: '100%' }}>
-                  {(['room', 'corridor', 'rock'] as const).map((pt) => (
+                  {(['room', 'corridor', 'path', 'rock'] as const).map((pt) => (
                     <button
                       key={pt}
                       type="button"
@@ -146,11 +149,13 @@ export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch,
                       className={opts.paintTarget === pt ? 'is-active' : ''}
                       onClick={() => onOpts({ paintTarget: pt })}
                     >
-                      {pt === 'room' ? 'Room' : pt === 'corridor' ? 'Hall' : 'Rock'}
+                      {pt === 'room' ? 'Room' : pt === 'corridor' ? (isOpenAir(quest.biome) ? 'Ground' : 'Hall') : pt === 'path' ? 'Path' : 'Rock'}
                     </button>
                   ))}
                 </div>
               </div>
+
+              {opts.paintTarget === 'path' && <div className="ed-hint">Walked like open ground. In an open-air setting it shows as a trodden path.</div>}
 
               {(tool === 'paint' || tool === 'line') && (
                 <div>
@@ -377,9 +382,13 @@ export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch,
                   ))}
                 </select>
               </label>
+              <TextField label="Band (open ground)" value={opts.monsterBand} placeholder="none" options={[...new Set(quest.monsters.flatMap((m) => (m.band ? [m.band] : [])))]} onChange={(monsterBand) => onOpts({ monsterBand })} />
               <MonsterPicker value={opts.monsterType} onChange={(t) => onOpts({ monsterType: t })} />
             </>
           )}
+
+          {tool === 'folk' && <FolkPalette quest={quest} opts={opts} onOpts={onOpts} />}
+          {tool === 'scenery' && <SceneryPalette quest={quest} opts={opts} onOpts={onOpts} />}
 
           {tool === 'chest' && (
             <>

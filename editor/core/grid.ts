@@ -22,6 +22,15 @@ export function isFloorChar(c: string): boolean {
   return c !== '#' && c !== ' ';
 }
 
+/** Corridor or open ground, trodden or not: outside the rooms. */
+export const isOpenChar = (c: string): boolean => c === '.' || c === ',';
+
+export function isValidFloorTile(q: QuestDef, x: number, y: number): boolean {
+  const { w, h } = mapSize(q);
+  if (x < 0 || y < 0 || x >= w || y >= h) return false;
+  return isFloorChar(q.map[y]?.[x] ?? '#');
+}
+
 export function usedRoomLetters(q: QuestDef): string[] {
   const seen = new Set<string>();
   for (const row of q.map) {
@@ -47,6 +56,7 @@ export function nextFreeRoomLetter(q: QuestDef): string {
 export function resolveChar(target: PaintTarget, letter: string): string {
   if (target === 'rock') return '#';
   if (target === 'corridor') return '.';
+  if (target === 'path') return ',';
   return letter && isRoomChar(letter) ? letter[0] : 'A';
 }
 
@@ -352,13 +362,13 @@ export function renameRoomLetter(q: QuestDef, from: string, to: string): QuestDe
 }
 
 /** Tiles where nobody may start: something stands, hangs or lies there, or the ground is no plain floor. */
-function takenTiles(q: QuestDef): Set<string> {
+export function takenTiles(q: QuestDef): Set<string> {
   const at = (o: { x: number; y: number }): [number, number] => [o.x, o.y];
   return new Set(
     [
       ...q.start,
       ...(q.exit ? [q.exit] : []),
-      ...[q.companion ?? [], q.monsters, q.chests, q.traders ?? [], q.traps, q.props ?? [], q.keys ?? [], ...(q.triggers ?? []).map((t) => t.spawn)].flat().map(at),
+      ...[q.companion ?? [], q.monsters, q.chests, q.traders ?? [], q.folk ?? [], q.traps, q.props ?? [], q.keys ?? [], ...(q.triggers ?? []).map((t) => t.spawn)].flat().map(at),
       ...[...q.furniture, ...(q.terrain ?? [])].flatMap(furnitureTiles),
       ...(q.pieces ?? []).flatMap((p) => p.tiles ?? [at(p)]),
     ].map(([x, y]) => `${x},${y}`)
@@ -424,10 +434,11 @@ export function autoCropMap(q: QuestDef, pad = 1): QuestDef {
   let maxX = -1;
   let minY = h;
   let maxY = -1;
+  const built = new Set((q.scenery ?? []).flatMap(furnitureTiles).map(([x, y]) => `${x},${y}`));
   for (let y = 0; y < h; y++) {
     const row = q.map[y];
     for (let x = 0; x < row.length; x++) {
-      if (isFloorChar(row[x])) {
+      if (isFloorChar(row[x]) || built.has(`${x},${y}`)) {
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
         if (y < minY) minY = y;

@@ -22,7 +22,7 @@ import {
   type TriggerDef,
 } from '../../src/engine/types';
 import { SOLID_PIECE } from '../../src/content/pieces';
-import { CHEST_KIND_LABELS, DOOR_PRESET_CATALOG, FURNITURE_CATALOG, KEY_CATALOG, MONSTER_CATALOG, PIECE_CATALOG, PROP_CATALOG, SIDEQUEST_LABELS, TRADER_CATALOG, TRAP_CATALOG } from './catalog';
+import { CHEST_KIND_LABELS, DOOR_PRESET_CATALOG, FOLK_CATALOG, FURNITURE_CATALOG, KEY_CATALOG, MONSTER_CATALOG, PIECE_CATALOG, PROP_CATALOG, SCENERY_CATALOG, SIDEQUEST_LABELS, TRADER_CATALOG, TRAP_CATALOG } from './catalog';
 import { compressTerrainRects, terrainMapFromQuest } from './terrain';
 import type { Area, DoorPreset, DoorSide, LayerFlags, ObjectKind, ObjectRef, Selection } from './types';
 
@@ -111,7 +111,7 @@ const doorTiles = (d: DoorDef): Tile[] => {
   const dir = DIR_OF[d.d];
   return [[d.x, d.y], [d.x + DX[dir], d.y + DY[dir]]];
 };
-export const bridgeTiles = (p: PieceDef): Tile[] => (p.type === 'bridge' ? (p.tiles ?? [[p.x, p.y]]) : [[p.x, p.y]]);
+const bridgeTiles = (p: PieceDef): Tile[] => (p.type === 'bridge' ? (p.tiles ?? [[p.x, p.y]]) : [[p.x, p.y]]);
 
 const doorPreset = (d: DoorDef): DoorPreset =>
   d.rune ? (d.secret ? 'runeSecret' : 'rune') : d.illusory ? 'illusory' : d.portcullis ? 'portcullis' : d.lock ? 'locked' : d.stuck ? 'stuck' : d.secret ? 'secret' : 'wood';
@@ -235,15 +235,11 @@ const companion: KindRow<{ x: number; y: number }> = {
   mark: () => ({ color: '#7fb0ea', short: '@' }),
 };
 
-/** The kinds that can be selected, in the order the outliner lists them. */
-export const KINDS: Record<ObjectKind, KindRow<unknown>> = { start, exit, companion, monster, chest, trader, furniture, prop, piece, trap, key, door, trigger, sidequest };
-
-/** Kinds a quest may hold that have no tool yet: they move, turn and are cut with the map all the same. */
 const folk: KindRow<FolkDef> = {
   label: 'Villager', plural: 'Villagers', layer: 'entities', ...listOf('folk'), ...onTile<FolkDef>(),
   ground: () => 'floor',
-  name: (o) => o.id,
-  mark: () => ({ color: '#e0b98a', short: 'V' }),
+  name: (o) => FOLK_CATALOG[o.id].label,
+  mark: (o) => FOLK_CATALOG[o.id],
 };
 const scenery: KindRow<SceneryDef> = {
   label: 'Scenery', plural: 'Scenery', layer: 'furniture', ...listOf('scenery'),
@@ -253,19 +249,19 @@ const scenery: KindRow<SceneryDef> = {
     return { ...turnedBox(o, t), ...(o.face || face !== 'S' ? { face } : {}) };
   },
   ground: () => 'rock',
-  name: (o) => o.kind,
-  mark: () => ({ color: '#8f8a7c', short: 'S' }),
+  name: (o) => SCENERY_CATALOG[o.kind].label,
+  mark: (o) => ({ color: SCENERY_CATALOG[o.kind].color, short: '' }),
 };
-const UNLISTED = { folk, scenery };
 
-export type AnyKind = ObjectKind | keyof typeof UNLISTED;
-export const ALL_ROWS = Object.entries({ ...KINDS, ...UNLISTED }) as Array<[AnyKind, KindRow<unknown>]>;
+/** The kinds that can be selected, in the order the outliner lists them. */
+export const KINDS: Record<ObjectKind, KindRow<unknown>> = { start, exit, companion, monster, chest, trader, folk, furniture, prop, piece, trap, key, scenery, door, trigger, sidequest };
+export const ALL_ROWS = Object.entries(KINDS) as Array<[ObjectKind, KindRow<unknown>]>;
 export const OBJECT_KINDS = Object.keys(KINDS) as ObjectKind[];
 
 // ---------------------------------------------------------------- one object
 
 export const refTo = (kind: ObjectKind, index: number): ObjectRef => (kind === 'exit' || kind === 'companion' ? { kind } : { kind, index });
-export const indexOf = (ref: ObjectRef): number => ('index' in ref ? ref.index : 0);
+const indexOf = (ref: ObjectRef): number => ('index' in ref ? ref.index : 0);
 export const refKey = (ref: ObjectRef): string => `${ref.kind}:${indexOf(ref)}`;
 export const isObject = (sel: Selection): sel is ObjectRef => sel.kind in KINDS;
 
@@ -286,7 +282,7 @@ export function idOf(q: QuestDef, ref: ObjectRef): string | undefined {
 }
 
 /** What can be locked: a kind of object, the floors with their walls, the terrain. */
-export type LockId = AnyKind | 'tiles' | 'terrain';
+export type LockId = ObjectKind | 'tiles' | 'terrain';
 const LOCK_IDS: ReadonlySet<string> = new Set([...ALL_ROWS.map(([kind]) => kind), 'tiles', 'terrain']);
 /** The names of a list kept by the browser that are still kinds. */
 export const lockIds = (v: unknown): ReadonlySet<LockId> => new Set(Array.isArray(v) ? v.filter((k): k is LockId => LOCK_IDS.has(k as string)) : []);
@@ -341,8 +337,8 @@ function anchorOf(q: QuestDef, sq: SidequestDef): ObjectRef | null {
  * their levers, switches, vaults and braziers under their new numbers, and a side quest's marker
  * follows the chest, prisoner or champion it is about.
  */
-export function rebuild(q: QuestDef, change: (kind: AnyKind, o: unknown, index: number, row: KindRow<unknown>) => unknown): QuestDef {
-  const places = new Map<AnyKind, Map<number, number>>();
+export function rebuild(q: QuestDef, change: (kind: ObjectKind, o: unknown, index: number, row: KindRow<unknown>) => unknown): QuestDef {
+  const places = new Map<ObjectKind, Map<number, number>>();
   const results = new Map<string, unknown>();
   let next = q;
   for (const [kind, row] of ALL_ROWS) {
@@ -428,9 +424,9 @@ export function boxOf(tiles: readonly Tile[]): Area | null {
   return areaOf(x0, y0, x1, y1);
 }
 
-const crowds = new WeakMap<QuestDef, Record<'floor' | 'over' | 'rock', Map<string, ObjectRef | null>>>();
+const crowds = new WeakMap<QuestDef, Record<'floor' | 'over' | 'rock', Map<string, ObjectRef>>>();
 
-/** Who takes each tile, by the ground they need (null: a kind that cannot be selected). */
+/** Who takes each tile, by the ground they need. */
 export function standing(q: QuestDef) {
   let c = crowds.get(q);
   if (!c) {
@@ -439,7 +435,7 @@ export function standing(q: QuestDef) {
       row.list(q).forEach((o, i) => {
         const g = row.ground(o);
         if (g === 'mark' || g === 'edge') return;
-        for (const [x, y] of row.tiles(o)) c![g].set(`${x},${y}`, kind in KINDS ? refTo(kind as ObjectKind, i) : null);
+        for (const [x, y] of row.tiles(o)) c![g].set(`${x},${y}`, refTo(kind, i));
       });
     crowds.set(q, c);
   }

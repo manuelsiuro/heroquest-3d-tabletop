@@ -11,7 +11,7 @@ import { createEliteAura, type AuraProp } from '../../src/render/models/eliteAur
 import { BOARD_RENDER_ORDER } from '../../src/render/models/kit';
 import type { Quality, RigAnim } from '../../src/render/types';
 import type { ToolOptions } from '../core/types';
-import { previewSpecKey, type PreviewSpec } from '../runtime/previewCatalog';
+import { isOpenAir, previewSpecKey, type PreviewSpec } from '../runtime/previewCatalog';
 import { EdIcon } from './icons';
 import { buildPreview, type BuiltPreview } from './previewModels';
 
@@ -376,7 +376,7 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
       case 'surface':
         return (
           <>
-            {spec.target !== 'rock' && (
+            {spec.target !== 'rock' && !isOpenAir(spec.biome) && (
               <button
                 type="button"
                 className={`ed-btn ed-btn-sm ${showWalls ? 'is-on' : ''}`}
@@ -584,6 +584,21 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
             <button type="button" className={`ed-btn ed-btn-sm ${walking ? 'is-on' : ''}`} onClick={() => { const n = !walking; setWalking(n); getB()?.rig?.setMoving(n); }}>Walk</button>
             <button type="button" className="ed-btn ed-btn-sm" onClick={() => playClip('cheer')}>Cheer</button>
           </>
+        );
+
+      case 'folk':
+        return (
+          <>
+            <button type="button" className={`ed-btn ed-btn-sm ${walking ? 'is-on' : ''}`} onClick={() => { const n = !walking; setWalking(n); getB()?.rig?.setMoving(n); }}>Walk</button>
+            <button type="button" className="ed-btn ed-btn-sm" onClick={() => playClip('cheer')}>Cheer</button>
+          </>
+        );
+
+      case 'scenery':
+        return (
+          <button type="button" className="ed-btn ed-btn-sm" onClick={() => setVariantSeed((s) => (s % 5) + 1)}>
+            Var #{variantSeed}
+          </button>
         );
 
       case 'chest':

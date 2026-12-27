@@ -147,4 +147,15 @@ export const READY_PIECES: readonly Prefab[] = [
     monsters: [{ type: 'orc_crusher', x: 2, y: 3 }, { type: 'hound', x: 4, y: 3 }],
     chests: [{ x: 0, y: 2, gold: 50, kind: 'rack', gear: true }],
   }),
+  ready('cottage', 'Cottage and yard', 'For the open air: a thatched house, a cart and a path to the door', ['......', '.###..', '.###..', '.###.#', '..,...', '..,...'], {}, {
+    biome: 'village',
+    scenery: [{ kind: 'cottage', x: 1, y: 1, w: 3, h: 3 }, { kind: 'cart', x: 5, y: 3 }],
+  }),
+  ready('camp', 'Camp', 'For the open air: two tents about a fire, and those who sleep in them', ['.......', '.##.##.', '.##.##.', '.......', '.......'], {}, {
+    biome: 'forest',
+    scenery: [{ kind: 'tent', x: 1, y: 1, w: 2, h: 2 }, { kind: 'tent', x: 4, y: 1, w: 2, h: 2 }],
+    furniture: [{ type: 'brazier', x: 3, y: 3 }],
+    monsters: [{ type: 'goblin', x: 1, y: 3 }, { type: 'goblin', x: 5, y: 3 }, { type: 'orc', x: 3, y: 4 }],
+    chests: [{ x: 3, y: 0, gold: 40 }],
+  }),
 ];

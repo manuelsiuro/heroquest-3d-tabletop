@@ -14,7 +14,7 @@ import { lootList } from '../chronicle';
 import { signatureText } from '../creatureText';
 import { Icon } from '../forge/icons';
 import { eliteRule, foeBehaviour, pieceRule } from '../contentText';
-import { cap, monsterName, tr } from '../text';
+import { cap, folkName, folkTitle, monsterName, tr } from '../text';
 
 /** A monster the party sees on tile `i`. */
 function tipFoe(s: GameState, i: number) {
@@ -100,6 +100,7 @@ export function GroundTip({
   const at = groundTipAt(s, tip.tile);
   if (!at) return null;
   const { terrain, vent, cracked, masonry, foe, piece, loot, chest, trader, folk } = at;
+  const folkWho = folk && folkTitle(s.questId, folk.id);
   const ways = foe && (!foe.boss || isCreature(foe.type)) ? foeBehaviour(foe.type) : null;
   const move = foe?.boss && !isCreature(foe.type) ? moveOf(foe) : undefined;
   const plan = foe && plans.find((p) => p.id === foe.id);
@@ -188,8 +189,8 @@ export function GroundTip({
       )}
       {folk && (
         <span className="mb-1 block">
-          <span className="f-title block text-[0.82rem]">{t(`folk.${folk.id}.name`)}</span>
-          <span className="block">{t('tip.folk', { title: t(`folk.${folk.id}.title`) })}</span>
+          <span className="f-title block text-[0.82rem]">{tr(folkName(s.questId, folk.id))}</span>
+          <span className="block">{folkWho ? t('tip.folk', { title: tr(folkWho) }) : t('tip.folkPlain')}</span>
         </span>
       )}
       {/* a trapped chest looks like a plain one: it has no name of its own */}

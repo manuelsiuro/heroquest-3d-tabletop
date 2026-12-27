@@ -2,8 +2,10 @@
 // No DOM, React, or Three.js imports so it stays unit-testable in Node.
 
 import type { TraderId } from '../../src/content/traders';
+import type { FolkId } from '../../src/content/world/folk';
 import {
   HERO_ORDER,
+  OPEN_AIR,
   type Biome,
   type ChestKind,
   type FurnitureType,
@@ -14,6 +16,7 @@ import {
   type PropType,
   type QuestDef,
   type RoomShape,
+  type SceneryDef,
   type Terrain,
   type Theme,
   type TrapType,
@@ -22,12 +25,14 @@ import {
   BIOME_CATALOG,
   CHEST_KIND_LABELS,
   DOOR_PRESET_CATALOG,
+  FOLK_CATALOG,
   FURNITURE_CATALOG,
   KEY_CATALOG,
   MONSTER_CATALOG,
   PIECE_CATALOG,
   PROP_CATALOG,
   ROOM_SHAPE_LABELS,
+  SCENERY_CATALOG,
   TERRAIN_CATALOG,
   THEME_CATALOG,
   TRADER_CATALOG,
@@ -44,6 +49,8 @@ export const MODEL_PREVIEW_TOOLS: readonly ToolId[] = [
   'monster',
   'chest',
   'trader',
+  'folk',
+  'scenery',
   'furniture',
   'trap',
   'prop',
@@ -95,6 +102,8 @@ export type PreviewSpec =
   | { kind: 'monster'; type: MonsterType; boss: boolean; title: string; badge: string }
   | { kind: 'chest'; chestKind?: ChestKind; title: string; badge: string }
   | { kind: 'trader'; trader: TraderId; title: string; badge: string }
+  | { kind: 'folk'; folk: FolkId; title: string; badge: string }
+  | { kind: 'scenery'; def: Required<Pick<SceneryDef, 'kind' | 'w' | 'h' | 'face'>>; title: string; badge: string }
   | { kind: 'furniture'; type: FurnitureType; w: number; h: number; rot: 0 | 1 | 2 | 3; title: string; badge: string }
   | { kind: 'trap'; type: TrapType; title: string; badge: string }
   | { kind: 'prop'; type: PropType; title: string; badge: string }
@@ -102,10 +111,22 @@ export type PreviewSpec =
   | { kind: 'piece'; type: PieceType; title: string; badge: string }
   | { kind: 'key'; color: KeyColor; title: string; badge: string }
   | { kind: 'start'; hero: HeroClass; slot: 0 | 1 | 2 | 3; title: string; badge: string }
-  | { kind: 'exit'; title: string; badge: string }
+  | { kind: 'exit'; open: boolean; title: string; badge: string }
   | { kind: 'companion'; title: string; badge: string };
 
 const traderSpec = (trader: TraderId): PreviewSpec => ({ kind: 'trader', trader, title: TRADER_CATALOG[trader].label, badge: 'trader' });
+
+const folkSpec = (folk: FolkId): PreviewSpec => ({ kind: 'folk', folk, title: FOLK_CATALOG[folk].label, badge: 'villager' });
+
+function scenerySpec(s: Pick<SceneryDef, 'kind' | 'w' | 'h' | 'face'>): PreviewSpec {
+  const def = { kind: s.kind, w: s.w ?? 1, h: s.h ?? 1, face: s.face ?? 'S' };
+  return { kind: 'scenery', def, title: SCENERY_CATALOG[s.kind].label, badge: `${def.w}×${def.h}` };
+}
+
+export const isOpenAir = (biome: Biome): boolean => OPEN_AIR.some((b) => b === biome);
+
+/** Under the open sky the way out is a finger post. */
+const exitSpec = (biome: Biome): PreviewSpec => (isOpenAir(biome) ? { kind: 'exit', open: true, title: 'Finger Post', badge: 'way out' } : { kind: 'exit', open: false, title: 'Exit Stair', badge: 'escape' });
 
 export function resolvePreviewSpec(tool: ToolId, opts: ToolOptions, biome: Biome = 'gate'): PreviewSpec | null {
   switch (tool) {
@@ -117,13 +138,17 @@ export function resolvePreviewSpec(tool: ToolId, opts: ToolOptions, biome: Biome
         target === 'rock'
           ? `Rock (${BIOME_CATALOG[biome].label})`
           : target === 'corridor'
-            ? `Corridor (${BIOME_CATALOG[biome].label})`
+            ? `${isOpenAir(biome) ? 'Ground' : 'Corridor'} (${BIOME_CATALOG[biome].label})`
+            : target === 'path'
+              ? `Path (${BIOME_CATALOG[biome].label})`
             : `${THEME_CATALOG[opts.roomTheme].label} Room ${opts.roomLetter}`;
       const badge =
         target === 'rock'
           ? 'ROCK'
           : target === 'corridor'
-            ? 'HALL'
+            ? isOpenAir(biome) ? 'OPEN' : 'HALL'
+            : target === 'path'
+              ? 'PATH'
             : tool === 'paint'
               ? `${opts.brushSize}×${opts.brushSize}`
               : BIOME_CATALOG[biome].label.toUpperCase();
@@ -177,6 +202,10 @@ export function resolvePreviewSpec(tool: ToolId, opts: ToolOptions, biome: Biome
       };
     case 'trader':
       return traderSpec(opts.traderType);
+    case 'folk':
+      return folkSpec(opts.folkId);
+    case 'scenery':
+      return scenerySpec({ kind: opts.sceneryKind, w: opts.sceneryW, h: opts.sceneryH, face: opts.sceneryFace });
     case 'furniture': {
       const f = FURNITURE_CATALOG[opts.furnitureType];
       return {
@@ -237,11 +266,7 @@ export function resolvePreviewSpec(tool: ToolId, opts: ToolOptions, biome: Biome
       };
     }
     case 'exit':
-      return {
-        kind: 'exit',
-        title: 'Exit Stair',
-        badge: 'escape',
-      };
+      return exitSpec(biome);
     case 'companion':
       return {
         kind: 'companion',
@@ -331,6 +356,14 @@ export function resolveSelectionPreviewSpec(quest: QuestDef, sel: Selection | nu
       const t = quest.traders?.[sel.index];
       return t ? traderSpec(t.trader) : null;
     }
+    case 'folk': {
+      const f = quest.folk?.[sel.index];
+      return f ? folkSpec(f.id) : null;
+    }
+    case 'scenery': {
+      const s = quest.scenery?.[sel.index];
+      return s ? scenerySpec(s) : null;
+    }
     case 'furniture': {
       const f = quest.furniture[sel.index];
       if (!f) return null;
@@ -398,7 +431,7 @@ export function resolveSelectionPreviewSpec(quest: QuestDef, sel: Selection | nu
       };
     }
     case 'exit':
-      return { kind: 'exit', title: 'Exit Stair', badge: 'escape' };
+      return exitSpec(quest.biome);
     case 'companion':
       return { kind: 'companion', title: 'Companion / Captive', badge: 'npc' };
     case 'trigger': {
@@ -432,6 +465,10 @@ export function previewSpecKey(spec: PreviewSpec): string {
       return `chest:${spec.chestKind ?? 'plain'}`;
     case 'trader':
       return `trader:${spec.trader}`;
+    case 'folk':
+      return `folk:${spec.folk}`;
+    case 'scenery':
+      return `scenery:${spec.def.kind}:${spec.def.w}x${spec.def.h}:${spec.def.face}`;
     case 'furniture':
       return `furniture:${spec.type}:${spec.w}x${spec.h}:${spec.rot}`;
     case 'trap':
@@ -447,7 +484,7 @@ export function previewSpecKey(spec: PreviewSpec): string {
     case 'start':
       return `start:${spec.hero}`;
     case 'exit':
-      return 'exit';
+      return spec.open ? 'waymark' : 'exit';
     case 'companion':
       return 'companion';
   }

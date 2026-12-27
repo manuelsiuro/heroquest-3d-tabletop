@@ -23,6 +23,8 @@ export interface Campaign {
   party: PartyHero[];
   /** Quest ids won, in order. */
   completed: string[];
+  /** Victories the company brought from elsewhere: a scenario's company need not be a new one (engine/scenario.ts). */
+  past?: number;
   started: number;
   /** The camp's traders: they restock with each quest won (`visit`), and what was bought since (engine/market.ts). */
   market: { visit: number; sold: string[] };
@@ -165,12 +167,15 @@ export const canBless = (c: Campaign, id: BlessingId): string | null =>
 /** The company pays together for a blessing on its next quest (it takes the place of the last, an omen too). */
 export const bless = (c: Campaign, id: BlessingId): Campaign => (canBless(c, id) ? c : { ...companyPays(c, BLESSING_COST), blessing: id });
 
+/** What the company's talents are counted by. */
+export const victories = (c: Campaign): number => c.completed.length + (c.past ?? 0);
+
 /** The heroes with a talent to learn, in the party's order. */
-export const learners = (c: Campaign): HeroClass[] => c.party.filter((h) => campaignTalents(h, c.completed.length).length).map((h) => h.cls);
+export const learners = (c: Campaign): HeroClass[] => c.party.filter((h) => campaignTalents(h, victories(c)).length).map((h) => h.cls);
 
 export const learnTalent = (c: Campaign, cls: HeroClass, id: TalentId): Campaign =>
   withHero(c, cls, (h) => {
-    if (campaignTalents(h, c.completed.length).includes(id)) h.talents = [...(h.talents ?? []), id];
+    if (campaignTalents(h, victories(c)).includes(id)) h.talents = [...(h.talents ?? []), id];
   });
 
 export const companyGold = (c: Campaign): number => c.party.reduce((n, h) => n + h.gold, 0);

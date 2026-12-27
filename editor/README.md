@@ -13,7 +13,13 @@ The editor auto-saves your active scenario pack to `localStorage` under `ashened
 
 ## Features
 
-- **2D Blueprint Canvas**: High-DPI architectural grid with smooth pan (`Space+Drag` or middle-drag) and zoom-to-cursor (`Scroll` / `+` / `-` / `0` Fit), themed room colors & letter watermarks, thick region walls, terrain overlays, furniture footprints with rotation indicator, distinct door glyphs, **curved wiring links** (lever→portcullis, runestone/sconce→rune door, key→locked door), **reachability heatmap**, drag-to-move entities, continuous brush strokes with undo coalescing, rectangle drag preview, and room shape stamps.
+- **2D Blueprint Canvas**: High-DPI architectural grid with smooth pan (`Space+Drag` or middle-drag) and zoom-to-cursor (`Scroll` / `+` / `-` / `0` Fit), themed room colors & letter watermarks, thick region walls, terrain overlays, furniture footprints with rotation indicator, distinct door glyphs, **curved wiring links** (lever→portcullis, runestone/sconce→rune door, key→locked door), **reachability heatmap**, drag-to-move entities, continuous brush strokes with undo coalescing, rectangle drag preview, and room shape stamps. Only what is in view is drawn, and far off the floors are one picture: 256 × 256 tiles pan and zoom smoothly.
+- **Many things at once**: `Shift+Drag` selects all in a rectangle, `Shift+Click` adds one or takes it out (on a bare floor: its room), and there are commands for all alike, all in a room and everything. Move, nudge with the arrow keys, turn, mirror, duplicate and delete them as one undo step; levers, switches, vaults, braziers and side quests keep pointing at the right door, brazier or foe. A move that would put something in rock is refused, with the reason.
+- **Areas and clipboard**: the Area tool takes floors, rooms, themes, terrain, doors and objects together. Copy, cut and paste work across chapters and scenarios; what is held shows over the map before it is put down, can be turned and mirrored, and says why it does not fit. Rooms, ids, key colours and texts take free names; villagers bring what they say. A corridor is dug to it if wished.
+- **Ready pieces**: 16 built-in ones (crypt, vault, forge, camp...) and your own, saved from a selection, kept under `asheneditor.prefabs` and shared as JSON files.
+- **Whole map**: turn, mirror, crop, drag an edge to make it larger or smaller; lines, corridors dug from room to room with their doors, an area walled off as a room, doors to every neighbour, rooms joined, and *Replace* (all goblins become skeletons, in the selection or everywhere).
+- **Finding one's way**: the *Outline* tab lists everything by kind, with its problems, a search, renaming of ids, and an eye and a lock for each kind (what is hidden or locked cannot be picked or erased). `Ctrl/Cmd+K` finds any command, chapter, room, object or monster. Right-click, or a finger held still, opens a menu. Rulers, a small map for big ones, distances straight and walked, and what is seen from a tile.
+- **Versions**: named ones, and automatic ones before anything drastic and every five minutes, bounded in number and size; going back to one can be undone. The history names every step and jumps to any of them.
 - **Live 3D Tabletop Preview**: Embeds the game's real Three.js `World` renderer (`src/render/scene/world.ts`) with camera presets (`ISO` / `TABLE` / `TOP`), `Whole` map framing, `Start` room focus, toggleable `Light` (even work light), `Fog` preview, quality selector, click-to-select tile sync, and live FPS / draw-call / triangle readouts.
 - **Full Entity & Scenario Editing**:
   - Doors (wooden, secret, illusory wall, portcullis, locked, stuck, rune-sealed, hidden passage).
@@ -22,51 +28,59 @@ The editor auto-saves your active scenario pack to `localStorage` under `ashened
   - Quest settings for what each game draws: habitats (with those that suit the setting and depth first), depth (0 to 2, or from the order), prize (none, random, or a chosen find or rune) and wanderer.
   - Chests of any kind on any quest: gold, consumables, valuables, relics, traps, keys, finds chosen by hand (search, category, tier, rule text) or a find always drawn (`bounty`).
   - **Traders** (smith, apothecary, jeweller, scribe, peddler) placed on the map like any other object, with what they deal in.
+  - **The open air** (village, forest, peaks, streets): trodden paths, foes in **bands** (what a room is under ground), scenery on the rock (houses, tents, stones: placed, turned, resized, dragged; it takes the free ground it is put on), and **villagers**, with a name of their own if wanted and a condition for being there (facts of the chapters before: `won:<quest>` or something said).
+  - **Peaceful places**: no foes, no events, all in sight; the chapter is done when the company leaves.
   - All 16 furniture types with rotatable footprints, traps, ward altars, shrines, room pieces (barrels, chandeliers, levers, statues, multi-tile bridges, runestones, sconces), floor keys, starts, exit stair, companion.
   - Triggers (`round`, `sealed`, `every`, monster spawns, rising water floods) and side quests.
   - Multi-chapter **Scenario Packs** with bilingual **EN / FR localization** and live French typography lint + 1-click Auto-Fix.
+- **Story** (the Story button of the top bar):
+  - **Conversations** for each villager of a chapter, as a graph or a list of lines: what is said, the answers and where they lead, their price, gold, items and the facts they make remembered, the conditions on facts, the villager's name. Four templates and the vale's own talks to start from. The preview plays a talk with the facts one ticks, in English or French. A quest without `talks` leaves a villager their words of the vale on a vale board, and silence elsewhere.
+  - **All texts** of the scenario in one table, English and French side by side: missing ones, French typography, those nothing uses, search, and a CSV for translators (columns `chapter,kind,key,en,fr`; an import says what it would change first).
+  - The boss's line and the words of victory are in the Scenario tab.
 - **Cast preview** (the Cast tab, or `L`): the foes, chest finds, prize, wanderer and traders' stock that the game of a seed draws, on the blueprint and in 3D. The playtest and the simulator meet the same for the same seed. A report over 50 games says what may turn up and how many catalogue models a game loads, with a warning above the limit for a phone (`HAUNT.figures`).
 - **On a phone** (760px wide or less): one panel at a time, chosen at the foot of the screen (map, tools, inspector, 3D). One finger works the tool in hand, two pan and zoom. Sizes are in rem and grow with a large window, like the game's.
-- **Templates & Procedural Generator**: Start from a blank dungeon (17×11), clone any of the 10 official campaign quests (with their EN/FR texts), or generate a Deep Vaults floor (`long`, `vast`, `huge`, `shapes`).
-- **Validation & Quick Fixes**: Runs the game's real `validateQuest` engine with clickable jump-to-tile diagnostics and 1-click quick fixes (prune unused themes, fix FR typography, sync strongbox locks, fill missing start tiles, link boss target id, move badly placed traders, drop habitats that draw nothing).
+- **Templates & Procedural Generator**: Start from a blank dungeon (17×11), open a ready place under the open sky (village, forest road, mountain pass, dead streets), clone any of the 10 campaign quests or the 8 places of Harrow Vale (with their EN/FR texts), or generate a Deep Vaults floor (`long`, `vast`, `huge`, `shapes`).
+- **Campaign studio** (the *Campaign* button): the whole pack on one screen, in four tabs.
+  - *Board*: the chapters in order, each with a small drawing of its map, goal, foes, threat, treasure and faults. Drag them, or move them with the arrow keys on the handle. A chapter with a condition (`when`) stands on a branch; the board says when it is never or always played, or asks for something only a later chapter gives. The camp, prologue and epilogue are set beside it.
+  - *Level*: a chapter's `order` is its level (0 to 9), the author's choice. It sets how deep chests, traders and drawn foes are, how much gold there is, and how foes harden. Moving a chapter does not change it; *Levels by position* numbers them again.
+  - *Curves*: threat, treasure and length by chapter, with a table and plain warnings. Rounds are an estimate from the way to the goal and the threat.
+  - *Simulation*: the bot plays the campaign with one company that keeps its gold and gear, trades at camp and tries again, from one or several starting companies, in background workers. A report by chapter, and what to tune.
+  - *Publish check*: rules, conditions, texts in both languages, reach, balance, phone, size, and whether the file reads back whole; then the export for the game's Custom scenarios screen. Only errors stop the export.
+- **Heatmap**: after a simulation, where the heroes walked, lost Body and fell, on the blueprint.
+- **Play from…**: a playtest from any tile, with the company the chapters before would leave, or on through the next chapters to the end.
+- **Validation & Quick Fixes**: Runs the game's real `validateQuest` engine with clickable jump-to-tile diagnostics and 1-click quick fixes (prune unused themes, fix FR typography, sync strongbox locks, fill missing start tiles, link boss target id, move badly placed traders, drop habitats that draw nothing, move a villager nobody can reach, give scenery its rock, take the foes out of a peaceful place).
 - **AI Balance Simulator**: Runs the official AI bot (`tests/bot.ts`) headlessly across 5, 10, or 20 seeds with configurable party kits, which may include finds.
 - **Live Playtest Sandbox**: Mounts the real `<Game>` screen in sandbox mode (`setSandbox(true)`) with party kit selector, optional finds, seed control, restart, and victory/defeat results overlay.
-- **Import / Export**: Generates idiomatic TypeScript quest files (`src/content/quests/*.ts`), EN/FR i18n snippets, full ScenarioPack JSON, ASCII overviews, and imports ScenarioPack v1 or standalone QuestDef JSON. An imported file is checked whole first (`core/questSchema.ts`: every name, number and tile, maps up to 256 × 256); one that is broken or names something the game does not know is refused, with the place of the fault.
+- **Import / Export**: Generates idiomatic TypeScript quest files (`src/content/quests/*.ts`), EN/FR i18n snippets, full ScenarioPack JSON, ASCII overviews, and imports ScenarioPack v1 or standalone QuestDef JSON. An imported file is checked whole first (`core/questSchema.ts`: every name, number and tile, maps up to 256 × 256); one that is broken or names something the game does not know is refused, with the place of the fault. Fields nobody knows are left out, and the editor says which. The checks and the export (`FIELDS` in `codec.ts`) are typed over every key of `QuestDef`: a new field does not compile until both know it.
 
 ## Keyboard Shortcuts
 
+`?` in the editor shows them all: it is written from the same table (`editor/ui/shortcuts.ts`) as the key handler, the menus and the tooltips. The main ones:
+
 | Key | Tool / Action |
 | --- | --- |
-| `V` | Select / Move |
-| `B` | Paint Tiles |
-| `R` | Rectangle Fill |
-| `S` | Stamp Room Shape |
-| `G` | Flood Fill |
-| `E` | Erase |
-| `I` | Eyedropper |
-| `D` | Door |
-| `M` | Monster |
-| `C` | Chest |
-| `H` | Trader |
-| `F` | Furniture |
-| `T` | Trap |
-| `P` | Altar / Shrine |
-| `O` | Terrain |
-| `W` | Room Piece |
-| `K` | Floor Key |
-| `1`–`4` | Hero Start Slot |
-| `X` | Exit Stair |
-| `N` | Companion |
-| `U` | Trigger Spawn |
-| `Q` | Rotate furniture / placement |
-| `L` | Show or hide the cast preview |
-| `0` | Fit map to view |
-| `Delete` / `Backspace` | Delete selected object |
+| `V` / `A` | Select / Move · Select Area |
+| `B` / `,` / `Shift+B` | Paint Tiles · a Path · Line |
+| `R` / `S` / `G` / `Shift+C` | Rectangle Fill · Stamp Room Shape · Flood Fill · Corridor |
+| `E` / `I` | Erase · Eyedropper |
+| `Shift+D` / `Shift+L` | Measure · Line of Sight |
+| `D` `M` `C` `H` `J` `Y` | Door, Monster, Chest, Trader, Villager, Scenery |
+| `F` `T` `P` `O` `W` `K` | Furniture, Trap, Altar / Shrine, Terrain, Room Piece, Floor Key |
+| `1`–`4` `X` `N` `U` | Hero Starts, Exit Stair, Companion, Trigger Spawn |
+| `Q` / `Shift+Q` | Rotate · Mirror (selection, or what is being placed) |
+| Arrows / `Shift`+arrows | Move the selection by 1 · by 5 |
+| `Ctrl/Cmd` + `X` `C` `V` `D` `A` | Cut, Copy, Paste, Duplicate, Select Every Object |
+| `Shift` + `A` `S` `R` `P` | Select All Alike, Select What Is in the Room, Replace, Ready Pieces |
+| `Ctrl/Cmd+K` / `Shift+O` | Find Anything · Outliner |
+| `0` / `Z` / `L` / `Shift+M` | Fit · Zoom to Selection · Cast preview · Small map |
+| `Shift+H` | Versions and History |
+| `Delete` / `Backspace` | Delete what is selected |
 | `Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z` | Undo / Redo |
 
 ## Architecture
 
-- `editor/core/` — Pure, deterministic data layer (no DOM, React, or Three.js): `types.ts`, `catalog.ts`, `grid.ts`, `terrain.ts`, `ops.ts`, `cast.ts` (what a seed draws, and the report), `validate.ts`, `history.ts`, `codec.ts`, `eyedropper.ts`, `parseScenario.ts` and `questSchema.ts` (the checks on a file), `storage.ts`. The game imports `bundledScenarios`, `parseScenario`, `questSchema`, `storage` and `types`: keep them light.
-- `editor/runtime/` — Ephemeral registration bridge (`questRegistry.ts`; a quest is registered under its own id, since a game's draw depends on the id and the seed) and async AI bot runner (`simulator.ts`). Always restores the registered quests, `en` and `fr` on dispose.
-- `editor/ui/` — Scoped studio React UI (`.ed-*` classes, isolated from `<Game>` styles). `Pickers.tsx` holds the monster and find pickers, which build only the rows in view; `CastPanel.tsx` the Cast tab, `usePackHistory.ts` every edit and its undo step, `inspector/` one file per card of the inspector, `previewModels.ts` the models of the 3D preview.
-- `tests/editor/` — Vitest unit test suites covering grid ops, entity CRUD, terrain compaction, undo/redo, codecs, validation, quick fixes, hostile files, storage, reachability, the cast preview, and registry teardown.
+- `editor/core/` — Pure, deterministic data layer (no DOM, React, or Three.js): `types.ts`, `catalog.ts`, `objects.ts` (what lies on a map, one row a kind), `selecting.ts`, `fragment.ts` (pieces copied and laid), `prefabs.ts`, `readyPieces.ts`, `digging.ts`, `replace.ts`, `measuring.ts`, `outline.ts`, `snapshots.ts`, `describe.ts` (names of the undo steps), `grid.ts`, `terrain.ts`, `ops.ts`, `places.ts` (villagers, peace, scenery), `facts.ts` (what a company may know by then), `placeTemplates.ts`, `cast.ts` (what a seed draws, and the report), `validate.ts`, `history.ts`, `codec.ts`, `eyedropper.ts`, `talks.ts` (changing, checking and drawing conversations), `talkTemplates.ts`, `textTable.ts` (every text, and its CSV), `chapterTexts.ts` (the keys a chapter's texts have in the game), `parseScenario.ts` and `questSchema.ts` (the checks on a file), `storage.ts`. For a whole campaign: `campaign.ts` (the next chapter), `conditions.ts`, `chapters.ts`, `stats.ts`, `preflight.ts`. The game imports `campaign`, `bundledScenarios`, `chapterTexts`, `parseScenario`, `questSchema`, `storage` and `types`: keep them light.
+- `editor/runtime/` — Ephemeral registration bridge (`questRegistry.ts`; a quest is registered under its own id, since a game's draw depends on the id and the seed) and async AI bot runner (`simulator.ts`). `campaignSimulator.ts` plays a whole pack, `campaignRunner.ts` and `campaignWorker.ts` share it among workers, `trace.ts` counts what a game did on each tile. Always restores the registered quests, `en` and `fr` on dispose.
+- `editor/ui/` — Scoped studio React UI (`.ed-*` classes, isolated from `<Game>` styles). `Pickers.tsx` holds the monster and find pickers, which build only the rows in view; `CastPanel.tsx` the Cast tab, `story/` the story workspace, `usePackHistory.ts` every edit and its undo step, `shortcuts.ts` every command and its keys, `useMapStudio.ts` and `mapGestures.ts` the work on many objects and areas, `inspector/` one file per card of the inspector, `previewModels.ts` the models of the 3D preview.
+- **A new kind of object** is one row in `KINDS` (`core/objects.ts`): moving, copying, turning, cropping, counting, the outline, hiding, locking and the small pictures read it. Besides: its `Selection` in `types.ts`, `entitiesAtTile` and `eraseAtTile` (`ops.ts`), the keys `parseFragment` reads (`fragment.ts`), its `tool.<id>` in `shortcuts.ts` and `ToolPalette.tsx`, its drawing in `BlueprintCanvas.tsx` (behind `vis`) and its inspector card.
+- `tests/editor/` — Vitest unit test suites covering grid ops, entity CRUD, terrain compaction, undo/redo, codecs, validation, quick fixes, hostile files, storage, reachability, the cast preview, conversations, the text table and its CSV, the campaign's tools, and registry teardown.

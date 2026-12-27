@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { QUESTS } from '../../src/content/quests';
+import { WORLD_QUESTS } from '../../src/content/world/quests';
 import { rng } from '../../src/lib/math';
 import { getBundledScenarios } from '../../editor/core/bundledScenarios';
 import { castOf } from '../../editor/core/cast';
@@ -14,6 +15,7 @@ import {
 } from '../../editor/core/codec';
 import { createBlankChapter, createBlankQuest } from '../../editor/core/grid';
 import { addSidequest, addTrigger, placeChest, placeMonster, placePiece, placeTrader, updateDoor } from '../../editor/core/ops';
+import { PLACE_TEMPLATES } from '../../editor/core/placeTemplates';
 import type { ScenarioChapter } from '../../editor/core/types';
 import { computeReachability, diagnoseChapter } from '../../editor/core/validate';
 
@@ -37,7 +39,7 @@ function use(ch: ScenarioChapter) {
 function fullQuest() {
   let q = structuredClone(createBlankQuest());
   q = placeMonster(q, 15, 8, 'orc', { boss: true }).quest;
-  q = { ...q, monsters: [...q.monsters, { type: 'goblin', x: 15, y: 3, name: 'boss.x', body: 3, atk: 2, def: 2, phase2At: 1, phase2Summon: ['orc'], fixed: true }] };
+  q = { ...q, monsters: [...q.monsters, { type: 'goblin', x: 15, y: 3, name: 'boss.x', body: 3, atk: 2, def: 2, phase2At: 1, phase2Summon: ['orc'], fixed: true, band: 'east' }] };
   q = placeChest(q, 13, 9, { kind: 'strongbox' }).quest;
   q = placeTrader(q, 10, 9, 'smith').quest;
   q = placePiece(q, 7, 9, 'lever', { door: 'd1' }).quest;
@@ -54,6 +56,14 @@ function fullQuest() {
     props: [{ id: 'altar', type: 'ward_altar' as const, x: 1, y: 5 }],
     terrain: [{ type: 'water' as const, x: 3, y: 4, w: 2 }],
     roomShapes: { A: 'rect' as const },
+    folk: [{ id: 'reeve' as const, x: 2, y: 5, name: 'folk.reeve.own', when: { has: ['won:a'], not: ['b'] } }],
+    talks: {
+      reeve: [
+        { id: 'hello', when: { not: ['c'] }, replies: [{ id: 'r', to: 'more', when: { has: ['c'] }, facts: ['d'], gold: 3, cost: 2, items: ['holy_water' as const] }] },
+        { id: 'more', sub: true as const, replies: [{ id: 'bye', bye: true as const }] },
+      ],
+    },
+    scenery: [{ kind: 'inn' as const, x: 0, y: 0, w: 2, h: 1, face: 'E' as const }],
   };
 }
 
@@ -62,6 +72,8 @@ describe('scenario JSON', () => {
     const quests = [
       ...QUESTS.map((q) => importCampaignQuest(q.id)!.quest),
       ...getBundledScenarios().flatMap((p) => p.chapters.map((c) => c.quest)),
+      ...[...WORLD_QUESTS.keys()].map((id) => importCampaignQuest(id)!.quest),
+      ...PLACE_TEMPLATES.map((p) => p.chapter.quest),
       ...(['long', 'vast', 'shapes'] as const).map((size) => importGeneratedDelve({ size, floors: 2, floor: 1, seed: 5 }).quest),
       fullQuest(),
       { ...createBlankQuest(), start: [], exit: undefined, doors: [], monsters: [], furniture: [] },
@@ -101,6 +113,20 @@ describe('scenario JSON', () => {
       ['monster 1: x must be', (q) => (q.monsters[0].x = 99)],
       ['monster 1: body must be', (q) => (q.monsters[0].body = null)],
       ['chest 1: gold must be', (q) => (q.chests[0].gold = 1.5)],
+      ['villager 1: id: unknown', (q) => (q.folk[0].id = 'king')],
+      ['villager 1: when: has', (q) => (q.folk[0].when = { has: 'won:a' })],
+      ['villager 1: y must be', (q) => (q.folk[0].y = 1.5)],
+      ['scenery 1: kind: unknown', (q) => (q.scenery[0].kind = 'castle')],
+      ['scenery 1: w must be', (q) => (q.scenery[0].w = 5000)],
+      ['scenery 1: face: unknown', (q) => (q.scenery[0].face = 'up')],
+      ['peaceful', (q) => (q.peaceful = 'yes')],
+      ['band', (q) => (q.monsters[1].band = 7)],
+      ['king', (q) => (q.talks.king = [])],
+      ['talks', (q) => (q.talks.reeve = 'hello')],
+      ['talks reeve: step 1: id must be', (q) => (q.talks.reeve[0].id = 3)],
+      ['answer 1', (q) => (q.talks.reeve[0].replies[0].gold = 'all')],
+      ['talks reeve: step 1: replies: answer 1: gold must be', (q) => (q.talks.reeve[0].replies[0].gold = 1.5)],
+      ['talks reeve: step 1: replies: answer 1: items: unknown', (q) => (q.talks.reeve[0].replies[0].items = ['crown'])],
       ['id must be one line', (q) => (q.id = 'a\nalert(1)')],
       ['the map is empty', (q) => (q.map = [])],
       ['map must be a list of rows', (q) => (q.map = [1])],
@@ -117,6 +143,20 @@ describe('scenario JSON', () => {
       expect(parseScenario(JSON.stringify(raw.chapters[0].quest)).error).toContain(message);
     }
     for (const chapters of [[null], [{}], [{ quest: 3 }], [{ quest: {} }]]) expect(parseScenarioObject({ version: 1, chapters }).error).toMatch(/^Chapter 1/);
+  });
+
+  it('leaves out what it does not know, and says so', () => {
+    const raw = json(packOf({ ...createBlankChapter(), quest: fullQuest() })) as any;
+    const quest = raw.chapters[0].quest;
+    expect(parseScenarioObject(raw).ignored ?? []).toEqual([]);
+    quest.weather = 'rain';
+    quest.world = { tier: 1 };
+    quest.monsters[1].hat = true;
+    quest.talks.reeve[0].replies[0].shout = 1;
+    const res = parseScenarioObject(raw);
+    expect(res.error).toBeUndefined();
+    expect(res.pack!.chapters[0].quest).toEqual(json(fullQuest()));
+    for (const name of ['weather', 'world', 'hat', 'shout']) expect(res.ignored!.join('; ')).toContain(name);
   });
 
   it('whatever is changed in a file, it is refused or the editor can use it', () => {

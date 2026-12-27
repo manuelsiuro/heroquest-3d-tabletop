@@ -20,22 +20,22 @@ import {
   traderDeals,
 } from '../../editor/core/catalog';
 import { exportAsciiOverview, exportQuestTs, parseScenario, serializeScenario } from '../../editor/core/codec';
+import { duplicate } from '../../editor/core/fragment';
 import { autoCropMap, createBlankChapter, createBlankQuest, createBlankScenario, resizeMap, shiftMap } from '../../editor/core/grid';
 import {
-  duplicateSelection,
   entityAtTile,
   eraseAtTile,
   moveTrader,
   placeChest,
   placeMonster,
   placeTrader,
-  removeSelection,
   toggleHabitat,
   updateChest,
   updateMonster,
   updateQuestSettings,
   updateTrader,
 } from '../../editor/core/ops';
+import { removeSelected } from '../../editor/core/selecting';
 import { applyQuickFix, diagnoseChapter } from '../../editor/core/validate';
 import { registerEditorQuest } from '../../editor/runtime/questRegistry';
 import { partyForPreset, runBalanceSimulation } from '../../editor/runtime/simulator';
@@ -103,12 +103,12 @@ describe('editor operations on what a game draws', () => {
     expect(q.traders).toEqual([{ trader: 'peddler', x: x2, y: y2 }]);
     expect(moveTrader(q, 0, 0, 0)).toBe(q); // rock
 
-    const dup = duplicateSelection(q, { kind: 'trader', index: 0 });
+    const dup = duplicate({ ...createBlankChapter(), quest: q }, { kind: 'trader', index: 0 });
     expect(dup.selection).toEqual({ kind: 'trader', index: 1 });
-    expect(dup.quest.traders).toHaveLength(2);
-    expect([dup.quest.traders![1].x, dup.quest.traders![1].y]).not.toEqual([x2, y2]);
+    expect(dup.chapter!.quest.traders).toHaveLength(2);
+    expect([dup.chapter!.quest.traders![1].x, dup.chapter!.quest.traders![1].y]).not.toEqual([x2, y2]);
 
-    expect(removeSelection(dup.quest, dup.selection).traders).toHaveLength(1);
+    expect(removeSelected(dup.chapter!.quest, dup.selection!).traders).toHaveLength(1);
     expect(eraseAtTile(q, x2, y2).traders).toBeUndefined();
   });
 

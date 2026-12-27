@@ -1,6 +1,6 @@
 // The Inspector's card for a monster.
 
-import { isStoryFoe } from '../../../src/engine/casting';
+import { bandOf, isStoryFoe } from '../../../src/engine/casting';
 import { HABITAT_LABELS, MONSTER_CATALOG } from '../../core/catalog';
 import { moveMonster, updateMonster } from '../../core/ops';
 import { MonsterSelect } from '../Pickers';
@@ -30,18 +30,27 @@ export function MonsterCard({ q, index, edit, tools }: CardProps) {
             ? 'The same in every game.'
             : !q.habitats?.length
               ? 'The quest has no habitats, so every foe stays as placed. Set them in the Quest tab to redraw the others each game.'
-              : (q.map[m.y]?.[m.x] ?? '.') === '.'
-                ? 'Alone in a corridor: a game may put one of the creatures met in the rooms here instead, if it is not much harder. Tick this to keep it.'
-                : 'Redrawn each game: its room may be held by creatures of the quest’s habitats, together about as hard to beat. Tick this to keep it.'}
+              : bandOf(q, m) === '.'
+                ? 'Alone in a corridor or on open ground (give it a band there): a game may put one of the creatures met in the rooms here instead, if it is not much harder. Tick this to keep it.'
+                : m.band
+                  ? 'Redrawn each game with the others of its band: creatures of the quest’s habitats may take its place, together about as hard to beat. Tick this to keep it.'
+                  : 'Redrawn each game: its room may be held by creatures of the quest’s habitats, together about as hard to beat. Tick this to keep it.'}
       </div>
+      <TextField
+        label="Band"
+        value={m.band}
+        placeholder="on open ground"
+        options={[...new Set(q.monsters.flatMap((o) => (o.band ? [o.band] : [])))]}
+        onChange={(text) => edit((q) => updateMonster(q, index, { band: text || undefined }), `mon:${index}:band`)}
+      />
       <CheckField label="Lies in wait" checked={Boolean(m.awake)} onChange={(on) => edit((q) => updateMonster(q, index, { awake: on || undefined }))} />
       <div className="ed-field-row">
         <TextField label="Unique ID" value={m.id} placeholder="auto" onChange={(text) => edit((q) => updateMonster(q, index, { id: text || undefined }), `mon:${index}:id`)} />
-        <TextField label="Name Key" value={m.name} placeholder="boss.foo" onChange={(text) => edit((q) => updateMonster(q, index, { name: text || undefined }), `mon:${index}:name`)} />
+        <TextField label="Name Key" value={m.name} placeholder="boss.foo" options={[`boss.${q.id}.${m.id ?? m.type}`, ...new Set(q.monsters.flatMap((x) => x.name ?? []))]} onChange={(text) => edit((q) => updateMonster(q, index, { name: text || undefined }), `mon:${index}:name`)} />
       </div>
       <div className="ed-field-row-3">
         <OptionalNumberField label={`Body (${meta.stats.body})`} min={1} placeholder="def" value={m.body} onChange={(n) => edit((q) => updateMonster(q, index, { body: n }), `mon:${index}:body`)} />
-        <OptionalNumberField label={`Atk (${meta.stats.atk})`} min={1} placeholder="def" value={m.atk} onChange={(n) => edit((q) => updateMonster(q, index, { atk: n }), `mon:${index}:atk`)} />
+        <OptionalNumberField label={`Atk (${meta.stats.atk})`} min={0} placeholder="def" value={m.atk} onChange={(n) => edit((q) => updateMonster(q, index, { atk: n }), `mon:${index}:atk`)} />
         <OptionalNumberField label={`Def (${meta.stats.def})`} min={0} placeholder="def" value={m.def} onChange={(n) => edit((q) => updateMonster(q, index, { def: n }), `mon:${index}:def`)} />
       </div>
       <CheckField label="Boss monster" checked={Boolean(m.boss)} onChange={(on) => edit((q) => updateMonster(q, index, { boss: on || undefined }))} />

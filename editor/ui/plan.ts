@@ -5,8 +5,9 @@ import type { QuestDef } from '../../src/engine/types';
 import { TERRAIN_CATALOG, THEME_CATALOG } from '../core/catalog';
 import { regionAt } from '../core/digging';
 import { isRoomChar, mapSize } from '../core/grid';
-import { ALL_ROWS, type AnyKind } from '../core/objects';
+import { ALL_ROWS } from '../core/objects';
 import { terrainMapFromQuest } from '../core/terrain';
+import type { ObjectKind } from '../core/types';
 
 /** Draws floors, walls, terrain, doors and objects at the canvas's origin, `z` pixels a tile. */
 export function drawPlan(ctx: CanvasRenderingContext2D, q: QuestDef, z: number) {
@@ -72,7 +73,7 @@ export function drawPlan(ctx: CanvasRenderingContext2D, q: QuestDef, z: number) 
 }
 
 /** Objects as plain dots: all there is to see of them from far off. */
-export function drawSpecks(ctx: CanvasRenderingContext2D, q: QuestDef, z: number, shown: (kind: AnyKind, x: number, y: number) => boolean) {
+export function drawSpecks(ctx: CanvasRenderingContext2D, q: QuestDef, z: number, shown: (kind: ObjectKind, x: number, y: number) => boolean) {
   for (const [kind, row] of ALL_ROWS)
     for (const o of row.list(q)) {
       const tiles = kind === 'door' ? row.tiles(o).slice(0, 1) : row.tiles(o);

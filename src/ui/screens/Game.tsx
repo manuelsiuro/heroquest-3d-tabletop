@@ -176,7 +176,7 @@ export function Game(props: {
   const [travelling, setTravelling] = useState(false);
   const travelRef = useRef(false);
   const busy = playing || travelling;
-  const [intro, setIntro] = useState(!props.resume && !(quest.peaceful && props.start.facts?.length));
+  const [intro, setIntro] = useState(!props.resume && !(quest.world && quest.peaceful && props.start.facts?.length));
   const [menu, setMenu] = useState(false);
   /** The hero whose inventory is open (any hero can be looked at; only the active one uses items). */
   const [inventory, setInventory] = useState<HeroClass | null>(null);

@@ -43,7 +43,7 @@ function play(pick: (open: Reply[], node: TalkNode, folk: FolkId) => Reply, dice
   let chapters = 0;
   const road = { rng: dice.rng + 1 };
   const talk = (folk: FolkId) => {
-    let node = greeting(folk, facts);
+    let node = greeting(TALKS[folk], facts)!;
     for (let i = 0; i < 30; i++) {
       const open = replies(node, facts);
       if (!open.length) throw new Error(`${folk}.${node.id} leaves nothing to answer with ${facts}`);
@@ -51,7 +51,7 @@ function play(pick: (open: Reply[], node: TalkNode, folk: FolkId) => Reply, dice
       heard(folk, node, r, facts);
       facts = [...new Set([...facts, ...(r.facts ?? [])])];
       if (r.bye) return;
-      node = r.to ? nodeOf(folk, r.to)! : greeting(folk, facts);
+      node = r.to ? nodeOf(TALKS[folk], r.to)! : greeting(TALKS[folk], facts)!;
     }
   };
   const visit = () => {
@@ -121,7 +121,7 @@ describe('the words', () => {
         for (const r of n.replies) {
           for (const key of [`${line}.${r.id}`, `talk.any.${r.id}`]) used.add(key);
           for (const l of LANGS) expect(replyText(folk, n.id, r.id, l), `${l} ${line}.${r.id}`).not.toMatch(/^talk\./);
-          if (r.to) expect(nodeOf(folk, r.to), `${line}.${r.id}`).toBeTruthy();
+          if (r.to) expect(nodeOf(TALKS[folk], r.to), `${line}.${r.id}`).toBeTruthy();
         }
       }
     const spare = Object.keys(en).filter((k) => /^talk\.\w+\./.test(k) && !used.has(k));
@@ -158,7 +158,7 @@ describe('the words', () => {
       for (let n = 0; n <= QUESTS.length; n++) {
         facts = [...new Set([...facts, ...won(n)])];
         if (!folkHere(home(folk), facts).some((f) => f.id === folk)) continue;
-        for (let node = greeting(folk, facts); !said.has(node.id); node = greeting(folk, facts)) {
+        for (let node = greeting(TALKS[folk], facts)!; !said.has(node.id); node = greeting(TALKS[folk], facts)!) {
           said.add(node.id);
           facts = [...facts, ...(node.replies.length === 1 ? (node.replies[0].facts ?? []) : [])];
         }
@@ -260,6 +260,6 @@ describe('who stands at Lastlight', () => {
     const say = { a: 'talk', hero: s.heroes[0].id, folk: 'wendle', node: 'hello', reply: 'tell' } as const;
     s = ok(s, say).state;
     expect(s.facts).toContain('wendle:told');
-    expect(greeting('wendle', s.facts!).id).toBe('idle');
+    expect(greeting(TALKS.wendle, s.facts!)?.id).toBe('idle');
   });
 });

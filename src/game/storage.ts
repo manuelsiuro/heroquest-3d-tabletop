@@ -4,9 +4,10 @@
 import { DELVE_GEN, isDelve } from '../content/delve/spec';
 import { parseWorldId, WILD_GEN } from '../content/world/ids';
 import type { Campaign } from '../engine/campaign';
+import type { ScenarioRun } from '../engine/scenario';
 import type { Tally } from '../engine/tally';
 import type { GameState } from '../engine/types';
-import { isRaw, mendCampaign, mendGame, soundGame } from './saveCheck';
+import { isRaw, mendCampaign, mendGame, mendRun, soundGame } from './saveCheck';
 import type { Settings } from './settings';
 
 /** Every key the game keeps in localStorage starts with this. */
@@ -21,6 +22,9 @@ export const KEYS = {
   /** The company's book (game/book.ts) and today's vault under way: one for all the slots. */
   book: `${PREFIX}book`,
   daily: `${PREFIX}daily`,
+  /** Followed by a pack's id: how far its campaign has come, and its chapter under way (engine/scenario.ts). */
+  scenario: `${PREFIX}scenario.`,
+  scenarioQuest: `${PREFIX}scenarioQuest.`,
 } as const;
 
 export interface SaveSlotSummary {
@@ -39,7 +43,7 @@ export function slotKeys(slot: number): { campaign: string; quest: string } {
     : { campaign: `${PREFIX}slot${s}.campaign`, quest: `${PREFIX}slot${s}.quest` };
 }
 
-/** What "Reset progress" wipes for the active slot; settings survive it. */
+/** The game's progress (the scenarios' keys aside, one for each pack): what another version's save loses, and what a sandbox never writes. */
 const ALL_PROGRESS_KEYS = [
   KEYS.activeSlot,
   KEYS.book,
@@ -59,7 +63,8 @@ export function setSandbox(on: boolean) {
   sandbox = on;
 }
 export const inSandbox = () => import.meta.env.DEV && sandbox;
-const held = (key: string) => inSandbox() && ALL_PROGRESS_KEYS.includes(key);
+const ofScenario = (key: string) => key.startsWith(KEYS.scenario) || key.startsWith(KEYS.scenarioQuest);
+const held = (key: string) => inSandbox() && (ALL_PROGRESS_KEYS.includes(key) || ofScenario(key));
 
 export const SAVE_VERSION = 3;
 
@@ -124,7 +129,7 @@ function remove(key: string) {
 /** Drops the progress another version of the game saved (settings stay). */
 export function dropOldSaves() {
   if (readJSON<number>(KEYS.version, 0) === SAVE_VERSION) return;
-  ALL_PROGRESS_KEYS.forEach(remove);
+  [...ALL_PROGRESS_KEYS, ...scenarioKeys()].forEach(remove);
   kept.clear();
   writeJSON(KEYS.version, SAVE_VERSION);
 }
@@ -146,6 +151,8 @@ export interface QuestSave {
   delveGen?: number;
   /** The same for an ambush (content/world/ids.ts WILD_GEN). */
   wildGen?: number;
+  /** A scenario's chapter: the fingerprint of its quest, which its author may have changed since. */
+  print?: string;
 }
 
 /**
@@ -176,9 +183,12 @@ export const setActiveSlot = (slot: number): number => {
  */
 const kept = new Map<string, { ours: string | null; disk: string | null }>();
 let keptOf: Storage | null = null;
-/** What two tabs may both play: the slot's campaign and quest, or today's vault. */
-export type Shared = 'slot' | 'daily';
-const sharedKeys = (what: Shared): string[] => (what === 'daily' ? [KEYS.daily] : Object.values(slotKeys(getActiveSlot())));
+/** What two tabs may both play: the slot's campaign and quest, today's vault, or a scenario. */
+export type Shared = 'slot' | 'daily' | 'scenario';
+/** The pack this tab plays. */
+let playedPack: string | null = null;
+const sharedKeys = (what: Shared): string[] =>
+  what === 'daily' ? [KEYS.daily] : what === 'slot' ? Object.values(slotKeys(getActiveSlot())) : playedPack === null ? [] : [KEYS.scenario + playedPack, KEYS.scenarioQuest + playedPack];
 const otherTabListeners = new Set<(what: Shared) => void>();
 
 /** This tab goes on from what is stored under these keys. */
@@ -202,7 +212,7 @@ function writeShared(key: string, value: unknown): boolean {
   if (held(key)) return true;
   if (playedElsewhere(key)) {
     kept.get(key)!.ours = value === null ? null : JSON.stringify(value);
-    otherTabListeners.forEach((f) => f(key === KEYS.daily ? 'daily' : 'slot'));
+    otherTabListeners.forEach((f) => f(key === KEYS.daily ? 'daily' : ofScenario(key) ? 'scenario' : 'slot'));
     return false;
   }
   if (value === null) remove(key);
@@ -214,7 +224,7 @@ function writeShared(key: string, value: unknown): boolean {
 /** `fn` runs when another tab changes the slot this one plays or today's vault, and when a write of this one is held back for it. */
 export function onOtherTab(fn: (what: Shared) => void): () => void {
   const on = (e: StorageEvent) => {
-    for (const what of ['slot', 'daily'] as const) if (sharedKeys(what).some((key) => (e.key === null || e.key === key) && playedElsewhere(key))) fn(what);
+    for (const what of ['slot', 'daily', 'scenario'] as const) if (sharedKeys(what).some((key) => (e.key === null || e.key === key) && playedElsewhere(key))) fn(what);
   };
   otherTabListeners.add(fn);
   window.addEventListener('storage', on);
@@ -290,7 +300,7 @@ const marked = (q: QuestSave): QuestSave => ({ ...q, ...madeBy(q.state.questId) 
 export const saveQuest = (q: QuestSave, slot = getActiveSlot()) => writeShared(slotKeys(slot).quest, marked(q));
 export const clearQuest = (slot = getActiveSlot()) => void writeShared(slotKeys(slot).quest, null);
 
-/** Where a game under way is kept: the slot's quest, or today's vault. */
+/** Where a game under way is kept: the slot's quest, today's vault, or a scenario's chapter. */
 export interface QuestStore {
   save(q: QuestSave): void;
   clear(): void;
@@ -302,6 +312,56 @@ export const loadDaily = (day: string): QuestSave | null => {
   goOnFrom(KEYS.daily);
   const q = readQuest(KEYS.daily);
   return q?.day === day ? q : null;
+};
+
+// ---------------------------------------------------------------- scenarios
+
+const scenarioKeys = (): string[] => {
+  try {
+    const of = store();
+    return Array.from({ length: of?.length ?? 0 }, (_, i) => of!.key(i)!).filter(ofScenario);
+  } catch {
+    return [];
+  }
+};
+
+const readRun = (pack: string): ScenarioRun | null => {
+  const run = mendRun(readJSON<unknown>(KEYS.scenario + pack, null));
+  return run?.pack === pack ? run : null;
+};
+
+/** Every scenario begun, to look at. */
+export const listRuns = (): ScenarioRun[] =>
+  scenarioKeys()
+    .filter((key) => key.startsWith(KEYS.scenario))
+    .flatMap((key) => readRun(key.slice(KEYS.scenario.length)) ?? []);
+
+/** How far a pack was played, for this tab to go on from. */
+export const loadRun = (pack: string): ScenarioRun | null => {
+  playedPack = pack;
+  goOnFrom(...sharedKeys('scenario'));
+  return readRun(pack);
+};
+export const saveRun = (run: ScenarioRun) => writeShared(KEYS.scenario + run.pack, run);
+
+/** Whether a chapter of this pack was left half played. */
+export const chapterUnderWay = (pack: string): boolean => readRaw(KEYS.scenarioQuest + pack) !== null;
+
+/** That chapter, if it is still the quest it was (`print`). Its pack must be active: a save is checked against its board. */
+export const loadChapter = (pack: string, print: string): QuestSave | null => {
+  const q = readQuest(KEYS.scenarioQuest + pack);
+  return q?.print === print ? q : null;
+};
+export const chapterStore = (pack: string, print: string): QuestStore => ({
+  save: (q) => void writeShared(KEYS.scenarioQuest + pack, { ...q, print }),
+  clear: () => void writeShared(KEYS.scenarioQuest + pack, null),
+});
+
+/** The player's own choice: it goes over what another tab stored. */
+export const forgetRun = (pack: string) => {
+  const keys = [KEYS.scenario + pack, KEYS.scenarioQuest + pack];
+  keys.forEach(remove);
+  goOnFrom(...keys);
 };
 
 export const deleteSaveSlot = (slot: number) => {
@@ -328,6 +388,7 @@ export function exportSaveData(): string {
       campaign: readCampaign(getActiveSlot()),
       quest: readQuest(slotKeys(getActiveSlot()).quest),
       book: readJSON<object | null>(KEYS.book, null),
+      scenarios: listRuns().map((run) => ({ run, quest: readJSON<object | null>(KEYS.scenarioQuest + run.pack, null) })),
       settings: loadSettingsRaw(),
       exportedAt: Date.now(),
     },
@@ -353,19 +414,26 @@ export function importSaveData(raw: string): ImportResult {
   if (data.campaign && !campaign) return 'broken';
   const quest = data.quest ?? null;
   if (quest && !playable(quest)) return 'broken';
+  // (a chapter under way is checked when it is gone on with: its pack may not be on this device yet)
+  const runs = (Array.isArray(data.scenarios) ? data.scenarios : []).flatMap((x: unknown) => {
+    const run = isRaw(x) ? mendRun(x.run) : null;
+    return run ? [{ run, quest: isRaw(x) && isRaw(x.quest) ? x.quest : null }] : [];
+  });
+  const runKeys = runs.flatMap(({ run }) => [KEYS.scenario + run.pack, KEYS.scenarioQuest + run.pack]);
   const slot = slotKeys(getActiveSlot());
   // (the player's own choice: it goes over whatever another tab stored)
-  goOnFrom(slot.campaign, slot.quest);
-  const was = [slot.campaign, slot.quest, KEYS.book, KEYS.settings].map((key) => [key, readRaw(key)] as const);
+  goOnFrom(slot.campaign, slot.quest, ...runKeys);
+  const was = [slot.campaign, slot.quest, KEYS.book, KEYS.settings, ...runKeys].map((key) => [key, readRaw(key)] as const);
   // (a quest under way first: it is the biggest, and what it replaces makes room)
   if (data.quest === null) clearQuest();
   const stored =
     (!quest || saveQuest(quest as QuestSave)) &&
     (!campaign || saveCampaign(campaign)) &&
     (!isRaw(data.book) || writeJSON(KEYS.book, data.book)) &&
+    runs.every(({ run, quest: q }) => saveRun(run) && writeShared(KEYS.scenarioQuest + run.pack, q)) &&
     (!isRaw(data.settings) || saveSettingsRaw(data.settings));
   if (!stored) for (const [key, v] of was) restoreRaw(key, v);
-  goOnFrom(slot.campaign, slot.quest);
+  goOnFrom(slot.campaign, slot.quest, ...runKeys);
   return stored ? 'ok' : 'full';
 }
 
@@ -390,4 +458,5 @@ function restoreRaw(key: string, v: string | null) {
 
 export function resetProgress() {
   deleteSaveSlot(getActiveSlot());
+  for (const run of listRuns()) forgetRun(run.pack);
 }

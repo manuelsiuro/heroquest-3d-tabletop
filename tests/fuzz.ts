@@ -27,7 +27,7 @@ import { step } from '../src/engine/reducer';
 import { skillTargets } from '../src/engine/skills';
 import { canCast, heroSpells, spellTargets } from '../src/engine/spells';
 import { createGame } from '../src/engine/state';
-import { folkNear, greeting, replies } from '../src/engine/talk';
+import { folkNear, greeting, replies, talksOf } from '../src/engine/talk';
 import { tradersNear } from '../src/engine/trade';
 import { canTravel } from '../src/engine/travel';
 import { BELT_ITEMS, DELVE_MUTATORS, DIFFICULTIES, type Action, type GameEvent, type GameState, type HeroState } from '../src/engine/types';
@@ -71,7 +71,8 @@ export function legalActions(s: GameState, r: Rand): Action[][] {
     ...sellable(h).map(({ goods }): Action => ({ a: 'sell', hero: h.id, trader: t.id, goods })),
   ]));
   add(folkNear(s, b, h).flatMap((f) => {
-    const node = greeting(f.id, s.facts ?? []);
+    const node = greeting(talksOf(questById(s.questId), f.id), s.facts ?? []);
+    if (!node) return [];
     return replies(node, s.facts ?? []).filter((x) => !x.cost || h.gold >= x.cost).map((x): Action => ({ a: 'talk', hero: h.id, folk: f.id, node: node.id, reply: x.id }));
   }));
   if (questById(s.questId).peaceful) add([{ a: 'depart' }]);

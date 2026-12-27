@@ -3,7 +3,8 @@
 import type { QuestDef } from '../../src/engine/types';
 import { clearRect, dropLostDoors, doorFits, regionAt, setTiles } from './digging';
 import { isRoomChar, mapSize, nextFreeRoomLetter } from './grid';
-import { ALL_ROWS, boxOf, idOf, inArea, isObject, KINDS, nameOf, objectOf, OBJECT_KINDS, rebuild, refKey, refTo, standing, tilesOf, trimmed, type AnyKind, type Tile, type Turn } from './objects';
+import { ALL_ROWS, boxOf, idOf, inArea, isObject, KINDS, nameOf, objectOf, OBJECT_KINDS, rebuild, refKey, refTo, standing, tilesOf, trimmed, type Tile, type Turn } from './objects';
+import { openPlots, seatScenery } from './places';
 import { clearTerrainOnTiles, compressTerrainRects, terrainMapFromQuest } from './terrain';
 import type { Area, ObjectKind, ObjectRef, ScenarioChapter, Selection } from './types';
 
@@ -20,7 +21,7 @@ export function objectsWhere(q: QuestDef, inside: (x: number, y: number) => bool
 }
 export const objectsIn = (q: QuestDef, a: Area, skip?: (k: ObjectKind) => boolean) => objectsWhere(q, (x, y) => inArea(a, x, y), skip);
 export const objectsInRoom = (q: QuestDef, letter: string, skip?: (k: ObjectKind) => boolean) => objectsWhere(q, (x, y) => q.map[y]?.[x] === letter, skip);
-export const allOfKind = (q: QuestDef, kind: ObjectKind): ObjectRef[] => KINDS[kind].list(q).map((_, i) => refTo(kind, i));
+const allOfKind = (q: QuestDef, kind: ObjectKind): ObjectRef[] => KINDS[kind].list(q).map((_, i) => refTo(kind, i));
 /** Everything that is the same thing: all goblins, all tables. */
 export const allAlike = (q: QuestDef, ref: ObjectRef): ObjectRef[] => {
   const type = (r: ObjectRef) => (objectOf(q, r) as { type?: string } | undefined)?.type;
@@ -62,24 +63,29 @@ export function boundsOf(q: QuestDef, sel: Selection): Area | null {
 export type Outcome = { quest: QuestDef; reason?: undefined } | { quest?: undefined; reason: string };
 
 /**
- * Moves (or turns) objects, all or none. Each needs its ground under it (floor; rock for scenery).
+ * Moves (or turns) objects, all or none. Each needs floor under it; scenery makes its own rock of free ground.
  * Doors belong to their walls: they stay when other things move, and move only on their own.
  */
 export function moveObjects(q: QuestDef, items: readonly ObjectRef[], t: Turn): Outcome {
   const moving = items.every((r) => r.kind === 'door') ? items : items.filter((r) => r.kind !== 'door');
   const keys = new Set(moving.map(refKey));
+  const plots = plotsAmong(moving);
+  const ground = openPlots(q, plots);
   for (const ref of moving) {
     const row = KINDS[ref.kind];
     const o = objectOf(q, ref);
     if (o === undefined) return { reason: 'It is no longer there.' };
     const next = row.turned(o, t);
     if (ref.kind === 'door' && !doorFits(q, next as { x: number; y: number; d: 'N' })) return { reason: `${nameOf(q, ref)} would stand in no wall.` };
-    const wantsRock = row.ground(o) === 'rock';
-    const bad = row.tiles(next).find(([x, y]) => q.map[y]?.[x] === undefined || (regionAt(q, x, y) === '#') !== wantsRock);
-    if (bad) return { reason: `${nameOf(q, ref)} would stand ${q.map[bad[1]]?.[bad[0]] === undefined ? 'off the map' : wantsRock ? 'on the floor' : 'in rock'} at (${bad}).` };
+    if (row.ground(o) === 'rock') continue;
+    const bad = row.tiles(next).find(([x, y]) => regionAt(ground, x, y) === '#');
+    if (bad) return { reason: `${nameOf(q, ref)} would stand ${q.map[bad[1]]?.[bad[0]] === undefined ? 'off the map' : 'in rock'} at (${bad}).` };
   }
-  return { quest: spanChasms(rebuild(q, (kind, o, i, row) => (keys.has(`${kind}:${i}`) ? row.turned(o, t) : o))) };
+  const seated = seatScenery(rebuild(ground, (kind, o, i, row) => (keys.has(`${kind}:${i}`) ? row.turned(o, t) : o)), plots);
+  return seated.quest ? { quest: spanChasms(seated.quest) } : seated;
 }
+
+const plotsAmong = (items: readonly ObjectRef[]): number[] => items.flatMap((r) => (r.kind === 'scenery' ? [r.index] : []));
 
 /** A bridge laid over a chasm is what is walked on there. */
 export function spanChasms(q: QuestDef): QuestDef {
@@ -91,7 +97,7 @@ export function spanChasms(q: QuestDef): QuestDef {
 /** Deletes objects; the heroes' starts stay, for a quest needs its four. */
 export function removeObjects(q: QuestDef, items: readonly ObjectRef[]): QuestDef {
   const keys = new Set(items.filter((r) => r.kind !== 'start').map(refKey));
-  return keys.size ? rebuild(q, (kind, o, i) => (keys.has(`${kind}:${i}`) ? null : o)) : q;
+  return keys.size ? rebuild(openPlots(q, plotsAmong(items)), (kind, o, i) => (keys.has(`${kind}:${i}`) ? null : o)) : q;
 }
 
 /** Where a turned rectangle comes to lie. */
@@ -143,7 +149,7 @@ export function turnArea(q: QuestDef, a: Area, t: Turn): Outcome {
   const landing = new Set(put.map(([x, y]) => `${x},${y}`));
   for (const [at, ref] of standing(q).floor) {
     const [x, y] = at.split(',').map(Number);
-    if (!inside(x, y) && landing.has(at)) return { reason: `${ref ? nameOf(q, ref) : 'Something'} stands at (${x}, ${y}).` };
+    if (!inside(x, y) && landing.has(at)) return { reason: `${nameOf(q, ref)} stands at (${x}, ${y}).` };
   }
   const ground = new Map<string, NonNullable<ReturnType<ReturnType<typeof terrainMapFromQuest>['get']>>>();
   const terrain = [...terrainMapFromQuest(q)].map(([k, type]) => ({ at: k.split(',').map(Number) as Tile, type }));
@@ -157,7 +163,8 @@ export function turnArea(q: QuestDef, a: Area, t: Turn): Outcome {
     const tiles = row.tiles(o);
     return tiles.length && tiles.every(([x, y]) => inside(x, y)) ? row.turned(o, t) : o;
   });
-  return { quest: dropMovedDoors(next, q, a) };
+  const seated = seatScenery(next, plotsAmong(objectsIn(q, a)));
+  return seated.quest ? { quest: dropMovedDoors(seated.quest, q, a) } : seated;
 }
 
 /** After an area moved: the doors that led out of it have lost their wall. */
@@ -178,7 +185,7 @@ export function removeSelected(q: QuestDef, sel: Selection): QuestDef {
 /** An area's objects and terrain gone, its floor left bare. */
 export function clearObjects(q: QuestDef, a: Area): QuestDef {
   const tiles = Array.from({ length: a.w * a.h }, (_, i): Tile => [a.x + (i % a.w), a.y + Math.floor(i / a.w)]);
-  return rebuild(clearTerrainOnTiles(q, tiles), (kind, o, _, row) => (kind === 'door' || kind === 'start' ? o : trimmed(row, o, (x, y) => !inArea(a, x, y))));
+  return rebuild(clearTerrainOnTiles(openPlots(q, plotsAmong(objectsIn(q, a))), tiles), (kind, o, _, row) => (kind === 'door' || kind === 'start' ? o : trimmed(row, o, (x, y) => !inArea(a, x, y))));
 }
 
 // ---------------------------------------------------------------- ids
@@ -193,7 +200,7 @@ export function renameObject(c: ScenarioChapter, ref: ObjectRef, id: string): { 
   if (id === was) return { chapter: c };
   if (!/^[\w-]+$/.test(id)) return { reason: 'An id is made of letters, digits, - and _.' };
   if (row.list(q).some((other) => row.id!.of(other) === id)) return { reason: `"${id}" is taken.` };
-  let quest = rebuild(q, (kind, other) => (kind === (ref.kind as AnyKind) && other === o ? row.id!.set(other, id) : other));
+  let quest = rebuild(q, (kind, other) => (kind === ref.kind && other === o ? row.id!.set(other, id) : other));
   let i18n = c.i18n;
   if (ref.kind === 'monster' && was) {
     if ('target' in quest.objective && quest.objective.target === was) quest = { ...quest, objective: { ...quest.objective, target: id } };

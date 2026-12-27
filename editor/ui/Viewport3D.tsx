@@ -13,7 +13,7 @@ import type { Quality } from '../../src/render/types';
 import { fillStarts, mapSize } from '../core/grid';
 import { tilesOf } from '../core/objects';
 import { tileToWorld } from '../../src/render/scene/tiles';
-import { TRADER_CATALOG } from '../core/catalog';
+import { FOLK_CATALOG, TRADER_CATALOG } from '../core/catalog';
 import { asWritten } from '../core/cast';
 import type { ScenarioChapter, Selection } from '../core/types';
 import { registerEditorQuest, type RegisteredQuest } from '../runtime/questRegistry';
@@ -85,6 +85,18 @@ function computeSelectionHighlights(
       const t = q.traders?.[sel.index];
       return { hover: hoverTile, selected: t ? idx(t.x, t.y) : null };
     }
+    case 'folk': {
+      const f = q.folk?.[sel.index];
+      return { hover: hoverTile, selected: f ? idx(f.x, f.y) : null };
+    }
+    case 'scenery': {
+      const s = q.scenery?.[sel.index];
+      if (!s) return { hover: hoverTile, selected: null };
+      const tiles = furnitureTiles(s)
+        .map(([tx, ty]) => idx(tx, ty))
+        .filter((v): v is number => v !== null);
+      return { hover: hoverTile, selected: idx(s.x, s.y), tiles };
+    }
     case 'furniture': {
       const f = q.furniture[sel.index];
       if (!f) return { hover: hoverTile, selected: null };
@@ -139,12 +151,12 @@ function computeSelectionHighlights(
   }
 }
 
-/** Names floating over the traders, to find them at a glance. */
-function traderLabels(q: QuestDef): THREE.Group {
+/** Names floating over the traders and villagers, to find them at a glance. */
+function nameLabels(q: QuestDef): THREE.Group {
   const root = new THREE.Group();
   const b = buildBoard(q);
-  for (const t of q.traders ?? []) {
-    const { label, color } = TRADER_CATALOG[t.trader];
+  const named = [...(q.traders ?? []).map((t) => ({ x: t.x, y: t.y, ...TRADER_CATALOG[t.trader] })), ...(q.folk ?? []).map((f) => ({ x: f.x, y: f.y, ...FOLK_CATALOG[f.id] }))];
+  for (const { x, y, label, color } of named) {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
     canvas.height = 64;
@@ -159,7 +171,7 @@ function traderLabels(q: QuestDef): THREE.Group {
     ctx.font = '600 34px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label, 128, 34);
+    ctx.fillText(label, 128, 34, 236);
     const map = new THREE.CanvasTexture(canvas);
     map.colorSpace = THREE.SRGBColorSpace;
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, transparent: true, toneMapped: false }));
@@ -167,7 +179,7 @@ function traderLabels(q: QuestDef): THREE.Group {
     sprite.renderOrder = 999;
     // a click goes through to the tile
     sprite.raycast = () => {};
-    sprite.position.copy(tileToWorld(b, t.x, t.y)).y += 1.55;
+    sprite.position.copy(tileToWorld(b, x, y)).y += 1.55;
     root.add(sprite);
   }
   return root;
@@ -421,13 +433,14 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(function
       setLoading(false);
       return;
     }
-    const previewQuest = fillStarts(q); // the engine needs four heroes
+    // (every villager is shown, those who only come later too)
+    const previewQuest = fillStarts(q.folk?.some((f) => f.when) ? { ...q, folk: q.folk.map(({ when: _, ...f }) => f) } : q); // the engine needs four heroes
     if (previewQuest.start.length < 4) {
       setError(`Place floor tiles or 4 hero start tiles to preview in 3D (${q.start.length}/4 placed).`);
       setLoading(false);
       return;
     }
-    setTempStartNote(previewQuest !== q ? `Temp starts (${q.start.length}/4)` : null);
+    setTempStartNote(q.start.length < 4 ? `Temp starts (${q.start.length}/4)` : null);
     setError(null);
     if (!hasLoadedOnce.current) setLoading(true);
 
@@ -455,7 +468,7 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(function
       regAdopted = true;
       stateRef.current = s;
       if (labelsRef.current) disposeLabels(labelsRef.current);
-      w.scene.add((labelsRef.current = traderLabels(reg.quest)));
+      w.scene.add((labelsRef.current = nameLabels(reg.quest)));
       if (xrayOnRef.current) {
         if (!xrayRef.current) xrayRef.current = new XRay(w);
         xrayRef.current.update(s);

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { listCustomScenarios } from '../../src/content/customScenarios';
+import { listScenarios } from '../../src/content/customScenarios';
 import { getBundledScenarios } from '../../editor/core/bundledScenarios';
 import { createBlankScenario } from '../../editor/core/grid';
 import { deleteLibraryPack, EDITOR_KEYS, loadActiveScenario, loadLibrary, restoreBundledLibrary, saveActiveScenario, upsertLibraryPack } from '../../editor/core/storage';
@@ -43,7 +43,7 @@ describe('editor/core/storage', () => {
     store.set(EDITOR_KEYS.library, JSON.stringify([old, edited, ...rest]));
     store.set(EDITOR_KEYS.seeded, 'v1');
     // the game may be opened before the editor
-    const inGame = listCustomScenarios();
+    const inGame = listScenarios().map((x) => x.pack);
     expect(inGame.find((p) => p.id === a.id)!.title.en).toBe(a.title.en);
     expect(inGame.find((p) => p.id === b.id)!.title.en).toBe('Mine');
     const lib = loadLibrary();
@@ -81,7 +81,7 @@ describe('editor/core/storage', () => {
     cut.chapters[0].quest.exit = undefined;
     const fine = createBlankScenario();
     store.set(EDITOR_KEYS.library, JSON.stringify([wip, cut, fine]));
-    const ids = listCustomScenarios().map((p) => p.id);
+    const ids = listScenarios().map((x) => x.pack).map((p) => p.id);
     expect(ids).toContain(fine.id);
     expect(ids).not.toContain(wip.id);
     expect(ids).not.toContain(cut.id);

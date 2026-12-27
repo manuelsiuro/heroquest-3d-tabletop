@@ -211,12 +211,18 @@ const TALENT_TASTE: Record<HeroClass, TalentId[]> = {
 /** A blessing is bought once the company has this much left over. */
 const BLESSING_PURSE = 500;
 
-/** Between two quests: the road (the first thing the company can afford), the talents, the market, and a blessing with gold to spare. */
-export function betweenQuests(c: Campaign, log: CampLog = noLog()): Campaign {
-  if (c.road) c = chooseRoad(c, ROAD_OPTIONS.find((o) => !cannotChoose(c, c.road!, o)) ?? null).campaign;
+/** Each talent there is to choose, the one liked best. */
+export function takeTalents(c: Campaign): Campaign {
   for (const cls of learners(c)) c = learnTalent(c, cls, TALENT_TASTE[cls].find((id) => !heroOf(c, cls).talents?.includes(id))!);
+  return c;
+}
+
+/** Between two quests: the road (the first thing the company can afford), the talents, the market, and a blessing with gold to spare. `depth`: how deep the camp is stocked, for a campaign other than the game's. */
+export function betweenQuests(c: Campaign, log: CampLog = noLog(), depth = campDepth(c)): Campaign {
+  if (c.road) c = chooseRoad(c, ROAD_OPTIONS.find((o) => !cannotChoose(c, c.road!, o)) ?? null).campaign;
+  c = takeTalents(c);
   for (const h of c.party) while (heroOf(c, h.cls).wounds && gold(c) >= WOUND_HEAL_COST) c = healWound(lend(c, h.cls, WOUND_HEAL_COST), h.cls);
-  c = campTurn(c, log);
+  c = campTurn(c, log, { traders: CAMP, depth, forge: true });
   return !c.blessing && gold(c) >= BLESSING_PURSE ? bless(c, 'vigour') : c;
 }
 

@@ -3,9 +3,12 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { QuestDef } from '../../src/engine/types';
 import { castOf } from '../core/cast';
-import { MONSTER_CATALOG } from '../core/catalog';
+import * as chaptersOf from '../core/chapters';
+import { chapterTitle } from '../core/conditions';
+import { MONSTER_CATALOG, SCENERY_CATALOG } from '../core/catalog';
+import { factsBefore } from '../core/facts';
+import { moveFolk, moveScenery, placeFolk, placeScenery } from '../core/places';
 import {
-  createBlankChapter,
   createBlankScenario,
   ensureUniqueId,
   floodFillTile,
@@ -73,17 +76,23 @@ import {
   type ScenarioChapter,
   type ScenarioPack,
   type Selection,
+  type StoryPlace,
   type ToolId,
   type ToolOptions,
   type ViewMode,
 } from '../core/types';
 import { applyQuickFix, computeReachability, diagnoseChapter } from '../core/validate';
 import { BlueprintCanvas, type BlueprintHandle } from './BlueprintCanvas';
+import type { PlaytestRun } from '../runtime/playtestRun';
+import type { Trace } from '../runtime/trace';
+import { CampaignStudio, type StudioTab } from './campaign/CampaignStudio';
+import { useCampaignSim } from './campaign/useCampaignSim';
 import { CastPanel } from './CastPanel';
 import { CommandPalette } from './CommandPalette';
 import { ContextMenu } from './ContextMenu';
 import { HeldBar } from './HeldBar';
 import { HelpDialog } from './HelpDialog';
+import { HeatBar, heatOf, type HeatKind } from './HeatBar';
 import { EdIcon, type EdIconName } from './icons';
 import { InspectorPanel, type InspectorTab } from './InspectorPanel';
 import { MapToolPanel } from './MapToolPanel';
@@ -93,6 +102,9 @@ import { PiecesDialog } from './PiecesDialog';
 import { PlaytestModal } from './PlaytestModal';
 import { ReplaceDialog } from './ReplaceDialog';
 import { COMMAND_IDS, COMMANDS, titleOf, type Actions, type CommandId } from './shortcuts';
+import { StoryWorkspace } from './story/StoryWorkspace';
+import { PlaytestSetup } from './PlaytestSetup';
+import { turnScenery } from './PlacePalettes';
 import { ToolPalette } from './ToolPalette';
 import { useMapStudio } from './useMapStudio';
 import { usePackHistory } from './usePackHistory';
@@ -115,9 +127,15 @@ const INITIAL_OPTS: ToolOptions = {
   monsterType: 'goblin',
   monsterBoss: false,
   monsterFixed: false,
+  monsterBand: '',
   chestGold: 50,
   chestBounty: false,
   traderType: 'smith',
+  folkId: 'innkeeper',
+  sceneryKind: 'cottage',
+  sceneryW: 3,
+  sceneryH: 3,
+  sceneryFace: 'S',
   furnitureType: 'table',
   furnitureW: 2,
   furnitureH: 1,
@@ -135,7 +153,10 @@ const INITIAL_OPTS: ToolOptions = {
 
 const STORAGE_FULL = 'Not saved: the browser’s storage is full or blocked.';
 
-type ActiveModal = null | 'io' | 'templates' | 'library' | 'balance' | 'playtest' | 'palette' | 'help' | 'pieces' | 'replace' | 'versions';
+type ActiveModal =
+  | null
+  | 'io' | 'templates' | 'library' | 'balance' | 'playtest' | 'setup' | 'campaign' | 'story'
+  | 'palette' | 'help' | 'pieces' | 'replace' | 'versions';
 
 type Pane = 'map' | '3d' | 'tools' | 'edit';
 const PANES: Array<{ id: Pane; label: string; icon: EdIconName }> = [
@@ -170,7 +191,18 @@ export function EditorApp() {
   const [showFog, setShowFog] = useState<boolean>(initialPrefs.showFog ?? false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [modal, setModal] = useState<ActiveModal>(null);
-  const [playtestCfg, setPlaytestCfg] = useState<{ seed: number; preset: PartyPreset; finds: boolean } | null>(null);
+  const [storyAt, setStoryAt] = useState<StoryPlace>({ tab: 'talks' });
+  const [playtestCfg, setPlaytestCfg] = useState<{ seed: number; preset: PartyPreset; finds: boolean; run?: PlaytestRun } | null>(null);
+  const [studioTab, setStudioTab] = useState<StudioTab>('board');
+  /** The answers a simulated company gives in conversations (the facts they add). */
+  const [said, setSaid] = useState<string[]>([]);
+  /** What the simulated games did on each map, by quest id, and the map they were played on. */
+  const [heats, setHeats] = useState<Record<string, { quest: QuestDef; trace: Trace; games: number }>>({});
+  const [heatKind, setHeatKind] = useState<HeatKind | null>(null);
+  const [playWhole, setPlayWhole] = useState(false);
+  const sim = useCampaignSim(([report]) =>
+    setHeats((prev) => ({ ...prev, ...Object.fromEntries(report.chapters.flatMap((c, i) => (c.games ? [[report.pack.chapters[i].quest.id, { quest: report.pack.chapters[i].quest, trace: c.trace, games: c.games }]] : []))) })),
+  );
   const [castSeed, setCastSeed] = useState(1);
   const [castShown, setCastShown] = useState(false);
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
@@ -220,9 +252,10 @@ export function EditorApp() {
     }
   }, [chapter.quest.triggers, opts.activeTriggerId]);
 
+  const known = useMemo(() => factsBefore(pack.chapters, safeChapterIndex), [pack.chapters, safeChapterIndex]);
   // the checks take their time on a big map: a brush does not wait for them
-  const checked = useDeferredValue(chapter);
-  const issues = useMemo(() => diagnoseChapter(checked), [checked]);
+  const checked = useDeferredValue(pack);
+  const issues = useMemo(() => diagnoseChapter(checked.chapters[safeChapterIndex] ?? chapter, checked), [checked, safeChapterIndex, chapter]);
   const cast = useMemo(() => (castShown || inspectorTab === 'cast' ? castOf(chapter.quest, castSeed) : null), [chapter.quest, castSeed, castShown, inspectorTab]);
   const mapCast = castShown ? cast : null;
   const reachability = useMemo(
@@ -343,7 +376,7 @@ export function EditorApp() {
         editQuest((q) => eraseAtTile(q, x, y, (what) => (what === 'terrain' ? studio.locked.has(what) : what in KINDS && work.shut(what as keyof typeof KINDS))), coalesceKey);
         return;
       }
-      const place = (kind: 'monster' | 'chest' | 'trader' | 'furniture' | 'trap' | 'prop' | 'piece' | 'key', put: (q: QuestDef) => { quest: QuestDef; index: number }) => {
+      const place = (kind: 'monster' | 'chest' | 'trader' | 'folk' | 'furniture' | 'trap' | 'prop' | 'piece' | 'key', put: (q: QuestDef) => { quest: QuestDef; index: number }) => {
         let index = -1;
         editQuest((q) => {
           const res = put(q);
@@ -373,7 +406,7 @@ export function EditorApp() {
           break;
         }
         case 'monster':
-          place('monster', (q) => placeMonster(q, x, y, opts.monsterType, { boss: opts.monsterBoss, key: opts.monsterKey, fixed: opts.monsterFixed }));
+          place('monster', (q) => placeMonster(q, x, y, opts.monsterType, { boss: opts.monsterBoss, key: opts.monsterKey, fixed: opts.monsterFixed, band: opts.monsterBand }));
           break;
         case 'chest':
           place('chest', (q) => placeChest(q, x, y, { gold: opts.chestGold, kind: opts.chestKind, bounty: opts.chestBounty }));
@@ -381,6 +414,20 @@ export function EditorApp() {
         case 'trader':
           place('trader', (q) => placeTrader(q, x, y, opts.traderType));
           break;
+        case 'folk':
+          place('folk', (q) => placeFolk(q, x, y, opts.folkId));
+          break;
+        case 'scenery': {
+          let index = -1;
+          editQuest((q) => {
+            const res = placeScenery(q, x, y, opts.sceneryKind, { w: opts.sceneryW, h: opts.sceneryH, face: opts.sceneryFace });
+            index = res?.index ?? -1;
+            return res?.quest ?? q;
+          });
+          if (index >= 0) selectAndInspect({ kind: 'scenery', index });
+          else showToast(`No room for a ${SCENERY_CATALOG[opts.sceneryKind].label.toLowerCase()} here: something stands in its way, or the map ends.`);
+          break;
+        }
         case 'furniture':
           place('furniture', (q) => placeFurniture(q, x, y, opts.furnitureType, { w: opts.furnitureW, h: opts.furnitureH, rot: opts.furnitureRot }));
           break;
@@ -455,6 +502,7 @@ export function EditorApp() {
     [opts, editQuest, refuses]
   );
 
+  const houseDrag = useRef<{ key: string; from: QuestDef } | null>(null);
   const handleMoveEntity = useCallback(
     (sel: Selection, x: number, y: number, moveOpts?: { coalesceKey?: string }) => {
       const ck = moveOpts?.coalesceKey ?? `move:${sel.kind}:${'index' in sel ? sel.index : 0}`;
@@ -466,6 +514,16 @@ export function EditorApp() {
             return moveChest(q, sel.index, x, y);
           case 'trader':
             return moveTrader(q, sel.index, x, y);
+          case 'folk':
+            return moveFolk(q, sel.index, x, y);
+          case 'scenery': {
+            // from where the drag began: what it passes over on its way stays as it was
+            if (houseDrag.current?.key !== ck) houseDrag.current = { key: ck, from: q };
+            const { from } = houseDrag.current;
+            const moved = moveScenery(from, sel.index, x, y);
+            const home = from.scenery?.[sel.index];
+            return moved === from && (home?.x !== x || home.y !== y) ? q : moved;
+          }
           case 'furniture':
             return moveFurniture(q, sel.index, x, y);
           case 'trap':
@@ -507,13 +565,16 @@ export function EditorApp() {
   useEffect(() => {
     selected.current.set(pack, selection);
   }, [pack, selection]);
-  const step = (move: () => boolean, said: string) => {
-    if (!move()) return;
-    setSelection(selected.current.get(current()) ?? { kind: 'none' });
-    showToast(said);
-  };
-  const undoStep = () => step(undo, 'Undo');
-  const redoStep = () => step(redo, 'Redo');
+  const step = useCallback(
+    (move: () => boolean, said: string) => {
+      if (!move()) return;
+      setSelection(selected.current.get(current()) ?? { kind: 'none' });
+      showToast(said);
+    },
+    [current, showToast]
+  );
+  const undoStep = useCallback(() => step(undo, 'Undo'), [step, undo]);
+  const redoStep = useCallback(() => step(redo, 'Redo'), [step, redo]);
 
   // Debug handle
   useEffect(() => {
@@ -560,45 +621,29 @@ export function EditorApp() {
 
   // Chapter management
   const addChapter = () => {
-    const id = ensureUniqueId(`chapter_${pack.chapters.length + 1}`, pack.chapters.map((c) => c.quest.id));
-    const ch = createBlankChapter(id, pack.chapters.length);
-    editPack((p) => ({ ...p, chapters: [...pack.chapters, ch] }));
+    editPack(chaptersOf.addChapter);
     show(pack.chapters.length);
-    showToast(`Added chapter "${id}"`);
+    showToast(`Added chapter ${pack.chapters.length + 1}`);
   };
-
   const duplicateChapter = (idx: number) => {
-    const src = pack.chapters[idx];
-    const id = ensureUniqueId(`${src.quest.id}_copy`, pack.chapters.map((c) => c.quest.id));
-    const copy: ScenarioChapter = structuredClone(src);
-    copy.quest.id = id;
-    copy.i18n.title.en = `${src.i18n.title.en} (Copy)`;
-    const chapters = pack.chapters.slice();
-    chapters.splice(idx + 1, 0, copy);
-    const normalized = chapters.map((c, i) => ({ ...c, quest: { ...c.quest, order: i } }));
-    editPack((p) => ({ ...p, chapters: normalized }));
+    editPack((p) => chaptersOf.duplicateChapter(p, idx));
     show(idx + 1);
   };
-
   const deleteChapter = (idx: number) => {
     if (pack.chapters.length <= 1) return;
     studio.keepVersion('Before deleting a chapter');
-    const chapters = pack.chapters.filter((_, i) => i !== idx).map((c, i) => ({ ...c, quest: { ...c.quest, order: i } }));
-    editPack((p) => ({ ...p, chapters }));
-    show(Math.min(idx, chapters.length - 1));
-    showToast('Deleted chapter');
+    if (!editPack((p) => chaptersOf.deleteChapter(p, idx))) return;
+    if (idx <= safeChapterIndex) show(Math.max(0, safeChapterIndex - 1));
+    showToast(`Deleted "${chapterTitle(pack.chapters[idx])}": Undo brings it back`);
   };
-
-  const moveChapter = (idx: number, dir: -1 | 1) => {
-    const target = idx + dir;
-    if (target < 0 || target >= pack.chapters.length) return;
-    const chapters = pack.chapters.slice();
-    const [item] = chapters.splice(idx, 1);
-    chapters.splice(target, 0, item);
-    const normalized = chapters.map((c, i) => ({ ...c, quest: { ...c.quest, order: i } }));
-    editPack((p) => ({ ...p, chapters: normalized }));
-    show(target);
+  const moveChapterTo = (from: number, to: number) => {
+    if (!editPack((p) => chaptersOf.moveChapter(p, from, to))) return;
+    // the chapter on screen stays there, wherever it went
+    const order = pack.chapters.map((_, i) => i).filter((i) => i !== from);
+    order.splice(to, 0, from);
+    show(order.indexOf(safeChapterIndex));
   };
+  const chapterActions = { onSelect: show, onAdd: addChapter, onDuplicate: duplicateChapter, onDelete: deleteChapter, onMoveTo: moveChapterTo };
 
   const handleLoadTemplate = (ch: ScenarioChapter, mode: 'replace' | 'add') => {
     const at = mode === 'add' ? pack.chapters.length : safeChapterIndex;
@@ -621,7 +666,14 @@ export function EditorApp() {
     viewport3dRef.current?.focusTile(x, y);
   };
 
+  const closeStory = useCallback(() => setModal(null), []);
+  const openStory = (at: StoryPlace) => {
+    setStoryAt(at);
+    setModal('story');
+  };
+
   const handleJump = (issue: EditorIssue) => {
+    if (issue.story) openStory(issue.story);
     if (issue.selection) selectAndInspect(issue.selection);
     if (issue.tile) focusTile(...issue.tile);
   };
@@ -629,6 +681,43 @@ export function EditorApp() {
   const errorCount = issues.filter((i) => i.severity === 'error').length;
   const { w: mapW, h: mapH } = mapSize(chapter.quest);
   const fitKey = `${pack.id}:${safeChapterIndex}:${mapW}x${mapH}`;
+
+  const measured = heats[chapter.quest.id];
+  // a map of another size has other tiles
+  const heat = measured && mapSize(measured.quest).w === mapW && mapSize(measured.quest).h === mapH ? measured : null;
+  const heatShown = useMemo(() => (heat && heatKind ? heatOf(heat.trace, heatKind) : null), [heat, heatKind]);
+
+  /** Chapter `i` with what is wrong with its map, or null when it can be played. */
+  const faultOf = (i: number) => (diagnoseChapter(pack.chapters[i], pack).some((x) => x.severity === 'error') ? `Chapter ${i + 1} has errors: mend them before playing.` : null);
+  const openSetup = (i: number, whole: boolean) => {
+    const fault = pack.chapters.map((_, k) => (k === i || (whole && k > i) ? faultOf(k) : null)).find(Boolean);
+    if (fault) return showToast(fault);
+    if (i !== safeChapterIndex) show(i);
+    setPlayWhole(whole);
+    setModal('setup');
+  };
+  const startSetup = (seed: number, run: PlaytestRun) => {
+    setPlaytestCfg({ seed, preset: pack.partyPreset, finds: true, run });
+    setModal('playtest');
+  };
+  const openStudio = (tab: StudioTab) => {
+    setStudioTab(tab);
+    setModal('campaign');
+  };
+  const closeStudio = useCallback(() => setModal(null), []);
+  const studioHistory = useMemo(() => ({ canUndo: canUndo(hist), canRedo: canRedo(hist), undo: undoStep, redo: redoStep }), [hist, undoStep, redoStep]);
+  /** Out of the studio, to a chapter's map and what is to be seen on it. */
+  const openChapter = (i: number, issue?: EditorIssue) => {
+    setModal(null);
+    if (i !== safeChapterIndex) show(i);
+    showMap();
+    if (!issue) return;
+    // once the chapter's map is on screen
+    setTimeout(() => {
+      if (issue.selection) selectAndInspect(issue.selection);
+      if (issue.tile) blueprintRef.current?.focusTile(...issue.tile);
+    }, 0);
+  };
 
   const tryOpenPlaytest = (seed = 42, preset: PartyPreset = pack.partyPreset, finds = true) => {
     if (errorCount > 0) {
@@ -688,6 +777,10 @@ export function EditorApp() {
     start2: () => start(1),
     start3: () => start(2),
     start4: () => start(3),
+    paintPath: () => {
+      pickTool('paint');
+      patchOpts({ paintTarget: 'path' });
+    },
     brushSmaller: () => patchOpts({ brushSize: Math.max(1, opts.brushSize - 1) as 1 | 2 | 3 }),
     brushLarger: () => patchOpts({ brushSize: Math.min(3, opts.brushSize + 1) as 1 | 2 | 3 }),
     undo: undoStep,
@@ -698,7 +791,11 @@ export function EditorApp() {
     duplicate: studio.duplicate,
     delete: studio.remove,
     rotate: () => {
-      if (!studio.turn('right')) patchOpts({ furnitureW: opts.furnitureH, furnitureH: opts.furnitureW, furnitureRot: ((opts.furnitureRot + 1) % 4) as 0 | 1 | 2 | 3 });
+      // a brush that turns goes first, unless the selection is what it just placed
+      const brush = !studio.held && (tool === 'furniture' || tool === 'scenery') && selection.kind !== tool;
+      if (!brush && studio.turn('right')) return;
+      if (tool === 'scenery') setOpts((o) => ({ ...o, ...turnScenery(o) }));
+      else patchOpts({ furnitureW: opts.furnitureH, furnitureH: opts.furnitureW, furnitureRot: ((opts.furnitureRot + 1) % 4) as 0 | 1 | 2 | 3 });
     },
     mirror: () => studio.turn('mirror'),
     place: () => studio.putDown(),
@@ -757,6 +854,10 @@ export function EditorApp() {
     io: () => setModal('io'),
     balance: tryOpenBalance,
     playtest: () => tryOpenPlaytest(),
+    playFrom: () => openSetup(safeChapterIndex, false),
+    story: () => openStory({ tab: 'talks' }),
+    texts: () => openStory({ tab: 'texts' }),
+    campaign: () => openStudio(studioTab),
     addChapter,
     nextChapter: () => (safeChapterIndex < pack.chapters.length - 1 ? show(safeChapterIndex + 1) : false),
     previousChapter: () => (safeChapterIndex > 0 ? show(safeChapterIndex - 1) : false),
@@ -777,11 +878,17 @@ export function EditorApp() {
         </div>
 
         <div className="ed-topbar-group">
+          <button type="button" className="ed-btn ed-btn-sm" onClick={() => openStudio(studioTab)} title="The whole campaign: chapters, curves, simulation, publish check">
+            <EdIcon name="campaign" size={13} /> Campaign
+          </button>
           <button type="button" className="ed-btn ed-btn-sm" onClick={() => setModal('library')} title="Scenario Library">
             <EdIcon name="library" size={13} /> Library
           </button>
           <button type="button" className="ed-btn ed-btn-sm" onClick={() => setModal('templates')} title="Load campaign template or generate delve floor">
             <EdIcon name="template" size={13} /> Templates
+          </button>
+          <button type="button" className="ed-btn ed-btn-sm" onClick={() => openStory({ tab: 'talks' })} title="Conversations, and every text in English and French">
+            <EdIcon name="speech" size={13} /> Story
           </button>
           <button type="button" className="ed-btn ed-btn-sm" onClick={() => setModal('io')} title="Import or Export scenario & TS/i18n code">
             <EdIcon name="download" size={13} /> Export
@@ -844,6 +951,9 @@ export function EditorApp() {
         >
           <EdIcon name="play" size={12} /> Playtest
         </button>
+        <button type="button" className="ed-btn" title="Play from a tile, with the company of the chapters before, or to the end of the campaign" onClick={() => openSetup(safeChapterIndex, false)}>
+          Play from…
+        </button>
       </header>
 
       {/* Main Workspace */}
@@ -881,6 +991,7 @@ export function EditorApp() {
                   layers={layers}
                   reachability={reachability}
                   cast={mapCast}
+                  heat={heatShown}
                   pickMode={pickMode}
                   work={work}
                   onToggleLayer={(k) => setLayers((prev) => ({ ...prev, [k]: !prev[k] }))}
@@ -948,6 +1059,8 @@ export function EditorApp() {
             )}
           </div>
 
+          {heat && viewMode !== '3d' && <HeatBar trace={heat.trace} games={heat.games} stale={heat.quest !== chapter.quest} kind={heatKind} onKind={setHeatKind} />}
+
           <ValidationDrawer
             issues={issues}
             open={drawerOpen}
@@ -999,7 +1112,8 @@ export function EditorApp() {
           edit={editQuest}
           editChapter={editThisChapter}
           editPack={editPack}
-          chapters={{ onSelect: show, onAdd: addChapter, onDuplicate: duplicateChapter, onDelete: deleteChapter, onMove: moveChapter }}
+          chapters={chapterActions}
+          onStory={openStory}
           tools={{
             onSelect: selectAndInspect,
             onDuplicate: studio.duplicate,
@@ -1095,15 +1209,34 @@ export function EditorApp() {
           chapter={chapter}
           defaultPreset={pack.partyPreset}
           onPlaytestSeed={tryOpenPlaytest}
+          onTrace={(trace, games) => setHeats((prev) => ({ ...prev, [chapter.quest.id]: { quest: chapter.quest, trace, games } }))}
           onClose={() => setModal(null)}
+        />
+      )}
+      {modal === 'story' && (
+        <StoryWorkspace
+          pack={pack}
+          chapterIndex={safeChapterIndex}
+          at={storyAt}
+          canUndo={canUndo(hist)}
+          canRedo={canRedo(hist)}
+          editPack={editPack}
+          editChapter={editThisChapter}
+          onUndo={undoStep}
+          onRedo={redoStep}
+          onChapter={show}
+          onToast={showToast}
+          onClose={closeStory}
         />
       )}
       {modal === 'playtest' && (
         <PlaytestModal
           chapter={chapter}
+          run={playtestCfg?.run}
           defaultPreset={playtestCfg?.preset ?? pack.partyPreset}
           initialSeed={playtestCfg?.seed ?? 42}
           initialFinds={playtestCfg?.finds ?? true}
+          facts={known}
           onClose={() => setModal(null)}
         />
       )}
@@ -1151,6 +1284,56 @@ export function EditorApp() {
       )}
       {studio.menu && (
         <ContextMenu q={chapter.quest} at={studio.menu} selection={selection} canPick={(ref) => !work.shut(ref.kind)} onSelect={selectAndInspect} run={(id) => (id === 'paste' ? studio.paste(studio.menu?.tile) : run(id))} onClose={studio.closeMenu} />
+      )}
+      {modal === 'setup' && (
+        <PlaytestSetup
+          pack={pack}
+          chapter={safeChapterIndex}
+          tile={selection.kind === 'tile' ? [selection.x, selection.y] : null}
+          said={said}
+          whole={playWhole}
+          onPickTile={() => {
+            setModal(null);
+            showMap();
+            pickCbRef.current = (target) => {
+              if (target.kind !== 'tile') return;
+              setSelection(target);
+              setModal('setup');
+            };
+            setPickMode('tile');
+          }}
+          onStart={startSetup}
+          onClose={() => setModal(null)}
+        />
+      )}
+      {modal === 'campaign' && (
+        <CampaignStudio
+          pack={pack}
+          current={safeChapterIndex}
+          tab={studioTab}
+          sim={sim}
+          said={said}
+          chapters={chapterActions}
+          history={studioHistory}
+          editPack={editPack}
+          editChapter={editChapter}
+          onTab={setStudioTab}
+          onSaid={setSaid}
+          onOpen={openChapter}
+          onHeat={(i) => {
+            setHeatKind('body');
+            if (viewMode === '3d') setViewMode('2d');
+            openChapter(i);
+          }}
+          onPlay={(i) => openSetup(i, true)}
+          onPackTexts={() => {
+            setModal(null);
+            setInspectorTab('scenario');
+            if (narrow()) setPane('edit');
+          }}
+          onToast={showToast}
+          onClose={closeStudio}
+        />
       )}
 
       {toast && <div className="ed-toast" role="status">{toast}</div>}

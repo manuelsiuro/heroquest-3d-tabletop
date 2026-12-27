@@ -750,6 +750,10 @@
   color: var(--ed-text-3);
 }
 
+.ed-hint-warn {
+  color: var(--ed-warn);
+}
+
 .ed-cast-row {
   display: flex;
   align-items: center;
@@ -1502,4 +1506,65 @@ button.ed-cast-row:hover {
   .ed-drawer-bar button {
     white-space: nowrap;
   }
+}
+
+/* ---------------------------------------------------------- The open air: villagers, conditions, templates */
+
+.ed-who,
+.ed-fact {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.ed-fact .ed-ellipsis,
+.ed-fact .ed-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.ed-spawn > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  padding: 0.125rem 0;
+  font-size: 0.6875rem;
+  cursor: pointer;
+}
+
+.ed-spawn > summary::before {
+  content: '▸';
+  color: var(--ed-text-3);
+}
+
+.ed-spawn[open] > summary::before {
+  content: '▾';
+}
+
+.ed-spawn > summary .ed-ellipsis {
+  flex: 1;
+}
+
+.ed-spawn[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.ed-template-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.875rem), 1fr));
+  gap: 0.375rem;
+}
+
+.ed-template {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1875rem;
+  padding: 0.5rem;
+}
+
+.ed-template .ed-palette-card-meta {
+  white-space: normal;
 }

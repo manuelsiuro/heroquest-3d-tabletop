@@ -54,7 +54,7 @@ export function MiniMap({ quest, onCentre, ref }: { quest: QuestDef; onCentre(x:
   return (
     <div
       ref={box}
-      className="ed-minimap"
+      className="ed-overview"
       style={{ width: `${Math.max(2, w * scale)}rem`, height: `${Math.max(2, h * scale)}rem` }}
       aria-hidden="true"
       onPointerDown={(e) => {

@@ -1,0 +1,442 @@
+{
+ "version": 1,
+ "id": "three_mills",
+ "title": {
+  "en": "The Three Mills",
+  "fr": "Les Trois Moulins"
+ },
+ "author": "Test bench",
+ "description": {
+  "en": "A miller is missing. Three chapters.",
+  "fr": "Un meunier a disparu. Trois chapitres."
+ },
+ "partyPreset": "mid",
+ "chapters": [
+  {
+   "quest": {
+    "id": "ashgate",
+    "order": 3,
+    "map": [
+     "#################",
+     "#AAAA#######BBBB#",
+     "#AAAA.......BBBB#",
+     "#AAAA#.....#BBBB#",
+     "#AAAA#.....#BBBB#",
+     "#AAAA#.....#BBBB#",
+     "######CCCCC#BBBB#",
+     "######CCCCC#BBBB#",
+     "######CCCCC#BBBB#",
+     "######CCCCC#BBBB#",
+     "#################"
+    ],
+    "themes": {
+     "A": "hall",
+     "B": "crypt",
+     "C": "cell"
+    },
+    "biome": "gate",
+    "start": [
+     [
+      2,
+      2
+     ],
+     [
+      3,
+      2
+     ],
+     [
+      2,
+      3
+     ],
+     [
+      3,
+      3
+     ]
+    ],
+    "exit": [
+     14,
+     2
+    ],
+    "doors": [
+     {
+      "x": 4,
+      "y": 2,
+      "d": "E"
+     },
+     {
+      "x": 11,
+      "y": 2,
+      "d": "E"
+     },
+     {
+      "x": 8,
+      "y": 5,
+      "d": "S"
+     }
+    ],
+    "monsters": [
+     {
+      "type": "goblin",
+      "x": 8,
+      "y": 2,
+      "id": "miller",
+      "name": "boss.miller"
+     }
+    ],
+    "chests": [
+     {
+      "x": 14,
+      "y": 9,
+      "gold": 50,
+      "items": [
+       "draught"
+      ]
+     }
+    ],
+    "furniture": [
+     {
+      "type": "brazier",
+      "x": 1,
+      "y": 1
+     },
+     {
+      "type": "table",
+      "x": 7,
+      "y": 8,
+      "w": 2
+     },
+     {
+      "type": "brazier",
+      "x": 12,
+      "y": 1
+     }
+    ],
+    "traps": [
+     {
+      "x": 8,
+      "y": 3,
+      "type": "spear"
+     }
+    ],
+    "objective": {
+     "kind": "escape"
+    },
+    "wanderer": "goblin",
+    "reward": 220
+   },
+   "i18n": {
+    "title": {
+     "en": "The Mill Road",
+     "fr": "La route du moulin"
+    },
+    "brief": {
+     "en": "The miller has not been seen for a week, and his wheel still turns.",
+     "fr": "Personne n’a vu le meunier depuis une semaine, et sa roue tourne encore."
+    },
+    "goal": {
+     "en": "Reach the mill.",
+     "fr": "Atteins le moulin."
+    },
+    "bosses": {
+     "boss.miller": {
+      "en": "Miller’s man",
+      "fr": "Valet du meunier"
+     }
+    },
+    "relics": {},
+    "messages": {}
+   },
+   "notes": ""
+  },
+  {
+   "quest": {
+    "id": "mill_cellar",
+    "order": 4,
+    "map": [
+     "#################",
+     "#AAAA#######BBBB#",
+     "#AAAA.......BBBB#",
+     "#AAAA#.....#BBBB#",
+     "#AAAA#.....#BBBB#",
+     "#AAAA#.....#BBBB#",
+     "######CCCCC#BBBB#",
+     "######CCCCC#BBBB#",
+     "######CCCCC#BBBB#",
+     "######CCCCC#BBBB#",
+     "#################"
+    ],
+    "themes": {
+     "A": "hall",
+     "B": "crypt",
+     "C": "cell"
+    },
+    "biome": "gate",
+    "start": [
+     [
+      2,
+      2
+     ],
+     [
+      3,
+      2
+     ],
+     [
+      2,
+      3
+     ],
+     [
+      3,
+      3
+     ]
+    ],
+    "exit": [
+     14,
+     2
+    ],
+    "doors": [
+     {
+      "x": 4,
+      "y": 2,
+      "d": "E"
+     },
+     {
+      "x": 11,
+      "y": 2,
+      "d": "E"
+     },
+     {
+      "x": 8,
+      "y": 5,
+      "d": "S"
+     }
+    ],
+    "monsters": [
+     {
+      "type": "goblin",
+      "x": 8,
+      "y": 2
+     },
+     {
+      "type": "skeleton",
+      "x": 13,
+      "y": 7
+     }
+    ],
+    "chests": [
+     {
+      "x": 14,
+      "y": 9,
+      "gold": 50,
+      "items": [
+       "draught"
+      ]
+     }
+    ],
+    "furniture": [
+     {
+      "type": "brazier",
+      "x": 1,
+      "y": 1
+     },
+     {
+      "type": "table",
+      "x": 7,
+      "y": 8,
+      "w": 2
+     },
+     {
+      "type": "brazier",
+      "x": 12,
+      "y": 1
+     }
+    ],
+    "traps": [
+     {
+      "x": 8,
+      "y": 3,
+      "type": "spear"
+     }
+    ],
+    "objective": {
+     "kind": "escape"
+    },
+    "wanderer": "goblin",
+    "reward": 260
+   },
+   "i18n": {
+    "title": {
+     "en": "Under the Wheel",
+     "fr": "Sous la roue"
+    },
+    "brief": {
+     "en": "A trapdoor, and flour on the ladder.",
+     "fr": "Une trappe, et de la farine sur l’échelle."
+    },
+    "goal": {
+     "en": "Search the cellar and leave.",
+     "fr": "Fouille la cave et repars."
+    },
+    "bosses": {},
+    "relics": {},
+    "messages": {}
+   },
+   "notes": "",
+   "when": {
+    "has": [
+     "won:ashgate"
+    ],
+    "not": [
+     "mill:burned"
+    ]
+   }
+  },
+  {
+   "quest": {
+    "id": "mill_king",
+    "order": 5,
+    "map": [
+     "#################",
+     "#AAAA#######BBBB#",
+     "#AAAA.......BBBB#",
+     "#AAAA#.....#BBBB#",
+     "#AAAA#.....#BBBB#",
+     "#AAAA#.....#BBBB#",
+     "######CCCCC#BBBB#",
+     "######CCCCC#BBBB#",
+     "######CCCCC#BBBB#",
+     "######CCCCC#BBBB#",
+     "#################"
+    ],
+    "themes": {
+     "A": "hall",
+     "B": "crypt",
+     "C": "cell"
+    },
+    "biome": "gate",
+    "start": [
+     [
+      2,
+      2
+     ],
+     [
+      3,
+      2
+     ],
+     [
+      2,
+      3
+     ],
+     [
+      3,
+      3
+     ]
+    ],
+    "exit": [
+     14,
+     2
+    ],
+    "doors": [
+     {
+      "x": 4,
+      "y": 2,
+      "d": "E"
+     },
+     {
+      "x": 11,
+      "y": 2,
+      "d": "E"
+     },
+     {
+      "x": 8,
+      "y": 5,
+      "d": "S"
+     }
+    ],
+    "monsters": [
+     {
+      "type": "goblin",
+      "x": 8,
+      "y": 2,
+      "id": "miller",
+      "name": "boss.miller"
+     }
+    ],
+    "chests": [
+     {
+      "x": 14,
+      "y": 9,
+      "gold": 50,
+      "items": [
+       "draught"
+      ]
+     }
+    ],
+    "furniture": [
+     {
+      "type": "brazier",
+      "x": 1,
+      "y": 1
+     },
+     {
+      "type": "table",
+      "x": 7,
+      "y": 8,
+      "w": 2
+     },
+     {
+      "type": "brazier",
+      "x": 12,
+      "y": 1
+     }
+    ],
+    "traps": [
+     {
+      "x": 8,
+      "y": 3,
+      "type": "spear"
+     }
+    ],
+    "objective": {
+     "kind": "escape"
+    },
+    "wanderer": "goblin",
+    "reward": 300
+   },
+   "i18n": {
+    "title": {
+     "en": "The King of Flour",
+     "fr": "Le roi de la farine"
+    },
+    "brief": {
+     "en": "He sits on the last sack, and he has been expecting you.",
+     "fr": "Il est assis sur le dernier sac, et il vous attendait."
+    },
+    "goal": {
+     "en": "Leave by the river door.",
+     "fr": "Sors par la porte de la rivière."
+    },
+    "bosses": {
+     "boss.miller": {
+      "en": "The Flour King",
+      "fr": "Le Roi de la farine"
+     }
+    },
+    "relics": {},
+    "messages": {}
+   },
+   "notes": ""
+  }
+ ],
+ "campaign": {
+  "camp": true,
+  "prologue": {
+   "en": "Bread has been scarce this winter.\nSomebody must go up the river and ask why.",
+   "fr": "Le pain manque cet hiver.\nIl faut bien que quelqu’un remonte la rivière et demande pourquoi."
+  },
+  "epilogue": {
+   "en": "The wheel stops. In the morning, there is bread.",
+   "fr": "La roue s’arrête. Au matin, il y a du pain."
+  }
+ },
+ "updatedAt": 1766800000000
+}

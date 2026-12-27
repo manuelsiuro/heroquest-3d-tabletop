@@ -2,10 +2,11 @@
 
 import type { QuestDef, SidequestKind, TriggerWhen } from '../../../src/engine/types';
 import { MONSTER_CATALOG, SIDEQUEST_KINDS, SIDEQUEST_LABELS } from '../../core/catalog';
-import { addSidequest, addTrigger, removeTrigger, removeTriggerSpawn, updateTrigger } from '../../core/ops';
+import { addSidequest, addTrigger, moveTriggerSpawn, removeTrigger, removeTriggerSpawn, updateTrigger, updateTriggerSpawn } from '../../core/ops';
 import { EdIcon } from '../icons';
 import { SidequestCard } from './SidequestCard';
-import { CheckField, type EditQuest, type InspectorTools, NumberField, TextField } from './fields';
+import { MonsterSelect } from '../Pickers';
+import { CheckField, CoordRow, type EditQuest, type InspectorTools, NumberField, OptionalNumberField, TextField } from './fields';
 
 export function EventsTab({ q, edit, tools }: { q: QuestDef; edit: EditQuest; tools: InspectorTools }) {
   return (
@@ -54,7 +55,7 @@ export function EventsTab({ q, edit, tools }: { q: QuestDef; edit: EditQuest; to
             {tr.when.kind === 'every' && (
               <NumberField label="Start from round (≥ 2)" min={2} value={tr.when.from ?? tr.when.n} onChange={(n) => edit((q) => updateTrigger(q, ti, { when: { ...tr.when, kind: 'every', from: n } as TriggerWhen }), `trig:${ti}:from`)} />
             )}
-            <TextField label="Message Key" value={tr.message} placeholder="msg.wave1" onChange={(text) => edit((q) => updateTrigger(q, ti, { message: text || undefined }), `trig:${ti}:msg`)} />
+            <TextField label="Message Key" value={tr.message} placeholder="msg.wave1" options={[`msg.${q.id}.${tr.id}`, ...new Set((q.triggers ?? []).flatMap((t) => t.message ?? []))]} onChange={(text) => edit((q) => updateTrigger(q, ti, { message: text || undefined }), `trig:${ti}:msg`)} />
             <CheckField label="Rising water flood" checked={Boolean(tr.flood)} onChange={(on) => edit((q) => updateTrigger(q, ti, { flood: on ? { spread: 4, chill: 1 } : undefined }))} />
             {tr.flood && (
               <div className="ed-field-row">
@@ -70,12 +71,23 @@ export function EventsTab({ q, edit, tools }: { q: QuestDef; edit: EditQuest; to
                 </button>
               </div>
               {tr.spawn.map((sp, si) => (
-                <div key={si} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.6875rem', padding: '2px 0' }}>
-                  <span>{MONSTER_CATALOG[sp.type].label} ({sp.x},{sp.y})</span>
-                  <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm" aria-label={`Remove spawn ${si + 1}`} onClick={() => edit((q) => removeTriggerSpawn(q, ti, si))}>
-                    <EdIcon name="close" size={11} />
+                <details key={si} className="ed-spawn">
+                  <summary>
+                    <span className="ed-ellipsis">{MONSTER_CATALOG[sp.type].label} ({sp.x},{sp.y})</span>
+                    <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm" aria-label={`Remove spawn ${si + 1}`} onClick={() => edit((q) => removeTriggerSpawn(q, ti, si))}>
+                      <EdIcon name="close" size={11} />
+                    </button>
+                  </summary>
+                  <MonsterSelect label={`Kind of spawn ${si + 1}`} value={sp.type} onChange={(type) => edit((q) => updateTriggerSpawn(q, ti, si, { type }))} />
+                  <CoordRow q={q} x={sp.x} y={sp.y} onMove={(x, y) => edit((q) => moveTriggerSpawn(q, ti, si, x, y))} />
+                  <div className="ed-field-row">
+                    <OptionalNumberField label={`Body (${MONSTER_CATALOG[sp.type].stats.body})`} min={1} placeholder="def" value={sp.body} onChange={(body) => edit((q) => updateTriggerSpawn(q, ti, si, { body }), `trig:${ti}:${si}:body`)} />
+                    <OptionalNumberField label={`Atk (${MONSTER_CATALOG[sp.type].stats.atk})`} min={0} placeholder="def" value={sp.atk} onChange={(atk) => edit((q) => updateTriggerSpawn(q, ti, si, { atk }), `trig:${ti}:${si}:atk`)} />
+                  </div>
+                  <button type="button" className="ed-btn ed-btn-sm" onClick={() => tools.onPickTile((x, y) => edit((q) => moveTriggerSpawn(q, ti, si, x, y)))}>
+                    Move: pick a tile on the map
                   </button>
-                </div>
+                </details>
               ))}
             </div>
           </div>

@@ -5,14 +5,18 @@ import type { HabitatId } from '../../src/content/bestiary/habitats';
 import { questDepth } from '../../src/content/depth';
 import { QUESTS } from '../../src/content/quests';
 import { buildBoard, furnitureTiles } from '../../src/engine/board';
-import { isStoryFoe } from '../../src/engine/casting';
-import type { QuestDef } from '../../src/engine/types';
+import { bandOf, isStoryFoe } from '../../src/engine/casting';
+import { OPEN_AIR, SCENERY, type QuestDef } from '../../src/engine/types';
 import { progressReach, questGround, validateQuest } from '../../src/engine/validate';
 import { fillStarts, pruneUnusedThemes, usedRoomLetters } from './grid';
-import { habitatFits, HABITAT_LABELS, HABITAT_MIN_KINDS } from './catalog';
+import { FOLK_CATALOG, habitatFits, HABITAT_LABELS, HABITAT_MIN_KINDS } from './catalog';
 import { entityAtTile, updateQuestSettings, updateTrader } from './ops';
+import { diagnoseTalks } from './talks';
+import { factsBefore } from './facts';
+import { settleScenery, updateFolk } from './places';
 import { clearTerrainOnTiles, terrainMapFromQuest } from './terrain';
-import type { EditorIssue, QuickFixId, ScenarioChapter, Selection } from './types';
+import { chapterTexts, isBlank, mapTexts } from './chapterTexts';
+import type { EditorIssue, LocaleText, QuickFixId, ScenarioChapter, ScenarioPack, Selection } from './types';
 
 const CAMPAIGN_QUEST_IDS = new Set(QUESTS.map((q) => q.id));
 
@@ -22,6 +26,8 @@ const MONSTER_RE = /\bmonster\s+(?:m(?=\d))?([^\s:]+)/i;
 const CHEST_RE = /\bchest\s+([^\s:]+)/i;
 const FURNITURE_RE = /\bfurniture\s+(\d+)\b/i;
 const TRADER_RE = /^trader\s+(\S+)/i;
+const FOLK_RE = /^villager\s+(\S+)/i;
+const SCENERY_RE = new RegExp(`^(?:${SCENERY.join('|')}) at .* is not on free rock$`);
 const TRAP_RE = /\btrap\s+(\d+)\b/i;
 const PIECE_RE = /\bpiece\s+s(\d+)\b/i;
 const START_RE = /\bstart\s+(\d+)\b/i;
@@ -41,6 +47,9 @@ export function fixFrenchTypography(s: string): string {
     .replace(FR_APOSTROPHE_FIX_RE, '$1’$2')
     .replace(/ ([!?;:])/g, '\u202f$1');
 }
+
+/** The same text when there is nothing to put right. */
+export const frenchFixed = (v: LocaleText): LocaleText => (hasFrenchTypographyIssue(v.fr) ? { ...v, fr: fixFrenchTypography(v.fr) } : v);
 
 export function hasFrenchTypographyIssue(s: string): boolean {
   return FR_APOSTROPHE_TEST_RE.test(s) || / [!?;:]/.test(s);
@@ -71,6 +80,19 @@ function locateWithoutChasm(
       return { tile: tile ?? [t.x, t.y], selection: { kind: 'trader', index: idx }, fixId: 'move-traders', fixLabel: 'Move trader' };
     }
   }
+  const folkM = FOLK_RE.exec(message);
+  const who = folkM ? (q.folk ?? []).findIndex((f) => f.id === folkM[1] && (!tile || (f.x === tile[0] && f.y === tile[1]))) : -1;
+  if (who >= 0) {
+    const f = q.folk![who];
+    // moving them mends where they stand, not what they wait for
+    const fix = /waits for|stands here twice/.test(message) ? {} : { fixId: 'move-folk' as const, fixLabel: 'Move villager' };
+    return { tile: tile ?? [f.x, f.y], selection: { kind: 'folk', index: who }, ...fix };
+  }
+  if (SCENERY_RE.test(message) && tile) {
+    const idx = (q.scenery ?? []).flatMap((s, i) => (furnitureTiles(s).some(([x, y]) => x === tile[0] && y === tile[1]) ? [i] : [])).pop();
+    if (idx !== undefined) return { tile, selection: { kind: 'scenery', index: idx }, fixId: 'settle-scenery', fixLabel: 'Give it rock' };
+  }
+  if (message === 'a peaceful place has foes') return { fixId: 'peaceful-rules', fixLabel: 'Take the foes away' };
   const doorM = DOOR_RE.exec(message);
   if (doorM) {
     const idx = Number(doorM[1]) - 1;
@@ -191,8 +213,12 @@ function locateWithoutChasm(
   return { tile };
 }
 
-export function diagnoseChapter(chapter: ScenarioChapter): EditorIssue[] {
+/** `pack`: the scenario it is a chapter of, whose other chapters give facts its people may ask for. */
+export function diagnoseChapter(chapter: ScenarioChapter, pack?: ScenarioPack): EditorIssue[] {
+  const at = pack?.chapters.indexOf(chapter) ?? -1;
+  const before = at < 0 ? undefined : factsBefore(pack!.chapters, at);
   const q = chapter.quest;
+  const open = OPEN_AIR.some((b) => b === q.biome);
   const issues: EditorIssue[] = [];
   let seq = 0;
 
@@ -335,12 +361,14 @@ export function diagnoseChapter(chapter: ScenarioChapter): EditorIssue[] {
         ...(unfit.length < q.habitats.length ? { fixId: 'drop-unfit-habitats' as const, fixLabel: 'Drop them' } : {}),
       });
     }
-    if (q.monsters.length && !q.monsters.some((m) => !isStoryFoe(m) && (q.map[m.y]?.[m.x] ?? '.') !== '.')) {
+    if (q.monsters.length && !q.monsters.some((m) => !isStoryFoe(m) && bandOf(q, m) !== '.')) {
       issues.push({
         id: `w-${seq++}`,
         severity: 'warning',
         source: 'design',
-        message: 'Habitats are set, but every foe is a story foe or stands in a corridor: no room is drawn anew.',
+        message: open
+          ? 'Habitats are set, but no foe belongs to a band: on open ground, only bands are drawn anew.'
+          : 'Habitats are set, but every foe is a story foe or stands in a corridor: no room is drawn anew.',
       });
     }
   }
@@ -358,7 +386,8 @@ export function diagnoseChapter(chapter: ScenarioChapter): EditorIssue[] {
       fixLabel: 'Prune themes',
     });
   }
-  if (!q.furniture.some((f) => f.type === 'brazier' || f.type === 'candelabrum')) {
+  // by day there is light enough
+  if (!open && !q.furniture.some((f) => f.type === 'brazier' || f.type === 'candelabrum')) {
     issues.push({
       id: `w-${seq++}`,
       severity: 'warning',
@@ -366,7 +395,42 @@ export function diagnoseChapter(chapter: ScenarioChapter): EditorIssue[] {
       message: 'No braziers or candelabra placed — rooms may feel dark in 3D.',
     });
   }
-  if (q.monsters.length === 0) {
+  if (q.scenery?.length && !open) {
+    issues.push({
+      id: `w-${seq++}`,
+      severity: 'warning',
+      source: 'design',
+      message: 'Scenery only shows under the open sky: choose the village, forest, peaks or streets setting.',
+      selection: { kind: 'scenery', index: 0 },
+    });
+  }
+  if (q.peaceful && q.objective.kind !== 'escape') {
+    issues.push({
+      id: `w-${seq++}`,
+      severity: 'warning',
+      source: 'design',
+      message: 'A peaceful place is over when the company leaves it, whatever its objective says.',
+      fixId: 'peaceful-rules',
+      fixLabel: 'Make it Escape',
+    });
+  }
+  if (q.peaceful && !q.folk?.length && !q.traders?.length) {
+    issues.push({ id: `w-${seq++}`, severity: 'warning', source: 'design', message: 'There is nobody to meet in this peaceful place.' });
+  }
+  (q.folk ?? []).forEach((f, i) => {
+    for (const fact of before ? [...(f.when?.has ?? []), ...(f.when?.not ?? [])] : []) {
+      if (before!.includes(fact)) continue;
+      issues.push({
+        id: `w-${seq++}`,
+        severity: 'warning',
+        source: 'design',
+        message: `${FOLK_CATALOG[f.id].label} waits for "${fact}", which no chapter before this one gives.`,
+        tile: [f.x, f.y],
+        selection: { kind: 'folk', index: i },
+      });
+    }
+  });
+  if (q.monsters.length === 0 && !q.peaceful) {
     issues.push({
       id: `w-${seq++}`,
       severity: 'warning',
@@ -378,29 +442,19 @@ export function diagnoseChapter(chapter: ScenarioChapter): EditorIssue[] {
   // i18n checks
   const { i18n } = chapter;
   if (!i18n.title.en.trim()) {
-    issues.push({ id: `i-${seq++}`, severity: 'warning', source: 'i18n', message: 'Missing English quest title.' });
+    issues.push({ id: `i-${seq++}`, severity: 'warning', source: 'i18n', message: 'Missing English quest title.', story: { tab: 'texts', find: 'title' } });
   }
   if (!i18n.title.fr.trim()) {
-    issues.push({ id: `i-${seq++}`, severity: 'warning', source: 'i18n', message: 'Missing French quest title.' });
+    issues.push({ id: `i-${seq++}`, severity: 'warning', source: 'i18n', message: 'Missing French quest title.', story: { tab: 'texts', find: 'title' } });
   }
   if (!i18n.brief.en.trim() || !i18n.brief.fr.trim()) {
-    issues.push({ id: `i-${seq++}`, severity: 'warning', source: 'i18n', message: 'Briefing text missing in EN or FR.' });
+    issues.push({ id: `i-${seq++}`, severity: 'warning', source: 'i18n', message: 'Briefing text missing in EN or FR.', story: { tab: 'texts', find: 'brief' } });
   }
   if (!i18n.goal.en.trim() || !i18n.goal.fr.trim()) {
-    issues.push({ id: `i-${seq++}`, severity: 'warning', source: 'i18n', message: 'Objective goal text missing in EN or FR.' });
+    issues.push({ id: `i-${seq++}`, severity: 'warning', source: 'i18n', message: 'Objective goal text missing in EN or FR.', story: { tab: 'texts', find: 'goal' } });
   }
 
-  const frStrings = [
-    i18n.title.fr,
-    i18n.brief.fr,
-    i18n.goal.fr,
-    ...Object.values(i18n.bosses).map((v) => v.fr),
-    ...Object.values(i18n.relics).map((v) => v.fr),
-    ...Object.values(i18n.messages).map((v) => v.fr),
-    ...Object.values(i18n.captives ?? {}).map((v) => v.fr),
-    ...Object.values(i18n.champions ?? {}).map((v) => v.fr),
-  ];
-  if (frStrings.some((s) => hasFrenchTypographyIssue(s))) {
+  if (chapterTexts(chapter).some(([, v]) => hasFrenchTypographyIssue(v.fr))) {
     issues.push({
       id: `i-${seq++}`,
       severity: 'warning',
@@ -419,15 +473,28 @@ export function diagnoseChapter(chapter: ScenarioChapter): EditorIssue[] {
         severity: 'warning',
         source: 'i18n',
         message: `Missing i18n entry for boss name "${m.name}".`,
+        story: { tab: 'texts', find: m.name },
       });
     }
   }
+  (q.folk ?? []).forEach((f, i) => {
+    if (f.name && !i18n.talks?.[f.name]?.en) {
+      issues.push({
+        id: `i-${seq++}`,
+        severity: 'warning',
+        source: 'i18n',
+        message: `Missing text for the villager name "${f.name}".`,
+        selection: { kind: 'folk', index: i },
+      });
+    }
+  });
   if (q.objective.kind === 'retrieve' && !i18n.relics[q.objective.relic]?.en) {
     issues.push({
       id: `i-${seq++}`,
       severity: 'warning',
       source: 'i18n',
       message: `Missing i18n entry for objective relic "${q.objective.relic}".`,
+      story: { tab: 'texts', find: q.objective.relic },
     });
   }
   for (const c of q.chests) {
@@ -437,6 +504,7 @@ export function diagnoseChapter(chapter: ScenarioChapter): EditorIssue[] {
         severity: 'warning',
         source: 'i18n',
         message: `Missing i18n entry for chest relic "${c.relic}".`,
+        story: { tab: 'texts', find: c.relic },
       });
     }
   }
@@ -447,6 +515,7 @@ export function diagnoseChapter(chapter: ScenarioChapter): EditorIssue[] {
         severity: 'warning',
         source: 'i18n',
         message: `Missing i18n entry for trigger message "${tr.message}".`,
+        story: { tab: 'texts', find: tr.message },
       });
     }
   }
@@ -457,9 +526,15 @@ export function diagnoseChapter(chapter: ScenarioChapter): EditorIssue[] {
         severity: 'warning',
         source: 'i18n',
         message: `Missing i18n entry for captive "${sq.captive}".`,
+        story: { tab: 'texts', find: sq.captive },
       });
     }
   }
+
+  if (!isBlank(i18n.line) && !q.monsters.some((m) => m.boss)) {
+    issues.push({ id: `w-${seq++}`, severity: 'warning', source: 'design', message: 'The boss’s line is never said: no monster is marked as a boss.', story: { tab: 'texts', find: 'line' } });
+  }
+  for (const { message, at } of diagnoseTalks(chapter, pack)) issues.push({ id: `t-${seq++}`, severity: 'warning', source: 'story', message, story: at });
 
   return issues;
 }
@@ -469,22 +544,22 @@ const unfitHabitats = (q: QuestDef): HabitatId[] => {
   return (q.habitats ?? []).filter((h) => few.has(h));
 };
 
-/** Moves every trader the engine complains about to the nearest free tile the heroes can walk to. */
-function moveBadTraders(q: QuestDef): QuestDef {
+/** Moves every trader, or villager, the engine complains about to the nearest free tile the heroes can walk to. */
+function moveBad(q: QuestDef, list: 'traders' | 'folk', move: (q: QuestDef, index: number, to: { x: number; y: number }) => QuestDef): QuestDef {
   let next = q;
-  (q.traders ?? []).forEach((t, i) => {
-    const rest = { ...next, traders: next.traders!.filter((_, j) => j !== i) };
+  (q[list] ?? []).forEach((t, i) => {
+    const rest = { ...next, [list]: (next[list] as unknown[]).filter((_, j) => j !== i) };
     const walk = computeReachability(rest);
     if (!walk) return;
-    // the quest may have other faults: the trader must add none
+    // the quest may have other faults: this one must add none
     const faults = new Set(validateQuest(rest));
     const fine = ([x, y]: readonly [number, number]) =>
-      walk.strictReach[y * walk.w + x] === 1 && entityAtTile(rest, x, y).kind === 'tile' && validateQuest(updateTrader(next, i, { x, y })).every((m) => faults.has(m));
+      walk.strictReach[y * walk.w + x] === 1 && entityAtTile(rest, x, y).kind === 'tile' && validateQuest(move(next, i, { x, y })).every((m) => faults.has(m));
     if (t.x < walk.w && t.y < walk.h && fine([t.x, t.y])) return;
     const far = ([x, y]: readonly [number, number]) => Math.abs(x - t.x) + Math.abs(y - t.y);
     const tiles = Array.from({ length: walk.w * walk.h }, (_, k) => [k % walk.w, Math.floor(k / walk.w)] as const).sort((a, b) => far(a) - far(b));
     const to = tiles.find(fine);
-    if (to) next = updateTrader(next, i, { x: to[0], y: to[1] });
+    if (to) next = move(next, i, { x: to[0], y: to[1] });
   });
   return next;
 }
@@ -497,23 +572,8 @@ export function applyQuickFix(chapter: ScenarioChapter, fixId: QuickFixId): Scen
     case 'prune-unused-themes':
       return withQuest(pruneUnusedThemes(q));
 
-    case 'fix-fr-typography': {
-      const fixMap = (rec: Record<string, { en: string; fr: string }>) =>
-        Object.fromEntries(Object.entries(rec).map(([k, v]) => [k, { en: v.en, fr: fixFrenchTypography(v.fr) }]));
-      return {
-        ...chapter,
-        i18n: {
-          title: { en: chapter.i18n.title.en, fr: fixFrenchTypography(chapter.i18n.title.fr) },
-          brief: { en: chapter.i18n.brief.en, fr: fixFrenchTypography(chapter.i18n.brief.fr) },
-          goal: { en: chapter.i18n.goal.en, fr: fixFrenchTypography(chapter.i18n.goal.fr) },
-          bosses: fixMap(chapter.i18n.bosses),
-          relics: fixMap(chapter.i18n.relics),
-          messages: fixMap(chapter.i18n.messages),
-          ...(chapter.i18n.captives ? { captives: fixMap(chapter.i18n.captives) } : {}),
-          ...(chapter.i18n.champions ? { champions: fixMap(chapter.i18n.champions) } : {}),
-        },
-      };
-    }
+    case 'fix-fr-typography':
+      return { ...chapter, i18n: mapTexts(chapter.i18n, frenchFixed) };
 
     case 'sync-strongbox-locks': {
       const chests = q.chests.map((c) => {
@@ -559,7 +619,7 @@ export function applyQuickFix(chapter: ScenarioChapter, fixId: QuickFixId): Scen
       if (q.exit) check(q.exit[0], q.exit[1]);
       if (q.companion) check(q.companion.x, q.companion.y);
       for (const c of q.chests) check(c.x, c.y);
-      for (const t of q.traders ?? []) check(t.x, t.y);
+      for (const t of [...(q.traders ?? []), ...(q.folk ?? [])]) check(t.x, t.y);
       for (const f of q.furniture) for (const [x, y] of furnitureTiles(f)) check(x, y);
       for (const p of q.props ?? []) check(p.x, p.y);
       for (const t of q.traps) check(t.x, t.y);
@@ -573,7 +633,16 @@ export function applyQuickFix(chapter: ScenarioChapter, fixId: QuickFixId): Scen
     }
 
     case 'move-traders':
-      return withQuest(moveBadTraders(q));
+      return withQuest(moveBad(q, 'traders', updateTrader));
+
+    case 'move-folk':
+      return withQuest(moveBad(q, 'folk', updateFolk));
+
+    case 'settle-scenery':
+      return withQuest(settleScenery(q));
+
+    case 'peaceful-rules':
+      return withQuest({ ...q, monsters: [], triggers: undefined, objective: { kind: 'escape' } });
 
     case 'drop-unfit-habitats': {
       const unfit = new Set(unfitHabitats(q));
