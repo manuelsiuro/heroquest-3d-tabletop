@@ -176,6 +176,36 @@ export class LightRig {
     for (const f of this.torchFlames) setFlame(f, ts);
   }
 
+  /** Gives the pooled lights to the lit, explored anchors (torches, braziers, altars, open chests) nearest the view's centre. */
+  private handOut(explored: (i: number) => boolean, centre: THREE.Vector3) {
+    const active = new Set<AnchorEntry>();
+    for (const l of this.pool) if (l.userData.anchor) active.add(l.userData.anchor as AnchorEntry);
+    const ranked = this.anchors
+      .filter((a) => a.anchor.intensity > 0 && explored(a.tile))
+      .map((a) => {
+        a.obj.updateWorldMatrix(true, false);
+        const wp = a.anchor.position.clone().applyMatrix4(a.obj.matrixWorld);
+        // Slight hysteresis (0.6 units) prevents pooled lights popping while panning
+        const raw = Math.sqrt(wp.distanceToSquared(centre));
+        return { a, wp, d: active.has(a) ? raw - 0.6 : raw };
+      })
+      .sort((x, y) => x.d - y.d)
+      .slice(0, this.pool.length);
+    this.pool.forEach((l, i) => {
+      const r = ranked[i];
+      if (!r) {
+        l.userData.anchor = null;
+        return;
+      }
+      if (l.userData.anchor !== r.a) {
+        l.userData.anchor = r.a;
+        l.intensity = 0;
+        l.color.set(r.a.anchor.color);
+      }
+      l.position.copy(r.wp);
+    });
+  }
+
   update(dt: number, v: LightView) {
     const time = v.time;
     // the lantern follows the active hero
@@ -186,38 +216,10 @@ export class LightRig {
     if (f) {
       this.lantern.position.copy(f.position).add(TMP.set(0.15, 1.25, 0.1));
     }
-    // torches/braziers/altars/open chests: give pooled lights to the lit, explored anchors nearest the view centre
     this.timer -= dt;
-    const explored = v.explored;
-    if (this.timer <= 0 && explored) {
+    if (this.timer <= 0 && v.explored) {
       this.timer = 0.3;
-      const c = v.target;
-      const active = new Set<AnchorEntry>();
-      for (const l of this.pool) if (l.userData.anchor) active.add(l.userData.anchor as AnchorEntry);
-      const ranked = this.anchors
-        .filter((a) => a.anchor.intensity > 0 && explored(a.tile))
-        .map((a) => {
-          a.obj.updateWorldMatrix(true, false);
-          const wp = a.anchor.position.clone().applyMatrix4(a.obj.matrixWorld);
-          // Slight hysteresis (0.6 units) prevents pooled lights popping while panning
-          const raw = Math.sqrt(wp.distanceToSquared(c));
-          return { a, wp, d: active.has(a) ? raw - 0.6 : raw };
-        })
-        .sort((x, y) => x.d - y.d)
-        .slice(0, this.pool.length);
-      this.pool.forEach((l, i) => {
-        const r = ranked[i];
-        if (!r) {
-          l.userData.anchor = null;
-          return;
-        }
-        if (l.userData.anchor !== r.a) {
-          l.userData.anchor = r.a;
-          l.intensity = 0;
-          l.color.set(r.a.anchor.color);
-        }
-        l.position.copy(r.wp);
-      });
+      this.handOut(v.explored, v.target);
     }
     const reduced = v.reduced;
     const tide = v.gutter;
@@ -268,12 +270,12 @@ export class LightRig {
   }
 }
 
-/** The flame cards of a prop (torch, brazier), to scale about their base; null if it has none. */
 function isInside(o: THREE.Object3D, root: THREE.Object3D) {
   for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === root) return true;
   return false;
 }
 
+/** The flame cards of a prop (torch, brazier), to scale about their base; null if it has none. */
 function flameCtl(root: THREE.Object3D): FlameCtl | null {
   const obj = root.getObjectByName('flames');
   const mesh = obj?.children.find((c) => (c as THREE.Mesh).geometry?.getAttribute('aCenter')) as THREE.Mesh | undefined;
