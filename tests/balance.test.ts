@@ -7,7 +7,7 @@ import { KITS, kitFor, measureQuest, playQuest } from '../bot/bot';
 import { findsOf } from '../bot/botCamp';
 
 /** (a multiple of the kits kept: each plays as often as the others) */
-const SEEDS = 160;
+const SEEDS = 162;
 
 /** The bot's least win rate per quest, with the kits of played campaigns (the finale is meant to be hard)... */
 const MIN_WIN: Partial<Record<string, number>> = { throne: 0.4 };
