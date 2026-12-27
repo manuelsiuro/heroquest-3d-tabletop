@@ -71,7 +71,7 @@ export interface StageCtx {
   addFlame(pos: THREE.Vector3, scale: number, seed: number): void;
 }
 
-interface CameraShot {
+export interface CameraShot {
   pos: THREE.Vector3;
   look: THREE.Vector3;
 }
