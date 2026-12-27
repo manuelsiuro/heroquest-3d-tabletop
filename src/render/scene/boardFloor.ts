@@ -8,7 +8,8 @@ import { rng } from '../../lib/math';
 import { type FloorKind, ROOM_THEMES } from '../biomes';
 import { BOARD_RENDER_ORDER } from '../models/kit';
 import type { BoardPlan } from './boardPlan';
-import { atlas, floorSet, type Mark, MARKS, marksMaterial, waterMaterial } from './environ';
+import { atlas, floorSet, marksMaterial, waterMaterial } from './environ';
+import { type Mark, MARKS } from './environMarks';
 import { indexToWorld, tileToWorld } from './tiles';
 
 /** The board draws first (BOARD_RENDER_ORDER, models/kit.ts): floor, then what lies on it, then pits cut through both. */

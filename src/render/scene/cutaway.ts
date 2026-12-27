@@ -271,7 +271,7 @@ ${nearCutGlsl('cut', 'instanceMatrix[3].xz')}
   return m;
 }
 
-/** Furniture taller than this can hide a figure behind it (a head comes to about 0.8). */
+/** What stands taller than this can hide a figure behind it (a head comes to about 0.8): it gives way to the view. */
 export const TALL = 0.75;
 /** What stays solid of a tall piece in the way: enough to read what stands there. */
 const TALL_SPLIT = 0.3;
