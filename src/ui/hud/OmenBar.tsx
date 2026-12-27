@@ -12,7 +12,8 @@ export function OmenBar({ state: s, onTell }: { state: GameState; onTell(m: Mons
   return (
     <div className="omen-bar forge-ui pointer-events-none absolute left-2 z-10 flex flex-col items-start gap-1 max-sm:top-[calc(var(--topbar-h,calc(var(--safe-top)+70px))+80px)] sm:top-[var(--topbar-h,calc(var(--safe-top)+70px))] sm:left-[16rem]" role="status">
       {list.map((m) => {
-        const rounds = m.omen!.due - s.round + 1;
+        const { due, hero } = m.omen!;
+        const rounds = due - s.round + 1;
         return (
           <button
             key={m.id}
@@ -26,6 +27,7 @@ export function OmenBar({ state: s, onTell }: { state: GameState; onTell(m: Mons
               <span className="f-title block text-[0.8rem]">{t(moveKey(m)!)}</span>
               <span className="block text-[0.72rem] text-[#d6c4a1]">
                 {cap(tr(monsterName(m)))} · {t('omen.when', { n: rounds })}
+                {hero && ` ${t('omen.target', { hero: t(`hero.${hero}.name`) })}`}
               </span>
             </span>
           </button>

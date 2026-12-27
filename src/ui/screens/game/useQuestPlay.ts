@@ -19,7 +19,7 @@ import { t } from '../../../i18n';
 import { animate } from '../../../render/animator';
 import type { DiceTray } from '../../../render/dice3d';
 import type { World } from '../../../render/scene/world';
-import { linesFor, lootGoldOf, newNarration, type LogLine } from '../../chronicle';
+import { linesFor, newNarration, type LogLine } from '../../chronicle';
 import { questText, ref } from '../../text';
 import { followTableAudio } from './tableAudio';
 import { useFeedback } from './useFeedback';
@@ -27,8 +27,7 @@ import { useFeedback } from './useFeedback';
 export interface QuestEnd {
   state: GameState;
   won: boolean;
-  /** `loot`: gold the fallen foes dropped and the heroes gathered. */
-  stats: { rounds: number; gold: number; slain: number; fallen: number; loot: number };
+  stats: { rounds: number; gold: number; slain: number; fallen: number };
   tally: Tally;
 }
 
@@ -82,8 +81,6 @@ export function useQuestPlay(o: {
   // the campaign is only updated when a quest ends, so its purse is the quest's starting gold
   const startGold = useRef(resume?.startGold ?? o.campaign.party.reduce((a, h) => a + h.gold, 0));
   const tallyRef = useRef<Tally>(resume?.tally ?? { ...newTally(), ...(resume ? { partial: true } : {}) });
-  // gold gathered from the fallen, for the results (a resumed quest counts its saved chronicle)
-  const lootGold = useRef(resume ? lootGoldOf(log) : 0);
   const feedback = useFeedback({ world, tray, settings, busy, resumed: resume ? o.start : null, pouch: o.campaign.pouch });
   const { hooks, tell, settle, showToast } = feedback;
 
@@ -96,7 +93,6 @@ export function useQuestPlay(o: {
         gold: Math.max(0, end.heroes.reduce((a, h) => a + (h.alive ? h.gold : 0), 0) - startGold.current),
         slain: end.monsters.filter((m) => !m.alive).length,
         fallen: end.heroes.filter((h) => !h.alive).length,
-        loot: lootGold.current,
       },
       tally: tallyRef.current,
     };
@@ -130,7 +126,6 @@ export function useQuestPlay(o: {
       const st = settings.current;
       let round = prev.round;
       tally(tallyRef.current, res.events, res.state);
-      for (const e of res.events) if (e.t === 'gather') lootGold.current += e.gold;
       const ended = isOver(res.state) ? over(res.state) : null;
       // the chronicle's memory of this step (an event card and the lines it leads to)
       const nar = newNarration();

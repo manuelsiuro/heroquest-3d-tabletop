@@ -45,13 +45,6 @@ export function lootList({ gold, items, finds = [], trophies = [], valuables = [
   return listed(parts);
 }
 
-/** Gold gathered from the fallen, read back from a saved chronicle (gather lines keep it as a parameter). */
-export function lootGoldOf(lines: LogLine[]): number {
-  let n = 0;
-  for (const l of lines) if (l.text.k === 'log.gather' || l.text.k === 'log.gatherEnd') n += Number(l.text.p?.gold) || 0;
-  return n;
-}
-
 /**
  * What the chronicle remembers between the events of one step (the game screen narrates them one
  * at a time): the dungeon event card being played, whether an unseen arrival was told already,
