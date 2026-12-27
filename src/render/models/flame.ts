@@ -217,7 +217,7 @@ function flameGeometry(specs: FlameSpec[]): THREE.BufferGeometry {
  * A set of flames rendered in one draw call (+ one for the emissive cores).
  * `update(time)` advances the shared flame clock.
  */
-export function createFlames(specs: FlameSpec[], style: FlameStyle = 'ember', opts: { core?: boolean } = {}): FlameSet {
+export function createFlames(specs: FlameSpec[], style: FlameStyle = 'ember'): FlameSet {
   const object = new THREE.Group();
   object.name = 'flames';
   const geos: THREE.BufferGeometry[] = [];
@@ -229,7 +229,7 @@ export function createFlames(specs: FlameSpec[], style: FlameStyle = 'ember', op
   mesh.receiveShadow = false;
   mesh.frustumCulled = true;
   object.add(mesh);
-  if (opts.core !== false && specs.length) {
+  if (specs.length) {
     const cores = specs.map((s) => {
       const r = Math.min(s.w * 0.2, s.h * 0.12);
       const c = new THREE.SphereGeometry(r, 8, 6);

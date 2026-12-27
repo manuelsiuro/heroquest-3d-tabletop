@@ -123,14 +123,16 @@ export interface MineCartProp extends SetPiece {
   reset(): void;
 }
 
-/** A rusty iron mine cart, facing +X; lay its track with `createRails` (including the cart's own tile). */
-export function createMineCart(quality: Quality = 'medium'): MineCartProp {
-  const L = 0.56;
-  const W = 0.36;
-  const H = 0.27;
-  const Y0 = 0.17;
-  const LEAN = 0.12;
-  const body = cached('sp:cart', quality, (k) => {
+/** The cart's box: length, width, height, the height of its floor, and how far its sides lean out (radians). */
+const L = 0.56;
+const W = 0.36;
+const H = 0.27;
+const Y0 = 0.17;
+const LEAN = 0.12;
+
+/** The box with its rim, straps and rivets, the chassis under it and the load of ore. */
+const cartParts = (quality: Quality) =>
+  cached('sp:cart', quality, (k) => {
     k.add('sp:rust', T(rbox(k, L - 0.03, 0.03, W - 0.03, 0.008), 0, Y0 + 0.015, 0));
     for (const s of [-1, 1]) {
       k.add('sp:rust', T(rbox(k, L + 0.02, H, 0.024, 0.008), 0, Y0 + H / 2, s * (W / 2), s * LEAN, 0, 0));
@@ -166,21 +168,22 @@ export function createMineCart(quality: Quality = 'medium'): MineCartProp {
     }
     for (let i = 0; i < 4; i++) k.add('gold', T(new THREE.OctahedronGeometry(0.012, 0), (r() - 0.5) * 0.3, Y0 + H + 0.02 + r() * 0.02, (r() - 0.5) * 0.18, r(), r(), 0));
   });
-  const wheel = cached('sp:cart_wheel', quality, (k) => {
+
+/** One wheel, its axle along z. */
+const wheelParts = (quality: Quality) =>
+  cached('sp:cart_wheel', quality, (k) => {
     const s = k.seg(10, 14, 18);
     k.add('sp:rust', T(cyl(0.085, 0.085, 0.03, s), 0, 0, 0, Math.PI / 2, 0, 0));
     k.add('blackiron', T(cyl(0.097, 0.097, 0.008, s), 0, 0, -0.018, Math.PI / 2, 0, 0));
     k.add('blackiron', T(cyl(0.03, 0.03, 0.044, 8), 0, 0, 0, Math.PI / 2, 0, 0));
     if (k.q !== 'low') for (let i = 0; i < 4; i++) k.add('void', T(cyl(0.014, 0.014, 0.032, 6), Math.cos(i * 1.571) * 0.055, Math.sin(i * 1.571) * 0.055, 0, Math.PI / 2, 0, 0));
   });
-  const b = base('mine_cart');
-  const cart = new THREE.Group();
-  b.root.add(cart);
-  instance(body.parts, cart);
-  // four wheels as one instanced mesh per wheel part; spun by rewriting the instance matrices
+
+/** The four wheels, one instanced mesh per wheel part; returns what spins them for a distance rolled (it rewrites the instance matrices). */
+function cartWheels(cart: THREE.Object3D, quality: Quality): (rolled: number) => void {
   const wheels: Array<{ at: THREE.Vector3; ry: number; sign: number }> = [];
   for (const x of [-0.17, 0.17]) for (const z of [-0.16, 0.16]) wheels.push({ at: new THREE.Vector3(x, 0.14, z), ry: z < 0 ? Math.PI : 0, sign: z < 0 ? -1 : 1 });
-  const wheelMeshes = wheel.parts.map((p) => {
+  const wheelMeshes = wheelParts(quality).parts.map((p) => {
     const m = new THREE.InstancedMesh(p.geo, mat(p.mat), wheels.length);
     m.castShadow = p.shadow;
     m.receiveShadow = !NO_SHADOW.test(p.mat);
@@ -203,6 +206,37 @@ export function createMineCart(quality: Quality = 'medium'): MineCartProp {
   };
   spinWheels(0);
   wheelMeshes.forEach((m) => m.computeBoundingSphere());
+  return spinWheels;
+}
+
+/** How far the cart runs on past its last tile. */
+const RUN_OUT = 1.3;
+
+/** The cart's run from `from` along `path`: its points, the distance to each, the whole length, and where it starts to vanish. */
+function cartTrack(path: Tile[], from: THREE.Vector3) {
+  const pts = path.map(([x, y]) => new THREE.Vector2(x, y));
+  const start = new THREE.Vector2(from.x, from.z);
+  if (!pts.length || pts[0].distanceTo(start) > 1e-3) pts.unshift(start);
+  if (pts.length < 2) pts.push(start.clone().add(new THREE.Vector2(1, 0)));
+  const last = pts[pts.length - 1];
+  const dir = last
+    .clone()
+    .sub(pts[pts.length - 2])
+    .normalize();
+  pts.push(last.clone().addScaledVector(dir, RUN_OUT));
+  const seg: number[] = [0];
+  for (let i = 1; i < pts.length; i++) seg.push(seg[i - 1] + pts[i].distanceTo(pts[i - 1]));
+  const total = seg[seg.length - 1];
+  return { pts, seg, total, leave: total - RUN_OUT };
+}
+
+/** A rusty iron mine cart, facing +X; lay its track with `createRails` (including the cart's own tile). */
+export function createMineCart(quality: Quality = 'medium'): MineCartProp {
+  const b = base('mine_cart');
+  const cart = new THREE.Group();
+  b.root.add(cart);
+  instance(cartParts(quality).parts, cart);
+  const spinWheels = cartWheels(cart, quality);
   const add = poolOf(b, 400, 'add');
   const norm = poolOf(b, 80, 'normal');
   const sparks = new Rate();
@@ -220,21 +254,7 @@ export function createMineCart(quality: Quality = 'medium'): MineCartProp {
     reset,
     run(path: Tile[]) {
       if (b.tasks.busy || !cart.visible) return Promise.resolve();
-      const pts = path.map(([x, y]) => new THREE.Vector2(x, y));
-      const start = new THREE.Vector2(cart.position.x, cart.position.z);
-      if (!pts.length || pts[0].distanceTo(start) > 1e-3) pts.unshift(start);
-      if (pts.length < 2) pts.push(start.clone().add(new THREE.Vector2(1, 0)));
-      const last = pts[pts.length - 1];
-      const dir = last
-        .clone()
-        .sub(pts[pts.length - 2])
-        .normalize();
-      const runOut = 1.3;
-      pts.push(last.clone().addScaledVector(dir, runOut));
-      const seg: number[] = [0];
-      for (let i = 1; i < pts.length; i++) seg.push(seg[i - 1] + pts[i].distanceTo(pts[i - 1]));
-      const total = seg[seg.length - 1];
-      const leave = total - runOut;
+      const { pts, seg, total, leave } = cartTrack(path, cart.position);
       let s = 0;
       let v = 0;
       let heading = Math.atan2(-(pts[1].y - pts[0].y), pts[1].x - pts[0].x);
@@ -263,7 +283,7 @@ export function createMineCart(quality: Quality = 'medium'): MineCartProp {
         cart.position.y = modelsReducedMotion() ? 0 : Math.abs(Math.sin(s * 23)) * 0.008;
         cart.rotation.x = modelsReducedMotion() ? 0 : Math.sin(s * 17) * 0.012;
         spinWheels(s);
-        const gone = clamp01((s - leave) / runOut);
+        const gone = clamp01((s - leave) / RUN_OUT);
         cart.scale.setScalar(1 - smooth01(gone) * 0.999);
         if (gone < 0.6) {
           cart.updateMatrix();

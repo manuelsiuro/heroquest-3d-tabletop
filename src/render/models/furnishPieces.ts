@@ -1,39 +1,30 @@
 // The set pieces the furnishings (scene/furnish.ts) build: the wayside shrine and the
-// portcullis. Conventions as in pieceKit.ts; what they share with the other pieces is in
-// pieceKit.ts.
+// portcullis. Conventions as in pieceKit.ts; what they share with the other pieces is there and in
+// setpieceKit.ts.
 
 import * as THREE from 'three';
+import type { ParticlePool } from '../fx/particles';
 import type { LightAnchor, Quality } from '../types';
 import { WALL_HEIGHT } from '../types';
 import { excludeFromOverride, flameFlicker, type FlameSpec } from './flame';
-import { addCandle, box, doorHeadShape, cached, chipBlock, cyl, extrude, instance, lathe, rbox, sphere, T, torus } from './kit';
+import { addCandle, box, cached, chipBlock, cyl, instance, lathe, rbox, sphere, T, torus } from './kit';
 import { mat } from './kitMaterials';
 import { rand, rng, smooth01, span } from '../../lib/math';
 import { modelsReducedMotion } from './motion';
 import { cachedGeo } from './kitCache';
+import { addArch, addJambs, FRAME_DEPTH } from './doorFrame';
 import { base, budget, count, disposeBase, emit, flamesOf, fxDust, fxSmoke, glowSprite, poolOf, type SetPiece, tickBase } from './pieceKit';
-import { OUTPUT_GLSL } from '../glsl';
+import { glowCard } from './setpieceKit';
 
-/** Additive vertical gradient card (light columns, wind streaks). */
-function beamMaterial(color: THREE.ColorRepresentation, streaks: number): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uAlpha: { value: 0 }, uColor: { value: new THREE.Color(color) }, uStreaks: { value: streaks } },
-    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `uniform float uTime; uniform float uAlpha; uniform vec3 uColor; uniform float uStreaks; varying vec2 vUv;
-void main(){
-  float y = vUv.y;
+/** The column of light a prayer raises: streaks rising, fading towards the top. */
+const columnMaterial = (color: THREE.Color, streaks: number) =>
+  glowCard(
+    { uTime: { value: 0 }, uAlpha: { value: 0 }, uColor: { value: new THREE.Color(color) }, uStreaks: { value: streaks } },
+    'uniform float uTime; uniform float uAlpha; uniform vec3 uColor; uniform float uStreaks;',
+    `  float y = vUv.y;
   float s = 0.5 + 0.5 * sin(vUv.x * 6.2832 * uStreaks + sin(y * 5.0 - uTime * 2.2) * 1.8);
-  float a = uAlpha * pow(1.0 - y, 1.4) * smoothstep(0.0, 0.12, y) * mix(0.35, 1.0, s);
-  if (a < 0.003) discard;
-  gl_FragColor = vec4(uColor * a, a);
-${OUTPUT_GLSL}
-}`,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
-  });
-}
+  float a = uAlpha * pow(1.0 - y, 1.4) * smoothstep(0.0, 0.12, y) * mix(0.35, 1.0, s);`,
+  );
 
 // ================================================================ wayside shrine
 
@@ -46,9 +37,12 @@ export interface ShrineProp extends SetPiece {
   readonly used: boolean;
 }
 
-export function createShrine(quality: Quality = 'medium'): ShrineProp {
-  const TOP = 0.66;
-  const c = cached('sp:shrine', quality, (k) => {
+/** Height of the shrine's top. */
+const TOP = 0.66;
+
+/** The shrine: its stones, the votive bowl, the candles and the offerings (data: the candles' flames). */
+const shrineParts = (quality: Quality) =>
+  cached('sp:shrine', quality, (k) => {
     k.add('stoneDark', T(chipBlock(k, 0.6, 0.08, 0.6, 3, 0.02), 0, 0.04, 0));
     k.add('stoneWarm', T(chipBlock(k, 0.42, 0.5, 0.42, 7, 0.025), 0, 0.33, 0));
     k.add('stoneDark', T(chipBlock(k, 0.52, 0.08, 0.52, 11, 0.02), 0, 0.62, 0));
@@ -90,8 +84,10 @@ export function createShrine(quality: Quality = 'medium'): ShrineProp {
     }
     return specs;
   });
-  // the carved mark (the "waymark": a ring sun over a rising stem and two chevrons), own lit material
-  const sym = cached('sp:shrine_sym', quality, (k) => {
+
+/** The carved mark (the "waymark": a ring sun over a rising stem and two chevrons); it wears its own lit material. */
+const symbolParts = (quality: Quality) =>
+  cached('sp:shrine_sym', quality, (k) => {
     const z = 0.212;
     const ws = k.seg(12, 20, 28);
     k.add('glow|#ffffff|1', T(torus(0.055, 0.0075, 4, ws), 0, 0.44, z));
@@ -107,11 +103,40 @@ export function createShrine(quality: Quality = 'medium'): ShrineProp {
       k.add('glow|#ffffff|1', T(box(0.01, 0.04, 0.006), Math.sin(a) * 0.09, 0.44 + Math.cos(a) * 0.09, z, 0, 0, -a));
     }
   });
+
+/** A golden mote rising in the column of light. */
+function prayerMote(add: ParticlePool) {
+  const a = rand(0, Math.PI * 2);
+  const r = rand(0.05, 0.25);
+  emit(add, {
+    x: Math.cos(a) * r,
+    y: TOP + 0.1,
+    z: Math.sin(a) * r,
+    vy: rand(0.5, 1.1),
+    vx: -Math.cos(a) * 0.05,
+    vz: -Math.sin(a) * 0.05,
+    life: rand(1, 1.6),
+    size0: 0.05,
+    size1: 0.02,
+    r0: 2.6,
+    g0: 2.1,
+    b0: 1.2,
+    r1: 1.2,
+    g1: 0.9,
+    b1: 0.5,
+    fadeIn: 0.2,
+    fadeOut: 0.5,
+    flicker: 0.3,
+  });
+}
+
+export function createShrine(quality: Quality = 'medium'): ShrineProp {
   const b = base('shrine');
-  instance(c.parts, b.root);
+  const { parts, data: specs } = shrineParts(quality);
+  instance(parts, b.root);
   const symMat = new THREE.MeshStandardMaterial({ color: '#5e5040', emissive: new THREE.Color('#ffd98a'), emissiveIntensity: 0.3, roughness: 0.7 });
   b.owned.push(symMat);
-  for (const p of sym.parts) {
+  for (const p of symbolParts(quality).parts) {
     const m = new THREE.Mesh(p.geo, symMat);
     m.matrixAutoUpdate = false;
     b.root.add(m);
@@ -124,7 +149,6 @@ export function createShrine(quality: Quality = 'medium'): ShrineProp {
   );
   oil.position.y = TOP + 0.098;
   b.root.add(oil);
-  const specs = c.data;
   const flames = flamesOf(b, specs, b.root);
   const flare = flamesOf(
     b,
@@ -138,7 +162,7 @@ export function createShrine(quality: Quality = 'medium'): ShrineProp {
     b.root.add(h);
     return h;
   });
-  const colMat = beamMaterial(new THREE.Color('#ffe0a0').multiplyScalar(0.8), 5);
+  const colMat = columnMaterial(new THREE.Color('#ffe0a0').multiplyScalar(0.8), 5);
   b.owned.push(colMat);
   const column = new THREE.Mesh(
     cachedGeo('sp:shrine_col', () => new THREE.CylinderGeometry(0.2, 0.3, 1.5, 16, 1, true).translate(0, 0.75, 0)),
@@ -186,32 +210,7 @@ export function createShrine(quality: Quality = 'medium'): ShrineProp {
         halos.forEach((h) => (h.material.opacity = fl * 0.4));
         column.visible = col > 0.01;
         colMat.uniforms.uAlpha.value = col * 0.38;
-        if (t > 0.25 && t < 1.4) {
-          for (let i = count(dt * 40 * budget(quality)); i > 0; i--) {
-            const a = rand(0, Math.PI * 2);
-            const r = rand(0.05, 0.25);
-            emit(add, {
-              x: Math.cos(a) * r,
-              y: TOP + 0.1,
-              z: Math.sin(a) * r,
-              vy: rand(0.5, 1.1),
-              vx: -Math.cos(a) * 0.05,
-              vz: -Math.sin(a) * 0.05,
-              life: rand(1, 1.6),
-              size0: 0.05,
-              size1: 0.02,
-              r0: 2.6,
-              g0: 2.1,
-              b0: 1.2,
-              r1: 1.2,
-              g1: 0.9,
-              b1: 0.5,
-              fadeIn: 0.2,
-              fadeOut: 0.5,
-              flicker: 0.3,
-            });
-          }
-        }
+        if (t > 0.25 && t < 1.4) for (let i = count(dt * 40 * budget(quality)); i > 0; i--) prayerMote(add);
         if (!snuffed && t >= 1.35) {
           snuffed = true;
           used = true;
@@ -248,35 +247,20 @@ export interface PortcullisProp extends SetPiece {
   readonly open: boolean;
 }
 
-/** Same opening as createDoor (0.9 wide, arched to 0.92) with its own stone frame; place it like a door (on the edge, rotated for N/S edges). */
-export function createPortcullis(quality: Quality = 'medium'): PortcullisProp {
-  const D = 0.22;
-  const frame = cached('sp:portcullis_frame', quality, (k) => {
-    const heights = [0.27, 0.25, 0.26];
-    for (const sx of [-1, 1]) {
-      let y = 0;
-      heights.forEach((h, i) => {
-        const wide = (i + (sx > 0 ? 0 : 1)) % 2 === 0;
-        const w = wide ? 0.2 : 0.16;
-        k.add('stoneDark', T(chipBlock(k, w, h - 0.008, D, i * 5 + sx * 3, 0.018), sx * (0.45 + w / 2), y + h / 2, 0));
-        y += h;
-      });
-      // the groove the grille runs in
-      k.add('void', T(box(0.004, 0.8, 0.05), sx * 0.449, 0.4, 0));
-    }
-    const head = doorHeadShape();
-    k.add('stoneDark', extrude(head, D, 0.015, k.seg(8, 16, 24), k.seg(1, 2, 3)));
-    for (let i = -2; i <= 2; i++) {
-      if (i === 0) continue;
-      const a = Math.PI / 2 - i * 0.22;
-      for (const sz of [-1, 1]) k.add('soot', T(box(0.006, 0.17, 0.004), Math.cos(a) * 0.88, 0.127 + Math.sin(a) * 0.88, sz * (D / 2 + 0.001), 0, 0, a - Math.PI / 2));
-    }
-    k.add('stoneWarm', T(chipBlock(k, 0.15, 0.22, D + 0.05, 98, 0.012), 0, 1.0, 0));
-    k.add('stoneDark', T(rbox(k, 1.0, 0.03, D + 0.02, 0.01), 0, 0.012, 0));
+/** The stone frame, the iron band on its keystone. */
+const frameParts = (quality: Quality) =>
+  cached('sp:portcullis_frame', quality, (k) => {
+    addJambs(k, 'stoneDark', 1, (i, side) => i * 5 + side * 3);
+    // the grooves the grille runs in
+    for (const sx of [-1, 1]) k.add('void', T(box(0.004, 0.8, 0.05), sx * 0.449, 0.4, 0));
+    addArch(k, 'stoneDark', 'stoneWarm', 98);
     // iron keystone band and slot lip under the arch
-    for (const sz of [-1, 1]) k.add('blackiron', T(rbox(k, 0.12, 0.03, 0.012, 0.004), 0, 0.95, sz * ((D + 0.05) / 2 + 0.004)));
+    for (const sz of [-1, 1]) k.add('blackiron', T(rbox(k, 0.12, 0.03, 0.012, 0.004), 0, 0.95, sz * ((FRAME_DEPTH + 0.05) / 2 + 0.004)));
   });
-  const grille = cached('sp:portcullis_grille', quality, (k) => {
+
+/** The grille, down. */
+const grilleParts = (quality: Quality) =>
+  cached('sp:portcullis_grille', quality, (k) => {
     const n = 7;
     const s = k.seg(5, 6, 8);
     for (let i = 0; i < n; i++) {
@@ -289,27 +273,35 @@ export function createPortcullis(quality: Quality = 'medium'): PortcullisProp {
       if (k.q !== 'low') for (let i = 0; i < n; i++) for (const z of [-1, 1]) k.add('iron', T(sphere(0.009, 6, 4), -0.39 + (i * 0.78) / (n - 1), y, z * 0.029, 0, 0, 0, 1, 1, 0.5));
     }
   });
+
+/** Lifts the grille and cuts it off at the wall's top (`u`), in its materials and in its shadow. */
+function clipGrille<M extends THREE.Material>(m: M, u: { uLift: THREE.IUniform; uClip: THREE.IUniform }): M {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uLift = u.uLift;
+    sh.uniforms.uClip = u.uClip;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uLift;\nvarying float vClipY;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y += uLift;\nvClipY = transformed.y;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uClip;\nvarying float vClipY;')
+      .replace('#include <clipping_planes_fragment>', 'if (vClipY > uClip) discard;\n#include <clipping_planes_fragment>');
+  };
+  m.customProgramCacheKey = () => 'sp-portcullis-clip';
+  return m;
+}
+
+/** Same opening as createDoor (0.9 wide, arched to 0.92) with its own stone frame; place it like a door (on the edge, rotated for N/S edges). */
+export function createPortcullis(quality: Quality = 'medium'): PortcullisProp {
   const b = base('portcullis');
-  instance(frame.parts, b.root);
+  instance(frameParts(quality).parts, b.root);
   const u = { uLift: { value: 0 }, uClip: { value: WALL_HEIGHT - 0.02 } };
   const patch = <M extends THREE.Material>(m: M): M => {
-    m.onBeforeCompile = (sh) => {
-      sh.uniforms.uLift = u.uLift;
-      sh.uniforms.uClip = u.uClip;
-      sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float uLift;\nvarying float vClipY;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y += uLift;\nvClipY = transformed.y;');
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uClip;\nvarying float vClipY;')
-        .replace('#include <clipping_planes_fragment>', 'if (vClipY > uClip) discard;\n#include <clipping_planes_fragment>');
-    };
-    m.customProgramCacheKey = () => 'sp-portcullis-clip';
     b.owned.push(m);
-    return m;
+    return clipGrille(m, u);
   };
   const depth = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
   const dist = patch(new THREE.MeshDistanceMaterial());
-  for (const p of grille.parts) {
+  for (const p of grilleParts(quality).parts) {
     const m = new THREE.Mesh(p.geo, patch(mat(p.mat).clone()));
     m.castShadow = true;
     m.receiveShadow = true;

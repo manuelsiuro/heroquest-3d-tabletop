@@ -60,3 +60,7 @@ export function lungeAt(k: number, at = STRIKE_AT): number {
   if (k < at) return -0.3 * smooth(k, 0, back) + 1.3 * smooth(k, back, at);
   return 1 - smooth(k, at + 0.08, 1);
 }
+
+/** A door's or a lid's way from shut (0) to open (1): `state` moved `step` closer to `target`. */
+export const towards = (state: number, target: number, step: number): number =>
+  target > state ? Math.min(target, state + step) : Math.max(target, state - step);
