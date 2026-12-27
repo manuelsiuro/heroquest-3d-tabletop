@@ -969,7 +969,7 @@ step by step among it.
   while `npm run dev` runs. `chrome://inspect` on the computer shows its console.
   Audio only starts after a tap, as browsers require.
 - What the suites guard (`tests/`, `npm test`):
-  - the rules: `engine`, `rules-regressions` and `engineReview` (each case a bug once reproduced), and one suite per part (`loot`, `tide`, `places`, `chests`, `finds`, `bestiary`…);
+  - the rules: `engine`, `combat`, `foes`, `skills`, `downed`, `difficulty`, `rules-regressions` (each case a bug once reproduced), and one suite per part (`loot`, `tide`, `trinketsElitesPieces`, `places`, `chests`, `finds`, `bestiary`…);
   - what each game draws and the traders: `casting`, `habitats`, `trade`, `market`, `keptGoods`;
   - the balance: the bot plays every quest over many seeds (`balance`), the Deep Vaults' floors and their side quests too (`delve`; the side quests' own rules in `sidequests`);
   - Harrow Vale and its people: `vale`, `travel`, `ambush`, `meetings`, and `story` (every line can be reached, every promise kept, every choice remembered);
@@ -978,7 +978,7 @@ step by step among it.
   - scenarios in the game: `customScenarios`, `scenarioCampaign` (company, camp, conditions, saves, import) and `scenarioTalks`;
   - the generator: `delveGen` and `roomShapes` (its floors pass `validateQuest`; past bugs stay fixed);
   - the animator: `animMirror` replays quests and floors and checks the animator's copy of the state against the rules after every step;
-  - content and texts: `content`, `i18n` (French covers every key), `ui08` (texts quote the content's numbers);
+  - content and texts: `content`, `i18n` (French covers every key), `ruleTexts` (texts quote the content's numbers);
   - saves (`storage`, with `DELVE_GEN`), the dev cheats (`devOps`), the figure models (`models`), and the production build holding no dev code (`prodBuild`).
   Two fingerprints prove a clean-up changed nothing: `npm run rules:hash` (the rules, and the generated floors) and
   the scene fingerprint (`/dev/sceneHash.html`, every quest's world and the title scene); the dashboard's Checks page runs both.

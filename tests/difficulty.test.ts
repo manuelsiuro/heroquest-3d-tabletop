@@ -1,30 +1,17 @@
+// What a difficulty and a delve's mutators change: Body, dread, wounds, sight, elites and the reward.
 import { describe, expect, it } from 'vitest';
-import {
-  DIFFICULTY_DEFS,
-  MAX_WOUNDS,
-  MUTATOR_DEFS,
-  rewardMultiplier,
-  WOUND_HEAL_COST,
-} from '../src/content/difficulty';
+import { DIFFICULTY_DEFS, MAX_WOUNDS, MUTATOR_DEFS, rewardMultiplier, WOUND_HEAL_COST } from '../src/content/difficulty';
 import { DREAD } from '../src/content/dread';
 import { HEROES } from '../src/content/heroes';
-import { DELVE_BOSSES, DELVE_GEN, delveId, delveObjective } from '../src/content/delve/spec';
-import { MONSTERS } from '../src/content/monsters';
 import { questById } from '../src/content/quests';
-import { CACHE_POOL, cachePoolFor, chapterGoldScale, scaleTreasureGold } from '../src/content/treasure';
-import { SPELLS } from '../src/content/spells';
-import { validateQuest } from '../src/engine/validate';
 import { boardOf } from '../src/engine/board';
-import { canHealWound, finishQuest, forgeUpgrade, healWound, newCampaign } from '../src/engine/campaign';
-import { buy, canForge, forgeCost, tradeInRefund } from '../src/engine/gear';
-import { spellDice } from '../src/engine/growth';
-import { heroAtk, heroDef } from '../src/engine/queries';
-import { playEvent, tideRound } from '../src/engine/tide';
+import { canHealWound, finishQuest, healWound, newCampaign } from '../src/engine/campaign';
+import { tideRound } from '../src/engine/tide';
 import { computeVisible } from '../src/engine/los';
 import { createGame } from '../src/engine/state';
 import './fixtures/quests';
 
-describe('Wave 3B: difficulty modes', () => {
+describe('difficulty modes', () => {
   it('story mode boosts maxBody, gives a free draught when empty, slows dread, and reduces reward', () => {
     const camp = newCampaign(undefined, 'story');
     expect(camp.difficulty).toBe('story');
@@ -109,7 +96,7 @@ describe('Wave 3B: difficulty modes', () => {
   });
 });
 
-describe('Wave 3B: delve mutators', () => {
+describe('delve mutators', () => {
   it('stacks reward multipliers cleanly across difficulty and mutators', () => {
     expect(rewardMultiplier('grimdark', ['darker_vaults', 'rising_tide', 'elite_patrols'])).toBeCloseTo(1.25 + 0.15 + 0.15 + 0.2);
     expect(rewardMultiplier('standard', ['darker_vaults', 'darker_vaults'])).toBeCloseTo(1 + MUTATOR_DEFS.darker_vaults.rewardBonus);
@@ -157,164 +144,5 @@ describe('Wave 3B: delve mutators', () => {
       const elites = s.monsters.filter((m) => !m.boss && m.elite);
       expect(elites.length).toBeGreaterThanOrEqual(2);
     }
-  });
-});
-
-describe('Wave 3B-2: Deep Vaults expansion', () => {
-  it('has moved DELVE_GEN on and includes graveyard, sunken, and ruin biomes', () => {
-    expect(DELVE_GEN).toBeGreaterThanOrEqual(4);
-    const seen = new Set<string>();
-    for (let seed = 1; seed <= 12; seed++) {
-      const q = questById(delveId({ size: 'long', floors: 3, floor: 0, seed }));
-      seen.add(q.biome);
-      expect(validateQuest(q), q.id).toEqual([]);
-    }
-    expect(seen.has('graveyard')).toBe(true);
-    expect(seen.has('sunken')).toBe(true);
-    expect(seen.has('ruin')).toBe(true);
-  });
-
-  it('rotates Delve final-floor bosses while keeping id deep_warden', () => {
-    const bossNames = new Set<string>();
-    // one seed after the other walks the whole list
-    for (let seed = 1; seed <= DELVE_BOSSES.length; seed++) {
-      const q = questById(delveId({ size: 'long', floors: 2, floor: 1, seed }));
-      const boss = q.monsters.find((m) => m.boss)!;
-      expect(boss.id).toBe('deep_warden');
-      expect(boss.name).toBeDefined();
-      bossNames.add(boss.name!);
-      expect(validateQuest(q), q.id).toEqual([]);
-    }
-    expect(bossNames.size).toBe(DELVE_BOSSES.length);
-  });
-
-  it('rotates valid objectives on middle Delve floors (seal, retrieve, rescue, escape)', () => {
-    const kinds = new Set<string>();
-    for (let seed = 1; seed <= 12; seed++) {
-      const spec = { size: 'long' as const, floors: 3, floor: 1, seed };
-      const q = questById(delveId(spec));
-      expect(validateQuest(q), q.id).toEqual([]);
-      kinds.add(q.objective.kind);
-      expect(['seal', 'retrieve', 'rescue', 'escape']).toContain(delveObjective(spec));
-    }
-    expect(kinds.has('seal')).toBe(true);
-    expect(kinds.has('retrieve')).toBe(true);
-    expect(kinds.has('rescue')).toBe(true);
-    expect(kinds.has('escape')).toBe(true);
-  });
-
-  it('scales enemy stats on deeper floors and validates lever/portcullis & chasm/bridge setpieces', () => {
-    let scaled = 0;
-    let levers = 0;
-    for (let seed = 1; seed <= 8; seed++) {
-      const q = questById(delveId({ size: 'vast', floors: 4, floor: 3, seed }));
-      expect(validateQuest(q), q.id).toEqual([]);
-      for (const m of q.monsters) {
-        if (m.boss) continue;
-        const base = MONSTERS[m.type];
-        if ((m.body ?? base.body) > base.body || (m.atk ?? base.atk) > base.atk || (m.def ?? base.def) > base.def) scaled++;
-      }
-      if ((q.pieces ?? []).some((p) => p.type === 'lever')) levers++;
-    }
-    expect(scaled).toBeGreaterThan(0);
-    expect(levers).toBeGreaterThan(0);
-  });
-
-});
-
-describe('Wave 3B-3: gold sinks, treasure scaling, boss signatures, mini-bosses & biome events', () => {
-  it('supports +1 weapon/armour runes, trade-in refund, and caster arcane focus', () => {
-    const camp = newCampaign();
-    const funded = {
-      ...camp,
-      party: camp.party.map((h) =>
-        h.cls === 'sellsword'
-          ? { ...h, gold: 1200, equipment: { ...h.equipment, weapon: 'broadsword' as const, body: 'chain_mail' as const } }
-          : h.cls === 'arcanist'
-            ? { ...h, gold: 500 }
-            : h
-      ),
-    };
-    const ss0 = funded.party.find((h) => h.cls === 'sellsword')!;
-    const baseAtk = heroAtk(ss0);
-    const baseDef = heroDef(ss0);
-    expect(canForge(ss0, 'focus')).toBe('shop.forbidden');
-
-    let next = forgeUpgrade(funded, 'sellsword', 'weaponRune');
-    next = forgeUpgrade(next, 'sellsword', 'armorRune');
-    const ss1 = next.party.find((h) => h.cls === 'sellsword')!;
-    expect(ss1.gold).toBe(1200 - forgeCost(ss0, 'weaponRune') - forgeCost(ss0, 'armorRune'));
-    expect(heroAtk(ss1)).toBe(baseAtk + 1);
-    expect(heroDef(ss1)).toBe(baseDef + 1);
-    expect(canForge(ss1, 'weaponRune')).toBe('shop.owned');
-    expect(tradeInRefund(ss1, 'war_axe')).toBeGreaterThanOrEqual(Math.floor(forgeCost(ss0, 'weaponRune') / 2));
-
-    const replaced = buy({ ...ss1, gold: 1000 }, 'war_axe');
-    expect(replaced.equipment.weaponRune).toBeUndefined();
-
-    const arcCamp = forgeUpgrade(next, 'arcanist', 'focus');
-    const arc = arcCamp.party.find((h) => h.cls === 'arcanist')!;
-    expect(arc.gold).toBe(500 - forgeCost(next.party.find((h) => h.cls === 'arcanist')!, 'focus'));
-    const s = createGame(questById('lanterns'), arcCamp.party, 1);
-    const hArc = s.heroes.find((h) => h.id === 'arcanist')!;
-    expect(spellDice(hArc, SPELLS.cinder_bolt)).toBe(SPELLS.cinder_bolt.dice! + 1);
-  });
-
-  it('scales treasure gold and cache pool by quest chapter order', () => {
-    expect(chapterGoldScale(1)).toBe(1);
-    expect(chapterGoldScale(2)).toBe(1);
-    expect(chapterGoldScale(3)).toBe(1.25);
-    expect(chapterGoldScale(5)).toBe(1.5);
-    expect(chapterGoldScale(7)).toBe(1.75);
-    expect(scaleTreasureGold(40, 5)).toBe(60);
-    expect(cachePoolFor(4)).toEqual(CACHE_POOL);
-    expect(cachePoolFor(5)).toContain('war_axe');
-    expect(cachePoolFor(5)).toContain('plate');
-  });
-
-  it('applies distinct secondary effects for biome event cards', () => {
-    const q = questById('bellfield');
-    const b = boardOf(q);
-
-    // collapse: +1 dread
-    const s1 = createGame(q, newCampaign().party, 11);
-    s1.dread = 0;
-    playEvent({ s: s1, b, q, ev: [] }, 'collapse');
-    expect(s1.dread).toBe(1);
-
-    // rockfall: marks masonry under a hero
-    const s2 = createGame(q, newCampaign().party, 11);
-    const ev2: any[] = [];
-    playEvent({ s: s2, b, q, ev: ev2 }, 'rockfall');
-    expect(s2.masonry.length).toBeGreaterThanOrEqual(1);
-    expect(ev2.some((e) => e.t === 'masonry')).toBe(true);
-
-    // echoes: wakes nearest unaware non-lurking monster
-    const s3 = createGame(q, newCampaign().party, 11);
-    for (const m of s3.monsters) {
-      m.aware = false;
-      m.lurking = false;
-    }
-    playEvent({ s: s3, b, q, ev: [] }, 'echoes');
-    expect(s3.monsters.filter((m) => m.aware).length).toBe(1);
-
-    // quake: strips 1 ward from heroes
-    const s4 = createGame(q, newCampaign().party, 11);
-    s4.heroes[0].ward = 2;
-    playEvent({ s: s4, b, q, ev: [] }, 'quake');
-    expect(s4.heroes[0].ward).toBe(1);
-
-    // restless_graves: stirs nearby lurking ghouls
-    const s5 = createGame(q, newCampaign().party, 11);
-    const ghoul = s5.monsters.find((m) => m.type === 'ghoul')!;
-    ghoul.lurking = true;
-    ghoul.aware = false;
-    ghoul.x = s5.heroes[0].x + 2;
-    ghoul.y = s5.heroes[0].y;
-    const ev5: any[] = [];
-    playEvent({ s: s5, b, q, ev: ev5 }, 'restless_graves');
-    expect(ghoul.lurking).toBe(false);
-    expect(ghoul.aware).toBe(true);
-    expect(ev5.some((e) => e.t === 'lurk' && e.id === ghoul.id)).toBe(true);
   });
 });

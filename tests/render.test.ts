@@ -1,3 +1,4 @@
+// What the render layer picks: a biome's surroundings, a path's arrows, the sound of a step and of a blow.
 import { describe, expect, it } from 'vitest';
 import { BIOMES } from '../src/engine/types';
 import { BIOME_DEFS } from '../src/render/biomes';
@@ -12,7 +13,7 @@ import { questById } from '../src/content/quests';
 import './fixtures/quests';
 import { terrainOf } from '../src/engine/queries';
 
-describe('Wave 3A: bespoke biome exteriors', () => {
+describe('the ground around a biome', () => {
   it('maps every biome to a registered OUTSIDES builder', () => {
     for (const biome of BIOMES) {
       const def = BIOME_DEFS[biome];
@@ -33,7 +34,7 @@ describe('Wave 3A: bespoke biome exteriors', () => {
   });
 });
 
-describe('Wave 3A: directional path chevrons', () => {
+describe('the arrows of a path', () => {
   it('computes orthogonal step directions and a destination marker', () => {
     const w = 10;
     // (1,1) -> (2,1) -> (2,2) -> (3,2)
@@ -54,7 +55,7 @@ describe('Wave 3A: directional path chevrons', () => {
   });
 });
 
-describe('Wave 3A: surface-aware footsteps', () => {
+describe('footsteps', () => {
   it('detects water, bridge, rubble, stone, gravel/grass, wood, and monster variants', () => {
     const party = newCampaign().party;
     const gate = questById('ashgate');
@@ -117,7 +118,7 @@ describe('Wave 3A: surface-aware footsteps', () => {
   });
 });
 
-describe('Wave 3A: weapon-class hit foley', () => {
+describe('the sound of a blow', () => {
   it('classifies hero weapons, class defaults, ranged attacks, and monster archetypes', () => {
     const party = newCampaign().party;
     const s = createGame(questById('ashgate'), party, 7);

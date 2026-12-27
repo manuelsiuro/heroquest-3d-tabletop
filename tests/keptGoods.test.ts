@@ -5,20 +5,22 @@ import { delveId } from '../src/content/delve/spec';
 import { FINDS, type FindId } from '../src/content/finds/finds';
 import { questById } from '../src/content/quests';
 import { TRADE } from '../src/content/traders';
+import { SPELLS } from '../src/content/spells';
 import { campBuy, campSell, offerCost, sellable, sellGoods, sellPrice } from '../src/engine/market';
 import { takeCache } from '../src/engine/chests';
-import { type Campaign, campGive, findsGained, newCampaign } from '../src/engine/campaign';
+import { type Campaign, campGive, findsGained, forgeUpgrade, newCampaign } from '../src/engine/campaign';
 import { damageHero } from '../src/engine/combat';
 import { previewAttack } from '../src/engine/combatPreview';
 import { findSaver } from '../src/engine/finds/blow';
 import { gainFind, giveFind, receiveFind, shedFind, stowFind, wearFind } from '../src/engine/finds/carry';
-import { buy, tradeInRefund, wearFree } from '../src/engine/gear';
-import { heroRanged, isFree, boardOfState, touching } from '../src/engine/queries';
+import { buy, canForge, forgeCost, tradeInRefund, wearFree } from '../src/engine/gear';
+import { boardOfState, heroAtk, heroDef, heroRanged, isFree, touching } from '../src/engine/queries';
 import { rollDrop } from '../src/engine/loot';
 import { addMonster } from '../src/engine/spawn';
 import { step } from '../src/engine/reducer';
 import { createGame, freshParty } from '../src/engine/state';
 import type { Offer, PartyHero } from '../src/engine/types';
+import { spellDice } from '../src/engine/growth';
 import { ctxOf, hero, of, ok, place, revive, sandbox } from './helpers';
 
 /** What a rune on plain gear costs. */
@@ -202,6 +204,43 @@ describe('a rune forged on gear', () => {
     expect(s.loot).toEqual([]);
     rollDrop(ctx, addMonster(ctx, 'goblin', 5, 5, 'tide'));
     expect(s.loot.length).toBe(1);
+  });
+
+  it('forges a rune on a weapon, on armour and on a caster’s focus, and at least half its price comes back in trade', () => {
+    const camp = newCampaign();
+    const funded = {
+      ...camp,
+      party: camp.party.map((h) =>
+        h.cls === 'sellsword'
+          ? { ...h, gold: 1200, equipment: { ...h.equipment, weapon: 'broadsword' as const, body: 'chain_mail' as const } }
+          : h.cls === 'arcanist'
+            ? { ...h, gold: 500 }
+            : h
+      ),
+    };
+    const ss0 = funded.party.find((h) => h.cls === 'sellsword')!;
+    const baseAtk = heroAtk(ss0);
+    const baseDef = heroDef(ss0);
+    expect(canForge(ss0, 'focus')).toBe('shop.forbidden');
+
+    let next = forgeUpgrade(funded, 'sellsword', 'weaponRune');
+    next = forgeUpgrade(next, 'sellsword', 'armorRune');
+    const ss1 = next.party.find((h) => h.cls === 'sellsword')!;
+    expect(ss1.gold).toBe(1200 - forgeCost(ss0, 'weaponRune') - forgeCost(ss0, 'armorRune'));
+    expect(heroAtk(ss1)).toBe(baseAtk + 1);
+    expect(heroDef(ss1)).toBe(baseDef + 1);
+    expect(canForge(ss1, 'weaponRune')).toBe('shop.owned');
+    expect(tradeInRefund(ss1, 'war_axe')).toBeGreaterThanOrEqual(Math.floor(forgeCost(ss0, 'weaponRune') / 2));
+
+    const replaced = buy({ ...ss1, gold: 1000 }, 'war_axe');
+    expect(replaced.equipment.weaponRune).toBeUndefined();
+
+    const arcCamp = forgeUpgrade(next, 'arcanist', 'focus');
+    const arc = arcCamp.party.find((h) => h.cls === 'arcanist')!;
+    expect(arc.gold).toBe(500 - forgeCost(next.party.find((h) => h.cls === 'arcanist')!, 'focus'));
+    const s = createGame(questById('lanterns'), arcCamp.party, 1);
+    const hArc = s.heroes.find((h) => h.id === 'arcanist')!;
+    expect(spellDice(hArc, SPELLS.cinder_bolt)).toBe(SPELLS.cinder_bolt.dice! + 1);
   });
 });
 

@@ -41,7 +41,7 @@ describe('i18n', () => {
       [TERRAINS, (id) => [`terrain.${id}`, `terrain.${id}.desc`]],
       [ELITE_TRAITS, (id) => [`elite.${id}`]],
       [PIECE_TYPES, (id) => [`piece.${id}`]],
-      // the places of 0.9 (Help's list)
+      // the places Help lists
       [PLACES, (id) => [`help.place.${id}`, `help.place.${id}.body`]],
       // what the quests name: trigger messages, named monsters, relics
       [QUESTS.flatMap((q) => [...(q.triggers ?? []).map((tr) => tr.message!), ...q.monsters.filter((m) => m.name).map((m) => m.name!)]), (k) => [k]],

@@ -1,9 +1,12 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { setLang } from '../src/i18n';
+import { partText, statTotal } from '../src/ui/statParts';
 import { HEROES } from '../src/content/heroes';
 import { ITEMS } from '../src/content/items';
 import { SPELL_NUMBERS } from '../src/content/spells';
+import { TRINKET } from '../src/content/trinkets';
 import { ASHGATE } from './fixtures/quests';
 import { heroAtk, heroDef, heroRanged, heroSpeed, heroStatParts } from '../src/engine/queries';
 import { createGame, freshParty } from '../src/engine/state';
@@ -46,8 +49,27 @@ describe('inventory stat breakdown', () => {
                 }
     expect(checked).toBe(s.heroes.length * weapons.length * bodies.length * 2 * 2 * 2 * 2);
   });
-});
 
+  it('adds a trinket’s conditional dice to no total, and says when they count', () => {
+    const party = createGame(ASHGATE, freshParty(), 1).heroes;
+    for (const base of party)
+      for (const trinket of TRINKETS)
+        for (const weapon of [undefined, 'crossbow'] as const) {
+          const h: HeroState = { ...base, trinket, equipment: { ...base.equipment, weapon } };
+          const p = heroStatParts(h);
+          expect(statTotal(p.attack)).toBe(heroAtk(h));
+          expect(statTotal(p.defence)).toBe(heroDef(h));
+          expect(statTotal(p.speed)).toBe(heroSpeed(h));
+          expect(statTotal(p.ranged)).toBe(heroRanged(h));
+        }
+    setLang('en');
+    const fang = heroStatParts({ ...party[0], trinket: 'hunters_fang' }).attack.find((x) => x.when)!;
+    expect(partText(fang, false)).toBe(`Hunter’s Fang +${TRINKET.fangDice} vs a foe at full Body`);
+    const knot = heroStatParts({ ...party[0], trinket: 'iron_knot' }).defence.find((x) => x.when)!;
+    expect(partText(knot, false)).toBe(`Iron Knot +${TRINKET.knotDice} vs ranged attacks`);
+    expect(partText({ from: 'base', n: 3 }, true)).toBe('Base 3');
+  });
+});
 
 describe('item pictures', () => {
   it('exist for every Armory item and trinket', () => {
