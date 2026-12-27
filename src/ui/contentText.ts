@@ -16,7 +16,7 @@ import { COLLAPSE } from '../content/collapse';
 import { QUESTS } from '../content/quests';
 import { EVENT_CARDS, EVENTS, ROOM, ROOM_WEIGHTS, type EventCardId } from '../content/events';
 import { TERRAIN } from '../content/terrain';
-import { TALENTS, type BeltItem, type Biome, type EliteTrait, type Gain, type HeroClass, type HeroSkillId, type ItemId, type MonsterType, type PieceType, type RoomKind, type SpellId, type TalentId, type Terrain, type TrinketId } from '../engine/types';
+import { TALENTS, type BeltItem, type Biome, type EliteTrait, type Gain, type HeroClass, type HeroSkillId, type ItemId, type MonsterType, type PieceType, type RiseStat, type RoomKind, type SpellId, type TalentId, type Terrain, type TrinketId } from '../engine/types';
 import { getLang, hasKey, t, type Lang } from '../i18n';
 import type { FolkId } from '../content/world/folk';
 import type { Tone } from './chronicle';
@@ -174,9 +174,25 @@ const TALENT_N: Record<TalentId, number> = {
   barbed_shot: TALENT.barbDamage,
   ash_robe: TALENT.robeDice,
   cinder_step: TALENT.cinderDamage,
+  first_blood: TALENT.firstDice,
+  hard_edge: TALENT.pierce,
+  reaping: 0,
+  hold_the_line: 0,
+  living_wall: TALENT.stoneWard,
+  grudge: TALENT.grudgeDice,
+  cracked_plate: TALENT.crackDice,
+  aftershock: TALENT.shockDamage,
+  steady_aim: TALENT.steadyDice,
+  needle_point: TALENT.pierce,
+  second_arrow: 0,
+  hobble: 0,
+  afterburn: TALENT.burnDamage,
+  wildfire: TALENT.wildDamage,
+  heavy_words: TALENT.wordsDice,
+  ash_walker: TALENT.walkRounds,
 };
 
-export const isTalent = (g: Gain): g is TalentId => (TALENTS as readonly string[]).includes(g);
+export const isTalent = (g: Gain | RiseStat): g is TalentId => (TALENTS as readonly string[]).includes(g);
 
 /** A level gain's name key: `talent.<id>` or `gain.<id>`. */
 export const gainKey = (g: Gain): string => (isTalent(g) ? `talent.${g}` : `gain.${g}`);

@@ -15,7 +15,7 @@ import { TrinketOffer } from '../hud/TrinketOffer';
 import { SidequestChips, SidequestList } from '../hud/Sidequests';
 import { menuStage, useMenuStage, useShort } from '../stage/menuStage';
 import type { QuestEnd } from './game/useQuestPlay';
-import { BookGains, CompanyFeats, FindsGained } from './results/parts';
+import { BookGains, CompanyFeats, FindsGained, LevelGained } from './results/parts';
 
 /**
  * Back in the vault with the company: they cheer a victory; a defeat is met in silence. A trinket
@@ -138,6 +138,7 @@ export function Results({
           )}
         </div>
         <div className={half}>
+          {end.won && !custom && <LevelGained before={before.party} after={campaign.party} />}
           {written && <BookGains written={written} />}
           {end.stats.loot > 0 && (
             <p className="-mt-1 flex items-center gap-1.5 text-[0.86rem] text-[#cdbb98] italic [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:hidden">

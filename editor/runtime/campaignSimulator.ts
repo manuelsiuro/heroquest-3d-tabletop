@@ -8,7 +8,7 @@ import { afterScenarioChapter, chapterOf, hasCamp } from '../../src/scenario/run
 import { createGame } from '../../src/engine/state';
 import type { GameState, MonsterType, PartyHero } from '../../src/engine/types';
 import { kitFor, playQuest } from '../../bot/bot';
-import { betweenQuests, findsOf, noLog, takeTalents } from '../../bot/botCamp';
+import { betweenQuests, findsOf, makeChoices, noLog } from '../../bot/botCamp';
 import { nextChapter } from '../../src/scenario/nextChapter';
 import { factsSaid } from '../core/facts';
 import { mapSize } from '../core/grid';
@@ -65,13 +65,13 @@ export interface OnTheWay {
   done: string[];
 }
 
-/** After a chapter is won, by the game's own rules (src/scenario/run.ts); then the camp, stocked for the chapter to come, or the talents alone where there is none. */
+/** After a chapter is won, by the game's own rules (src/scenario/run.ts); then the camp, stocked for the chapter to come, or the levels' choices alone where there is none. */
 export function afterWin(pack: ScenarioPack, at: OnTheWay, chapter: number, end: GameState): OnTheWay {
   const run = afterScenarioChapter(pack, { v: 1, pack: pack.id, title: pack.title, print: '', campaign: at.company, facts: at.facts, done: at.done, tales: [] }, chapter, end);
   const offer = run.campaign.pendingTrinket;
   const company = offer ? resolvePendingTrinket(run.campaign, offer.options[0]) : run.campaign;
   const next = chapterOf(pack, run);
-  const rested = next < 0 ? company : hasCamp(pack) ? betweenQuests(company, noLog(), questDepth(pack.chapters[next].quest)) : takeTalents(company);
+  const rested = next < 0 ? company : hasCamp(pack) ? betweenQuests(company, noLog(), questDepth(pack.chapters[next].quest)) : makeChoices(company);
   return { company: rested, facts: run.facts, done: run.done };
 }
 

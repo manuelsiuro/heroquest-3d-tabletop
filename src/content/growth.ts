@@ -1,8 +1,8 @@
-// Experience and levels in the Deep Vaults (generated floors only), and the talents, which the
-// campaign's heroes learn too. Every number of the system lives here; the engine (engine/growth.ts) applies them and
+// The campaign's levels, experience and levels in the Deep Vaults (generated floors only), and the
+// talents, which both give. Every number of the system lives here; the engine (engine/growth.ts) applies them and
 // the texts read them.
 
-import type { GrowthStat, HeroClass, TalentId } from '../engine/types';
+import type { GrowthStat, HeroClass, RiseStat, TalentId } from '../engine/types';
 
 export const MAX_LEVEL = 10;
 
@@ -17,6 +17,21 @@ export const LEVEL_BODY = 1;
 
 /** How often a stat may be chosen in one run (so a hero grows in more than one way). */
 export const STAT_CAP: Record<GrowthStat, number> = { atk: 3, def: 3, mind: 3, move: 2 };
+/** The same with what the campaign's levels gave already: a veteran's delve leaves them other things to choose. */
+export const STAT_CAP_IN_ALL: Partial<Record<GrowthStat, number>> = { mind: 5, move: 3 };
+
+/**
+ * The campaign's levels, kept for good: one for each chapter won for the first time and one for two
+ * of the vale's quests (engine/campaign.ts companyLevel), up to MAX_LEVEL. Each asks for one choice.
+ */
+export const CAMPAIGN = {
+  /** The levels that teach a talent; the others raise a stat by one. */
+  talentLevels: [3, 5, 7, 9] as readonly number[],
+  /** How often a stat may be raised. */
+  cap: { body: 3, mind: 3, move: 2 } satisfies Record<RiseStat, number>,
+  /** Gold a trader asks to give a hero every choice back, for each choice made. */
+  retrain: 25,
+};
 
 export const XP = {
   /** A foe's worth: Body counts twice, then its attack and defence dice (see monsterXp). */
@@ -42,21 +57,43 @@ export const XP = {
  */
 export const FOE_MATCH = { levelsPerTier: 1, body: 1, maxTier: 2 };
 
-/** The talents each class may learn, in the order the choice shows them. */
-export const CLASS_TALENTS: Record<HeroClass, readonly TalentId[]> = {
-  sellsword: ['blood_rush', 'iron_hide', 'last_stand', 'vanguard'],
-  runesmith: ['rune_breaker', 'stoneward', 'field_medic', 'wide_aegis'],
-  ranger: ['keen_eye', 'fleetfoot', 'pathfinder', 'barbed_shot'],
-  arcanist: ['deep_well', 'echo', 'ash_robe', 'cinder_step'],
+export const PATH_IDS = ['blade', 'shield', 'warder', 'breaker', 'marksman', 'trapper', 'pyre', 'veil'] as const;
+export type PathId = (typeof PATH_IDS)[number];
+
+export interface TalentPath {
+  id: PathId;
+  /** The last is the capstone: it changes a rule, and asks for CAPSTONE_NEEDS of the others. */
+  talents: readonly [TalentId, TalentId, TalentId, TalentId];
+}
+export const CAPSTONE_NEEDS = 2;
+
+/** Each class's two ways to play. */
+export const TALENT_PATHS: Record<HeroClass, readonly [TalentPath, TalentPath]> = {
+  sellsword: [
+    { id: 'blade', talents: ['blood_rush', 'first_blood', 'hard_edge', 'reaping'] },
+    { id: 'shield', talents: ['iron_hide', 'last_stand', 'vanguard', 'hold_the_line'] },
+  ],
+  runesmith: [
+    { id: 'warder', talents: ['stoneward', 'field_medic', 'wide_aegis', 'living_wall'] },
+    { id: 'breaker', talents: ['rune_breaker', 'grudge', 'cracked_plate', 'aftershock'] },
+  ],
+  ranger: [
+    { id: 'marksman', talents: ['keen_eye', 'steady_aim', 'needle_point', 'second_arrow'] },
+    { id: 'trapper', talents: ['fleetfoot', 'pathfinder', 'barbed_shot', 'hobble'] },
+  ],
+  arcanist: [
+    { id: 'pyre', talents: ['deep_well', 'afterburn', 'cinder_step', 'wildfire'] },
+    { id: 'veil', talents: ['echo', 'ash_robe', 'heavy_words', 'ash_walker'] },
+  ],
 };
 
-/** The campaign: each hero learns one of their class's talents once this many quests are won. */
-export const CAMPAIGN_TALENTS: readonly number[] = [3, 6, 9];
+/** The talents each class may learn, in the order the choice shows them. */
+export const classTalents = (cls: HeroClass): TalentId[] => TALENT_PATHS[cls].flatMap((p) => p.talents);
 
 /** The talents' numbers (their rules are in engine/growth.ts and the places it is called from). */
 export const TALENT = {
   /** Blood Rush: Body a kill gives back. */
-  rushHeal: 1,
+  rushHeal: 2,
   /** Iron Hide: defence dice while at half Body or less. */
   hideDice: 1,
   /** Rune Breaker: attack dice against the undead and constructs. */
@@ -75,14 +112,36 @@ export const TALENT = {
   medicBody: 2,
   /** Wide Aegis: how far Rune Aegis reaches. */
   aegisReach: 3,
-  /** Pathfinder: how far off hidden traps are noticed. */
+  /** Pathfinder: how far off hidden traps are noticed (and none needs a kit). */
   pathRange: 2,
   /** Barbed Shot: more damage from Pinning Shot. */
-  barbDamage: 1,
+  barbDamage: 2,
   /** Ash Robe: defence dice. */
   robeDice: 1,
   /** Cinder Step: the damage Ash Step does to every foe next to the tile left. */
   cinderDamage: 1,
+  /** First Blood: attack dice against a foe at full Body. */
+  firstDice: 1,
+  /** Hard Edge, Needle Point: blocks an attack goes through. */
+  pierce: 1,
+  /** Living Wall: how near allies start the round warded, as the runesmith does (stoneWard). */
+  wallReach: 1,
+  /** Grudge: attack dice against bosses and elites. */
+  grudgeDice: 1,
+  /** Cracked Plate: defence dice the first wound takes off a foe. */
+  crackDice: 1,
+  /** Aftershock: the damage to every other foe next to the runesmith. */
+  shockDamage: 1,
+  /** Steady Aim: ranged dice before the ranger rolls to move. */
+  steadyDice: 1,
+  /** Afterburn: damage more from an attack spell that wounds. */
+  burnDamage: 1,
+  /** Wildfire: the damage to every foe next to one an attack spell fells. */
+  wildDamage: 2,
+  /** Heavy Words: Mind dice a foe loses when it tries to shake a spell off. */
+  wordsDice: 1,
+  /** Ash Walker: the rounds after which Ash Step is ready again. */
+  walkRounds: 3,
 };
 
 /** A foe's experience from its strength: new monster types (and a variant's own numbers) are worth their due at once. */

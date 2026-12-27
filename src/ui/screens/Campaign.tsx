@@ -7,6 +7,7 @@ import { t, useLang } from '../../i18n';
 import type { QuestMark } from '../../render/title';
 import { BlessingChip } from '../camp/BlessingChip';
 import { CampCompany } from '../camp/CampCompany';
+import { ChoicesButton } from '../camp/ChoicesButton';
 import { QuestChips, QuestList } from '../camp/QuestPicker';
 import { QuestSheet } from '../camp/QuestSheet';
 import { inFieldOrDialog, useWindowKeys } from '../components/hooks';
@@ -23,8 +24,8 @@ export function CampaignScreen(props: {
   /** Out of the vaults, onto the vale's map (`to`: looking at this place). */
   onVale(to?: PlaceId): void;
   onCampaign(c: Campaign): void;
-  /** Opens the talent choice, while one waits. */
-  onTalents?(): void;
+  /** Opens the levels' choices, while any waits. */
+  onLevels?(): void;
   onBack(): void;
   onHelp(): void;
   onSettings(): void;
@@ -83,12 +84,7 @@ export function CampaignScreen(props: {
 
   const waiting = (
     <div className="pointer-events-auto flex flex-wrap justify-center gap-2">
-      {props.onTalents && (
-        <button className="f-btn f-btn-ember !min-h-11 !px-3 !text-[0.84rem]" onClick={props.onTalents}>
-          <Icon name="crown" size={16} />
-          {t('campaign.talents')}
-        </button>
-      )}
+      {props.onLevels && <ChoicesButton campaign={c} onClick={props.onLevels} />}
       {c.blessing && <BlessingChip id={c.blessing} />}
     </div>
   );
@@ -108,7 +104,7 @@ export function CampaignScreen(props: {
         <div className="relative flex max-h-[74%] flex-col gap-2 px-3" style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)' }}>
           <QuestChips sel={sel} mark={mark} onPick={choose} />
           {detail}
-          {(props.onTalents || c.blessing) && waiting}
+          {(props.onLevels || c.blessing) && waiting}
           <div className="flex justify-center">{company}</div>
         </div>
       </div>
@@ -128,14 +124,14 @@ export function CampaignScreen(props: {
       {!short && (
         <div className="absolute right-0 bottom-0 left-0 flex justify-center px-6" style={{ paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}>
           <div className="mr-[min(440px,36%)] ml-[min(330px,28%)] flex flex-col items-center gap-3">
-            {(props.onTalents || c.blessing) && waiting}
+            {(props.onLevels || c.blessing) && waiting}
             {company}
           </div>
         </div>
       )}
       <div className={`absolute top-0 right-0 bottom-0 flex flex-col ${sideways ? 'w-[43%] gap-2 pr-3' : 'w-[min(27.5rem,36%)] gap-3 pr-5'}`} style={{ paddingBottom: `calc(var(--safe-bottom) + ${sideways ? 10 : 18}px)` }}>
         <div className="flex justify-end">{tools}</div>
-        {short && (props.onTalents || c.blessing) && waiting}
+        {short && (props.onLevels || c.blessing) && waiting}
         <div className="flex min-h-0 flex-1 flex-col justify-center">{detail}</div>
       </div>
     </div>

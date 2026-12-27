@@ -38,6 +38,7 @@ import {
 import { finalDeath, resolveAttack } from './combat';
 import type { Ctx } from './ctx';
 import { afterBlow, castWeb, ghostDoors, leaderDice, webTarget } from './foeWays';
+import { hasTalent } from './growth';
 import { gatherAt } from './loot';
 import { afterWound, leaveTrail, plannedPower, skims, traitTurn } from './traits/active';
 import { foeDice, traitsOf } from './traits/passive';
@@ -176,6 +177,10 @@ function touchingHeroes(ctx: Ctx, m: MonsterState, hiddenToo: boolean): HeroStat
 const weakest = (list: HeroState[]) =>
   list.slice().sort((a, c) => a.body - c.body || a.maxBody - c.maxBody)[0];
 
+/** A hero beside monster m who Holds the Line: its blows and shots are for them alone (a boss strikes whom it likes). */
+const holder = (m: MonsterState, near: HeroState[]): HeroState | undefined => (m.boss ? undefined : weakest(near.filter((h) => hasTalent(h, 'hold_the_line'))));
+const prey = (m: MonsterState, near: HeroState[]): HeroState => holder(m, near) ?? weakest(near);
+
 /** Another living monster touches hero h (a pack hunter's packmate). */
 function packmate(ctx: Ctx, m: MonsterState, h: HeroState): boolean {
   const { s, b } = ctx;
@@ -185,10 +190,10 @@ function packmate(ctx: Ctx, m: MonsterState, h: HeroState): boolean {
 function strike(ctx: Ctx, m: MonsterState, hiddenToo: boolean, walked = 0): boolean {
   const near = touchingHeroes(ctx, m, hiddenToo);
   if (!near.length) return false;
-  const first = weakest(near);
+  const first = prey(m, near);
   // a creature's sweep reaches the others next to it too, its flurry strikes again
   const t = traitsOf(m);
-  const targets = t?.sweep ? [first, ...near.filter((h) => h !== first)] : [first];
+  const targets = t?.sweep && !holder(m, near) ? [first, ...near.filter((h) => h !== first)] : [first];
   for (let blow = 0; blow <= (t?.flurry ?? 0); blow++) {
     for (const target of targets) {
       if (!m.alive || (blow > 0 && !touching(ctx.s, ctx.b, m.x, m.y, target.x, target.y)) || !onBoard(target)) continue;
@@ -319,7 +324,7 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
   const useField = fieldOf(ctx, m, () => field);
   const meleeNear = touchingHeroes(ctx, m, true);
   // Ranged monsters try to kite away and shoot instead of poking for 1 die in melee
-  if (!(ranged && meleeNear.length > 0 && hasExposed)) {
+  if (!(ranged && meleeNear.length > 0 && hasExposed) || holder(m, meleeNear)) {
     if (strike(ctx, m, true)) return;
   }
   if (!meleeNear.length && ritual(ctx, m)) return;
@@ -389,7 +394,7 @@ export function foePlans(s: GameState): FoePlan[] {
     const ranged = Boolean(MONSTERS[m.type].ranged);
     const near = touchingHeroes(ctx, m, true);
     const hasExposed = s.heroes.some((h) => exposed(ctx, h));
-    if (near.length && !(ranged && hasExposed)) return { id, kind: 'strike', hero: weakest(near).id };
+    if (near.length && (!(ranged && hasExposed) || holder(m, near))) return { id, kind: 'strike', hero: prey(m, near).id };
     if (!near.length && m.ritual !== undefined) return { id, kind: 'ritual' };
     const caught = webTarget(ctx, m);
     if (caught) return { id, kind: 'power', hero: caught.id };
@@ -403,7 +408,7 @@ export function foePlans(s: GameState): FoePlan[] {
     if (shots.length) return { id, kind: 'shoot', hero: weakest(shots).id };
     const stays = there.x === m.x && there.y === m.y;
     const reached = s.heroes.filter((h) => (stays ? onBoard(h) : exposed(ctx, h)) && touching(s, ctx.b, there.x, there.y, h.x, h.y));
-    if (reached.length) return { id, kind: 'strike', hero: weakest(reached).id };
+    if (reached.length) return { id, kind: 'strike', hero: prey(m, reached).id };
     return pinned(s, m) ? { id, kind: 'held' } : { id, kind: 'approach' };
   });
 }

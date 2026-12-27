@@ -6,7 +6,7 @@ import { nextChapter } from './nextChapter';
 import type { LocaleText, ScenarioPack } from './pack';
 import { BLESSING_IDS, type BlessingId } from '../content/blessings';
 import { hashStr } from '../lib/math';
-import { finishQuest, newCampaign, pendingOffer, type Campaign } from '../engine/campaign';
+import { finishQuest, newCampaign, pendingOffer, risen, type Campaign } from '../engine/campaign';
 import type { Difficulty, GameState, PartyHero } from '../engine/types';
 
 /** A chapter won, for the summary at the end. */
@@ -51,7 +51,7 @@ export const pastOf = (pack: ScenarioPack): number =>
 
 /** A new run with this company (a copy of it: whose it was, stays as it was). */
 export function newRun(pack: ScenarioPack, company: { party: readonly PartyHero[]; past: number }, difficulty: Difficulty, now: number): ScenarioRun {
-  const campaign: Campaign = { ...newCampaign(undefined, difficulty), party: structuredClone([...company.party]), past: company.past, started: now };
+  const campaign = risen({ ...newCampaign(undefined, difficulty), party: structuredClone([...company.party]), past: company.past, started: now });
   const run: ScenarioRun = { v: 1, pack: pack.id, title: pack.title, print: packPrint(pack), campaign, done: [], facts: [], tales: [] };
   return chapterOf(pack, run) < 0 ? { ...run, over: true } : run;
 }

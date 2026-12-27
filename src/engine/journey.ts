@@ -8,7 +8,7 @@ import { isWorld, placeQuestId } from '../content/world/ids';
 import { WORLD_QUESTS } from '../content/world/quests';
 import { QUESTS } from '../content/quests';
 import type { BlessingId } from '../content/blessings';
-import { companyGets, companyGold, companyPays, type Campaign } from './campaign';
+import { companyGets, companyGold, companyLevel, companyPays, type Campaign } from './campaign';
 import { canForge, forged } from './gear';
 import { withHero } from './party';
 import { heroAtk } from './stats';
@@ -36,10 +36,6 @@ export const explained = (c: Campaign): Campaign => withWorld(c, { ...worldOf(c)
 
 /** An empty stomach: an ill omen rests on the next quest, whatever blessed it. */
 export const fed = (c: Campaign, { world, hungry }: { world: World; hungry: boolean }): Campaign => (hungry ? { ...withWorld(c, world), blessing: 'omen' } : withWorld(c, world));
-
-/** How far the company has come, as a campaign order: its chapters won, and half the vale's quests. */
-const companyLevel = (c: Campaign): number =>
-  Math.min(9, c.completed.length + Math.floor(worldOf(c).facts.filter((f) => WORLD_QUESTS.has(f.replace('won:', 'vale.'))).length / 2));
 
 /** Foes or a stranger stand in the way: that comes first. */
 const halted = (w: World) => Boolean(w.ambush ?? w.meeting);

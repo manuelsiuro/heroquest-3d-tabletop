@@ -9,13 +9,14 @@ import { ITEMS } from '../src/content/items';
 import { TRADER_IDS, TRADERS, type TraderId } from '../src/content/traders';
 import { WOUND_HEAL_COST } from '../src/content/difficulty';
 import { ROAD_OPTIONS } from '../src/content/road';
-import { bless, campDepth, campGive, campWear, forgeUpgrade, healWound, learners, learnTalent, transferGold, type Campaign } from '../src/engine/campaign';
+import { bless, campDepth, campGive, campWear, choose, forgeUpgrade, healWound, transferGold, type Campaign } from '../src/engine/campaign';
+import { nextChoice } from '../src/engine/growth';
 import { cannotChoose, chooseRoad } from '../src/engine/road';
 import { isRune, putOnFind, wearable } from '../src/engine/finds/carry';
 import { canForge, forgeCost, forged, unequip, wearFree, type ForgeKind, type GearSlot } from '../src/engine/gear';
 import { campBuy, campSell, campStock, offerCost, sellable, sellPrice, type CampOffer } from '../src/engine/market';
 import { heroAtk, heroDef, heroRanged, heroSpeed } from '../src/engine/stats';
-import type { Goods, HeroClass, PartyHero, TalentId } from '../src/engine/types';
+import type { Goods, HeroClass, PartyHero, RiseStat, TalentId } from '../src/engine/types';
 
 /** The traders who stay at the camp. */
 const CAMP: TraderId[] = TRADER_IDS.filter((id) => id !== 'peddler');
@@ -210,26 +211,36 @@ export function campTurn(c: Campaign, log: CampLog = noLog(), stop: Stop = { tra
   return c;
 }
 
-/** The talents the bot takes, best first. */
-const TALENT_TASTE: Record<HeroClass, TalentId[]> = {
-  sellsword: ['last_stand', 'blood_rush', 'iron_hide', 'vanguard'],
-  runesmith: ['stoneward', 'field_medic', 'rune_breaker', 'wide_aegis'],
-  ranger: ['keen_eye', 'fleetfoot', 'barbed_shot', 'pathfinder'],
-  arcanist: ['deep_well', 'ash_robe', 'echo', 'cinder_step'],
+/** What the bot makes of a hero's levels: the talents, best first (a capstone waits for its path), and the stats in turn. */
+export interface Build {
+  talents: TalentId[];
+  rises: RiseStat[];
+}
+export const BUILDS: Record<HeroClass, Build> = {
+  sellsword: { talents: ['blood_rush', 'first_blood', 'reaping', 'hard_edge'], rises: ['body', 'body', 'body', 'move', 'move'] },
+  runesmith: { talents: ['stoneward', 'field_medic', 'living_wall', 'wide_aegis'], rises: ['body', 'move', 'body', 'move', 'body'] },
+  ranger: { talents: ['keen_eye', 'needle_point', 'second_arrow', 'steady_aim'], rises: ['body', 'body', 'move', 'body', 'mind'] },
+  arcanist: { talents: ['deep_well', 'afterburn', 'wildfire', 'cinder_step'], rises: ['mind', 'body', 'mind', 'body', 'mind'] },
 };
 /** A blessing is bought once the company has this much left over. */
 const BLESSING_PURSE = 500;
 
-/** Each talent there is to choose, the one liked best. */
-export function takeTalents(c: Campaign): Campaign {
-  for (const cls of learners(c)) c = learnTalent(c, cls, TALENT_TASTE[cls].find((id) => !heroOf(c, cls).talents?.includes(id))!);
+/** Every choice the levels left waiting, made as the hero's build has it. */
+export function makeChoices(c: Campaign, builds: Record<HeroClass, Build> = BUILDS): Campaign {
+  for (const { cls } of c.party)
+    for (let next = nextChoice(heroOf(c, cls)); next; next = nextChoice(heroOf(c, cls))) {
+      const { rises = [] } = heroOf(c, cls);
+      const { talents, rises: wanted } = builds[cls];
+      const gain = next.kind === 'talent' ? talents.find((id) => next!.options.some((o) => o === id)) : wanted.find((st, i) => i >= rises.length && next!.options.some((o) => o === st));
+      c = choose(c, cls, gain ?? next.options[0]);
+    }
   return c;
 }
 
-/** Between two quests: the road (the first thing the company can afford), the talents, the market, and a blessing with gold to spare. `depth`: how deep the camp is stocked, for a campaign other than the game's. */
+/** Between two quests: the road (the first thing the company can afford), the levels' choices, the market, and a blessing with gold to spare. `depth`: how deep the camp is stocked, for a campaign other than the game's. */
 export function betweenQuests(c: Campaign, log: CampLog = noLog(), depth = campDepth(c)): Campaign {
   if (c.road) c = chooseRoad(c, ROAD_OPTIONS.find((o) => !cannotChoose(c, c.road!, o)) ?? null).campaign;
-  c = takeTalents(c);
+  c = makeChoices(c);
   for (const h of c.party) while (heroOf(c, h.cls).wounds && gold(c) >= WOUND_HEAL_COST) c = healWound(lend(c, h.cls, WOUND_HEAL_COST), h.cls);
   c = campTurn(c, log, { traders: CAMP, depth, forge: true });
   return !c.blessing && gold(c) >= BLESSING_PURSE ? bless(c, 'vigour') : c;

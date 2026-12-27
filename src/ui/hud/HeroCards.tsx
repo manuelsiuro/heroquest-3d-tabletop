@@ -63,8 +63,8 @@ export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, 
                   {threats}
                 </span>
               )}
-              {/* a delve hero's level (a + while a level's choice waits) */}
-              {h.growth && <LevelBadge g={h.growth} waiting={pendingPicks(h) > 0} className="absolute -top-2 -left-2 z-[2]" />}
+              {/* the level: a delve hero's there (a + while its choice waits), else the campaign's */}
+              {(h.growth ?? h.level) && <LevelBadge level={h.growth?.level ?? h.level!} waiting={pendingPicks(h) > 0} className="absolute -top-2 -left-2 z-[2]" />}
               {/* the selected hero: a second tap opens the inventory */}
               {active && (
                 <span className="f-plate absolute -top-1.5 -right-1.5 inline-flex h-[1.375rem] w-[1.375rem] items-center justify-center text-[#ffd28a]" aria-hidden="true">

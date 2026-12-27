@@ -145,7 +145,7 @@ function CurrentScreen({ session, onHelp, onSettings }: ScreenProps) {
       return <PartySetup onBack={toTitle} onBegin={session.begin} />;
     case "camp": {
       if (!campaign) return null;
-      // with a quest still under way the party that counts is the one down there: the road and the talents wait for it
+      // with a quest still under way the party that counts is the one down there: the road and the levels wait for it
       const away = questUnderWay() !== null;
       return (
         <>
@@ -155,7 +155,7 @@ function CurrentScreen({ session, onHelp, onSettings }: ScreenProps) {
             onMarket={() => setScreen({ id: "market" })}
             onVale={(to) => setScreen({ id: "vale", to })}
             onCampaign={updateCampaign}
-            onTalents={talentsTo(session, campaign, away)}
+            onLevels={levelsTo(session, campaign, away)}
             onBack={toTitle}
             onHelp={onHelp}
             onSettings={onSettings}
@@ -193,7 +193,7 @@ function CurrentScreen({ session, onHelp, onSettings }: ScreenProps) {
               setScreen({ id: "vale" });
             }}
             onMarket={() => setScreen({ id: "market", back: "vale" })}
-            onTalents={talentsTo(session, campaign, away !== null)}
+            waiting={away === null && learners(campaign).length > 0}
             onBack={toTitle}
             onHelp={onHelp}
             onSettings={onSettings}
@@ -238,16 +238,16 @@ function CurrentScreen({ session, onHelp, onSettings }: ScreenProps) {
   }
 }
 
-/** The button that opens a talent choice put off, while there is one to make. */
-const talentsTo = (session: Session, campaign: Campaign, away: boolean) => (!away && learners(campaign).length ? () => session.setTalentsLater(false) : undefined);
+/** What the button to the levels' choices put off does, while there are any. */
+const levelsTo = (session: Session, campaign: Campaign, away: boolean) => (!away && learners(campaign).length ? () => session.setLevelsLater(false) : undefined);
 
 function CompanyWaiting({ session, campaign, away }: { session: Session; campaign: Campaign; away: boolean }) {
-  return <WaitingOnRoad campaign={campaign} away={away} later={session.talentsLater} onLater={() => session.setTalentsLater(true)} onChange={session.updateCampaign} />;
+  return <WaitingOnRoad campaign={campaign} away={away} later={session.levelsLater} onLater={() => session.setLevelsLater(true)} onChange={session.updateCampaign} />;
 }
 
 /** The quest on the table: the campaign's, a delve's, the vale's, or today's vault. */
 function Table({ session, screen, onHelp, onSettings }: ScreenProps & { screen: Extract<Screen, { id: "game" }> }) {
-  const { campaign, setCampaign, setScreen, setTalentsLater } = session;
+  const { campaign, setCampaign, setScreen, setLevelsLater } = session;
   const { day } = screen;
   const party = screen.over?.before ?? (day ? { ...newCampaign(), party: dailyOf(day).party } : (campaign ?? newCampaign()));
   const home: Screen = { id: day ? "daily" : fromMap(party, screen.start.questId) ? "vale" : "title" };
@@ -268,7 +268,7 @@ function Table({ session, screen, onHelp, onSettings }: ScreenProps & { screen: 
           setScreen({ ...screen, over: { before: party, written } });
         }}
         onEnd={(end) => {
-          setTalentsLater(false);
+          setLevelsLater(false);
           // a walk through the village has no results: back on the map
           if (questById(end.state.questId).peaceful) return setScreen({ id: "vale" });
           setScreen({ id: "results", end, before: party, day, written: screen.over?.written });

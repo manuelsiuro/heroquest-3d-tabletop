@@ -12,6 +12,23 @@ import { FramedPortrait } from '../../forge/parts';
 import { TrinketBadge } from '../../forge/trinket';
 import type { QuestEnd } from '../game/useQuestPlay';
 
+/** A level the company reached with this victory (its choices wait at the camp). */
+export function LevelGained({ before, after }: { before: readonly PartyHero[]; after: readonly PartyHero[] }) {
+  const level = after[0].level ?? 1;
+  if (level <= (before[0].level ?? 1)) return null;
+  return (
+    <p className="f-plate anim-rise flex items-center gap-3 px-4 py-1.5 text-left">
+      <span className="f-level f-num is-small" aria-hidden="true">
+        {level}
+      </span>
+      <span>
+        <span className="block font-display text-[0.95rem] leading-tight font-bold text-[#ffdf9a]">{t('rise.gained', { n: level })}</span>
+        <span className="block text-[0.82rem] text-[#cdbb98]">{t('rise.gainedMore')}</span>
+      </span>
+    </p>
+  );
+}
+
 /** What the company's book gained: deeds, records, creatures met for the first time. */
 export function BookGains({ written }: { written: Written }) {
   if (!written.deeds.length && !written.records.length && !written.newFoes.length) return null;

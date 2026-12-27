@@ -20,7 +20,7 @@ export interface TraderRule {
   /** Finds for sale, drawn anew after each quest. */
   finds: number;
   /** Services at the camp (engine/campaign.ts). */
-  services?: Array<'forge' | 'heal' | 'blessing' | 'focus' | 'schools'>;
+  services?: Array<'forge' | 'heal' | 'blessing' | 'focus' | 'schools' | 'retrain'>;
 }
 
 export const TRADERS: Record<TraderId, TraderRule> = {
@@ -37,7 +37,7 @@ export const TRADERS: Record<TraderId, TraderRule> = {
     services: ['heal', 'blessing'],
   },
   jeweller: { trades: ['jewels'], items: [], finds: 3 },
-  scribe: { trades: ['arcana'], items: ['ember_scroll', 'mana_vial'], finds: 2, services: ['focus', 'schools'] },
+  scribe: { trades: ['arcana'], items: ['ember_scroll', 'mana_vial'], finds: 2, services: ['focus', 'schools', 'retrain'] },
   peddler: { trades: ['arms', 'remedies', 'jewels', 'arcana'], items: ['draught', 'mana_vial', 'lantern_oil', 'trap_kit', 'cave_flare', 'snare_net'], finds: 2 },
 };
 

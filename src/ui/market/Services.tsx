@@ -1,18 +1,22 @@
 // What a trader of the camp does besides trading: runes forged, a caster's focus, wounds tended,
-// spell schools changed.
-import type { CSSProperties } from 'react';
+// spell schools changed, a hero's levels chosen anew.
+import { useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { BLESSING_COST, SOLD_BLESSINGS } from '../../content/blessings';
 import { WOUND_HEAL_COST } from '../../content/difficulty';
+import { CAMPAIGN } from '../../content/growth';
 import { HEROES } from '../../content/heroes';
 import { SCHOOLS } from '../../content/spells';
 import type { TraderRule } from '../../content/traders';
-import { bless, canBless, canHealWound, forgeUpgrade, healWound, setHeroSchools, type Campaign } from '../../engine/campaign';
+import { bless, canBless, canHealWound, canRetrain, choicesMade, forgeUpgrade, healWound, retrain, retrainCost, setHeroSchools, type Campaign } from '../../engine/campaign';
 import { canForge, forgeCost, forgedRunes, type ForgeKind } from '../../engine/gear';
 import type { HeroClass, School } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { t } from '../../i18n';
 import { SchoolIcon, schoolColor } from '../components/art';
+import { LevelUp } from '../camp/LevelUp';
 import { blessingRule } from '../camp/Road';
+import { Confirm } from '../components/Modal';
 import { Icon } from '../forge/icons';
 
 export type Service = NonNullable<TraderRule['services']>[number];
@@ -78,6 +82,38 @@ function Schools({ campaign, who, onChange }: { campaign: Campaign; who: HeroCla
   );
 }
 
+/** A hero's choices taken back for gold, then made again at once. */
+function Retraining({ campaign, who, onChange }: { campaign: Campaign; who: HeroClass; onChange(c: Campaign): void }) {
+  const [step, setStep] = useState<'ask' | 'choose' | null>(null);
+  const h = campaign.party.find((x) => x.cls === who)!;
+  const words = { hero: t(`hero.${who}.name`), n: choicesMade(h), gold: retrainCost(h), each: CAMPAIGN.retrain };
+  return (
+    <>
+      <ServiceRow title={t('retrain.title')} rule={t('retrain.desc', words)} cost={words.gold} why={canRetrain(h)} onBuy={() => setStep('ask')} />
+      {step &&
+        // (out of the stall's panel, which would cut it)
+        createPortal(
+          step === 'ask' ? (
+            <Confirm
+              title={t('retrain.title')}
+              text={t('retrain.sure', words)}
+              yes={t('retrain.yes', words)}
+              onNo={() => setStep(null)}
+              onYes={() => {
+                audio.play('buy');
+                setStep('choose');
+                onChange(retrain(campaign, who));
+              }}
+            />
+          ) : (
+            <LevelUp campaign={campaign} who={who} onChange={onChange} onLater={() => setStep(null)} />
+          ),
+          document.body,
+        )}
+    </>
+  );
+}
+
 const FORGE: Partial<Record<Service, ForgeKind[]>> = { forge: ['weaponRune', 'armorRune'], focus: ['focus'] };
 
 export function Services({ campaign, who, services, onChange }: { campaign: Campaign; who: HeroClass; services: readonly Service[]; onChange(c: Campaign): void }) {
@@ -115,6 +151,7 @@ export function Services({ campaign, who, services, onChange }: { campaign: Camp
         </>
       )}
       {services.includes('schools') && <Schools campaign={campaign} who={who} onChange={onChange} />}
+      {services.includes('retrain') && <Retraining key={who} campaign={campaign} who={who} onChange={onChange} />}
     </ul>
   );
 }

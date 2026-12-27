@@ -109,7 +109,7 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | A rarer belt item or a valuable | as any belt item, and `RARE_BELT_ITEMS` (`content/items.ts`); `VALUABLE_GOLD` (`content/chests.ts`) | `RARE_ITEM_MODELS` (`render/models/treasure.ts`), a picture in `blender/items.py`'s `DELVE` list, texts |
 | A depths monster or a variant | a `MONSTERS` row with `deep: true` (and `base` for a variant that wears another kind's figure), its rule in `engine/foeWays.ts` (and, if it moves someone, its landing in `eventful` there), its chances in `content/delve/upgrades.ts`; a champion kind in `championTypes` (`content/sidequests.ts`, never one that rises) | a figure, or a `VARIANT_LOOKS` row (`render/models/variants.ts`) for a variant; `monster.<id>.*` texts |
 | A side quest kind | `SIDEQUEST_KINDS` (`engine/types.ts`), its placing in `PLACE` (`content/delve/sidequests.ts`), its numbers, reward and XP in `content/sidequests.ts`, its rules in `engine/sidequest.ts` (and its tile in `sidequestSpot`), its checks in `checkSidequests` (`engine/validate.ts`), the bot's way to it in `sideGoal` and `tour` (`bot/goals.ts`) | `ui/sidequests.ts`, `render/anim/sidequest.ts`, `side.<kind>.*` texts |
-| Experience, a level or a talent | every number in `content/growth.ts` (`XP`, `XP_FOR_LEVEL`, `CLASS_TALENTS`, `TALENT`, `FOE_MATCH`); a new reason in `XpReason` (`engine/types.ts`) and a `gainXp` call where it happens | `talent.<id>.*` texts, `ui/hud/Growth.tsx` |
+| Experience, a level or a talent | every number in `content/growth.ts` (`XP`, `XP_FOR_LEVEL`, `CAMPAIGN`, `TALENT_PATHS`, `TALENT`, `FOE_MATCH`); a new reason in `XpReason` (`engine/types.ts`) and a `gainXp` call where it happens | `talent.<id>.*` and `path.<id>.*` texts, `TALENT_ICON` (`ui/camp/Talents.tsx`), `ui/camp/LevelUp.tsx`, `ui/hud/Growth.tsx`; the bot's taste in `BUILDS` (`bot/botCamp.ts`) |
 | A quest | `content/quests/<id>.ts`, listed in `QUESTS` (`content/quests/index.ts`). `habitats`: whose creatures its rooms draw each game; `fixed: true` on a monster keeps it. `prize`: a find, a rune or `'random'`. `traders`: who stands on the map, and where. `depth` only if its order does not give the right one (`content/depth.ts`). `npx tsx scripts/showquest.ts <id>` checks it | a spot on the war table (`SITES` in `render/menuStages.ts`, tested), `quest.<id>.*` texts, `result.<id>.spoken` (what the victory leads to, on the results screen) and, if its boss speaks, `foe.<id>.line`; its place in the story: `docs/story.md` |
 | A place in Harrow Vale | `PLACE_IDS`, `PLACES` (`story` for a chapter of the campaign), what it offers once won (`deed`, `again`), its roads in `TRACKS`, every number in `VALE` (`content/world/places.ts`); its quest in `content/world/quests.ts`, listed in `WORLD_QUESTS` | its small model on the map (`placeThings` in `render/vale/things.ts`), `place.<id>.*` and `quest.vale.<id>.*` texts |
 | A kind of ambush, or a ground for one | `WILD_KINDS` (`content/world/ids.ts`: a new one changes what every seed asks), its entry in `STAGE` and its numbers (`content/world/wild.ts`); a ground in `LAYOUTS` (`content/world/wildGround.ts`) | `quest.wild.<kind>.*` texts (`writtenText`, `ui/text.ts`) |
@@ -757,8 +757,9 @@ to every living hero alike). Any rule may call `gainXp(ctx, hero | 'party',
 amount, reason)`: it does nothing to a hero without growth, so outside the Deep Vaults it is
 always safe. Levels 1 to 10 (40, 100, 180, 290 … 1140 XP): each gives +1 Body at once and a
 choice (the `grow` action, no action spent): +1 attack die (melee and ranged), +1 defence die,
-+1 Mind or +1 movement (each up to a cap), and at levels 3, 6 and 9 the class's talents (four a class,
-`CLASS_TALENTS`; the campaign's heroes learn from the same lists).
++1 Mind or +1 movement (each up to a cap), and at levels 3, 6 and 9 the class's talents (the same two
+paths as the campaign's, `TALENT_PATHS`). All of it comes on top of the campaign's levels: what a veteran
+has learnt is not offered again, and Mind and movement have a limit for both together (`STAT_CAP_IN_ALL`).
 The choice opens at a calm moment in the quest (after the step, with no trinket offer waiting);
 *Later* puts it off for the round, and the inventory opens it again. Hero cards show the level
 (a + while a choice waits) and an XP bar.
@@ -797,8 +798,13 @@ In a dev build the game screen exposes `window.__world`, `window.__state()` and 
 
 ### Between two quests
 
-- **Talents** (`CAMPAIGN_TALENTS`, `content/growth.ts`): after 3, 6 and 9 quests won each hero learns
-  one of their class's talents for good (`learnTalent`, `ui/camp/Talents.tsx`).
+- **Levels** (`CAMPAIGN`, `content/growth.ts`; `companyLevel`, `risen`, `choose` in `engine/campaign.ts`): one for
+  each chapter won for the first time and one for two of the vale's quests, from 1 to 10. Each asks every hero for
+  one choice (`nextChoice`), kept for good in `PartyHero.rises` and `talents`: +1 Body, Mind or movement (each up to
+  a cap), or a talent at levels 3, 5, 7 and 9. A choice put off waits (`ui/camp/LevelUp.tsx`); the scribe gives a hero
+  every choice back for gold (`retrain`). An old save gets the levels its victories earned (`game/saveCheck.ts`).
+- **Talents** (`TALENT_PATHS`): each class has two paths of four; the last of a path changes a rule and asks for two
+  others of it. `npx tsx scripts/dev/pathWins.ts [seeds] [quest orders] [class]` plays the late quests along each path.
 - **The road** (`content/road.ts`, `engine/road.ts`, `ui/camp/Road.tsx`): a scene after each victory,
   with two choices whose price and odds are shown, or none. Its luck comes from the campaign's own
   seed, so loading a save again changes nothing.
