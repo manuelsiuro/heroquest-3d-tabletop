@@ -7,7 +7,7 @@ import { collapseRound, floodRise } from './collapse';
 import type { Ctx } from './ctx';
 import { meetTrigger } from './echoes';
 import { coolCoals } from './effects';
-import { matchFoes } from './growth';
+import { hasTalent, matchFoes, raiseWall } from './growth';
 import { ailRound } from './traits/active';
 import { downRound } from './downed';
 import { pickNextHero, win } from './outcome';
@@ -82,8 +82,15 @@ export function startRound(ctx: Ctx) {
     h.ward = dawnWard(h);
     h.veil = false;
   }
+  raiseWall(s.heroes);
   manaRound(s.heroes);
   ctx.ev.push({ t: 'phase', phase: 'heroes', round: s.round });
+  // an Ash Walker's step comes back
+  for (const h of s.heroes) {
+    if (!h.usedSkill || !onBoard(h) || !hasTalent(h, 'ash_walker') || s.round < (h.skillBack ?? 0)) continue;
+    h.usedSkill = false;
+    ctx.ev.push({ t: 'skillBack', hero: h.id });
+  }
   for (const c of s.smoke.filter((cl) => cl.until < s.round)) ctx.ev.push({ t: 'smokeFade', x: c.x, y: c.y });
   s.smoke = s.smoke.filter((cl) => cl.until >= s.round);
   coolCoals(ctx);

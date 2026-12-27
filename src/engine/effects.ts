@@ -10,7 +10,7 @@ import { TERRAIN } from '../content/terrain';
 import { cheb, inside } from './board';
 import { revealHidden } from './doors';
 import { damageMonster, heal, igniteBarrels, resolveAttack, slay } from './combat';
-import { gainXp, spellDice } from './growth';
+import { gainXp, spellDice, wordsMind } from './growth';
 import { heroActor, monsterActor } from './ctx';
 import type { Ctx } from './ctx';
 import { countBlocks, rollRunes } from './dice';
@@ -84,8 +84,8 @@ export function haul(ctx: Ctx, h: HeroState, m: MonsterState) {
 }
 
 /** Whether foe m shakes the spell off: any block on its Mind dice. */
-function resists(ctx: Ctx, m: MonsterState, spell: SpellDef): boolean {
-  const dice = rollRunes(ctx.s, m.mind);
+function resists(ctx: Ctx, h: HeroState, m: MonsterState, spell: SpellDef): boolean {
+  const dice = rollRunes(ctx.s, wordsMind(h, m));
   if (countBlocks(dice, 'foe') === 0) return false;
   ctx.ev.push({ t: 'resist', id: m.id, spell: spell.id, dice });
   return true;
@@ -174,7 +174,7 @@ const SPELL_EFFECTS: Record<SpellId, SpellEffect> = {
     }
   },
   frost_wave: (ctx, h, spell) => {
-    for (const m of foesNear(ctx.s, h.x, h.y, spell.radius!)) if (!resists(ctx, m, spell)) freeze(ctx, m);
+    for (const m of foesNear(ctx.s, h.x, h.y, spell.radius!)) if (!resists(ctx, h, m, spell)) freeze(ctx, m);
   },
   brittle: (ctx, _h, spell, target) => weaken(ctx, monsterById(ctx.s, target!)!, 'def', spell.rend!),
   tempest: (ctx, h, spell) => {
@@ -207,7 +207,7 @@ export function coolCoals(ctx: Ctx) {
 
 /** The spell takes effect. A foe may first resist one with a Mind save (any block on its Mind dice). */
 export function castSpell(ctx: Ctx, h: HeroState, spell: SpellDef, target: string | undefined, x?: number, y?: number) {
-  if (spell.mindSave && spell.target === 'foe' && resists(ctx, monsterById(ctx.s, target!)!, spell)) return;
+  if (spell.mindSave && spell.target === 'foe' && resists(ctx, h, monsterById(ctx.s, target!)!, spell)) return;
   SPELL_EFFECTS[spell.id](ctx, h, spell, target, x!, y!);
 }
 

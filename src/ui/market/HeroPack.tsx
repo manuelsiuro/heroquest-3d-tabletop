@@ -7,7 +7,7 @@ import { t } from '../../i18n';
 import { Modal } from '../components/Modal';
 import { campActions } from '../finds/campActions';
 import { Finds, hasFinds } from '../hud/Finds';
-import { TalentLines } from '../camp/Talents';
+import { HeroLevel } from '../camp/LevelUp';
 import { HeroStats, HeroTabs } from './HeroBar';
 
 function GiveGold({ campaign, who, onChange }: { campaign: Campaign; who: HeroClass; onChange(c: Campaign): void }) {
@@ -58,8 +58,8 @@ export function HeroPack({ campaign, who, onWho, onChange, onClose, children }: 
       <HeroTabs party={campaign.party} who={who} onPick={onWho} size={48} />
       <div className="mt-3 mb-4">
         <HeroStats h={h} />
-        <TalentLines talents={h.talents} />
       </div>
+      <HeroLevel h={h} camp={{ campaign, onChange }} />
       {children}
       {hasFinds(h) ? (
         <Finds

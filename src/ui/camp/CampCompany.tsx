@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 import type { Campaign } from '../../engine/campaign';
 import { heroDef, heroSpeed } from '../../engine/stats';
+import { choicesDue } from '../../engine/growth';
 import { t } from '../../i18n';
 import { Icon } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';
 import { TrinketBadge } from '../forge/trinket';
+import { LevelBadge } from '../hud/Growth';
 import { SpellBookButton } from '../market/SpellBook';
 
 /** Phones: an icon button with its name under it, on the line of the heroes' gold. */
@@ -31,10 +33,11 @@ export function CampCompany({ campaign: c, tall, onMarket, onCampaign }: { campa
             <li
               key={p.cls}
               className="flex flex-col items-center gap-0.5"
-              title={`${t(`hero.${p.cls}.name`)} — ${gear || t(`hero.${p.cls}.class`)} · ${t('stat.defence')} ${def} · ${t('stat.speed')} ${heroSpeed(p)}+${p.wounds ? ` · ${t('wound.badge', { n: p.wounds })}` : ''}`}
+              title={`${t(`hero.${p.cls}.name`)} — ${gear || t(`hero.${p.cls}.class`)}${p.level ? ` · ${t('xp.level', { n: p.level })}` : ''} · ${t('stat.defence')} ${def} · ${t('stat.speed')} ${heroSpeed(p)}+${p.wounds ? ` · ${t('wound.badge', { n: p.wounds })}` : ''}`}
             >
               <span className="relative flex">
                 <FramedPortrait cls={p.cls} size={tall ? 44 : 52} />
+                {p.level && <LevelBadge level={p.level} waiting={choicesDue(p).length > 0} className="absolute -top-1 -left-1 z-10" />}
                 {p.trinket && <TrinketBadge id={p.trinket} size={tall ? 20 : 22} />}
                 {Boolean(p.wounds) && (
                   <span

@@ -1,6 +1,6 @@
-// A delve hero's experience on screen: the level badge and XP bar of the hero cards, the inventory's
+// A hero's level badge; and a delve hero's experience on screen: the XP bar of the hero cards, the inventory's
 // level block, and the level-up choice (shown in a quest at a calm moment, like a trinket offer).
-// Nothing here shows outside the Deep Vaults: only a delve hero has growth.
+// Only a delve hero has growth: the campaign's levels are chosen at the camp (camp/LevelUp.tsx).
 import { LEVEL_BODY } from '../../content/growth';
 import { gainOptions, pendingPicks, xpProgress } from '../../engine/growth';
 import type { Gain, GrowthStat, HeroGrowth, HeroState } from '../../engine/types';
@@ -19,14 +19,14 @@ const fill = (g: HeroGrowth) => {
   return Math.min(1, p.into / p.span);
 };
 
-/** "Lv 3" on a small plate; it glows while a level's choice waits. */
-export function LevelBadge({ g, waiting, className = '' }: { g: HeroGrowth; waiting: boolean; className?: string }) {
+/** The level on a small plate; it glows, with a +, while a level's choice waits. */
+export function LevelBadge({ level, waiting, className = '' }: { level: number; waiting: boolean; className?: string }) {
   return (
     <span
-      className={`f-plate is-small f-num pointer-events-none inline-flex h-[1.125rem] min-w-[1.375rem] items-center justify-center px-1 text-[0.66rem] leading-none ${waiting ? 'text-[#fff1c4] shadow-[0_0_8px_#ffb54a]' : 'text-[#e8c27a]'} ${className}`}
+      className={`f-num pointer-events-none inline-flex h-[1.125rem] min-w-[1.25rem] items-center justify-center rounded-[4px] bg-[linear-gradient(#3a2a1c,#0f0b08)] px-1 text-[0.72rem] leading-none ${waiting ? 'text-[#fff1c4] shadow-[0_0_0_1px_#ffb54a,0_0_8px_#ffb54a]' : 'text-[#e8c27a] shadow-[0_0_0_1px_#8a6a3e,0_0_0_2px_#1a120c]'} ${className}`}
       aria-hidden="true"
     >
-      {g.level}
+      {level}
       {waiting && '+'}
     </span>
   );
@@ -42,7 +42,7 @@ export function XpBar({ g, className = '' }: { g: HeroGrowth; className?: string
 }
 
 /** What the hero card says of a level aloud. */
-export const growthLabel = (h: HeroState) => (h.growth ? ` · ${t('xp.card', { n: h.growth.level, xp: h.growth.xp })}${pendingPicks(h) ? ` · ${t('xp.choose')}` : ''}` : '');
+export const growthLabel = (h: HeroState) => (!h.growth ? (h.level ? ` · ${t('xp.level', { n: h.level })}` : '') : ` · ${t('xp.card', { n: h.growth.level, xp: h.growth.xp })}${pendingPicks(h) ? ` · ${t('xp.choose')}` : ''}`);
 
 /** The inventory's block: level, experience, the talents learnt, and the choice when one waits. */
 export function GrowthSocket({ h, onChoose }: { h: HeroState; onChoose?: () => void }) {

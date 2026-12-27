@@ -18,7 +18,7 @@ import { menuStage, useMenuStage, useShort } from '../stage/menuStage';
 import type { QuestEnd } from './game/useQuestPlay';
 import { JournalScreen } from './Journal';
 import { FindsGained } from './results/FindsGained';
-import { BookGains, CompanyFeats } from './results/parts';
+import { BookGains, CompanyFeats, LevelGained } from './results/parts';
 
 /**
  * Back in the vault with the company: they cheer a victory; a defeat is met in silence. A trinket
@@ -163,6 +163,7 @@ export function Results({
             )}
           </div>
           <div className={half}>
+            {end.won && !custom && <LevelGained before={before.party} after={campaign.party} />}
             {onCampaign && <FindsGained finds={finds} prize={prize} campaign={campaign} before={before.party} onCampaign={onCampaign} />}
             {end.stats.loot > 0 && (
               <p className="flex items-center gap-1.5 text-[0.86rem] text-[#cdbb98] italic [text-shadow:0_2px_6px_#000]">

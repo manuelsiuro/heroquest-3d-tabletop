@@ -1,5 +1,5 @@
 // A delve hero's experience: the points rise over them, a new level is a moment of its own (a
-// shaft of light, a banner), and a chosen gain glints.
+// shaft of light, a banner), and a chosen gain glints, as does a class skill come back.
 
 import { t } from '../../i18n';
 import type { HeroClass } from '../../engine/types';
@@ -39,6 +39,11 @@ export const growth = {
     hooks.sound('offer');
     await hooks.banner(t('xp.banner', { hero: t(`hero.${e.hero}.name`), n: e.level }), 'victory');
     await pause(0.2);
+  },
+
+  skillBack: async (e, cx) => {
+    const hero = standing(cx, e.hero);
+    if (hero) await heroGlint(cx, hero);
   },
 
   grow: async (e, cx) => {

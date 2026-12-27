@@ -9,6 +9,7 @@ import type { HeroClass } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
 import { BlessingChip } from '../camp/BlessingChip';
+import { ChoicesButton } from '../camp/ChoicesButton';
 import { Icon } from '../forge/icons';
 import { ScreenHeader } from '../forge/screen';
 import { HeroPack } from '../market/HeroPack';
@@ -44,12 +45,7 @@ export function ScenarioCamp({ pack, run, onChange, onStart, onBack }: { pack: S
           {c.blessing && <BlessingChip id={c.blessing} />}
           <HeroTabs party={c.party} who={bags} onPick={setBags} size={tall || short ? 46 : 58} />
           <div className="pointer-events-auto flex flex-wrap justify-center gap-2">
-            {later && learners(c).length > 0 && (
-              <button className="f-btn f-btn-ember" onClick={() => setLater(false)}>
-                <Icon name="crown" size={16} />
-                {t('campaign.talents')}
-              </button>
-            )}
+            {later && learners(c).length > 0 && <ChoicesButton campaign={c} onClick={() => setLater(false)} />}
             <button className="f-btn" onClick={() => setMarket(true)}>
               <Icon name="coin" size={18} />
               {t('campaign.market')}

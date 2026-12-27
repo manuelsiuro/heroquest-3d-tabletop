@@ -4,9 +4,9 @@
 import type { BlessingId } from '../src/content/blessings';
 import { questById } from '../src/content/quests';
 import { tradeOf, TRADERS } from '../src/content/traders';
-import { gainOptions, pendingPicks, statPicks } from '../src/engine/growth';
+import { gainOptions, hasTalent, pendingPicks, statPicks } from '../src/engine/growth';
 import { offerCost } from '../src/engine/market';
-import { activeHero, adjacentDoors, boardOfState, canDrink, interactables, meleeTargets, monsterVisible, onBoard, reachable, visibleOf } from '../src/engine/queries';
+import { activeHero, adjacentDoors, attackTargets, boardOfState, canDrink, interactables, meleeTargets, monsterVisible, onBoard, rangedTargets, reachable, visibleOf } from '../src/engine/queries';
 import { createGame } from '../src/engine/state';
 import { tradersNear } from '../src/engine/trade';
 import { type Gain, type GameState, GROWTH_STATS, type GrowthStat, type HeroClass, type HeroState, type PartyHero, type QuestDef } from '../src/engine/types';
@@ -34,7 +34,7 @@ const GROWTH_PLAN: Record<HeroClass, GrowthStat[]> = {
 };
 
 /** The bot's choice at a level: a talent whenever one is offered, else its least-picked favourite stat, else anything left. */
-export function botGain(h: Pick<PartyHero, 'cls' | 'growth'>): Gain | null {
+export function botGain(h: Pick<PartyHero, 'cls' | 'growth' | 'talents' | 'rises'>): Gain | null {
   const options = gainOptions(h);
   const talent = options.find((o) => !(GROWTH_STATS as readonly string[]).includes(o));
   if (talent) return talent;
@@ -181,7 +181,7 @@ export function heroTurn(run: BotRun) {
   let h = activeHero(run.state);
   if (h.body <= 2 && canDrink(run.state, h)) act(run, { a: 'drink' });
   drinkMana(run, h.id);
-  if (meleeTargets(run.state, h).length) tryAction(run);
+  if (meleeTargets(run.state, h).length || (hasTalent(h, 'steady_aim') && rangedTargets(run.state, h).length)) tryAction(run);
   if (run.state.phase !== 'heroes') return;
   act(run, { a: 'roll' });
   for (let k = 0; k < 10 && run.state.phase === 'heroes'; k++) {
@@ -219,11 +219,10 @@ export function heroTurn(run: BotRun) {
     tryAction(run);
   }
   takeOffer(run);
-  // a free cleave
-  const after = activeHero(run.state);
-  if (run.state.phase === 'heroes' && after.turn.cleave === 1) {
-    const m = meleeTargets(run.state, after)[0];
-    if (m) act(run, { a: 'attack', target: m.id });
+  // free strikes (or a shot), as long as there are any
+  while (run.state.phase === 'heroes' && activeHero(run.state).turn.cleave === 1) {
+    const [m] = attackTargets(run.state, activeHero(run.state));
+    if (!m || !act(run, { a: 'attack', target: m.id })) break;
   }
   if (run.state.phase === 'heroes' && !run.state.collapse) toBones(run);
   if (run.state.phase === 'heroes') act(run, { a: 'end' });

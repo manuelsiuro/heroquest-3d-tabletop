@@ -1,6 +1,8 @@
-// The campaign's talent choice: after the third, sixth and ninth quest each hero learns one more of
-// their class's talents (engine/growth.ts campaignTalents). Shown on the war table, one hero at a time.
-import { campaignTalents } from '../../engine/growth';
+// The talents on screen: a class's two paths side by side, what is learnt, what may be and what still
+// asks for others, and why. Read anywhere; a level's talent is learnt here too (LevelUp.tsx).
+import { useState } from 'react';
+import { TALENT_PATHS } from '../../content/growth';
+import { hasTalent, nextTalentLevel, talentNeeds } from '../../engine/growth';
 import type { HeroClass, PartyHero, TalentId } from '../../engine/types';
 import { t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
@@ -9,68 +11,129 @@ import { Icon, type IconName } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';
 
 export const TALENT_ICON: Record<TalentId, IconName> = {
-  blood_rush: 'droplet', iron_hide: 'shield', last_stand: 'heart', vanguard: 'crown',
-  rune_breaker: 'swords', stoneward: 'shield', field_medic: 'hand', wide_aegis: 'rune',
-  keen_eye: 'eye', fleetfoot: 'boots', pathfinder: 'search', barbed_shot: 'bow',
-  deep_well: 'flame', echo: 'mind', ash_robe: 'shield', cinder_step: 'boots',
+  blood_rush: 'droplet', first_blood: 'swords', hard_edge: 'forward', reaping: 'skull',
+  iron_hide: 'shield', last_stand: 'heart', vanguard: 'crown', hold_the_line: 'hand',
+  stoneward: 'shield', field_medic: 'heart', wide_aegis: 'rune', living_wall: 'door',
+  rune_breaker: 'swords', grudge: 'skull', cracked_plate: 'shield', aftershock: 'rune',
+  keen_eye: 'eye', steady_aim: 'hourglass', needle_point: 'forward', second_arrow: 'bow',
+  fleetfoot: 'boots', pathfinder: 'search', barbed_shot: 'bow', hobble: 'lock',
+  deep_well: 'droplet', afterburn: 'candle', cinder_step: 'boots', wildfire: 'flame',
+  echo: 'speech', ash_robe: 'shield', heavy_words: 'book', ash_walker: 'boots',
 };
 
-/** The talents a hero has, one line each (nothing without any). */
-export function TalentLines({ talents }: { talents?: readonly TalentId[] }) {
-  if (!talents?.length) return null;
+export type TalentHero = Pick<PartyHero, 'cls' | 'level' | 'talents' | 'growth'>;
+
+type State = 'learnt' | 'open' | 'locked';
+const stateOf = (h: TalentHero, id: TalentId): State => (hasTalent(h, id) ? 'learnt' : talentNeeds(h, id) ? 'locked' : 'open');
+
+const STATE: Record<State, { icon: IconName | null; tone: string; box: string }> = {
+  learnt: { icon: 'check', tone: 'text-[#ffcf7a]', box: 'shadow-[inset_0_0_0_1px_#b8862a] bg-[#3a2814]/60' },
+  open: { icon: null, tone: 'text-[#cdbb98]', box: '' },
+  locked: { icon: 'lock', tone: 'text-[#a08f74]', box: 'opacity-75' },
+};
+
+/** Why the hero has a talent, or cannot learn it now; null when one could be learnt at once. */
+function standing(h: TalentHero, id: TalentId, choosing: boolean): string | null {
+  if (h.talents?.includes(id)) return t('talents.learnt');
+  if (hasTalent(h, id)) return t('talents.delve');
+  const n = talentNeeds(h, id);
+  if (n) return t('talents.needs', { n, path: t(`path.${TALENT_PATHS[h.cls].find((p) => p.talents.includes(id))!.id}`) });
+  if (choosing) return null;
+  const level = nextTalentLevel(h);
+  return level ? t('talents.next', { n: level }) : t('talents.none');
+}
+
+/** The two paths in columns, and under them what the chosen talent does. `choosing`: a level lets one be learnt now. */
+export function TalentPaths({ h, choosing, sel, onSel }: { h: TalentHero; choosing: boolean; sel: TalentId | null; onSel(id: TalentId): void }) {
+  const why = sel && standing(h, sel, choosing);
   return (
-    <ul className="f-socket mb-4 flex flex-col gap-1 px-3 py-2">
-      {talents.map((tl) => (
-        <li key={tl} className="flex items-start gap-2 text-[0.8rem] leading-snug text-[#e8d6b2]">
-          <Icon name={TALENT_ICON[tl]} size={15} className="mt-0.5 shrink-0 text-[#ffcf7a]" />
-          <span>
-            <b className="font-display">{gainName(tl)}</b> · <span className="text-[#a8977a]">{gainRule(tl)}</span>
-          </span>
-        </li>
-      ))}
-    </ul>
+    <>
+      <div className="grid grid-cols-2 gap-2 sm:gap-3">
+        {TALENT_PATHS[h.cls].map(({ id: path, talents }) => (
+          <section key={path} className="min-w-0" aria-label={t(`path.${path}`)}>
+            <h3 className="f-title text-[0.92rem] leading-tight sm:text-[1.05rem]">{t(`path.${path}`)}</h3>
+            <p className="mb-2 min-h-[2.1rem] text-[0.78rem] leading-snug text-[#cdbb98] italic sm:min-h-0 sm:text-[0.86rem]">{t(`path.${path}.desc`)}</p>
+            <ul className="flex flex-col gap-1.5">
+              {talents.map((id) => {
+                const state = stateOf(h, id);
+                const { icon, tone, box } = STATE[state];
+                return (
+                  <li key={id}>
+                    <button
+                      className={`f-socket f-slot h-full min-h-13 w-full !flex-row !items-center !justify-start !gap-2 !px-2 py-1.5 text-left sm:!px-3 [@media(max-height:520px)]:min-h-11 [@media(max-height:520px)]:!py-1 ${box}`}
+                      aria-pressed={id === sel}
+                      aria-label={`${gainName(id)}, ${t(`talents.${state}`)}: ${gainRule(id)}`}
+                      onClick={() => onSel(id)}
+                    >
+                      <Icon name={TALENT_ICON[id]} size={20} className={`shrink-0 ${tone}`} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[0.8rem] leading-tight text-[#f0dcb4] sm:text-[0.92rem]">{gainName(id)}</span>
+                        <span className={`mt-px flex items-center gap-1 font-[family-name:var(--font-book)] text-[0.72rem] leading-tight font-normal tracking-normal normal-case ${tone}`}>
+                          {icon && <Icon name={icon} size={10} />}
+                          {t(`talents.${state}`)}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
+      <div className="f-sheet mt-3 min-h-[5.2rem] px-3.5 py-2.5" aria-live="polite">
+        {sel ? (
+          <>
+            <p className="font-display text-[0.95rem] leading-tight font-bold">{gainName(sel)}</p>
+            <p className="text-[0.92rem] leading-snug">{gainRule(sel)}</p>
+            {why && <p className="mt-1 text-[0.84rem] leading-snug italic">{why}</p>}
+          </>
+        ) : (
+          <p className="text-[0.9rem] italic">{t('talents.pick')}</p>
+        )}
+      </div>
+    </>
   );
 }
 
-export function TalentChoice({ hero, won, onPick, onLater }: { hero: PartyHero; won: number; onPick(cls: HeroClass, id: TalentId): void; onLater(): void }) {
+/** Talents learnt, one line each. */
+export const TalentList = ({ talents }: { talents: readonly TalentId[] }) => (
+  <ul className="flex flex-col gap-1">
+    {talents.map((id) => (
+      <li key={id} className="flex items-start gap-2 text-[0.8rem] leading-snug text-[#e8d6b2]">
+        <Icon name={TALENT_ICON[id]} size={15} className="mt-0.5 shrink-0 text-[#ffcf7a]" />
+        <span>
+          <b className="font-display">{gainName(id)}</b> · <span className="text-[#a8977a]">{gainRule(id)}</span>
+        </span>
+      </li>
+    ))}
+  </ul>
+);
+
+/** A hero's talents, to read. */
+export function TalentPage({ h, onClose }: { h: TalentHero; onClose(): void }) {
   useLang();
-  const name = t(`hero.${hero.cls}.name`);
+  const [sel, setSel] = useState<TalentId | null>(null);
   return (
     <Modal
-      title={t('talents.title', { hero: name })}
-      kicker={t(`hero.${hero.cls}.class`)}
-      wide
-      onClose={onLater}
+      title={t('talents.page')}
+      kicker={t(`hero.${h.cls}.name`)}
+      onClose={onClose}
       footer={
-        <button className="f-btn" onClick={onLater}>
-          {t('grow.later')}
+        <button className="f-btn" onClick={onClose}>
+          {t('menu.close')}
         </button>
       }
     >
-      <div className="mb-3 flex items-center gap-3 [@media(max-height:520px)]:mb-2">
-        <FramedPortrait cls={hero.cls} size={52} hot />
-        <p className="min-w-0 text-[0.92rem] leading-snug text-[#cdbb98] italic">{t(`talents.words.${hero.cls}`)}</p>
-      </div>
-      <ul className="grid gap-2 sm:grid-cols-2">
-        {campaignTalents(hero, won).map((tl, i) => (
-          <li key={tl} className="min-w-0">
-            <button
-              className="f-socket f-slot h-full w-full !flex-row !items-center !justify-start !gap-3 px-3.5 py-3 text-left [@media(max-height:520px)]:py-1.5"
-              onClick={() => onPick(hero.cls, tl)}
-              aria-label={`${gainName(tl)}: ${gainRule(tl)}`}
-              data-autofocus={i === 0 ? true : undefined}
-            >
-              <Icon name={TALENT_ICON[tl]} size={30} className="shrink-0 text-[#ffcf7a]" />
-              <span className="min-w-0">
-                <span className="block text-[0.98rem] leading-tight text-[#f0dcb4]">{gainName(tl)}</span>
-                <span className="mt-0.5 block font-[family-name:var(--font-book)] text-[0.84rem] leading-snug font-normal tracking-normal text-[#cdbb98] normal-case">
-                  {gainRule(tl)}
-                </span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <TalentPaths h={h} choosing={false} sel={sel} onSel={setSel} />
     </Modal>
   );
 }
+
+/** Whose level or talents these are, and in their own words what they make of it. */
+export const HeroWords = ({ cls }: { cls: HeroClass }) => (
+  <div className="flex min-w-0 items-center gap-3">
+    <FramedPortrait cls={cls} size={52} hot />
+    <p className="min-w-0 text-[0.92rem] leading-snug text-[#cdbb98] italic">{t(`talents.words.${cls}`)}</p>
+  </div>
+);

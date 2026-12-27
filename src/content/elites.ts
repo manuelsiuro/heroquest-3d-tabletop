@@ -32,16 +32,16 @@ export const ELITE = {
 export const eliteChance = (order: number) => ELITE.chance[Math.max(0, Math.min(ELITE.chance.length - 1, order))];
 
 /**
- * The campaign's foes answer the finds a company has gathered by then: a foe of the ordinary rooms
+ * The campaign's foes answer the finds and the levels a company has by then: a foe of the ordinary rooms
  * has this many more attack dice and Body, by quest order (1.4: one, and a second for four in ten).
  */
 export const HARDENED = {
-  atk: [0, 0, 0.4, 0.9, 1.2, 1.4, 1.8, 2.2, 2.6, 3],
-  body: [0, 0, 0.3, 0.6, 0.8, 0.9, 1.2, 1.5, 1.7, 2],
+  atk: [0, 0, 0.5, 1, 1.6, 2, 2.6, 3.2, 3.4, 3.5],
+  body: [0, 0, 0.4, 0.8, 1.3, 1.7, 2.2, 2.5, 2.7, 2.8],
   /** No foe's attack is raised past this. */
   maxAtk: 7,
   /** Bosses answer the company's talents too: Body more, by quest order. */
-  boss: [0, 0, 1, 2, 2, 2, 3, 4, 4, 6],
+  boss: [0, 0, 1, 2, 3, 3, 4, 5, 6, 8],
 };
 
 /** Gives each foe `atk` more attack dice (none past `max`) and `body` more Body, in place. */

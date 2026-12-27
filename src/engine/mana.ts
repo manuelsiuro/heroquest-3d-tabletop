@@ -5,15 +5,15 @@ import { HEROES } from '../content/heroes';
 import { findSum } from '../content/finds/sum';
 import { MANA, SPELLS } from '../content/spells';
 import type { Ctx } from './ctx';
-import { echoes, echoReady, statPicks } from './growth';
+import { echoes, echoReady, raised } from './growth';
 import type { HeroState, PartyHero, SpellId } from './types';
 
 /**
  * The most mana a hero can hold: their own Mind, with what their levels and finds add. (Not the Mind
  * of the moment: a wraith's chill weakens it, and leaves the pool alone.) None for who knows no magic.
  */
-export const maxMana = (h: Pick<PartyHero, 'cls' | 'schools' | 'growth' | 'finds'>): number =>
-  h.schools.length ? Math.max(1, HEROES[h.cls].mind + (h.growth ? statPicks(h.growth, 'mind') : 0) + findSum(h, 'mind') + findSum(h, 'mana')) : 0;
+export const maxMana = (h: Pick<PartyHero, 'cls' | 'schools' | 'growth' | 'rises' | 'finds'>): number =>
+  h.schools.length ? Math.max(1, HEROES[h.cls].mind + raised(h, 'mind') + findSum(h, 'mind') + findSum(h, 'mana')) : 0;
 
 /** Whether a recall power pays for the next spell: the first ones of a quest cost nothing. */
 const recallReady = (h: HeroState): boolean => (h.finds.recalled ?? 0) < findSum(h, 'recall');

@@ -9,7 +9,7 @@ import { canUseFind } from '../../engine/finds/targets';
 import { foesAwake, heroById, onBoard } from '../../engine/queries';
 import { HERO_ORDER, type GameState, type HeroClass } from '../../engine/types';
 import { t, useLang } from '../../i18n';
-import { TalentLines } from '../camp/Talents';
+import { HeroLevel } from '../camp/LevelUp';
 import { useViewport } from '../components/hooks';
 import { Modal } from '../components/Modal';
 import { heroAbility } from '../contentText';
@@ -116,8 +116,8 @@ export function Inventory(props: {
         </div>
       )}
 
-      {/* a delve hero's level and experience */}
-      <TalentLines talents={h.talents} />
+      {/* the campaign's level and talents; then a delve hero's level and experience */}
+      <HeroLevel h={h} />
       {h.growth && <GrowthSocket h={h} onChoose={props.onGrow && s.phase === 'heroes' && !props.busy ? () => props.onGrow!(h.id) : undefined} />}
 
       <div className="grid gap-4 md:grid-cols-2">

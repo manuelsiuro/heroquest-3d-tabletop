@@ -6,7 +6,7 @@ import { blowDice, blowPierce } from './finds/blow';
 import { CRIT_BONUS } from '../content/loot';
 import { SPELLS } from '../content/spells';
 import { boardOfState, heroById, meleeTargets, monsterById, rangedTargets } from './queries';
-import { spellDice } from './growth';
+import { burnDamage, spellDice, wordsMind } from './growth';
 import { did, foeDefence, gloomOn, soak, traitsOf } from './traits/passive';
 import type { GameState, HeroClass, HeroState, MonsterState, School, SpellId } from './types';
 
@@ -106,10 +106,10 @@ export function attackOdds(atkDice: number, defDice: number, targetBody: number,
 }
 
 /** The ways of foe m, and what the hero's finds add to a wound (combat.ts heroWound), for a blow of `school`. */
-const waysOf = (h: HeroState, m: MonsterState, school: School | undefined): FoeWays => ({
+const waysOf = (h: HeroState, m: MonsterState, school: School | undefined, burn = 0): FoeWays => ({
   take: (n) => soak(m, n, school, true),
   dodge: traitsOf(m)?.dodge,
-  sear: soak(m, findSum(h, 'sear'), 'ember', false),
+  sear: soak(m, findSum(h, 'sear'), 'ember', false) + soak(m, burn, 'ember', false),
   second: did(m, 'second') ? undefined : traitsOf(m)?.second,
 });
 
@@ -152,10 +152,10 @@ export function previewSpell(s: GameState, heroId: HeroClass, spellId: SpellId, 
   const m = monsterById(s, targetId);
   const def = SPELLS[spellId];
   // a foe resists on any Moon or Star, one die for each Mind (2 faces in 6)
-  if (m && def.mindSave) return { landChance: (4 / 6) ** Math.max(0, m.mind) };
+  if (m && def.mindSave) return { landChance: (4 / 6) ** wordsMind(h, m) };
   if (!m || !def.dice) return null;
   const atkDice = spellDice(h, def);
   const pierce = (def.pierce ?? 0) + blowPierce(h, m);
   const defDice = foeDefence(s, m);
-  return { atkDice, defDice, pierce, ...attackOdds(atkDice, defDice, m.body, pierce, waysOf(h, m, def.school)) };
+  return { atkDice, defDice, pierce, ...attackOdds(atkDice, defDice, m.body, pierce, waysOf(h, m, def.school, burnDamage(h))) };
 }
