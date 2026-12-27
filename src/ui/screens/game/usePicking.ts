@@ -8,7 +8,7 @@ import { audio } from '../../../game/audio';
 import type { Settings } from '../../../game/settings';
 import { t } from '../../../i18n';
 import type { PickResult } from '../../../render/scene/world';
-import { interactKind } from '../../hud/ActionBar';
+import { interactKind } from '../../hud/heroButtons';
 import { groundTipAt } from '../../hud/GroundTip';
 import { captiveName, tr } from '../../text';
 import { interactChoices, type DisambigOption } from './disambiguate';

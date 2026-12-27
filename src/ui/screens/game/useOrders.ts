@@ -12,7 +12,7 @@ import type { BeltItem, SpellId } from '../../../engine/types';
 import { audio } from '../../../game/audio';
 import { t } from '../../../i18n';
 import { BELT_UI, beltError } from '../../contentText';
-import type { ActId } from '../../hud/ActionBar';
+import type { ActId } from '../../hud/heroButtons';
 import { bashChoices, doorChoices, interactChoices, type DisambigOption } from './disambiguate';
 import { leftUndone } from './leftUndone';
 import type { Mode } from './modes';
