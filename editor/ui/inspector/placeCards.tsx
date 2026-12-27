@@ -1,7 +1,7 @@
 // The Inspector's cards for what the open air has: a villager, a piece of scenery.
 
 import type { FolkId } from '../../../src/content/world/folk';
-import { SCENERY, type SceneryDef, type SceneryKind } from '../../../src/engine/types';
+import { SCENERY } from '../../../src/engine/types';
 import { FOLK_CATALOG, FOLK_IDS, SCENERY_CATALOG } from '../../core/catalog';
 import { factChoices } from '../../core/conditions';
 import { badScenery, moveFolk, moveScenery, rotateScenery, updateFolk, updateScenery } from '../../core/places';
@@ -12,7 +12,7 @@ import { isOpenAir } from '../../runtime/previewCatalog';
 import { EdIcon } from '../icons';
 import { FACE_LABELS, FolkPortrait } from '../PlacePalettes';
 import { ConditionFields } from '../story/FactFields';
-import { type CardProps, CoordRow, NumberField, ObjectHead, TextField } from './fields';
+import { type CardProps, CoordRow, NumberField, ObjectHead, SelectField, TextField } from './fields';
 
 interface FolkCardProps extends CardProps {
   pack: ScenarioPack;
@@ -81,28 +81,11 @@ export function SceneryCard({ q, index, edit, tools }: CardProps) {
       </ObjectHead>
       <div className="ed-hint">{meta.desc}.</div>
       <CoordRow q={q} x={s.x} y={s.y} onMove={(x, y) => edit((q) => moveScenery(q, index, x, y))} />
-      <label className="ed-field">
-        <span className="ed-label">Kind</span>
-        <select
-          className="ed-select"
-          value={s.kind}
-          onChange={(e) => {
-            const kind = e.target.value as SceneryKind;
-            edit((q) => updateScenery(q, index, { kind }));
-          }}
-        >
-          {SCENERY.map((id) => <option key={id} value={id}>{SCENERY_CATALOG[id].label}</option>)}
-        </select>
-      </label>
+      <SelectField label="Kind" value={s.kind} options={SCENERY.map((id) => [id, SCENERY_CATALOG[id].label])} onChange={(kind) => edit((q) => updateScenery(q, index, { kind }))} />
       <div className="ed-field-row-3">
         <NumberField label="W" min={1} max={SCENERY_MAX} value={s.w ?? 1} onChange={(w) => edit((q) => updateScenery(q, index, { w }))} />
         <NumberField label="H" min={1} max={SCENERY_MAX} value={s.h ?? 1} onChange={(h) => edit((q) => updateScenery(q, index, { h }))} />
-        <label className="ed-field">
-          <span className="ed-label">Front</span>
-          <select className="ed-select" value={face} onChange={(e) => edit((q) => updateScenery(q, index, { face: e.target.value as SceneryDef['face'] }))}>
-            {(Object.keys(FACE_LABELS) as Array<keyof typeof FACE_LABELS>).map((d) => <option key={d} value={d}>{FACE_LABELS[d]}</option>)}
-          </select>
-        </label>
+        <SelectField label="Front" value={face} options={(Object.keys(FACE_LABELS) as Array<keyof typeof FACE_LABELS>).map((d) => [d, FACE_LABELS[d]])} onChange={(face) => edit((q) => updateScenery(q, index, { face }))} />
       </div>
       {small && <div className="ed-hint ed-hint-warn">Made for {meta.min[0]}×{meta.min[1]} tiles or more: smaller, its parts stick out.</div>}
       {badScenery(q).includes(index) && <div className="ed-hint ed-hint-warn">It must stand on rock of its own. Move it, or use the fix in the list of problems.</div>}

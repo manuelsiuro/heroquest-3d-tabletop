@@ -150,11 +150,11 @@
 
 /* ---------------------------------------------------------- find anything */
 
-.ed-palette-list {
+.ed-find-list {
   height: min(26rem, 52dvh);
   overflow-y: auto;
 }
-.ed-palette-list button {
+.ed-find-list button {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -169,10 +169,10 @@
   text-align: left;
   cursor: pointer;
 }
-.ed-palette-list button[aria-selected='true'] {
+.ed-find-list button[aria-selected='true'] {
   background: var(--ed-accent-soft);
 }
-.ed-palette-list small {
+.ed-find-list small {
   margin-left: auto;
   color: var(--ed-text-3);
   font-size: 0.6875rem;
@@ -451,7 +451,7 @@
 
 @media (max-width: 760px) {
   .ed-menu button,
-  .ed-palette-list button {
+  .ed-find-list button {
     min-height: 2.75rem;
   }
   .ed-held .ed-btn {

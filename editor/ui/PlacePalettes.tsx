@@ -4,19 +4,14 @@ import type { ToolOptions } from '../core/types';
 import { SCENERY_MAX } from '../../src/scenario/pack';
 import { FOLK_CATALOG, FOLK_IDS, SCENERY_CATALOG } from '../core/catalog';
 import { turned } from '../core/places';
-import { SCENERY, type QuestDef, type SceneryDef } from '../../src/engine/types';
+import { SCENERY, type SceneryDef } from '../../src/engine/types';
 import { folkFigure, type FolkId } from '../../src/content/world/folk';
 import { isOpenAir } from '../runtime/previewCatalog';
 import { rem } from '../../src/ui/forge/rem';
 import { EdIcon } from './icons';
 import { NumberField } from './inspector/fields';
+import { PaletteCard, PaletteList, type PaletteProps } from './paletteParts';
 import { SceneryIcon } from './sceneryArt';
-
-interface PaletteProps {
-  quest: QuestDef;
-  opts: ToolOptions;
-  onOpts(patch: Partial<ToolOptions>): void;
-}
 
 export const FolkPortrait = ({ id, size = 32 }: { id: FolkId; size?: number }) => (
   <img className="ed-picture" src={`${import.meta.env.BASE_URL}traders/${folkFigure(id)}.webp`} alt="" loading="lazy" draggable={false} style={{ width: rem(size), height: rem(size), borderColor: FOLK_CATALOG[id].color }} />
@@ -39,22 +34,23 @@ export const turnFurniture = (o: ToolOptions): Partial<ToolOptions> => ({
 
 export function FolkPalette({ quest, opts, onOpts }: PaletteProps) {
   return (
-    <div className="ed-palette-list">
+    <PaletteList>
       {FOLK_IDS.map((id) => {
         const f = FOLK_CATALOG[id];
         const here = quest.folk?.some((o) => o.id === id);
         return (
-          <button key={id} type="button" className={`ed-palette-card ${opts.folkId === id ? 'is-on' : ''}`} aria-pressed={opts.folkId === id} onClick={() => onOpts({ folkId: id })}>
-            <FolkPortrait id={id} />
-            <span style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 600 }}>{f.label}</div>
-              <div className="ed-palette-card-meta">{here ? 'On the map: a click moves them' : `${f.title} · ${f.home}`}</div>
-            </span>
-          </button>
+          <PaletteCard
+            key={id}
+            on={opts.folkId === id}
+            onClick={() => onOpts({ folkId: id })}
+            picture={<FolkPortrait id={id} />}
+            label={f.label}
+            meta={here ? 'On the map: a click moves them' : `${f.title} · ${f.home}`}
+          />
         );
       })}
       <div className="ed-hint">The heroes walk up to a villager to talk. Each stands on a map once, and nobody can stand on their tile.</div>
-    </div>
+    </PaletteList>
   );
 }
 
@@ -72,30 +68,22 @@ export function SceneryPalette({ quest, opts, onOpts }: PaletteProps) {
           </button>
         </div>
       </div>
-      <div className="ed-palette-list">
+      <PaletteList>
         {SCENERY.map((id) => {
           const s = SCENERY_CATALOG[id];
           return (
-            <button
+            <PaletteCard
               key={id}
-              type="button"
-              className={`ed-palette-card ${opts.sceneryKind === id ? 'is-on' : ''}`}
-              aria-pressed={opts.sceneryKind === id}
+              on={opts.sceneryKind === id}
               onClick={() => onOpts({ sceneryKind: id, sceneryW: s.size[0], sceneryH: s.size[1], sceneryFace: 'S' })}
-            >
-              <span className="ed-palette-token" style={{ background: s.color }}>
-                <SceneryIcon kind={id} />
-              </span>
-              <span style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 600 }}>{s.label}</div>
-                <div className="ed-palette-card-meta">
-                  {s.size[0]}×{s.size[1]} · {s.desc}
-                </div>
-              </span>
-            </button>
+              color={s.color}
+              token={<SceneryIcon kind={id} />}
+              label={s.label}
+              meta={`${s.size[0]}×${s.size[1]} · ${s.desc}`}
+            />
           );
         })}
-      </div>
+      </PaletteList>
       <div className="ed-hint">Scenery stands on rock. On open ground, the free floor under it becomes rock.</div>
     </>
   );

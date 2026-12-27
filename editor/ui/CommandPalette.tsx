@@ -77,8 +77,8 @@ export function CommandPalette({ pack, chapterIndex, run, onChapter, onGoTo, onM
         autoFocus
         role="combobox"
         aria-expanded="true"
-        aria-controls="ed-palette-list"
-        aria-activedescendant={shown[at] && `ed-palette-${at}`}
+        aria-controls="ed-find-list"
+        aria-activedescendant={shown[at] && `ed-find-${at}`}
         aria-label="Search commands, chapters, rooms, objects and monsters"
         placeholder="A command, a chapter, a room, an object, a monster…"
         value={text}
@@ -89,9 +89,9 @@ export function CommandPalette({ pack, chapterIndex, run, onChapter, onGoTo, onM
         }}
         onKeyDown={onKey}
       />
-      <div ref={list} id="ed-palette-list" className="ed-palette-list" role="listbox">
+      <div ref={list} id="ed-find-list" className="ed-find-list" role="listbox">
         {shown.map((e, i) => (
-          <button key={e.id} id={`ed-palette-${i}`} type="button" role="option" aria-selected={i === at} tabIndex={-1} onPointerMove={() => i !== at && setAt(i)} onClick={() => choose(e)}>
+          <button key={e.id} id={`ed-find-${i}`} type="button" role="option" aria-selected={i === at} tabIndex={-1} onPointerMove={() => i !== at && setAt(i)} onClick={() => choose(e)}>
             {e.icon ? <EdIcon name={e.icon} size={14} /> : <span />}
             <span className="ed-ellipsis">{e.label}</span>
             <small>{e.group}</small>

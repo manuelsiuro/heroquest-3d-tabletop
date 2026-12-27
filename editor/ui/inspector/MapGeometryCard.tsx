@@ -6,7 +6,7 @@ import { autoCropMap, mapSize, pruneUnusedThemes, resizeMap, shiftMap } from '..
 import { countObjects } from '../../core/objects';
 import { type ResizeAnchorOpt } from '../../core/types';
 import { MAP_MAX } from '../../../src/scenario/pack';
-import { NumberField, type EditQuest } from './fields';
+import { type EditQuest, NumberField, SelectField } from './fields';
 
 type Anchor = ResizeAnchorOpt['anchor'];
 
@@ -31,14 +31,7 @@ export function MapGeometryCard({ q, edit }: { q: QuestDef; edit: EditQuest }) {
       <div className="ed-field-row-3">
         <NumberField label="Width" min={8} max={MAP_MAX} value={width} onChange={setWidth} />
         <NumberField label="Height" min={6} max={MAP_MAX} value={height} onChange={setHeight} />
-        <label className="ed-field">
-          <span className="ed-label">Anchor</span>
-          <select className="ed-select" value={anchor} onChange={(e) => setAnchor(e.target.value as Anchor)}>
-            <option value="nw">NW</option>
-            <option value="center">Center</option>
-            <option value="se">SE</option>
-          </select>
-        </label>
+        <SelectField<Anchor> label="Anchor" value={anchor} options={[['nw', 'NW'], ['center', 'Center'], ['se', 'SE']]} onChange={setAnchor} />
       </div>
       {pending ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 5, padding: 6, borderRadius: 5, background: 'rgba(240,96,80,0.12)', border: '1px solid var(--ed-fail)' }}>

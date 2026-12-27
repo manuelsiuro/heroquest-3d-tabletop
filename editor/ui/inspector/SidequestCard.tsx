@@ -1,10 +1,9 @@
 // The card for a side quest, in the Inspect tab and in the Events tab.
 
-import type { EliteTrait } from '../../../src/engine/types';
 import { CAPTIVES, ELITE_TRAITS, SIDE_RELICS } from '../../core/catalog';
 import { moveSidequest, removeSidequest, updateSidequest } from '../../core/ops';
 import { EdIcon } from '../icons';
-import { type CardProps, CoordRow, ItemCounter, NumberField, TextField } from './fields';
+import { type CardProps, CoordRow, ItemCounter, NumberField, OptionalSelectField, TextField } from './fields';
 
 export function SidequestCard({ q, index, edit, tools }: CardProps) {
   const sq = q.sidequests?.[index];
@@ -18,13 +17,7 @@ export function SidequestCard({ q, index, edit, tools }: CardProps) {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
         <span className="ed-badge ed-badge-info">{sq.id} · {sq.kind}</span>
         <div style={{ display: 'flex', gap: 4 }}>
-                    <button
-            type="button"
-            className="ed-btn ed-btn-sm"
-            onClick={() =>
-              tools.onPickTile((nx, ny) => edit((q) => moveSidequest(q, index, nx, ny)))
-            }
-          >
+          <button type="button" className="ed-btn ed-btn-sm" onClick={() => tools.onPickTile((x, y) => edit((q) => moveSidequest(q, index, x, y)))}>
             Pick Tile
           </button>
           <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" aria-label={`Delete sidequest ${sq.id}`} onClick={() => edit((q) => removeSidequest(q, index))}>
@@ -35,33 +28,15 @@ export function SidequestCard({ q, index, edit, tools }: CardProps) {
       <NumberField label="Gold" min={0} value={sq.gold} onChange={(n) => edit((q) => updateSidequest(q, index, { gold: n }), `sq:${index}:gold`)} />
       <CoordRow q={q} x={sq.x} y={sq.y} onMove={(x, y) => edit((q) => moveSidequest(q, index, x, y))} />
       {sq.kind === 'rescue' && (
-        <label className="ed-field">
-          <span className="ed-label">Captive</span>
-          <select className="ed-select" value={sq.captive ?? ''} onChange={(e) => edit((q) => updateSidequest(q, index, { captive: e.target.value || undefined }))}>
-            <option value="">(captive)</option>
-            {CAPTIVES.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-        </label>
+        <OptionalSelectField<string> label="Captive" none="(captive)" value={sq.captive} options={CAPTIVES.map((c) => [c, c])} onChange={(captive) => edit((q) => updateSidequest(q, index, { captive }))} />
       )}
       {sq.kind === 'relic' && (
-        <label className="ed-field">
-          <span className="ed-label">Side Relic</span>
-          <select className="ed-select" value={sq.relic ?? ''} onChange={(e) => edit((q) => updateSidequest(q, index, { relic: e.target.value || undefined }))}>
-            <option value="">(relic)</option>
-            {SIDE_RELICS.map((r) => <option key={r} value={r}>{r}</option>)}
-          </select>
-        </label>
+        <OptionalSelectField<string> label="Side Relic" none="(relic)" value={sq.relic} options={SIDE_RELICS.map((r) => [r, r])} onChange={(relic) => edit((q) => updateSidequest(q, index, { relic }))} />
       )}
       {sq.kind === 'champion' && (
         <div className="ed-field-row">
           <TextField label="Target ID" options={monsterIds} value={sq.target} placeholder="target id" onChange={(text) => edit((q) => updateSidequest(q, index, { target: text || undefined }), `sq:${index}:target`)} />
-          <label className="ed-field">
-            <span className="ed-label">Trait</span>
-            <select className="ed-select" value={sq.trait ?? ''} onChange={(e) => edit((q) => updateSidequest(q, index, { trait: e.target.value ? (e.target.value as EliteTrait) : undefined }))}>
-              <option value="">(trait)</option>
-              {ELITE_TRAITS.map((t) => <option key={t} value={t}>{t}</option>)}
-            </select>
-          </label>
+          <OptionalSelectField label="Trait" none="(trait)" value={sq.trait} options={ELITE_TRAITS.map((t) => [t, t])} onChange={(trait) => edit((q) => updateSidequest(q, index, { trait }))} />
         </div>
       )}
       {sq.kind === 'braziers' && (
@@ -93,15 +68,13 @@ export function SidequestCard({ q, index, edit, tools }: CardProps) {
           )}
         </div>
       )}
-      <label className="ed-field">
-        <span className="ed-label">Vault Door (optional)</span>
-        <select className="ed-select" value={sq.vault ?? ''} onChange={(e) => edit((q) => updateSidequest(q, index, { vault: e.target.value || undefined }))}>
-          <option value="">(none)</option>
-          {q.doors.map((d, i) => (
-            <option key={i} value={`d${i + 1}`}>d{i + 1} · ({d.x},{d.y} {d.d})</option>
-          ))}
-        </select>
-      </label>
+      <OptionalSelectField<string>
+        label="Vault Door (optional)"
+        none="(none)"
+        value={sq.vault}
+        options={q.doors.map((d, i) => [`d${i + 1}`, `d${i + 1} · (${d.x},${d.y} ${d.d})`])}
+        onChange={(vault) => edit((q) => updateSidequest(q, index, { vault }))}
+      />
       <div>
         <div className="ed-section-label">Bonus Items</div>
         <ItemCounter items={sq.items ?? []} onChange={(next) => edit((q) => updateSidequest(q, index, { items: next }))} />

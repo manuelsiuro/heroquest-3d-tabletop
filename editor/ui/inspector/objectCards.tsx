@@ -2,12 +2,12 @@
 
 import { questDepth } from '../../../src/content/depth';
 import { TRADERS } from '../../../src/content/traders';
-import type { KeyColor, PieceType, QuestDef, TrapType } from '../../../src/engine/types';
+import type { QuestDef } from '../../../src/engine/types';
 import { FURNITURE_CATALOG, goodsLabel, KEY_CATALOG, KEY_COLORS, PIECE_CATALOG, PIECE_TYPES, PROP_CATALOG, TRADER_CATALOG, TRADER_IDS, traderDeals, TRAP_CATALOG } from '../../core/catalog';
 import { moveFurniture, moveKey, movePiece, moveProp, moveTrader, moveTrap, rotateFurniture, updateFurniture, updateKey, updatePiece, updateProp, updateTrader, updateTrap } from '../../core/ops';
 import { ALL_FURNITURE, ALL_TRAPS } from '../../../src/scenario/pack';
 import { EdIcon } from '../icons';
-import { type CardProps, CheckField, CoordRow, NumberField, ObjectHead, TextField } from './fields';
+import { type CardProps, CheckField, CoordRow, DoorSelect, NumberField, ObjectHead, SelectField, TextField } from './fields';
 
 export function TraderCard({ q, index, edit, tools }: CardProps) {
   const t = q.traders?.[index];
@@ -16,12 +16,7 @@ export function TraderCard({ q, index, edit, tools }: CardProps) {
     <div className="ed-card">
       <ObjectHead title={TRADER_CATALOG[t.trader].label} onDuplicate={tools.onDuplicate} onDelete={tools.onDelete} />
       <CoordRow q={q} x={t.x} y={t.y} onMove={(nx, ny) => edit((q) => moveTrader(q, index, nx, ny))} />
-      <label className="ed-field">
-        <span className="ed-label">Trader</span>
-        <select className="ed-select" value={t.trader} onChange={(e) => edit((q) => updateTrader(q, index, { trader: e.target.value as typeof t.trader }))}>
-          {TRADER_IDS.map((id) => <option key={id} value={id}>{TRADER_CATALOG[id].label}</option>)}
-        </select>
-      </label>
+      <SelectField label="Trader" value={t.trader} options={TRADER_IDS.map((id) => [id, TRADER_CATALOG[id].label])} onChange={(trader) => edit((q) => updateTrader(q, index, { trader }))} />
       <div className="ed-hint">{traderDeals(t.trader)}</div>
       {TRADERS[t.trader].items.length > 0 && (
         <div className="ed-hint">Always sells: {TRADERS[t.trader].items.map((item) => goodsLabel({ item })).join(', ')}.</div>
@@ -44,12 +39,7 @@ export function FurnitureCard({ q, index, edit, tools }: CardProps) {
         </button>
       </ObjectHead>
       <CoordRow q={q} x={f.x} y={f.y} onMove={(nx, ny) => edit((q) => moveFurniture(q, index, nx, ny))} />
-      <label className="ed-field">
-        <span className="ed-label">Furniture Type</span>
-        <select className="ed-select" value={f.type} onChange={(e) => edit((q) => updateFurniture(q, index, { type: e.target.value as typeof ALL_FURNITURE[number] }))}>
-          {ALL_FURNITURE.map((id) => <option key={id} value={id}>{FURNITURE_CATALOG[id].label}</option>)}
-        </select>
-      </label>
+      <SelectField label="Furniture Type" value={f.type} options={ALL_FURNITURE.map((id) => [id, FURNITURE_CATALOG[id].label])} onChange={(type) => edit((q) => updateFurniture(q, index, { type }))} />
       <div className="ed-field-row-3">
         <NumberField label="W" min={1} max={6} value={f.w ?? 1} onChange={(n) => edit((q) => updateFurniture(q, index, { w: n }))} />
         <NumberField label="H" min={1} max={6} value={f.h ?? 1} onChange={(n) => edit((q) => updateFurniture(q, index, { h: n }))} />
@@ -74,12 +64,7 @@ export function TrapCard({ q, index, edit, tools }: CardProps) {
     <div className="ed-card">
       <ObjectHead title={TRAP_CATALOG[t.type].label} onDuplicate={tools.onDuplicate} onDelete={tools.onDelete} />
       <CoordRow q={q} x={t.x} y={t.y} onMove={(nx, ny) => edit((q) => moveTrap(q, index, nx, ny))} />
-      <label className="ed-field">
-        <span className="ed-label">Type</span>
-        <select className="ed-select" value={t.type} onChange={(e) => edit((q) => updateTrap(q, index, { type: e.target.value as TrapType }))}>
-          {ALL_TRAPS.map((id) => <option key={id} value={id}>{TRAP_CATALOG[id].label}</option>)}
-        </select>
-      </label>
+      <SelectField label="Type" value={t.type} options={ALL_TRAPS.map((id) => [id, TRAP_CATALOG[id].label])} onChange={(type) => edit((q) => updateTrap(q, index, { type }))} />
     </div>
   );
 }
@@ -92,13 +77,7 @@ export function PropCard({ q, index, edit, tools }: CardProps) {
       <ObjectHead title={PROP_CATALOG[p.type].label} onDuplicate={tools.onDuplicate} onDelete={tools.onDelete} />
       <CoordRow q={q} x={p.x} y={p.y} onMove={(nx, ny) => edit((q) => moveProp(q, index, nx, ny))} />
       <TextField label="ID" value={p.id} onChange={(text) => edit((q) => updateProp(q, index, { id: text }), `prop:${index}:id`)} />
-      <label className="ed-field">
-        <span className="ed-label">Type</span>
-        <select className="ed-select" value={p.type} onChange={(e) => edit((q) => updateProp(q, index, { type: e.target.value as typeof p.type }))}>
-          <option value="ward_altar">Ward Altar</option>
-          <option value="shrine">Shrine</option>
-        </select>
-      </label>
+      <SelectField label="Type" value={p.type} options={[['ward_altar', 'Ward Altar'], ['shrine', 'Shrine']]} onChange={(type) => edit((q) => updateProp(q, index, { type }))} />
     </div>
   );
 }
@@ -111,35 +90,17 @@ export function PieceCard({ q, index, edit, tools }: CardProps) {
       <ObjectHead title={`${PIECE_CATALOG[p.type].label} (s${index + 1})`} onDuplicate={tools.onDuplicate} onDelete={tools.onDelete} />
       <CoordRow q={q} x={p.x} y={p.y} onMove={(nx, ny) => edit((q) => movePiece(q, index, nx, ny))} />
       {p.type !== 'bridge' && (
-        <label className="ed-field">
-          <span className="ed-label">Type</span>
-          <select className="ed-select" value={p.type} onChange={(e) => edit((q) => updatePiece(q, index, { type: e.target.value as PieceType, door: undefined, hidden: undefined }))}>
-            {PIECE_TYPES.filter((t) => t !== 'bridge').map((t) => <option key={t} value={t}>{PIECE_CATALOG[t].label}</option>)}
-          </select>
-        </label>
+        <SelectField
+          label="Type"
+          value={p.type}
+          options={PIECE_TYPES.filter((t) => t !== 'bridge').map((t) => [t, PIECE_CATALOG[t].label])}
+          onChange={(type) => edit((q) => updatePiece(q, index, { type, door: undefined, hidden: undefined }))}
+        />
       )}
       {(p.type === 'lever' || p.type === 'runestone' || p.type === 'sconce') && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <label className="ed-field">
-            <span className="ed-label">Linked Door</span>
-            <select className="ed-select" value={p.door ?? ''} onChange={(e) => edit((q) => updatePiece(q, index, { door: e.target.value || undefined }))}>
-              <option value="">(none)</option>
-              {q.doors.map((d, i) => (
-                <option key={i} value={`d${i + 1}`}>
-                  d{i + 1} · ({d.x},{d.y} {d.d}){d.portcullis ? ' [portcullis]' : d.rune ? ' [rune]' : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            type="button"
-            className="ed-btn ed-btn-sm"
-            onClick={() =>
-              tools.onPickDoor((doorId) =>
-                edit((q) => updatePiece(q, index, { door: doorId }))
-              )
-            }
-          >
+          <DoorSelect label="Linked Door" none="(none)" doors={q.doors} value={p.door} onChange={(door) => edit((q) => updatePiece(q, index, { door }))} />
+          <button type="button" className="ed-btn ed-btn-sm" onClick={() => tools.onPickDoor((door) => edit((q) => updatePiece(q, index, { door })))}>
             Pick Door on Map
           </button>
         </div>
@@ -163,14 +124,7 @@ export function KeyCard({ q, index, edit, tools }: CardProps) {
     <div className="ed-card">
       <ObjectHead title={KEY_CATALOG[k.key].label} onDuplicate={tools.onDuplicate} onDelete={tools.onDelete} />
       <CoordRow q={q} x={k.x} y={k.y} onMove={(nx, ny) => edit((q) => moveKey(q, index, nx, ny))} />
-      <label className="ed-field">
-        <span className="ed-label">Key Color</span>
-        <select className="ed-select" value={k.key} onChange={(e) => edit((q) => updateKey(q, index, { key: e.target.value as KeyColor }))}>
-          {KEY_COLORS.map((kc) => (
-            <option key={kc} value={kc}>{KEY_CATALOG[kc].label}</option>
-          ))}
-        </select>
-      </label>
+      <SelectField label="Key Color" value={k.key} options={KEY_COLORS.map((kc) => [kc, KEY_CATALOG[kc].label])} onChange={(key) => edit((q) => updateKey(q, index, { key }))} />
     </div>
   );
 }

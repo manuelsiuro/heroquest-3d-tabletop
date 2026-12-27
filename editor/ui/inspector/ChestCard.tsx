@@ -6,7 +6,7 @@ import { CHEST_KIND_LABELS, CHEST_KINDS, FIND_CATALOG, goodsLabel, VALUABLES } f
 import { moveChest, updateChest } from '../../core/ops';
 import { FindPicker, FindRow } from '../Pickers';
 import { EdIcon } from '../icons';
-import { type CardProps, CheckField, CoordRow, ItemCounter, KeySelect, NumberField, ObjectHead, TextField } from './fields';
+import { type CardProps, CheckField, CoordRow, ItemCounter, KeySelect, NumberField, ObjectHead, OptionalSelectField, TextField } from './fields';
 
 export function ChestCard({ q, index, edit, tools }: CardProps) {
   const [picking, setPicking] = useState(false);
@@ -23,15 +23,9 @@ export function ChestCard({ q, index, edit, tools }: CardProps) {
       </div>
       <div className="ed-field-row">
         <TextField label="Relic ID" value={c.relic} placeholder="e.g. ember_crown" options={q.objective.kind === 'retrieve' ? [q.objective.relic] : undefined} onChange={(text) => edit((q) => updateChest(q, index, { relic: text || undefined }), `chest:${index}:relic`)} />
-        <KeySelect label="Contains Key" none="none" value={c.key} onChange={(key) => edit((q) => updateChest(q, index, { key }))} />
+        <KeySelect label="Contains Key" none="(none)" value={c.key} onChange={(key) => edit((q) => updateChest(q, index, { key }))} />
       </div>
-      <label className="ed-field">
-        <span className="ed-label">Kind</span>
-        <select className="ed-select" value={c.kind ?? ''} onChange={(e) => edit((q) => updateChest(q, index, { kind: e.target.value ? (e.target.value as typeof CHEST_KINDS[number]) : undefined }))}>
-          <option value="">Plain Chest</option>
-          {CHEST_KINDS.map((k) => <option key={k} value={k}>{CHEST_KIND_LABELS[k]}</option>)}
-        </select>
-      </label>
+      <OptionalSelectField label="Kind" none="Plain Chest" value={c.kind} options={CHEST_KINDS.map((k) => [k, CHEST_KIND_LABELS[k]])} onChange={(kind) => edit((q) => updateChest(q, index, { kind }))} />
       {c.kind === 'rack' && (
         <CheckField label="Contains gear" checked={Boolean(c.gear)} onChange={(on) => edit((q) => updateChest(q, index, { gear: on }))} />
       )}
