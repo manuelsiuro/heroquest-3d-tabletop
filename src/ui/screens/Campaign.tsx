@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { OrderId } from '../../content/orders';
 import { QUESTS } from '../../content/quests';
 import { cycleOf } from '../../content/reckoning';
 import type { PlaceId } from '../../content/world/places';
@@ -17,6 +18,7 @@ import { Icon } from '../forge/icons';
 import { ScreenHeader } from '../forge/screen';
 import { LogButton, type LogOpener } from '../log/LogButton';
 import { SpellBookButton } from '../market/SpellBook';
+import { PouchChip } from '../orders/PouchChip';
 import { ReckoningButton } from '../reckoning/ReckoningButton';
 import { useMenuStage, useShort } from '../stage/menuStage';
 import { companyTitle } from '../text';
@@ -25,7 +27,8 @@ import { companyTitle } from '../text';
 export function CampaignScreen(props: {
   campaign: Campaign;
   onStart(id: string): void;
-  onMarket(): void;
+  /** `order`: to that order, at its trader. */
+  onMarket(order?: OrderId): void;
   /** Out of the vaults, onto the vale's map (`to`: looking at this place). */
   onVale(to?: PlaceId): void;
   /** The last choice once the king has fallen, and the ending to read again. */
@@ -75,7 +78,7 @@ export function CampaignScreen(props: {
     // (a narrow phone has no room for all four beside the title: two by two)
     <div className={`pointer-events-auto flex gap-2 ${sideways ? '' : 'max-[430px]:grid max-[430px]:grid-cols-2'}`} style={{ paddingTop: 'calc(var(--safe-top) + 12px)' }}>
       {sideways && (
-        <button className="f-btn" onClick={props.onMarket}>
+        <button className="f-btn" onClick={() => props.onMarket()}>
           <Icon name="coin" size={18} />
           {t('campaign.market')}
         </button>
@@ -96,18 +99,23 @@ export function CampaignScreen(props: {
     </div>
   );
 
+  const carried = (c.blessing || c.pouch) && (
+    <>
+      {c.blessing && <BlessingChip id={c.blessing} />}
+      <PouchChip campaign={c} onOrders={props.onMarket} />
+    </>
+  );
   const again = cycleOf(c) > 1 && <ReckoningButton campaign={c} onCampaign={props.onCampaign} onStory={props.onStory} />;
-  const waits = Boolean(props.onLevels || again);
-  const blessing = c.blessing && <BlessingChip id={c.blessing} />;
+  const waits = Boolean(props.onLevels || again || (carried && !tall && !short));
   const waiting = (
     <div className="pointer-events-auto flex flex-wrap justify-center gap-2">
       {again}
       {props.onLevels && <ChoicesButton campaign={c} onClick={props.onLevels} />}
-      {!tall && !short && blessing}
+      {!tall && !short && carried}
     </div>
   );
 
-  const company = <CampCompany campaign={c} tall={tall} onMarket={props.onMarket} onCampaign={props.onCampaign} />;
+  const company = <CampCompany campaign={c} tall={tall} onMarket={() => props.onMarket()} onCampaign={props.onCampaign} />;
   const detail = <QuestSheet key={sel} campaign={c} quest={q} mark={mark(sel)} sideways={sideways} onStart={props.onStart} onVale={props.onVale} onCampaign={props.onCampaign} onEnding={props.onEnding} onAgain={props.onAgain} />;
 
   if (tall)
@@ -118,7 +126,7 @@ export function CampaignScreen(props: {
           {/* what rests on the company hangs under the title: the bottom is full */}
           <div className="flex min-w-0 flex-col items-start gap-2">
             <ScreenHeader kicker={t('menu.campaign')} title={t('campaign.title')} onBack={props.onBack} />
-            {blessing}
+            <div className="flex flex-wrap gap-2">{carried}</div>
           </div>
           {tools}
         </div>
@@ -143,7 +151,7 @@ export function CampaignScreen(props: {
         <ScreenHeader kicker={companyTitle(cycleOf(c)) ?? t('menu.campaign')} title={t('campaign.title')} onBack={props.onBack} />
         <div className="scroll-y min-h-0 flex-1"><QuestList list={listRef} sel={sel} mark={mark} short={short} onPick={choose} /></div>
       </div>
-      {short && blessing && <div className="absolute left-[35%]" style={{ bottom: 'calc(var(--safe-bottom) + 10px)' }}>{blessing}</div>}
+      {short && carried && <div className="absolute left-[35%] flex gap-2" style={{ bottom: 'calc(var(--safe-bottom) + 10px)' }}>{carried}</div>}
       {!short && (
         <div className="absolute right-0 bottom-0 left-0 flex justify-center px-6" style={{ paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}>
           <div className="mr-[min(440px,36%)] ml-[min(330px,28%)] flex flex-col items-center gap-3">

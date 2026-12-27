@@ -204,7 +204,7 @@ function CurrentScreen({ session, onLog, onHelp, onSettings }: ScreenProps) {
           <CampaignScreen
             campaign={campaign}
             onStart={(id) => startQuest(id)}
-            onMarket={() => setScreen({ id: "market" })}
+            onMarket={(order) => setScreen({ id: "market", order })}
             onVale={(to) => setScreen({ id: "vale", to })}
             onEnding={() => setScreen({ id: "ending" })}
             onAgain={() => setScreen({ id: "again" })}
@@ -221,7 +221,7 @@ function CurrentScreen({ session, onLog, onHelp, onSettings }: ScreenProps) {
       );
     }
     case "market":
-      return campaign && <Market campaign={campaign} away={questUnderWay() !== null} onChange={updateCampaign} onDone={() => setScreen({ id: screen.back ?? "camp" })} />;
+      return campaign && <Market campaign={campaign} away={questUnderWay() !== null} order={screen.order} onChange={updateCampaign} onDone={() => setScreen({ id: screen.back ?? "camp" })} />;
     case "delve":
       return (
         <DelveScreen

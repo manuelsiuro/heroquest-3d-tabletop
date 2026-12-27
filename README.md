@@ -124,6 +124,8 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | A deed | `DEEDS` (`content/deeds.ts`): a test on what the quest and the book hold | `DEED_ICON` (`ui/camp/deedIcons.ts`), `deed.<id>` and `.desc` texts |
 | A moment heroes speak at | | `BARKS` and `barkMoment` (`ui/barks.ts`), `bark.<moment>.<class>.<n>` texts |
 | A trader | `TRADER_IDS`, `TRADERS` (`content/traders.ts`): the goods they deal in, what they always sell, how many finds, services at the camp | `trader.<id>.*` texts, a figure (see Figures; `blender/figures/traders.py`, `LIGHT_FIGURES`) and its portrait in `public/traders` |
+| A trophy | `TROPHY_IDS`, `trophyOf` (`content/trophies.ts`): which foes leave it | its picture (`TROPHIES` in `blender/items.py`, `npm run items -- trophies`), `trophy.<id>*` texts |
+| An order | `ORDERS` (`content/orders.ts`): a worn find, its trader, the chapter that opens it and its trophies; a better grade opens later (tested) | nothing: it reads the find's own texts |
 | A find | `FINDS` (`content/finds/finds.ts`): worn, used, gem or rune; no two alike (tested). What powers there are: `content/finds/powers.ts` | its row in `content/catalogue` and its recipe (see Catalogue); its rule text is made from its numbers. Its tier is the grade the player sees (`content/finds/grades.ts`) |
 | A catalogue creature | its numbers and traits in `content/bestiary/creatures.ts`, and one home in `habitats.ts`: a habitat, `NAMED` or `LORDS` | its row in `content/catalogue` and its recipe (see Catalogue) |
 | An engine event's animation | the event in `engine/types.ts` | a handler in `render/anim/*.ts` (gathered by `render/animator.ts`); what it changes in the animator's copy of the state (fog, sightings) in `MIRROR` (`render/anim/mirror.ts`, `null` for nothing; `tests/animMirror.test.ts` checks it against the rules), applied by `cx.mirror(e)` where the change shows |
@@ -172,7 +174,7 @@ exactly one model for each.
 The plain gear, belt items, trinkets and valuables have pictures too (42), rendered by `blender/items.py`: each item is
 modelled with the figure kit, painted with the same materials, and rendered with Cycles to a
 384 px WebP with a transparent background (`public/items/<id>.webp`, about 440 KB for all).
-`npm run items` renders all of them in a few seconds, `npm run items -- helm buckler` some;
+`npm run items` renders all of them in a few seconds, `npm run items -- helm buckler` some, `-- trophies` the trophies and the fitting;
 `blender/src/items.blend` keeps every item side by side for hand edits. A test checks that
 each of them has its picture.
 
@@ -389,6 +391,13 @@ Between quests the company is at its camp (`ui/screens/Campaign.tsx`); **the tra
 | Scribe | staves, wands, scrolls, evokers | forges the arcanist's focus (twice), changes schools of magic |
 | Peddler | a little of everything | the one met at a Deep Vaults stair |
 
+The smith, the jeweller and the scribe also make **finds to order** (`content/orders.ts`, `engine/orders.ts`,
+`ui/orders/`), for trophies, fittings and gold. A trophy (`content/trophies.ts`) is left by a boss, an elite or a
+named foe always, by another now and then, with its loot; its dice are its own, so a quest's stay the same.
+They all go to one pouch of the company's (`Campaign.pouch`, `engine/pouch.ts`), only for a quest won the first
+time, and up to a limit by quest, by delve and on the road (`TROPHY`). The smith breaks a spare find down into
+fittings. One order can be the company's goal: the camp, the logbook, the results and each trophy that falls tell how far it is.
+
 They restock after each quest won, deeper as the campaign goes on (`campDepth`). After the first victory the apothecary has
 one bargain within reach of a first purse (`BARGAIN`, `content/traders.ts`). A trader on a quest's
 map trades with a hero standing beside them, without using an action (`engine/trade.ts`). One
@@ -584,7 +593,8 @@ What goes along and what starts afresh is classed field by field (`CAMPAIGN_FATE
 `Campaign` or `PartyHero` does not compile before it has its line there. The story it ended is kept
 (`Campaign.stories`), its epilogue to be read again. `castQuest` answers `Campaign.cycle` with `ANSWERS`: harder
 foes, more of them, named ones and strangers from other habitats, up to the fourth Reckoning and steady after it.
-Finds are the deepest from the first chest on, and levels go on to 16. Eight **oaths** (`OATHS`) are sworn on
+Finds are the deepest from the first chest on, a chapter won again leaves its trophies again (`TROPHY`) and every order
+not yet made stays open, and levels go on to 16. Eight **oaths** (`OATHS`) are sworn on
 setting out and may only be laid down later; three are the Deep Vaults' own conditions. Neither the cycle nor an
 oath reaches the Deep Vaults. A first campaign draws the same dice as before all this.
 

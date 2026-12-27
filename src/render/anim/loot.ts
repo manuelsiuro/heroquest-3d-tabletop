@@ -10,7 +10,7 @@ export const loot = {
   loot: async (e, cx) => {
     const { world, hooks, pause } = cx;
     // coins burst out of the fallen foe and land as a heap (a drop on a heap grows it)
-    const dur = world.dropLoot(e.id, e.x, e.y, e.gold, e.items, world.chest([e.x, e.y]).setY(0.7), e.finds);
+    const dur = world.dropLoot(e.id, e.x, e.y, e.gold, e.items, world.chest([e.x, e.y]).setY(0.7), e.finds, e.trophies);
     hooks.sound('coins');
     await pause(Math.min(0.6, dur * 0.85));
     await pause(greatFind(cx, e.finds ?? [], world.chest([e.x, e.y])));
@@ -27,7 +27,8 @@ export const loot = {
     let row = 0;
     if (e.gold) world.floatText(nameAt(hero, row++), `+${e.gold}`, TEXT.gold, true);
     for (const it of e.items) world.floatText(nameAt(hero, row++), t(`item.${it}.name`), TEXT.item);
-    if (e.items.length) world.fx.burst('glint', world.chest(hero));
+    for (const id of e.trophies ?? []) world.floatText(nameAt(hero, row++), t(`trophy.${id}`, { n: 1 }), TEXT.item);
+    if (e.items.length || e.trophies) world.fx.burst('glint', world.chest(hero));
     // at victory the heaps are handed out quickly, one after another
     await pause(quick ? 0.12 : Math.max(0.2, dur * 0.35));
   },

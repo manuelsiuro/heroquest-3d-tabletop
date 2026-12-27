@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { questById } from '../../content/quests';
 import { veteranOf, newCampaign, type Campaign } from '../../engine/campaign';
+import { huntOf } from '../../engine/orders';
 import { createGame } from '../../engine/state';
 import type { GameState } from '../../engine/types';
 import { chapterStore, chapterUnderWay, forgetRun, loadChapter, loadRun, saveRun, type QuestSave } from '../../game/saves';
@@ -123,5 +124,5 @@ export function useScenario(mine: Campaign | null) {
 function newGame(pack: ScenarioPack, run: ScenarioRun, chapter: number): GameState {
   const c = run.campaign;
   const quest = questById(activateCustomScenario(pack, chapter));
-  return createGame(quest, c.party, questSeed(c, quest), { difficulty: c.difficulty, blessing: c.blessing, facts: run.facts });
+  return createGame(quest, c.party, questSeed(c, quest), { difficulty: c.difficulty, blessing: c.blessing, facts: run.facts, hunt: hasCamp(pack) ? huntOf(c, quest.id) : 0 });
 }

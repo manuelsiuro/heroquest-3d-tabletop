@@ -9,6 +9,7 @@ import type { PlaceId } from '../../content/world/places';
 import type { Campaign } from '../../engine/campaign';
 import { ledgerWaits } from '../../engine/ending';
 import type { Errand } from '../../engine/journey';
+import { heldWith, pouchOf } from '../../engine/orders';
 import { allRead, logbookOf, type LeadLine, type Logbook as Book, type PromiseLine, type TaleLine } from '../../engine/logbook';
 import type { GameState } from '../../engine/types';
 import { audio } from '../../game/audio';
@@ -18,6 +19,7 @@ import { Icon, type IconName } from '../forge/icons';
 import { keyOf } from '../hud/keys';
 import { TraderPortrait } from '../market/Trader';
 import { objectiveProgress } from '../objective';
+import { orderWords } from '../orders/parts';
 import { useShort } from '../stage/menuStage';
 import { chapterName, pairName, questT } from '../text';
 import { errandTitle, errandWords, storyOver } from '../vale/Errands';
@@ -134,10 +136,12 @@ function LeadRow({ l, onPlace }: { l: LeadLine; onPlace?(at: PlaceId): void }) {
   );
 }
 
-/** What to do now: the quest under way, else the story's next chapter and a promise that is nearer. */
+/** What to do now: the quest under way, else the story's next chapter and a promise that is nearer; and the order the company works towards. */
 function Now({ campaign, book, quest, inside, short, onPlace, onEnding }: { campaign: Campaign; book: Book; quest: GameState | null; inside: boolean; short: boolean; onPlace?(at: PlaceId): void; /** To the last choice. */ onEnding?(): void }) {
   const { story, aside } = book;
   const ledger = ledgerWaits(campaign);
+  const pouch = pouchOf(campaign);
+  const { goal } = pouch;
   const under = quest && !questById(quest.questId).peaceful ? quest : null;
   const line = (icon: IconName, head: string, words?: string, at?: PlaceId, act = at && onPlace && { go: () => onPlace(at), icon: 'map' as IconName, label: t('logbook.show', { place: t(`place.${at}.name`) }) }) => {
     const body = (
@@ -165,6 +169,7 @@ function Now({ campaign, book, quest, inside, short, onPlace, onEnding }: { camp
       <h3 className="f-kicker mb-0.5 px-3 !text-[0.68rem] !text-[#ff9a4a]">{t('logbook.now')}</h3>
       {under && line('swords', `${t(inside ? 'logbook.quest' : 'vale.away')} · ${questT(under.questId, 'title')}`, objectiveProgress(under) ?? questT(under.questId, 'goal'))}
       {story ? story.quest !== under?.questId && !(under && short) && chapter(story) : !under && line('flame', t(ledger ? 'ending.open' : 'vale.story'), storyOver(campaign), undefined, ledger && onEnding ? { go: onEnding, icon: 'forward', label: t('ending.decideNow') } : undefined)}
+      {goal && !(under && short) && line('hand', `${t('order.isGoal')} · ${t(`item.${goal}.name`)}`, orderWords(goal, heldWith(pouch, quest?.hunt?.got)))}
       {aside && !under && !short && line('forward', `${t('logbook.aside')} · ${errandTitle(aside.quest)}`, undefined, aside.at)}
     </section>
   );

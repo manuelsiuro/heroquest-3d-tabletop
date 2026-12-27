@@ -29,7 +29,7 @@ export interface Deals {
   sellValuables(): void;
 }
 
-type Side = 'buy' | 'sell' | 'services';
+export type Side = 'buy' | 'sell' | 'services' | 'orders';
 
 const isGear = (g: Goods): boolean => 'item' in g && ITEMS[g.item].slot !== 'consumable';
 
@@ -165,7 +165,9 @@ export function Wares({
   deals,
   busy = false,
   services,
+  orders,
   scroll,
+  side: first = 'buy',
 }: {
   h: PartyHero;
   party: readonly PartyHero[];
@@ -175,14 +177,18 @@ export function Wares({
   busy?: boolean;
   /** What else the trader does for the hero (the camp only). */
   services?: ReactNode;
+  /** What they make to order (the camp only). */
+  orders?: ReactNode;
   /** The list scrolls by itself, in the room the parent leaves it (else it scrolls with the page). */
   scroll?: boolean;
+  /** The side shown first. */
+  side?: Side;
 }) {
-  const [picked, setSide] = useState<Side>('buy');
+  const [picked, setSide] = useState<Side>(first);
   const [said, setSaid] = useState('');
   const panel = useRef<HTMLDivElement>(null);
   const dealt = useRef(false);
-  const sides: Side[] = services ? ['buy', 'sell', 'services'] : ['buy', 'sell'];
+  const sides: Side[] = ['buy', 'sell', ...(services ? (['services'] as const) : []), ...(orders ? (['orders'] as const) : [])];
   // the services may go while they are shown (the last wound tended)
   const side = sides.includes(picked) ? picked : 'buy';
   const goods = sellable(h);
@@ -221,7 +227,7 @@ export function Wares({
             key={k}
             role="tab"
             aria-selected={k === side}
-            className={`f-choice min-h-11 px-1.5 text-center font-display text-[0.8rem] font-bold tracking-wide ${k === side ? 'is-on' : ''}`}
+            className={`f-choice min-h-11 text-center font-display font-bold ${sides.length > 3 ? 'px-0.5 text-[0.74rem] tracking-tight max-[430px]:text-[0.66rem]' : 'px-1.5 text-[0.8rem] tracking-wide'} ${k === side ? 'is-on' : ''}`}
             onClick={() => {
               audio.play('click');
               setSide(k);
@@ -275,6 +281,7 @@ export function Wares({
           </>
         )}
         {side === 'services' && services}
+        {side === 'orders' && orders}
       </div>
     </div>
   );

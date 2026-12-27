@@ -51,6 +51,8 @@ export const CAMPAIGN_FATE: Record<keyof Campaign, Fate> = {
   world: 'afresh',
   // (the heroes remember: ranks stay, and a talk they have had is not had again)
   bonds: 'own',
+  // (a chapter won again is a first victory again: its trophies too, as many as before; an order made stays made)
+  pouch: 'kept',
   log: 'afresh',
   cycle: 'own',
   oaths: 'own',

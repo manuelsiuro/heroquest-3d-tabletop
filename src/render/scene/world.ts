@@ -33,6 +33,7 @@ import { BEYOND } from './outdoors';
 import type { TintId } from '../fx/tints';
 import { FindModels } from './findModels';
 import type { FindId } from '../../content/finds/finds';
+import type { TrophyId } from '../../content/trophies';
 import { LootLayer } from './loot';
 import { SmokeLayer } from './smoke';
 import { PieceLayer } from './pieces';
@@ -1129,8 +1130,8 @@ export class World {
   // ---------------------------------------------------------------- loot, belt items, smoke
 
   /** A slain foe's drop flies out of `from` and lands as (or onto) the heap at (x, y). Returns its length. */
-  dropLoot(id: string, x: number, y: number, gold: number, items: ConsumableId[], from: THREE.Vector3, finds: readonly FindId[] = []): number {
-    return this.loot.spill(id, x, y, gold, items, from, finds);
+  dropLoot(id: string, x: number, y: number, gold: number, items: ConsumableId[], from: THREE.Vector3, finds: readonly FindId[] = [], trophies: readonly TrophyId[] = []): number {
+    return this.loot.spill(id, x, y, gold, items, from, finds, trophies);
   }
 
   /** A hero gathers a heap: its coins stream into them. Returns the time until the last coin arrives. */

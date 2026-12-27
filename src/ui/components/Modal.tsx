@@ -129,8 +129,8 @@ export function Modal({
   );
 }
 
-/** A question with Cancel (focused first) and a danger button that does it. */
-export function Confirm({ title, text, yes, onYes, onNo }: { title: string; text: string; yes: string; onYes: () => void; onNo: () => void }) {
+/** A question with Cancel (focused first) and a danger button that does it. `warnings`: what speaks against it, told first and apart. */
+export function Confirm({ title, text, warnings = [], yes, onYes, onNo }: { title: string; text: string; warnings?: readonly string[]; yes: string; onYes: () => void; onNo: () => void }) {
   return (
     <Modal
       title={title}
@@ -146,6 +146,16 @@ export function Confirm({ title, text, yes, onYes, onNo }: { title: string; text
         </>
       }
     >
+      {warnings.length > 0 && (
+        <ul className="mb-3 flex flex-col gap-1.5">
+          {warnings.map((w) => (
+            <li key={w} className="f-socket flex items-start gap-2 px-3 py-2 text-[0.92rem] leading-snug font-bold text-[#ff9c86]">
+              <Icon name="hand" size={16} className="mt-0.5 shrink-0" />
+              {w}
+            </li>
+          ))}
+        </ul>
+      )}
       <p>{text}</p>
     </Modal>
   );

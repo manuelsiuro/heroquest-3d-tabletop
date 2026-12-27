@@ -6,6 +6,7 @@ import { isGreat } from '../src/content/finds/grades';
 import { chestFind } from '../src/content/finds/placing';
 import { CAMPAIGN, MAX_LEVEL } from '../src/content/growth';
 import { MONSTERS } from '../src/content/monsters';
+import { ORDER_IDS } from '../src/content/orders';
 import { questById, QUESTS } from '../src/content/quests';
 import { answerOf, CUP_DRINKS, DRUMS_REACH, OATH_IDS, OATHS, oathPay, questPay, RECKONING, stepsHarder, type OathId } from '../src/content/reckoning';
 import { bless, canBless, canRetrain, choose, finishQuest, newCampaign, retrain, risen, type Campaign } from '../src/engine/campaign';
@@ -14,6 +15,8 @@ import { epilogue, endingFacts, ledgerOf, settleLedger } from '../src/engine/end
 import { nextChoice } from '../src/engine/growth';
 import { worldOf } from '../src/engine/journey';
 import { campBuy, campStock } from '../src/engine/market';
+import { huntOf, openOrders, pouchOf } from '../src/engine/orders';
+import { trophiesLeft } from '../src/engine/pouch';
 import { beginAgain, CAMPAIGN_FATE, goldLeft, HERO_FATE, layDown, mayBeginAgain } from '../src/engine/reckoning';
 import { boardOfState } from '../src/engine/queries';
 import { startRound } from '../src/engine/rounds';
@@ -21,6 +24,7 @@ import { createGame } from '../src/engine/state';
 import { newTally } from '../src/engine/tally';
 import type { GameState, PartyHero } from '../src/engine/types';
 import { mendCampaign, soundGame } from '../src/game/saveCheck';
+import { TROPHY } from '../src/content/trophies';
 import { rng } from '../src/lib/math';
 import { en } from '../src/i18n/en';
 import { fr } from '../src/i18n/fr';
@@ -112,6 +116,22 @@ describe('setting out again', () => {
     const next = beginAgain(ended({ bonds }), [], NOW);
     expect(next.bonds).toEqual({ points: bonds.points, told: bonds.told });
     expect(CAMPAIGN_FATE.bonds).toBe('own');
+  });
+
+  it('keeps the pouch and every order open; a chapter leaves its trophies once more, and no more than that', () => {
+    const pouch: Campaign['pouch'] = { held: { bone: 3, fitting: 2 }, filled: ['yewsong'], goal: 'worldheart_orb', road: TROPHY.road };
+    const c = ended({ pouch });
+    expect(huntOf(c, 'ashgate')).toBe(0);
+    const next = beginAgain(c, [], NOW);
+    expect(next.pouch).toEqual(pouch);
+    expect(openOrders(next)).toEqual(ORDER_IDS.filter((id) => id !== 'yewsong'));
+    expect(huntOf(next, 'ashgate')).toBe(TROPHY.quest);
+    const end = { ...createGame(questById('ashgate'), next.party, 1, { cycle: next.cycle, hunt: huntOf(next, 'ashgate') }), phase: 'won' as const };
+    const won = finishQuest(next, end, 0);
+    expect(huntOf(won, 'ashgate')).toBe(0);
+    // (a first victory opens the road's own share again, as it did the first time)
+    expect(trophiesLeft(pouchOf(won), 'ashgate', false)).toBe(0);
+    expect(pouchOf(won).road).toBeUndefined();
   });
 
   it('is saved and mended; an old campaign and an old quest open as they are', () => {

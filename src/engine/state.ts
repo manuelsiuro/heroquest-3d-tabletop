@@ -7,6 +7,7 @@ import { answerAt, answerOf, isLesson, oathMutators, swore, type Again } from '.
 import { startFinds } from './finds/carry';
 import { MONSTERS } from '../content/monsters';
 import { CARDS } from '../content/treasure';
+import { TROPHY } from '../content/trophies';
 import { DOORS } from '../content/doors';
 import { noFinds } from '../content/finds/sum';
 import { QUESTS } from '../content/quests';
@@ -40,8 +41,8 @@ export function freshParty(): PartyHero[] {
 /** A hero's turn as a round starts. */
 export const freshTurn = (): HeroTurn => ({ rolled: null, moveLeft: 0, moveBonus: 0, acted: false, done: false, cleave: 0, kills: 0 });
 
-/** A new game of a quest for `party`, fully determined by `seed` and, in the campaign's own chapters, by what the company did before (`facts`). */
-export function createGame(written: QuestDef, party: PartyHero[], seed: number, opts?: { difficulty?: Difficulty; mutators?: DelveMutator[]; blessing?: BlessingId; facts?: readonly string[]; hour?: number; bonds?: QuestBonds } & Again): GameState {
+/** A new game of a quest for `party`, fully determined by `seed` and, in the campaign's own chapters, by what the company did before (`facts`). `hunt`: the most trophies it may give (engine/orders.ts). */
+export function createGame(written: QuestDef, party: PartyHero[], seed: number, opts?: { difficulty?: Difficulty; mutators?: DelveMutator[]; blessing?: BlessingId; facts?: readonly string[]; hour?: number; bonds?: QuestBonds; hunt?: number } & Again): GameState {
   const diff = difficultyOf(opts?.difficulty);
   const diffDef = DIFFICULTY_DEFS[diff];
   const muts = [...new Set([...(opts?.mutators ?? []), ...oathMutators(opts?.oaths)])];
@@ -113,6 +114,7 @@ export function createGame(written: QuestDef, party: PartyHero[], seed: number, 
     ...(echoes.length ? { echoes } : {}),
     ...(quest.world ? { hour: opts?.hour ?? 1 } : {}),
     ...(opts?.bonds && !quest.peaceful ? { bonds: structuredClone(opts.bonds) } : {}),
+    ...(opts?.hunt ? { hunt: { left: opts.hunt, common: Math.min(TROPHY.common, opts.hunt), got: {} } } : {}),
   };
   s.deck = treasureDeck(s);
   s.events = shuffledEvents(s, quest);

@@ -1,10 +1,10 @@
 """Plain item and trinket pictures: Blender --background --python blender/items.py -- [<id> …]
 
-Each plain item (ITEMS), each trinket (TRINKETS) and each find of the Deep Vaults (DELVE: belt items,
-trinkets and valuables) is modelled here with the figure kit (the
+Each plain item (ITEMS), each trinket (TRINKETS), each find of the Deep Vaults (DELVE: belt items,
+trinkets and valuables) and each trophy (TROPHIES) is modelled here with the figure kit (the
 same shapes and painted-miniature materials as the heroes' own gear), then rendered by Cycles on a
 transparent background to public/items/<id>.webp. All are kept side by side in src/items.blend.
-Arguments: item ids, or `items` / `trinkets` / `delve` for one list; none renders everything.
+Arguments: item ids, or `items` / `trinkets` / `delve` / `trophies` for one list; none renders everything.
 
 Coordinates are the figures': x left, y up, z forward, in board tiles (a hero is about 0.8 tall).
 Items are modelled upright along y; `SHOW` turns each one for its picture.
@@ -36,7 +36,9 @@ TRINKETS = ['wayfarer_buckle', 'bloodstone', 'owl_lens', 'iron_knot', 'cinder_ri
 # found only in the Deep Vaults: belt items, trinkets and valuables (sold for gold at the end of a floor)
 DELVE = ['poultice', 'glare_powder', 'warding_salt', 'cave_flare', 'snare_net', 'bull_tonic', 'mana_vial', 'mana_elixir', 'magpie_charm', 'picklock_ring', 'herb_pouch', 'thorn_band',
          'garnet', 'moonstone', 'coin_purse', 'jade_idol', 'gilt_chalice', 'star_sapphire']
-ALL = ITEMS + TRINKETS + DELVE
+# what slain foes leave for the traders' orders, and the fittings a find is broken down into (src/content/trophies.ts)
+TROPHIES = ['trophy_scale', 'trophy_bone', 'trophy_ember', 'trophy_claw', 'trophy_glass', 'trophy_token', 'trophy_fitting']
+ALL = ITEMS + TRINKETS + DELVE + TROPHIES
 
 
 # ---------------------------------------------------------------- materials
@@ -1065,6 +1067,129 @@ def star_sapphire(m):
     return it
 
 
+# ---------------------------------------------------------------- trophies
+
+def trophy_scale(m):
+    it = Item('trophy_scale')
+    # three scales off a drake's flank, one lapping the next: flat pointed plates, a keel down the middle, gilt at the rim
+    outline = [(0.0, 0.0), (0.045, 0.02), (0.078, 0.075), (0.084, 0.125), (0.066, 0.17), (0.03, 0.19), (-0.03, 0.19), (-0.066, 0.17), (-0.084, 0.125), (-0.078, 0.075), (-0.045, 0.02)]
+    green = paint('#4aa886', 'metal', rough=0.34)
+    deep = paint('#2f7a66', 'metal', rough=0.4)
+    rim = paint('#8f9a52', 'metal', rough=0.36)
+    for dx, dy, dz, s, turn, mat in ((-0.052, 0.082, 0.0, 0.8, 0.34, deep), (0.054, 0.078, 0.014, 0.8, -0.34, deep), (0.0, 0.0, 0.034, 1.0, 0.0, green)):
+        back = plate([(x * s, y * s) for x, y in outline], 0.01, bevel=0.003)
+        face = plate([(x * s * 0.88, 0.012 * s + y * s * 0.9) for x, y in outline], 0.01, at=(0, 0, 0.006), bevel=0.004)
+        keel = tube([(0, 0.02 * s, 0.01), (0, 0.09 * s, 0.017), (0, 0.17 * s, 0.01)], [0.003, 0.009 * s, 0.004], seg=10)
+        for o, paint_ in ((back, rim), (face, mat), (keel, mat)):
+            kit.transform(o, at=(dx, dy, dz), rot=(0, 0, turn))
+            it.add(o, paint_)
+    return it
+
+
+def trophy_bone(m):
+    it = Item('trophy_bone')
+    # a finger-long bone out of a grave, five notches cut in it, a corroded bronze ring rusted on
+    parts = [limb((0, 0.04, 0), (0, 0.22, 0), 0.02, 0.019, seg=20)]
+    for y, s in ((0.03, -1), (0.232, 1)):
+        parts += [ball((-0.02, y, 0), 0.026, sq=(1, 0.9, 0.9)), ball((0.02, y + s * 0.004, 0), 0.027, sq=(1, 0.9, 0.9))]
+    bone = kit.fuse(parts, 0.0035, 1, 'bone')
+    kit.noise_displace(bone, 0.0025, 0.03, seed=3)
+    it.add(bone, m['bone'])
+    it.add(ring((0, 0.085, 0), 0.0235, 0.0055, seg=32, rseg=8, flat=1.8), m['bronze'])
+    for i in range(5):
+        it.add(box((0.0, 0.12 + i * 0.016, 0.0195), (0.03, 0.004, 0.006), bevel=0.001), m['shadow'])
+    return it
+
+
+def trophy_ember(m):
+    it = Item('trophy_ember')
+    # a coal the size of a heart, burnt black outside and still beating: the fire shows wherever the crust has split
+    heart = [ball((-0.034, 0.12, 0), 0.05), ball((0.034, 0.12, 0), 0.05), limb((0, 0.11, 0), (0, 0.03, 0), 0.06, 0.018, seg=20)]
+    core = kit.fuse(heart, 0.005, 2, 'core')
+    it.add(core, paint('#ff6a1c', 'glow', emit=4.0))
+    crust = [((-0.045, 0.135, 0.026), 0.038, 1), ((0.036, 0.14, 0.03), 0.042, 2), ((-0.026, 0.085, 0.038), 0.031, 3), ((0.03, 0.082, 0.036), 0.032, 4),
+             ((0.0, 0.043, 0.012), 0.029, 5), ((-0.066, 0.098, 0.0), 0.03, 6), ((0.068, 0.1, 0.0), 0.03, 7), ((0.0, 0.112, 0.052), 0.018, 8)]
+    for c, r, seed in crust:
+        lump = ball(c, r, sq=(1, 1, 0.62), sub=3)
+        kit.noise_displace(lump, 0.009, 0.024, seed=seed)
+        kit.shade_flat(lump)
+        it.add(lump, m['char'])
+    return it
+
+
+def trophy_claw(m):
+    it = Item('trophy_claw')
+    # a hooked black claw as long as a hand, a tuft of hide still round its root, on a twist of cord
+    path = [(-0.05, 0.02, 0), (-0.045, 0.09, 0), (-0.012, 0.16, 0), (0.05, 0.19, 0), (0.105, 0.165, 0)]
+    it.add(tube(path, [0.034, 0.032, 0.025, 0.014, 0.0], seg=22, sq=0.75, samples=8), paint('#4a3b30', 'bone'))
+    it.add(tube([(x + 0.004, y + 0.006, 0.018) for x, y, _ in path[:4]], [0.008, 0.008, 0.006, 0.002], seg=10, samples=8), m['bone'])
+    hide = ball((-0.05, 0.015, 0), 0.042, sq=(1.05, 0.9, 0.9), sub=4)
+    kit.noise_displace(hide, 0.01, 0.014, seed=9)
+    it.add(hide, m['feather_dark'])
+    for i in range(12):
+        q = i / 12 * math.pi * 2
+        a = (-0.05 + math.cos(q) * 0.034, 0.03, math.sin(q) * 0.03)
+        it.add(tube([a, (a[0] * 1.02 + math.cos(q) * 0.01, 0.062, a[2] + math.sin(q) * 0.008)], [0.008, 0.0], seg=6, samples=2), m['feather'])
+    it.add(ring((-0.047, 0.055, 0), 0.036, 0.0045, sq=0.8, seg=32, rseg=6), m['red_leather'])
+    return it
+
+
+def trophy_glass(m):
+    it = Item('trophy_glass')
+    # a fist of glass that grew: five cut spikes lit from within, on the grey stone they came out of
+    for (x, z, h, r, lean, turn), glow in zip(
+        ((0.0, 0.0, 0.22, 0.034, 0.05, 0.2), (0.045, 0.012, 0.15, 0.025, -0.42, 0.7), (-0.046, 0.01, 0.165, 0.027, 0.4, 0.1), (0.018, 0.04, 0.1, 0.019, -0.15, 0.5), (-0.02, 0.042, 0.085, 0.017, 0.24, 0.9)),
+        (1.3, 0.8, 0.9, 1.6, 1.4),
+    ):
+        spike = lathe([(0.0, 0.0), (r * 0.8, 0.0), (r, h * 0.62), (0.0, h)], c=(0, 0, 0), seg=6)
+        kit.shade_flat(spike)
+        kit.transform(spike, at=(x, 0.02, z), rot=(0.0, turn, lean))
+        it.add(spike, liquid((0.22, 0.78, 0.72), glow * 0.55))
+    rock = ball((0, 0.012, 0.01), 0.07, sq=(1.15, 0.42, 0.95), sub=4)
+    kit.noise_displace(rock, 0.012, 0.03, seed=5)
+    kit.shade_flat(rock)
+    it.add(rock, paint('#5b5a58', 'stone', edge=0.4))
+    return it
+
+
+def trophy_token(m):
+    it = Item('trophy_token')
+    # a warband's iron badge: a notched disc with two crossed blades beaten into it, a torn red ribbon behind
+    up = (math.pi / 2, 0, 0)
+    for s in (-1, 1):
+        it.add(plate([(s * 0.012, 0.0), (s * 0.052, 0.0), (s * 0.066, -0.11), (s * 0.046, -0.094), (s * 0.028, -0.115)], 0.006, at=(0, 0.03, -0.014), bevel=0.001), m['ribbon'])
+    it.add(lathe([(0.0, 0.007), (0.064, 0.007), (0.07, 0.0), (0.064, -0.007), (0.0, -0.007)], c=(0, 0.1, 0), rot=up, seg=48), m['iron'])
+    it.add(ring((0, 0.1, 0.007), 0.06, 0.006, rot=up, seg=48, rseg=8), m['bronze'])
+    for i in range(8):
+        q = i / 8 * math.pi * 2 + math.pi / 8
+        it.add(ball((math.cos(q) * 0.06, 0.1 + math.sin(q) * 0.06, 0.012), 0.006), m['brass'])
+    for s in (-1, 1):
+        it.add(blade((-s * 0.032, 0.066, 0.015), (s * 0.036, 0.14, 0.015), 0.016, 0.007), m['steel'])
+        it.add(box((-s * 0.024, 0.075, 0.016), (0.03, 0.006, 0.01), rot=(0, 0, -s * 0.75), bevel=0.002), m['brass'])
+    return it
+
+
+def trophy_fitting(m):
+    it = Item('trophy_fitting')
+    # what is left of a fine thing taken apart: a buckle, a hinge plate, two rivets and a curl of chain
+    it.add(box((-0.05, 0.1, 0), (0.09, 0.014, 0.014), bevel=0.004), m['brass'])
+    it.add(box((-0.05, 0.03, 0), (0.09, 0.014, 0.014), bevel=0.004), m['brass'])
+    for x in (-0.09, -0.01):
+        it.add(box((x, 0.065, 0), (0.014, 0.084, 0.014), bevel=0.004), m['brass'])
+    it.add(limb((-0.09, 0.065, 0.012), (0.004, 0.068, 0.014), 0.005, 0.004, seg=12), m['steel'])
+    leaf = plate([(0.02, 0.09), (0.05, 0.085), (0.1, 0.13), (0.075, 0.17), (0.03, 0.16)], 0.009, bevel=0.002)
+    it.add(leaf, m['iron'])
+    for x, y in ((0.042, 0.108), (0.074, 0.138)):
+        it.add(ball((x, y, 0.007), 0.008, sq=(1, 1, 0.6)), m['steel'])
+    for i in range(5):
+        q = -0.5 + i * 0.52
+        it.add(ring((0.052 + math.cos(q) * 0.038, 0.04 + math.sin(q) * 0.034, 0.004 * (i % 2)), 0.014, 0.004, rot=(math.pi / 2 if i % 2 else 0.5, 0, q), seg=20, rseg=8), m['silver'])
+    for x in (0.025, -0.02):
+        it.add(limb((x, 0.0, 0.02), (x + 0.012, 0.026, 0.02), 0.005, 0.005, seg=12), m['steel'])
+        it.add(ball((x + 0.013, 0.028, 0.02), 0.011, sq=(1, 0.7, 1)), m['gold'])
+    return it
+
+
 BUILD = dict(short_sword=short_sword, staff=staff, broadsword=broadsword, war_axe=war_axe, crossbow=crossbow, helm=helm, buckler=buckler,
              chain_mail=chain_mail, plate=plate_armour, draught=draught, holy_water=holy_water, trap_kit=trap_kit,
              fire_flask=fire_flask, smoke_bomb=smoke_bomb, ember_scroll=ember_scroll, lantern_oil=lantern_oil,
@@ -1074,7 +1199,9 @@ BUILD = dict(short_sword=short_sword, staff=staff, broadsword=broadsword, war_ax
              poultice=poultice, glare_powder=glare_powder, warding_salt=warding_salt, cave_flare=cave_flare, snare_net=snare_net, bull_tonic=bull_tonic,
              mana_vial=mana_vial, mana_elixir=mana_elixir,
              magpie_charm=magpie_charm, picklock_ring=picklock_ring, herb_pouch=herb_pouch, thorn_band=thorn_band,
-             garnet=garnet, moonstone=moonstone, coin_purse=coin_purse, jade_idol=jade_idol, gilt_chalice=gilt_chalice, star_sapphire=star_sapphire)
+             garnet=garnet, moonstone=moonstone, coin_purse=coin_purse, jade_idol=jade_idol, gilt_chalice=gilt_chalice, star_sapphire=star_sapphire,
+             trophy_scale=trophy_scale, trophy_bone=trophy_bone, trophy_ember=trophy_ember, trophy_claw=trophy_claw, trophy_glass=trophy_glass,
+             trophy_token=trophy_token, trophy_fitting=trophy_fitting)
 
 # how each item is turned for its picture (Blender Euler, radians) and how much of the frame it fills
 SHOW = dict(
@@ -1122,6 +1249,13 @@ SHOW = dict(
     jade_idol=((0.0, 0.0, 0.3), 0.84),
     gilt_chalice=((0.0, 0.0, 0.3), 0.84),
     star_sapphire=((0.5, 0.0, 0.3), 0.8),
+    trophy_scale=((0.0, 0.0, 0.3), 0.86),
+    trophy_bone=((0.0, -0.6, 0.35), 0.92),
+    trophy_ember=((0.0, 0.0, 0.3), 0.8),
+    trophy_claw=((0.0, 0.0, 0.3), 0.86),
+    trophy_glass=((0.1, 0.0, 0.3), 0.86),
+    trophy_token=((0.0, 0.0, 0.3), 0.88),
+    trophy_fitting=((0.0, 0.0, 0.3), 0.84),
 )
 
 
@@ -1183,7 +1317,7 @@ def frame(cam, o, fill):
 
 def main():
     args = sys.argv[sys.argv.index('--') + 1 :] if '--' in sys.argv else []
-    ids = ALL if not args or args == ['all'] else ITEMS if args == ['items'] else TRINKETS if args == ['trinkets'] else DELVE if args == ['delve'] else args
+    ids = ALL if not args or args == ['all'] else ITEMS if args == ['items'] else TRINKETS if args == ['trinkets'] else DELVE if args == ['delve'] else TROPHIES if args == ['trophies'] else args
     unknown = [a for a in ids if a not in BUILD]
     if unknown:
         raise SystemExit(f'[items] unknown item: {", ".join(unknown)} (known: {", ".join(ALL)})')
@@ -1219,6 +1353,9 @@ def main():
     for i, iid in enumerate(DELVE):
         built[iid].hide_render = False
         built[iid].location = ((i % 6) * 0.4, -1.6 - (i // 6) * 0.4, 0)
+    for i, iid in enumerate(TROPHIES):
+        built[iid].hide_render = False
+        built[iid].location = (i * 0.4, -3.0, 0)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, 'src', 'items.blend'), compress=True)
 
 

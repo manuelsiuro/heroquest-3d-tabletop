@@ -6,12 +6,14 @@ import type { GameEvent, GameState } from '../../../engine/types';
 import { audio } from '../../../game/audio';
 import type { Settings } from '../../../game/settings';
 import { voice } from '../../../game/voice';
+import type { Pouch } from '../../../engine/pouch';
 import { messageKey, phaseKey, t } from '../../../i18n';
 import type { AnimHooks, DiceHighlight, DiceRequest } from '../../../render/animator';
 import type { DiceTray } from '../../../render/dice3d';
 import type { World } from '../../../render/scene/world';
 import { barkMs, bossesInSight, createBarker, type Bark } from '../../barks';
 import { useTransient } from '../../components/hooks';
+import { trophyWords } from '../../orders/parts';
 import type { BannerState } from '../../hud/Banner';
 import type { EventCardState } from '../../hud/EventCard';
 
@@ -22,8 +24,10 @@ export function useFeedback(o: {
   busy: boolean;
   /** A quest taken up again: the bosses its heroes see have been spoken of. */
   resumed: GameState | null;
+  /** The company's pouch as it set out: how near a trophy brings its goal. */
+  pouch?: Pouch;
 }) {
-  const { world, tray, settings } = o;
+  const { world, tray, settings, pouch } = o;
   const [banner, setBanner] = useState<BannerState | null>(null);
   const bannerId = useRef(0);
   const [bark, setBark] = useTransient<Bark>((b) => barkMs(t(b.key)));
@@ -105,6 +109,11 @@ export function useFeedback(o: {
         if (told.length > 1) voice.then(key);
         else voice.say(key);
       }
+      // a foe left a trophy: which, and how near it brings the goal
+      if (e.t === 'loot' && e.left) {
+        told.push(trophyWords(e.left, next, pouch));
+        showToast(told.join(' '));
+      }
       barker.hear(e, next);
       // an event card (a quiet one only makes a chronicle line) and a room's surprise
       if (e.t === 'dungeon' && e.card !== 'quiet') setEventCard({ id: Date.now(), kind: 'event', card: e.card as EventCardId });
@@ -117,7 +126,7 @@ export function useFeedback(o: {
         voice.say(phaseKey(next.monsters.find((m) => m.id === e.id)?.name, 'misc.bossPhase'));
       }
     },
-    [barker, hooks, setDiceCaption, setEchoCard, setEventCard, settings, showToast, tray]
+    [barker, hooks, setDiceCaption, setEchoCard, setEventCard, settings, showToast, tray, pouch]
   );
   /** The step has played: the state says the rest. */
   const settle = useCallback(() => {
