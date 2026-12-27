@@ -406,7 +406,7 @@ function freeNames(q: QuestDef, i18n: Fragment['texts'], f: Fragment, notes: str
         if (!name) return v;
         const key = textKey('talks', name);
         const title = f.texts.talks?.[`${name}.title`];
-        if (title && key !== name) texts.talks = { ...texts.talks, [`${key}.title`]: title };
+        if (title && !i18n.talks?.[`${key}.title`]) texts.talks = { ...texts.talks, [`${key}.title`]: title };
         return { ...v, name: key };
       }
       case 'monster': {
@@ -452,8 +452,10 @@ function freeNames(q: QuestDef, i18n: Fragment['texts'], f: Fragment, notes: str
     const text = f.texts.champions?.[was];
     if (text) texts.champions = { ...i18n.champions, ...texts.champions, [now]: text };
   }
-  // names went under keys of their own above; what is said keeps its key, which holds who says it
-  for (const key of Object.keys(f.texts.talks ?? {})) if (!i18n.talks?.[key]) texts.talks = { ...i18n.talks, ...texts.talks, [key]: f.texts.talks![key] };
+  // names went under keys of their own above; what is said keeps its key, which holds who says it (one whose words stay behind brings none)
+  const speakers = [...people].flatMap(([id, who]) => (who === id && !q.talks?.[id] ? [id] : []));
+  const wanted = (key: string) => speakers.length > 0 && (key.startsWith('talk.any.') || speakers.some((id) => key.startsWith(`talk.${id}.`)));
+  for (const key of Object.keys(f.texts.talks ?? {})) if (!i18n.talks?.[key] && wanted(key)) texts.talks = { ...i18n.talks, ...texts.talks, [key]: f.texts.talks![key] };
   if (spare) notes.push(`${spare} key${spare > 1 ? 's' : ''} without a door stayed behind`);
   return { quest, texts };
 }

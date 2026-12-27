@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addNode, addReply, applyDraft, deleteNode, deleteReply, deleteTalk, diagnoseTalks, duplicateNode, duplicateReply, factsFor, knownFacts, moveNode, moveReply, nodeIdError,
+  addNode, addReply, applyDraft, deleteNode, deleteReply, deleteTalk, diagnoseTalks, duplicateNode, duplicateReply, factsFor, moveNode, moveReply, nodeIdError,
   nodesOf, patchNode, patchReply, renameNode, renameReply, setFolkName, setTalkText, talkFaults, talkGraph, talkText, valeDraft, withoutUnmet,
 } from '../../editor/core/talks';
+import { factChoices } from '../../editor/core/conditions';
 import { TALK_TEMPLATES } from '../../editor/core/talkTemplates';
 import { createBlankChapter } from '../../editor/core/grid';
 import type { ScenarioChapter } from '../../editor/core/types';
@@ -127,7 +128,7 @@ describe('facts', () => {
 
   it('those of the whole scenario are known, with what only comes later told apart', () => {
     const pack = storyPack();
-    const of = (i: number) => Object.fromEntries(knownFacts(pack, i).map((k) => [k.fact, k.later]));
+    const of = (i: number) => Object.fromEntries(factChoices(pack, i, true).map((k) => [k.fact, k.later]));
     expect(of(0)).toEqual({ 'fare:paid': false, 'fare:owed': false, 'won:ferry': true, 'won:far_bank': true });
     expect(of(1)).toEqual({ 'fare:paid': false, 'fare:owed': false, 'won:ferry': false, 'won:far_bank': true });
   });

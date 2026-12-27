@@ -1,5 +1,5 @@
 // A chapter's own conversations (`QuestDef.talks`): every change to them, which keeps their links and
-// their texts together; the facts a scenario knows of; what is wrong with a talk; and its graph.
+// their texts together; what is wrong with a talk; and its graph.
 // The rules of a talk are the game's (src/engine/talk.ts): the first words whose condition holds are
 // said, an answer leads to other words (`to`), ends the talk (`bye`), or goes back to the first words.
 
@@ -9,6 +9,8 @@ import { talksOf } from '../../src/engine/talk';
 import { en } from '../../src/i18n/en';
 import { fr } from '../../src/i18n/fr';
 import { isBlank } from './chapterTexts';
+import { inTime, knownFacts } from './facts';
+import { tidyCondition } from './places';
 import type { LocaleText, ScenarioChapter, ScenarioPack, StoryPlace } from './types';
 
 const EN = en as Record<string, string>;
@@ -156,11 +158,8 @@ function patched<T extends object>(o: T, patch: Partial<T>): T {
   return Object.fromEntries(Object.entries({ ...o, ...patch }).filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length))) as T;
 }
 
-const blankCondition = (when: Condition | undefined) => !when?.has?.length && !when?.not?.length;
-const tidy = (when: Condition | undefined): Condition | undefined => (blankCondition(when) ? undefined : patched(when!, {}));
-
 export function patchNode(c: ScenarioChapter, folk: FolkId, id: string, patch: Partial<Pick<TalkNode, 'when' | 'sub'>>): ScenarioChapter {
-  const next = 'when' in patch ? { ...patch, when: tidy(patch.when) } : patch;
+  const next = 'when' in patch ? { ...patch, when: tidyCondition(patch.when) } : patch;
   // (a line keeps its list of answers, empty or not)
   return change(c, folk, nodesOf(c, folk).map((n) => (n.id === id ? { ...patched<Omit<TalkNode, 'replies'>>({ ...n, replies: undefined } as Omit<TalkNode, 'replies'>, next), replies: n.replies } : n)));
 }
@@ -190,7 +189,7 @@ export function duplicateReply(c: ScenarioChapter, folk: FolkId, id: string, ind
 
 /** An answer leads somewhere, or ends the talk, or neither: never both. */
 export function patchReply(c: ScenarioChapter, folk: FolkId, id: string, index: number, patch: Partial<Omit<Reply, 'id'>>): ScenarioChapter {
-  const next = 'when' in patch ? { ...patch, when: tidy(patch.when) } : patch;
+  const next = 'when' in patch ? { ...patch, when: tidyCondition(patch.when) } : patch;
   return withReplies(c, folk, id, (rs) => rs.map((r, i) => (i === index ? patched<Reply>(r, next) : r)));
 }
 
@@ -259,7 +258,7 @@ export function applyDraft(c: ScenarioChapter, folk: FolkId, draft: TalkDraft, m
     for (const r of n.replies) if (draft.texts[`${n.id}.${r.id}`]) texts[replyKey(folk, id, r.id)] = draft.texts[`${n.id}.${r.id}`];
     return { ...structuredClone(n), id, replies: n.replies.map((r) => ({ ...structuredClone(r), ...(r.to && { to: names.get(r.to) ?? r.to }) })) };
   });
-  const first = added.filter((n) => !n.sub && !blankCondition(n.when));
+  const first = added.filter((n) => !n.sub && tidyCondition(n.when));
   return change(base, folk, [...first, ...old, ...added.filter((n) => !first.includes(n))], texts);
 }
 
@@ -284,7 +283,7 @@ export function withoutUnmet(draft: TalkDraft, known: readonly string[]): TalkDr
     const possible = new Set([...known, ...talkFacts(nodes).given]);
     const met = (when?: Condition) => (when?.has ?? []).every((f) => possible.has(f));
     // what can never be is not worth asking for its absence either
-    const eased = <T extends { when?: Condition }>(o: T): T => patched<{ when?: Condition }>(o, { when: tidy({ has: o.when?.has, not: o.when?.not?.filter((f) => possible.has(f)) }) }) as T;
+    const eased = <T extends { when?: Condition }>(o: T): T => patched<{ when?: Condition }>(o, { when: tidyCondition({ has: o.when?.has, not: o.when?.not?.filter((f) => possible.has(f)) }) }) as T;
     nodes = nodes.filter((n) => met(n.when));
     nodes = nodes.map((n) => ({ ...eased({ ...n, replies: undefined }), id: n.id, replies: n.replies.filter((r) => met(r.when) && (!r.to || nodes.some((x) => x.id === r.to))).map(eased) }));
     const reached = reachable(nodes);
@@ -338,28 +337,6 @@ export const talkFacts = (nodes: readonly TalkNode[]) => ({
   asked: [...new Set(nodes.flatMap((n) => [...askedIn(n.when), ...n.replies.flatMap((r) => askedIn(r.when))]))],
   given: [...new Set(nodes.flatMap((n) => n.replies.flatMap((r) => r.facts ?? [])))],
 });
-
-export interface KnownFact {
-  fact: string;
-  /** Where it comes from, as the editor says it. */
-  from: string;
-  /** Only given in a later chapter: nobody can have it yet. */
-  later: boolean;
-}
-
-/** Every fact the scenario can know of, for the chapter at `index`: those of its chapters won and those given in its talks. */
-export function knownFacts(pack: ScenarioPack, index: number): KnownFact[] {
-  const out = new Map<string, KnownFact>();
-  const add = (fact: string, from: string, later: boolean) => {
-    const was = out.get(fact);
-    if (!was || (was.later && !later)) out.set(fact, { fact, from, later });
-  };
-  pack.chapters.forEach((c, i) => {
-    for (const folk of FOLK_IDS) for (const fact of talkFacts(nodesOf(c, folk)).given) add(fact, `${folkLabel(c, folk)}, chapter ${i + 1}`, i > index);
-    add(`won:${c.quest.id}`, `Chapter ${i + 1} won: ${c.i18n.title.en || c.quest.id}`, i >= index);
-  });
-  return [...out.values()].sort((a, b) => Number(a.later) - Number(b.later) || a.fact.localeCompare(b.fact));
-}
 
 // ---------------------------------------------------------------- what is wrong with a talk
 
@@ -448,7 +425,7 @@ export function diagnoseTalks(c: ScenarioChapter, pack?: ScenarioPack): TalkFaul
   const out: TalkFault[] = [];
   const all: ScenarioPack = pack ?? ({ chapters: [c] } as ScenarioPack);
   const index = Math.max(0, all.chapters.indexOf(c));
-  const known = new Map(knownFacts(all, index).map((k) => [k.fact, k]));
+  const known = new Map(knownFacts(all.chapters).map((k) => [k.fact, k]));
   const reported = new Set<string>();
   for (const folk of FOLK_IDS) {
     const who = folkLabel(c, folk);
@@ -462,7 +439,7 @@ export function diagnoseTalks(c: ScenarioChapter, pack?: ScenarioPack): TalkFaul
       for (const { when } of [n, ...n.replies])
         for (const fact of askedIn(when)) {
           const k = known.get(fact);
-          if ((k && !k.later) || reported.has(fact)) continue;
+          if ((k && inTime(k, index, true)) || reported.has(fact)) continue;
           reported.add(fact);
           say(`asks for “${fact}”, which ${k ? 'is only given in a later chapter' : 'nobody gives'}`, n.id);
         }

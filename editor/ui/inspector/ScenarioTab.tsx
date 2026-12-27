@@ -95,7 +95,7 @@ export function ScenarioTab({ pack, chapterIndex, editPack, editChapter, chapter
           <label className="ed-field">
             <span className="ed-label">Default Party</span>
             <select className="ed-select" value={pack.partyPreset} onChange={(e) => editPack((p) => ({ ...p, partyPreset: e.target.value as PartyPreset }))}>
-              <option value="fresh">Fresh (Order 0)</option>
+              <option value="fresh">Fresh (Level 0)</option>
               <option value="chapter">By Chapter</option>
               <option value="mid">Mid-Campaign</option>
               <option value="veteran">Veteran</option>

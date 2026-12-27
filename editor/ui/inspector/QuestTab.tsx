@@ -2,8 +2,9 @@
 
 import { useState } from 'react';
 import { MAX_DEPTH, questDepth } from '../../../src/content/depth';
-import type { Objective, QuestDef } from '../../../src/engine/types';
+import type { Objective } from '../../../src/engine/types';
 import { BIOME_CATALOG, HABITAT_MIN_KINDS, habitatFits, OBJECTIVE_CATALOG } from '../../core/catalog';
+import { questIdError, renameQuest, TOP_LEVEL } from '../../core/chapters';
 import { mapSize } from '../../core/grid';
 import { toggleHabitat, updateQuestSettings } from '../../core/ops';
 import { setPeaceful } from '../../core/places';
@@ -11,9 +12,11 @@ import { ALL_BIOMES } from '../../core/types';
 import { isOpenAir } from '../../runtime/previewCatalog';
 import { FindPicker, FindRow, MonsterSelect } from '../Pickers';
 import { MapGeometryCard } from './MapGeometryCard';
-import { CheckField, type EditQuest, NumberField, TextField } from './fields';
+import { CheckField, type EditQuest, NameField, NumberField, TextField } from './fields';
+import type { ScenarioTabProps } from './ScenarioTab';
 
-export function QuestTab({ q, edit }: { q: QuestDef; edit: EditQuest }) {
+export function QuestTab({ pack, chapterIndex, editPack, edit }: Pick<ScenarioTabProps, 'pack' | 'chapterIndex' | 'editPack'> & { edit: EditQuest }) {
+  const q = pack.chapters[chapterIndex].quest;
   const [picking, setPicking] = useState(false);
   const { w, h } = mapSize(q);
   const obj = q.objective;
@@ -38,8 +41,8 @@ export function QuestTab({ q, edit }: { q: QuestDef; edit: EditQuest }) {
       <div className="ed-card">
         <div className="ed-card-title">Quest Identity</div>
         <div className="ed-field-row">
-          <TextField label="Quest ID" value={q.id} onChange={(text) => edit((q) => ({ ...q, id: text.replace(/[^a-zA-Z0-9_-]/g, '_') }), 'quest:id')} />
-          <NumberField label="Order (0-99)" min={0} max={99} value={q.order} onChange={(n) => edit((q) => ({ ...q, order: n }), 'quest:order')} />
+          <NameField label="Quest ID" value={q.id} error={(id) => questIdError(pack, chapterIndex, id)} onRename={(id) => editPack((p) => renameQuest(p, chapterIndex, id))} />
+          <NumberField label={`Level (0-${TOP_LEVEL})`} min={0} max={Math.max(TOP_LEVEL, q.order)} value={q.order} onChange={(n) => edit((q) => ({ ...q, order: n }), 'quest:order')} />
         </div>
         <div className="ed-field-row">
           <NumberField label="Reward Gold" min={0} step={25} value={q.reward} onChange={(n) => edit((q) => ({ ...q, reward: n }), 'quest:reward')} />
@@ -55,7 +58,7 @@ export function QuestTab({ q, edit }: { q: QuestDef; edit: EditQuest }) {
             </select>
           </label>
         </div>
-        <div className="ed-hint">Depth says how strong the drawn creatures, finds and traders’ goods are. Automatic takes it from the order.</div>
+        <div className="ed-hint">Depth says how strong the drawn creatures, finds and traders’ goods are. Automatic takes it from the level.</div>
         <CheckField label="Tutorial Coach Hints" checked={Boolean(q.tutorial)} onChange={(on) => edit((q) => ({ ...q, tutorial: on || undefined }))} />
       </div>
 

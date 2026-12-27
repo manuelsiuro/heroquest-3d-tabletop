@@ -6,7 +6,7 @@ import type { QuestDef } from '../../src/engine/types';
 import { digWay, doorsToNeighbours, joinRooms, paintLine, wallOff } from '../core/digging';
 import { copyOf, duplicate, lay, mirroredPiece, misfit, pieceSummary, turnedRight, type Fragment } from '../core/fragment';
 import { autoCropMap, mapSize, relayMap, resizeSides, resolveChar } from '../core/grid';
-import { countObjects, inTurn, isObject, KINDS, lockIds, mirrored, quarterTurn, shiftBy, type LockId, type Tile, type Turn } from '../core/objects';
+import { countObjects, inTurn, isObject, KINDS, lockIds, mirrored, quarterTurn, refKey, shiftBy, type LockId, type Tile, type Turn } from '../core/objects';
 import { rotateFurniture } from '../core/ops';
 import { rotateScenery } from '../core/places';
 import { allAlike, boundsOf, clearObjects, moveObjects, objectsIn, objectsInRoom, objectsOf, objectsWhere, removeSelected, selectionOf, turnArea, turnedArea } from '../core/selecting';
@@ -168,7 +168,10 @@ export function useMapStudio(deps: StudioDeps) {
 
   const copySelection = (): boolean => {
     const f = copyOf(chapter, selection);
-    if (!f) return false;
+    if (!f) {
+      deps.onToast('Select something on the map first.');
+      return false;
+    }
     clipboard = f;
     deps.onToast(`Copied ${pieceSummary(f)}`);
     return true;
@@ -218,7 +221,7 @@ export function useMapStudio(deps: StudioDeps) {
       if (hand) setHand({ ...hand, x: hand.x + dx, y: hand.y + dy });
       else if (selection.kind === 'none' || selection.kind === 'tile') deps.blueprint.current?.pan(dx, dy);
       else {
-        const key = `nudge:${selection.kind}:${'index' in selection ? selection.index : selection.kind === 'many' ? selection.items.length : ''}`;
+        const key = `nudge:${selection.kind}:${'index' in selection ? selection.index : selection.kind === 'many' ? selection.items.map(refKey).join() : ''}`;
         if (pieceArea()) relocate(shiftBy(dx, dy), key);
         else tryEdit((c) => moveOn(c.quest, key, dx, dy), key);
       }

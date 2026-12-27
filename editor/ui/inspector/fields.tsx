@@ -183,3 +183,33 @@ export function TextField({ label, value, placeholder, options, onChange }: { la
     </label>
   );
 }
+
+/** A name that takes effect when the field is left: other things go by it, and half a name must not be one. */
+export function NameField({ label, value, error, onRename }: { label: string; value: string; error(name: string): string | null; onRename(name: string): void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const bad = draft !== null && draft !== value ? error(draft.trim()) : null;
+  const commit = () => {
+    if (draft !== null && !bad && draft.trim() !== value) onRename(draft.trim());
+    setDraft(null);
+  };
+  return (
+    <label className="ed-field" style={{ flex: 1, minWidth: 0 }}>
+      <span className="ed-label">{label}</span>
+      <input
+        className="ed-input ed-mono"
+        value={draft ?? value}
+        aria-invalid={bad !== null}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') commit();
+          if (e.key === 'Escape' && draft !== null) {
+            e.stopPropagation();
+            setDraft(null);
+          }
+        }}
+      />
+      {bad && <span className="ed-hint" style={{ color: 'var(--ed-fail)' }}>{bad}</span>}
+    </label>
+  );
+}

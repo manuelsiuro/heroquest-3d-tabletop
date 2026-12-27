@@ -57,6 +57,11 @@
   text-transform: none;
 }
 
+/* (inside: the row of tabs cuts what stands out) */
+.ed-studio-tabs .ed-tab:focus-visible {
+  outline-offset: -2px;
+}
+
 .ed-studio-body {
   flex: 1 1 auto;
   min-height: 0;
@@ -165,7 +170,7 @@
   gap: 0.75rem;
 }
 
-.ed-line {
+.ed-board-line {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -544,6 +549,7 @@
 }
 
 .ed-sim-form fieldset,
+.ed-answers,
 .ed-setup {
   display: flex;
   flex-wrap: wrap;

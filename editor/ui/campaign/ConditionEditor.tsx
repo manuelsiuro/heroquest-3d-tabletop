@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import type { Condition } from '../../../src/content/world/folk';
-import { factLabel, knownFacts, type ConditionCheck } from '../../core/conditions';
+import { factChoices, factLabel, type ConditionCheck } from '../../core/conditions';
+import { factName } from '../../core/facts';
 import type { ScenarioPack } from '../../core/types';
 import { EdIcon } from '../icons';
 
@@ -13,12 +14,9 @@ const SIDES = [
 
 export function ConditionEditor({ pack, chapter, check, onChange }: { pack: ScenarioPack; chapter: number; check: ConditionCheck; onChange(when: Condition): void }) {
   const when = pack.chapters[chapter].when ?? {};
-  const facts = knownFacts(pack);
+  const facts = factChoices(pack, chapter);
   const [own, setOwn] = useState('');
   const add = (side: 'has' | 'not', fact: string) => fact && !when[side]?.includes(fact) && onChange({ ...when, [side]: [...(when[side] ?? []), fact] });
-  // those already known when its turn comes, first
-  const before = facts.filter((f) => f.from.some((i) => i < chapter));
-  const after = facts.filter((f) => !before.includes(f));
   return (
     <div className="ed-condition">
       {SIDES.map(([side, label]) => (
@@ -34,16 +32,11 @@ export function ConditionEditor({ pack, chapter, check, onChange }: { pack: Scen
           ))}
           <select className="ed-select" aria-label={`${label}: add a fact`} value="" onChange={(e) => add(side, e.target.value)}>
             <option value="">Add a fact…</option>
-            <optgroup label="Known by then">
-              {before.map((f) => (
-                <option key={f.fact} value={f.fact}>{factLabel(pack, f.fact)}</option>
-              ))}
-            </optgroup>
-            <optgroup label="Not known yet">
-              {after.map((f) => (
-                <option key={f.fact} value={f.fact}>{factLabel(pack, f.fact)}</option>
-              ))}
-            </optgroup>
+            {[false, true].map((later) => (
+              <optgroup key={String(later)} label={later ? 'Not known yet' : 'Known by then'}>
+                {facts.filter((f) => f.later === later).map((f) => <option key={f.fact} value={f.fact}>{f.label}</option>)}
+              </optgroup>
+            ))}
           </select>
         </div>
       ))}
@@ -51,7 +44,7 @@ export function ConditionEditor({ pack, chapter, check, onChange }: { pack: Scen
         className="ed-condition-side"
         onSubmit={(e) => {
           e.preventDefault();
-          add('has', own.trim());
+          add('has', factName(own));
           setOwn('');
         }}
       >

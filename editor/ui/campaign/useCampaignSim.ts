@@ -56,6 +56,14 @@ export function useCampaignSim(onReports: (reports: CampaignReport[]) => void) {
     setProgress(null);
   }, []);
   const stop = useCallback(() => abort.current?.abort(), []);
-  return { reports, progress, error, start, stop };
+  /** Stops and forgets: another scenario is open. */
+  const clear = useCallback(() => {
+    abort.current?.abort();
+    abort.current = null;
+    setReports([]);
+    setProgress(null);
+    setError(null);
+  }, []);
+  return { reports, progress, error, start, stop, clear };
 }
 export type CampaignSim = ReturnType<typeof useCampaignSim>;
