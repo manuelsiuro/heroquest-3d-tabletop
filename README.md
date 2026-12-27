@@ -892,7 +892,7 @@ What one company did, promised and was told of, over the camp, the map or a ques
 - `engine/tally.ts` counts what each hero does in a quest from its events; the results tell each hero's
   best moment (`bestMoments`).
 - The results give the notable finds (`notable`) a card each with the camp's own actions, and the others a chip
-  that opens one (`ui/screens/results/FindsGained.tsx`); new creatures link to the journal, which comes back to the results.
+  that opens one (`ui/screens/results/FindsGained.tsx`); new creatures link to the collection, which comes back to the results.
 - `game/book.ts` keeps the book for all the save slots: creatures met and felled, finds brought home,
   the best rounds and falls of every quest, deeds (`content/deeds.ts`) and days. Scenarios of the
   library are not written in it. `ui/screens/Journal.tsx` shows it, each creature live on a stand
