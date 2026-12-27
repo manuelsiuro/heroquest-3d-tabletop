@@ -1,6 +1,6 @@
 import { maxMana } from '../../engine/mana';
 import { canCast, heroSpells, spellTargets } from '../../engine/spells';
-import { activeHero, adjacentDoors, boardOfState, canAct, canSearchTraps, canSearchTreasure, visibleOf } from '../../engine/queries';
+import { activeHero, adjacentDoors, boardOfState, canAct, canSearchTraps, canSearchTreasure, interactTargets, visibleOf } from '../../engine/queries';
 import { canTravel, disarmer } from '../../engine/travel';
 import type { GameEvent, GameState, HeroState } from '../../engine/types';
 import { keyLabel, t, useLang } from '../../i18n';
@@ -56,11 +56,11 @@ export function advanceCoach(c: CoachState, e: GameEvent): CoachState {
 /** Whether a spell can be cast now, with something to cast it at. */
 const spellReady = (s: GameState, h: HeroState): boolean => canAct(s, h) && heroSpells(h).some((sp) => !canCast(s, h, sp.id) && spellTargets(s, h, sp.id).length > 0);
 
-/** A good moment to stand guard: foes in sight, an action left, no step left to take, nothing in reach and no spell to cast. */
+/** A good moment to stand guard: foes in sight, an action left, no step left to take, nothing in reach (a friend to help up least of all) and no spell to cast. */
 export function guardMoment(s: GameState): boolean {
   if (s.phase !== 'heroes') return false;
   const h = activeHero(s);
-  return h.turn.rolled != null && h.turn.moveLeft === 0 && mayGuard(s, h) && !spellReady(s, h);
+  return h.turn.rolled != null && h.turn.moveLeft === 0 && mayGuard(s, h) && !spellReady(s, h) && !interactTargets(s, h).length;
 }
 
 /** The tutorial tip that fits the moment, or null. Tips retire once the player has done the thing. */

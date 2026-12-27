@@ -67,16 +67,16 @@ export function MonsterCard({ q, index, edit, tools }: CardProps) {
         <>
           <OptionalSelectField label="Great move" none={own ? `${own.name.en} (its own)` : '(none)'} value={m.move} options={MOVE_NAMES} onChange={(move) => edit((q) => updateMonster(q, index, { move }))} />
           <div className="ed-hint">{firstMove ? signatureText(firstMove) : 'It only walks and strikes.'}</div>
-          <OptionalNumberField label="Phase 2 Trigger HP" min={1} placeholder="e.g. 3" value={m.phase2At} onChange={(n) => edit((q) => updateMonster(q, index, { phase2At: n }), `mon:${index}:p2`)} />
+          <OptionalNumberField label="Second act at Body" min={1} placeholder="e.g. 3" value={m.phase2At} onChange={(n) => edit((q) => updateMonster(q, index, { phase2At: n }), `mon:${index}:p2`)} />
           {m.phase2At !== undefined && (
             <>
-              <OptionalSelectField label="Phase 2 move" none={ownSecond ? `${MOVES[ownSecond].name.en} (its own)` : '(the same)'} value={m.move2} options={MOVE_NAMES} onChange={(move2) => edit((q) => updateMonster(q, index, { move2 }))} />
+              <OptionalSelectField label="Second act’s great move" none={ownSecond ? `${MOVES[ownSecond].name.en} (its own)` : '(the same)'} value={m.move2} options={MOVE_NAMES} onChange={(move2) => edit((q) => updateMonster(q, index, { move2 }))} />
               {secondMove && <div className="ed-hint">{signatureText(secondMove)}</div>}
             </>
           )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span className="ed-label">Phase 2 Summons</span>
+              <span className="ed-label">Second act’s foes</span>
               <button
                 type="button"
                 className="ed-btn ed-btn-sm"
