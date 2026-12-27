@@ -912,7 +912,10 @@ also listens on the network for phones, and those requests are refused.
 
 `npm run dev`, then `http://localhost:5291/editor/` (dev server only). It draws maps, places
 everything a quest can hold, shows them in the game's own 3D, previews what a seed draws, checks with
-the game's `validateQuest`, lets the bot or you play them, and imports and exports. The ten bundled
+the game's `validateQuest`, lets the bot or you play them, and imports and exports. Its campaign board
+orders the chapters, says when each is played (what the company won or answered), has the bot play the
+whole of it with one company, and checks it before it is shared; its story workspace writes the
+villagers' conversations and every text in both languages. The ten bundled
 scenarios and any playable one saved in the editor are on the title screen under Custom scenarios,
 apart from the campaign's save. A scenario of several chapters is played as a campaign with a company of
 its own (`src/engine/scenario.ts` on top of `finishQuest`; the next chapter: `editor/core/campaign.ts`;
