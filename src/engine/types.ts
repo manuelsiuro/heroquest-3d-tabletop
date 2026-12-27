@@ -393,6 +393,14 @@ export interface FurnitureDef {
   rot?: 0 | 1 | 2 | 3;
 }
 
+export interface TerrainDef {
+  type: Terrain;
+  x: number;
+  y: number;
+  w?: number;
+  h?: number;
+}
+
 export interface TrapDef {
   x: number;
   y: number;
@@ -497,7 +505,7 @@ export interface QuestDef {
   traps: TrapDef[];
   props?: PropDef[];
   /** Terrain rectangles (w, h default 1). */
-  terrain?: Array<{ type: Terrain; x: number; y: number; w?: number; h?: number }>;
+  terrain?: TerrainDef[];
   companion?: { x: number; y: number };
   objective: Objective;
   wanderer: MonsterType;

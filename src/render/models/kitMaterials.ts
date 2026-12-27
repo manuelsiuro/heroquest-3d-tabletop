@@ -1,21 +1,18 @@
-// The material keys of the model kit (kit.ts): a Kit part names its material by key, a NAMED
-// one (stone, wood, iron, ember, glass, punch...) or a parametric one (`paint|#hex|rough|metal`,
-// `glow|#hex|intensity`...), resolved here to a shared material. Small painted details are
-// retinted onto a few vertex-coloured materials so they merge into one draw call per family.
+// The material keys of the model kit (kit.ts). A Kit part names its material by key. Textured ones
+// (stone, wood, iron, glass, punch, `cloth|#hex`...) resolve to a shared material (`mat`). Small painted
+// and glowing details (wax, gold, ember, `leather|#hex`, `paint|#hex|rough|metal`, `glow|#hex|intensity`)
+// have none of their own: the Kit bakes their colour into the vertices of one of three shared materials
+// (`retint`), so they merge into one draw call per family.
 
 import * as THREE from 'three';
-import { normalFromHeight } from '../materials';
-import { boneMaterial, clothMaterial, glowMaterial, leatherMaterial, metalMaterial, paintMaterial, radialTexture, stoneMaterial, wallMaterial, woodMaterial } from '../materials';
+import { boneMaterial, clothMaterial, metalMaterial, normalFromHeight, radialTexture, stoneMaterial, wallMaterial, woodMaterial } from '../materials';
 import { rng } from '../../lib/math';
 import { canvasTexture, makeCanvas } from '../canvas';
 import { cachedMat, cachedTex, ownTex } from './kitCache';
 
 /** Soft radial glow sprite texture (cached per colour). */
 export function glowTex(inner: string): THREE.Texture {
-  return cachedTex(`glow:${inner}`, () => {
-    const t = radialTexture(inner, 'rgba(0,0,0,0)', 64);
-    return t;
-  });
+  return cachedTex(`glow:${inner}`, () => radialTexture(inner, 'rgba(0,0,0,0)', 64));
 }
 
 const NAMED: Record<string, () => THREE.Material> = {
@@ -33,23 +30,9 @@ const NAMED: Record<string, () => THREE.Material> = {
   iron: () => metalMaterial('iron'),
   blackiron: () => metalMaterial('blackiron'),
   steel: () => metalMaterial('steel'),
-  blade: () => paintMaterial('#b4bac2', 0.3, 0.75),
   bronze: () => metalMaterial('bronze'),
-  gold: () => metalMaterial('gold'),
   bone: () => boneMaterial(),
-  wax: () => paintMaterial('#e6d8b8', 0.42),
-  waxRed: () => paintMaterial('#7a1c1c', 0.4),
-  parchment: () => paintMaterial('#cdb98e', 0.88),
-  pages: () => paintMaterial('#d8c9a2', 0.9),
   rope: () => clothMaterial('#7a5e3c'),
-  coal: () => paintMaterial('#17110e', 0.95),
-  soot: () => paintMaterial('#0c0a09', 1),
-  void: () => paintMaterial('#030303', 1),
-  ale: () => paintMaterial('#3b230e', 0.15, 0),
-  blood: () => paintMaterial('#3e0707', 0.2, 0),
-  ember: () => glowMaterial('#ff7a2a', 2.4),
-  emberDim: () => glowMaterial('#ff5a1a', 1.2),
-  emberHot: () => glowMaterial('#ffb347', 3),
   glass: () =>
     cachedMat(
       'glass',
@@ -187,39 +170,27 @@ function carvedMaterial(): THREE.MeshStandardMaterial {
   });
 }
 
-/** Resolve a material key: a NAMED key or `leather|#hex`, `cloth|#hex`, `stone|#hex`, `glow|#hex|intensity`, `paint|#hex|rough|metal`. */
+/** The shared material of a built part's key: a NAMED key, `cloth|#hex` or `stone|#hex`. */
 export function mat(key: string): THREE.Material {
   const f = NAMED[key];
   if (f) return f();
-  const [kind, a, b, c] = key.split('|');
-  switch (kind) {
-    case 'leather':
-      return leatherMaterial(a);
-    case 'cloth':
-      return clothMaterial(a);
-    case 'stone':
-      return stoneMaterial(a);
-    case 'glow':
-      return glowMaterial(a, b ? Number(b) : 2.5);
-    case 'paint':
-      return paintMaterial(a, b ? Number(b) : 0.6, c ? Number(c) : 0);
-    default:
-      throw new Error(`unknown prop material ${key}`);
-  }
+  const [kind, color] = key.split('|');
+  if (kind === 'cloth') return clothMaterial(color);
+  if (kind === 'stone') return stoneMaterial(color);
+  throw new Error(`unknown prop material ${key}`);
 }
 
-/** Box-projection scale (texture repeats per unit) of a material key. */
+/** Box-projection scale (texture repeats per unit) of a textured material key. */
 export function defaultUV(key: string): number {
   if (key.startsWith('wood')) return 1.1;
   if (key.startsWith('stone') || key === 'pitStone') return 1.5;
   if (key === 'wall') return 0.5;
-  if (key.startsWith('leather')) return 3;
   if (key.startsWith('cloth') || key === 'rope') return 3;
   return 2;
 }
 
 /** Keys of the glowing, transparent and depth-only materials: no shadows cast or received. */
-export const NO_SHADOW = /^(glow|ember|emberDim|emberHot|glass|water|punch|mapSheet|coins|void|tglow)/;
+export const NO_SHADOW = /^(glass|water|punch|mapSheet|coins|tglow)/;
 
 const TINTS: Record<string, string> = {
   wax: '#e6d8b8',
@@ -244,7 +215,7 @@ function lin(hex: string, k = 1): [number, number, number] {
   return [c.r * k, c.g * k, c.b * k];
 }
 
-/** Map a detail material key onto one of the shared vertex-coloured families. */
+/** The family and vertex colour of a painted or glowing detail's key; null for a textured one. */
 export function retint(key: string): ['tint' | 'tintm' | 'tglow', [number, number, number]] | null {
   if (TINTS[key]) return ['tint', lin(TINTS[key])];
   if (TINTS_METAL[key]) return ['tintm', lin(TINTS_METAL[key])];

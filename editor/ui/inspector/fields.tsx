@@ -1,8 +1,8 @@
 // What the Inspector's cards share: how they change the quest, and their small form controls.
 
 import { useId, useState, type ReactNode } from 'react';
-import type { ConsumableId, KeyColor, QuestDef } from '../../../src/engine/types';
-import { CONSUMABLE_IDS, consumableLabel, KEY_CATALOG, KEY_COLORS } from '../../core/catalog';
+import { KEY_COLORS, type ConsumableId, type KeyColor, type QuestDef } from '../../../src/engine/types';
+import { CONSUMABLE_IDS, consumableLabel, KEY_CATALOG } from '../../core/catalog';
 import { mapSize } from '../../core/grid';
 import type { Selection } from '../../core/types';
 import { EdIcon } from '../icons';
@@ -112,17 +112,46 @@ export function CoordRow({ q, x, y, onMove }: { q: QuestDef; x: number; y: numbe
   );
 }
 
-export function KeySelect({ label, none, value, onChange }: { label: string; none: string; value: KeyColor | undefined; onChange(k: KeyColor | undefined): void }) {
+interface OptionalSelectProps<T extends string> {
+  label: string;
+  value: T | undefined;
+  /** What the choice of nothing is called. */
+  none: string;
+  /** Values, with their names. */
+  options: ReadonlyArray<readonly [T, string]>;
+  onChange(value: T | undefined): void;
+}
+
+/** One of a list, or nothing. */
+export function OptionalSelectField<T extends string>({ label, value, none, options, onChange }: OptionalSelectProps<T>) {
   return (
     <label className="ed-field">
       <span className="ed-label">{label}</span>
-      <select className="ed-select" value={value ?? ''} onChange={(e) => onChange((e.target.value || undefined) as KeyColor | undefined)}>
-        <option value="">({none})</option>
-        {KEY_COLORS.map((k) => <option key={k} value={k}>{KEY_CATALOG[k].label}</option>)}
+      <select className="ed-select" value={value ?? ''} onChange={(e) => onChange((e.target.value || undefined) as T | undefined)}>
+        <option value="">{none}</option>
+        {options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
       </select>
     </label>
   );
 }
+
+export function SelectField<T extends string>({ label, value, disabled, options, onChange }: { label: string; value: T; disabled?: boolean; options: ReadonlyArray<readonly [T, string]>; onChange(value: T): void }) {
+  return (
+    <label className="ed-field">
+      <span className="ed-label">{label}</span>
+      <select className="ed-select" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value as T)}>
+        {options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+      </select>
+    </label>
+  );
+}
+
+export const KeySelect = (p: Omit<OptionalSelectProps<KeyColor>, 'options'>) => <OptionalSelectField {...p} options={KEY_COLORS.map((k) => [k, KEY_CATALOG[k].label])} />;
+
+/** A door of the quest by its id. */
+export const DoorSelect = ({ doors, ...p }: Omit<OptionalSelectProps<string>, 'options'> & { doors: QuestDef['doors'] }) => (
+  <OptionalSelectField {...p} options={doors.map((d, i) => [`d${i + 1}`, `d${i + 1} · (${d.x},${d.y} ${d.d})${d.portcullis ? ' [portcullis]' : d.rune ? ' [rune]' : ''}`])} />
+);
 
 export function ItemCounter({ items, onChange }: { items: ConsumableId[]; onChange(next: ConsumableId[]): void }) {
   return (
@@ -160,9 +189,9 @@ export function ItemCounter({ items, onChange }: { items: ConsumableId[]; onChan
   );
 }
 
-export function CheckField({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange(on: boolean): void }) {
+export function CheckField({ label, title, checked, disabled, onChange }: { label: string; title?: string; checked: boolean; disabled?: boolean; onChange(on: boolean): void }) {
   return (
-    <label className="ed-check">
+    <label className="ed-check" title={title}>
       <span>{label}</span>
       <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
     </label>

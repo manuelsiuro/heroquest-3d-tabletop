@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { StoryPlace } from '../../core/types';
 import type { ScenarioChapter, ScenarioPack } from '../../../src/scenario/pack';
 import { EdIcon } from '../icons';
+import { useWorkspaceKeys } from '../useWorkspaceKeys';
 import { TalkEditor } from './TalkEditor';
 import { TextTable } from './TextTable';
 import './story.css';
@@ -30,23 +31,7 @@ export function StoryWorkspace({ pack, chapterIndex, at, onUndo, onRedo, onClose
   const [there] = useState(chapterIndex);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => root.current?.focus(), []);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const field = (e.target as HTMLElement).closest?.<HTMLElement>('input, textarea, select');
-      if (e.key === 'Escape') {
-        // out of the field first, then out of the workspace
-        if (field) field.blur();
-        else onClose();
-      } else if ((e.metaKey || e.ctrlKey) && !field && (e.code === 'KeyZ' || e.code === 'KeyY')) {
-        e.preventDefault();
-        if (e.code === 'KeyY' || e.shiftKey) onRedo();
-        else onUndo();
-      }
-    };
-    addEventListener('keydown', onKey);
-    return () => removeEventListener('keydown', onKey);
-  }, [onClose, onUndo, onRedo]);
+  useWorkspaceKeys({ onClose, onUndo, onRedo });
 
   return (
     <div ref={root} className="ed-story" role="dialog" aria-modal="true" aria-label="Story" tabIndex={-1}>

@@ -4,7 +4,7 @@
 // the running game with `await import('/dev/uiAudit.ts')`, then call `__uiAudit()`.
 // Ellipsis cut-offs are reported too ("ellipsis"): some are on purpose, read them.
 
-type Finding = { kind: string; text: string; where: string };
+export type Finding = { kind: string; text: string; where: string };
 
 const FRAMES = '.f-panel,.f-plate,.f-sheet,.f-btn,.f-socket,.f-choice,.f-portrait';
 
@@ -80,4 +80,4 @@ export function uiAudit(): Finding[] {
   });
 }
 
-(window as unknown as { __uiAudit?: typeof uiAudit }).__uiAudit = uiAudit;
+Object.assign(window, { __uiAudit: uiAudit });

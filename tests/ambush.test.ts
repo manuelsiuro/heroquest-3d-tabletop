@@ -6,7 +6,7 @@ import { questById } from '../src/content/quests';
 import { castQuest } from '../src/engine/casting';
 import { boardOf } from '../src/engine/board';
 import { hash } from '../src/engine/rng';
-import { startRound } from '../src/engine/reducer';
+import { startRound } from '../src/engine/rounds';
 import { onSlain } from '../src/engine/outcome';
 import { createGame, freshParty } from '../src/engine/state';
 import type { GameState, QuestDef } from '../src/engine/types';

@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import { carriedSpells } from '../../content/spells';
 import { valuablesWorth } from '../../engine/market';
-import { heroStatParts, type StatPart } from '../../engine/queries';
+import { heroStatParts, type StatPart } from '../../engine/stats';
 import type { HeroState, ItemId, TrinketId } from '../../engine/types';
 import { t } from '../../i18n';
 import { SchoolIcon, schoolColor } from '../components/art';

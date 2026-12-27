@@ -4,7 +4,7 @@ import { buildBoard, cheb, inside, type Board } from '../../src/engine/board';
 import { computeVisible, lineOfSight } from '../../src/engine/los';
 import { cheapest, stepsTo } from '../../src/engine/path';
 import type { DoorState, GameState, QuestDef } from '../../src/engine/types';
-import { questGround } from '../../src/engine/validate';
+import { questGround } from '../../src/engine/reach';
 import type { Tile } from './objects';
 
 export interface Measure {

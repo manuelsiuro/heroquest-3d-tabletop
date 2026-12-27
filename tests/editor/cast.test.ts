@@ -19,7 +19,8 @@ import {
   MONSTER_LIST,
   traderDeals,
 } from '../../editor/core/catalog';
-import { exportAsciiOverview, exportQuestTs, parseScenario, serializeScenario } from '../../editor/core/codec';
+import { exportAsciiOverview, exportQuestTs, serializeScenario } from '../../editor/core/codec';
+import { parseScenario } from '../../src/scenario/parseScenario';
 import { duplicate } from '../../editor/core/fragment';
 import { autoCropMap, createBlankChapter, createBlankQuest, createBlankScenario, resizeMap, shiftMap } from '../../editor/core/grid';
 import {

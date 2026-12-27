@@ -1,12 +1,12 @@
 // The Inspector's cards when no object is selected: the map, a tile, a room.
 
 import { useState } from 'react';
-import type { RoomShape, Theme } from '../../../src/engine/types';
-import { ROOM_SHAPE_LABELS, ROOM_SHAPES, THEME_CATALOG } from '../../core/catalog';
+import { ROOM_SHAPES } from '../../../src/engine/types';
+import { ROOM_SHAPE_LABELS, THEME_CATALOG } from '../../core/catalog';
 import { isRoomChar, renameRoomLetter, usedRoomLetters } from '../../core/grid';
 import { isOpenAir } from '../../runtime/previewCatalog';
 import { ALL_THEMES } from '../../../src/scenario/pack';
-import type { CardProps } from './fields';
+import { type CardProps, SelectField } from './fields';
 
 export function NoneCard({ q, tools }: Omit<CardProps, 'index' | 'edit'>) {
   return (
@@ -60,33 +60,14 @@ export function RoomCard({ q, letter, edit, tools }: Omit<CardProps, 'index'> & 
         <span className="ed-card-title">Room {letter}</span>
         <span className="ed-badge ed-badge-brass">{THEME_CATALOG[theme].label}</span>
       </div>
-      <label className="ed-field">
-        <span className="ed-label">Theme</span>
-        <select
-          className="ed-select"
-          value={theme}
-          onChange={(e) => edit((q) => ({ ...q, themes: { ...q.themes, [letter]: e.target.value as Theme } }))}
-        >
-          {ALL_THEMES.map((t) => (
-            <option key={t} value={t}>{THEME_CATALOG[t].label}</option>
-          ))}
-        </select>
-      </label>
+      <SelectField label="Theme" value={theme} options={ALL_THEMES.map((t) => [t, THEME_CATALOG[t].label])} onChange={(t) => edit((q) => ({ ...q, themes: { ...q.themes, [letter]: t } }))} />
       {q.roomShapes && (
-        <label className="ed-field">
-          <span className="ed-label">Shape Metadata</span>
-          <select
-            className="ed-select"
-            value={q.roomShapes[letter] ?? 'rect'}
-            onChange={(e) =>
-              edit((q) => ({ ...q, roomShapes: { ...q.roomShapes, [letter]: e.target.value as RoomShape } }))
-            }
-          >
-            {ROOM_SHAPES.map((sh) => (
-              <option key={sh} value={sh}>{ROOM_SHAPE_LABELS[sh]}</option>
-            ))}
-          </select>
-        </label>
+        <SelectField
+          label="Shape Metadata"
+          value={q.roomShapes[letter] ?? 'rect'}
+          options={ROOM_SHAPES.map((sh) => [sh, ROOM_SHAPE_LABELS[sh]])}
+          onChange={(sh) => edit((q) => ({ ...q, roomShapes: { ...q.roomShapes, [letter]: sh } }))}
+        />
       )}
       <div className="ed-field-row" style={{ alignItems: 'end' }}>
         <label className="ed-field">

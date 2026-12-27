@@ -2,13 +2,11 @@
 // Computes exact hit/block/crit/kill probabilities from the rune die without touching RNG.
 
 import { findSum } from '../content/finds/sum';
-import { findDice } from './finds/blow';
-import { HEROES } from '../content/heroes';
+import { blowDice, blowPierce } from './finds/blow';
 import { CRIT_BONUS } from '../content/loot';
 import { SPELLS } from '../content/spells';
-import { TRINKET } from '../content/trinkets';
-import { boardOfState, heroAtk, heroById, heroRanged, isConstruct, isUndead, meleeTargets, monsterById, rangedTargets } from './queries';
-import { spellDice, talentDice } from './growth';
+import { boardOfState, heroById, meleeTargets, monsterById, rangedTargets } from './queries';
+import { spellDice } from './growth';
 import { did, foeDefence, gloomOn, soak, traitsOf } from './traits/passive';
 import type { GameState, HeroClass, HeroState, MonsterState, School, SpellId } from './types';
 
@@ -122,11 +120,9 @@ export function previewAttack(s: GameState, heroId: HeroClass, targetId: string)
   if (!h || !m || !m.alive) return null;
   // as the attack itself chooses (reducer.ts): a blow when one reaches
   const ranged = !meleeTargets(s, h).some((t) => t.id === m.id) && rangedTargets(s, h).some((t) => t.id === m.id);
-  let atkDice = ranged ? heroRanged(h, m) : heroAtk(h, m);
-  if (isConstruct(m)) atkDice += HEROES[h.cls].constructDice ?? 0;
-  atkDice += talentDice(h, m) + findDice(s, h, m);
-  atkDice = Math.max(Math.min(1, atkDice), atkDice - gloomOn(s, h));
-  const pierce = (h.trinket === 'cinder_ring' && isUndead(m) ? TRINKET.ringPierce : 0) + findSum(h, 'pierce');
+  const dice = blowDice(s, h, m, ranged);
+  const atkDice = Math.max(Math.min(1, dice), dice - gloomOn(s, h));
+  const pierce = blowPierce(h, m);
   const fire = h.kindled;
   const defDice = foeDefence(s, m, ranged);
   const odds = attackOdds(atkDice, defDice, m.body, pierce, waysOf(h, m, fire ? 'ember' : undefined));
@@ -159,7 +155,7 @@ export function previewSpell(s: GameState, heroId: HeroClass, spellId: SpellId, 
   if (m && def.mindSave) return { landChance: (4 / 6) ** Math.max(0, m.mind) };
   if (!m || !def.dice) return null;
   const atkDice = spellDice(h, def);
-  const pierce = (def.pierce ?? 0) + (h.trinket === 'cinder_ring' && isUndead(m) ? TRINKET.ringPierce : 0) + findSum(h, 'pierce');
+  const pierce = (def.pierce ?? 0) + blowPierce(h, m);
   const defDice = foeDefence(s, m);
   return { atkDice, defDice, pierce, ...attackOdds(atkDice, defDice, m.body, pierce, waysOf(h, m, def.school)) };
 }

@@ -15,6 +15,7 @@ import type { FigureKey, World } from '../scene/world';
 import type { RigAnim } from '../types';
 import type { DieSpec } from '../dice3d';
 import { t } from '../../i18n';
+import { weaponFoleyClass } from './foley';
 import { mirrorEvent } from './mirror';
 import type { FindId } from '../../content/finds/finds';
 import type { UseStep } from '../../content/finds/powers';
@@ -117,10 +118,10 @@ export const keyOf = (a: Actor): FigureKey =>
 /** The figure of a cast's target id: heroes are keyed by their class, every other id is a monster's. */
 export const figureOf = (id: string): FigureKey => ((HERO_ORDER as readonly string[]).includes(id) ? `hero:${id}` : `monster:${id}`);
 
-/** Float-text colours. */
 /** A delve floor's captive by name, translated now ("Corwen Hale"; "the captive" on a floor without one). */
 export const captiveT = (questId: string): string => t(captiveKey(questById(questId)));
 
+/** Float-text colours. */
 export const TEXT = {
   damage: '#ff5a4a',
   heal: '#8fe39a',
@@ -198,9 +199,7 @@ export function createCtx(world: World, prev: GameState, next: GameState, events
         const flight = world.fx.bolt('arrow', world.chest(hero), world.chest(tile).setY(shotAt));
         await pause(flight * 0.9);
       } else {
-        const w = sh.heroes.find((hh) => hh.id === sh.active)?.equipment.weapon;
-        const cls = w === 'war_axe' ? 'heavy' : w === 'staff' ? 'blunt' : w === 'short_sword' || w === 'broadsword' ? 'blade' : sh.active === 'runesmith' ? 'heavy' : sh.active === 'arcanist' ? 'blunt' : 'blade';
-        hooks.sound(`swing_${cls}`);
+        hooks.sound(`swing_${weaponFoleyClass(sh, { kind: 'hero', id: sh.active }, false)}`);
       }
     },
     killStreak(by, n) {

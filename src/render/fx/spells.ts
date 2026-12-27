@@ -6,7 +6,7 @@ import { easeInQuad, easeOutBack, easeOutCubic, pickRandom, rand } from '../../l
 import { byTier } from './tiers';
 import { type FxKit, type V3, UP, _d, envelope, ground, lift, randomDir } from './kit';
 import { L, FIRE_HOT, FIRE, EMBER, FIRE_DEEP, FROST_CORE, FROST, FROST_DEEP, MIST, MIST_GLOW, STORM_CORE, STORM, STORM_VIOLET, BOLT_TINT, WIND, GROVE, GROVE_GOLD, GROVE_DEEP, PETAL, PETAL_GOLD, LEAF, LEAF2, DUST, DUST_END } from './palette';
-import { fireTrail, explode, shards, lightning, streak, fireBloom } from './shared';
+import { domeOver, fireTrail, explode, shards, lightning, streak, fireBloom } from './shared';
 import type { SpellVisual } from '../types';
 
 function cinderBolt(k: FxKit, from: V3, to: V3) {
@@ -234,29 +234,15 @@ function frostbind(k: FxKit, to: V3) {
 
 function glacialWard(k: FxKit, to: V3) {
   const gy = ground(to);
-  const mat = k.domeMat.clone();
-  mat.uniforms.uTime = k.uTime;
-  const dome = new THREE.Mesh(k.dome, mat);
-  dome.position.set(to.x, gy, to.z);
-  dome.renderOrder = 9;
-  dome.frustumCulled = false;
-  k.root.add(dome);
   const R = 0.62;
   const dur = 1.6;
-  k.run(
-    (t) => {
-      const g = easeOutBack(t / 0.38);
-      dome.scale.set(R * g, R * 1.45 * g, R * g);
-      dome.rotation.y = t * 0.3;
-      mat.uniforms.uAlpha.value = envelope(t, 0, 0.08, dur, 0.4);
-      mat.uniforms.uSweep.value = ((t * 0.9) % 1.2) - 0.1;
-      return t < dur;
-    },
-    () => {
-      dome.removeFromParent();
-      mat.dispose();
-    },
-  );
+  domeOver(k, to, dur, (t, dome, u) => {
+    const g = easeOutBack(t / 0.38);
+    dome.scale.set(R * g, R * 1.45 * g, R * g);
+    dome.rotation.y = t * 0.3;
+    u.uAlpha.value = envelope(t, 0, 0.08, dur, 0.4);
+    u.uSweep.value = ((t * 0.9) % 1.2) - 0.1;
+  });
   const c = lift(to, gy);
   k.ring(c, { style: 'soft', color: FROST, r0: R, r1: R + 0.02, dur, width: 0.04, alpha: 0.6, fadeIn: 0.2, fadeOut: 0.3 });
   k.ring(c, { style: 'rune', color: L('#7fb8ff', 1.4), r0: R * 0.7, r1: R * 0.95, dur, width: 0.12, alpha: 0.6, fadeIn: 0.3, fadeOut: 0.3 });

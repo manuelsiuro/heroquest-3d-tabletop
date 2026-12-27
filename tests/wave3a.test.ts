@@ -4,7 +4,7 @@ import { BIOME_DEFS } from '../src/render/biomes';
 import { OUTSIDES } from '../src/render/scene/dressing';
 import { computePathDirs } from '../src/render/scene/overlay';
 import { stepSoundFor } from '../src/render/anim/explore';
-import { weaponFoleyClass } from '../src/render/anim/combat';
+import { weaponFoleyClass } from '../src/render/anim/foley';
 import { newCampaign } from '../src/engine/campaign';
 import { createGame } from '../src/engine/state';
 import { boardOf } from '../src/engine/board';

@@ -14,7 +14,7 @@ import { FOLK_IDS } from '../src/content/world/folk';
 import { HERO_ORDER, MONSTER_TYPES } from '../src/engine/types';
 import { CLIPS, FIGURE_IDS } from '../src/render/models/figureList';
 import type { Rig, RigAnim } from '../src/render/types';
-import { qualitySelect, startQuality } from './stage';
+import { drawStats, qualitySelect, startQuality } from './stage';
 
 const quality = startQuality('high');
 const only = query.get('only');
@@ -97,9 +97,6 @@ list.forEach((e, i) => {
   scene.add(rig.root);
   rigs.push(rig);
 });
-(window as unknown as Record<string, unknown>).__rigs = rigs;
-(window as unknown as Record<string, unknown>).__camera = camera;
-(window as unknown as Record<string, unknown>).__controls = controls;
 
 // the rigs are built at load: a change of figure, quality or motion reloads the page
 const reload = (key: string, value: string | boolean | null) => {
@@ -127,7 +124,7 @@ if (list.length <= 2) {
 let paused = false;
 let simT = 0;
 /** Play `anim` on every rig and freeze at `t` seconds into it (for screenshots). */
-(window as unknown as Record<string, unknown>).__scrub = (anim: RigAnim | null, t: number, moving = false) => {
+const scrub = (anim: RigAnim | null, t: number, moving = false) => {
   paused = true;
   rigs.forEach((r) => {
     r.setMoving(moving);
@@ -138,7 +135,7 @@ let simT = 0;
     rigs.forEach((r) => r.update(0.02, simT));
   }
 };
-(window as unknown as Record<string, unknown>).__resume = () => (paused = false);
+Object.assign(window, { __rigs: rigs, __camera: camera, __controls: controls, __scrub: scrub, __resume: () => (paused = false) });
 const info = readout();
 const clock = new THREE.Timer();
 let frames = 0;
@@ -154,7 +151,7 @@ function loop() {
   controls.update();
   renderer.info.reset();
   composer.render();
-  if (frames++ % 30 === 0) info(`quality ${quality} · ${rigs.length} figures · ${renderer.info.render.calls} draw calls · ${renderer.info.render.triangles} triangles`);
+  if (frames++ % 30 === 0) info(`quality ${quality} · ${rigs.length} figures · ${drawStats(renderer)}`);
   requestAnimationFrame(loop);
 }
 // count the whole frame (every pass), not only the last one

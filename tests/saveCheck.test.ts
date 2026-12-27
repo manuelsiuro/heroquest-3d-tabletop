@@ -5,7 +5,7 @@ import { campDepth, companyGold, finishQuest, learners, newCampaign, type Campai
 import { wayTo } from '../src/engine/vale';
 import { worldOf } from '../src/engine/journey';
 import { campStock, sellable } from '../src/engine/market';
-import { heroSpeed } from '../src/engine/queries';
+import { heroSpeed } from '../src/engine/stats';
 import { step } from '../src/engine/reducer';
 import { heroSpells } from '../src/engine/spells';
 import { createGame } from '../src/engine/state';

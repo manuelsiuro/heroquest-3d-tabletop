@@ -4,7 +4,8 @@ import { questById } from '../../src/content/quests';
 import { dailyOf, dailyScore, dayOf } from '../../src/engine/daily';
 import { createGame } from '../../src/engine/state';
 import { newTally, tally } from '../../src/engine/tally';
-import { heroTurn, type BotRun } from '../../bot/bot';
+import { heroTurn } from '../../bot/bot';
+import type { BotRun } from '../../bot/run';
 
 const n = Number(process.argv[2] ?? 20);
 let wins = 0;

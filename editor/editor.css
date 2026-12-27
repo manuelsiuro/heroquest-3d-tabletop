@@ -329,7 +329,6 @@
 .ed-textarea {
   resize: vertical;
   min-height: 3.625rem;
-  font-family: var(--ed-ui);
 }
 
 .ed-mono {
@@ -650,6 +649,12 @@
   border: 1px solid rgba(255, 255, 255, 0.25);
 }
 
+.ed-palette-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .ed-palette-card {
   display: flex;
   align-items: center;
@@ -933,10 +938,6 @@ button.ed-cast-row:hover {
   border-radius: 2px;
 }
 
-.ed-preview.is-collapsed {
-  flex: none;
-}
-
 .ed-preview-collapsed-bar {
   display: flex;
   align-items: center;
@@ -964,6 +965,7 @@ button.ed-cast-row:hover {
   width: 100%;
   height: 100%;
   display: block;
+  touch-action: none;
 }
 
 .ed-float-bar {
@@ -1040,6 +1042,8 @@ button.ed-cast-row:hover {
   border-bottom: 1px solid var(--ed-line);
   background: #100f0d;
   flex: none;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .ed-tab {
@@ -1050,7 +1054,7 @@ button.ed-cast-row:hover {
   color: var(--ed-text-3);
   font: 600 0.59rem/1 var(--ed-ui);
   letter-spacing: 0;
-  padding: 0;
+  padding: 0 0.125rem;
   text-transform: uppercase;
   cursor: pointer;
   transition: color 0.12s, background 0.12s, border-color 0.12s;
@@ -1377,10 +1381,6 @@ button.ed-cast-row:hover {
 
 .ed-panes {
   display: none;
-}
-
-.ed-pane-canvas {
-  touch-action: none;
 }
 
 @media (max-width: 760px) {

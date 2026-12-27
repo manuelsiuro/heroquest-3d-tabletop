@@ -1,5 +1,5 @@
 import { folkHere } from './folk';
-import { DX, DY, Dir, QuestDef, Theme } from './types';
+import { DX, DY, Dir, PieceDef, QuestDef, Theme } from './types';
 
 /**
  * A quest map is ASCII:
@@ -41,6 +41,9 @@ export const DIR_OF: Record<'N' | 'E' | 'S' | 'W', Dir> = { N: 0, E: 1, S: 2, W:
 export function inside(b: { w: number; h: number }, x: number, y: number): boolean {
   return x >= 0 && y >= 0 && x < b.w && y < b.h;
 }
+
+/** Whether (x, y) is a tile of the board that is no rock. */
+export const onFloor = (b: Board, x: number, y: number): boolean => inside(b, x, y) && b.region[y * b.w + x] >= 0;
 
 const cache = new WeakMap<QuestDef, Board>();
 
@@ -142,6 +145,9 @@ export function furnitureTiles(f: { x: number; y: number; w?: number; h?: number
   for (let dy = 0; dy < (f.h ?? 1); dy++) for (let dx = 0; dx < (f.w ?? 1); dx++) out.push([f.x + dx, f.y + dy]);
   return out;
 }
+
+/** The tiles a piece takes: a bridge may span several. */
+export const pieceTiles = (p: PieceDef): Array<[number, number]> => (p.type === 'bridge' ? (p.tiles ?? [[p.x, p.y]]) : [[p.x, p.y]]);
 
 /** Direction from a to an orthogonally adjacent b, or -1. */
 export function dirBetween(ax: number, ay: number, bx: number, by: number): number {

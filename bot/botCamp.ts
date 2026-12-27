@@ -14,7 +14,7 @@ import { cannotChoose, chooseRoad } from '../src/engine/road';
 import { isRune, putOnFind, wearable } from '../src/engine/finds/carry';
 import { canForge, forgeCost, forged, unequip, wearFree, type ForgeKind, type GearSlot } from '../src/engine/gear';
 import { campBuy, campSell, campStock, offerCost, sellable, sellPrice, type CampOffer } from '../src/engine/market';
-import { heroAtk, heroDef, heroRanged, heroSpeed } from '../src/engine/queries';
+import { heroAtk, heroDef, heroRanged, heroSpeed } from '../src/engine/stats';
 import type { Goods, HeroClass, PartyHero, TalentId } from '../src/engine/types';
 
 /** The traders who stay at the camp. */

@@ -6,7 +6,7 @@ import { PIECE } from '../src/content/pieces';
 import { ELITE } from '../src/content/elites';
 import { TRINKET } from '../src/content/trinkets';
 import { ASHGATE } from './fixtures/quests';
-import { heroAtk, heroDef, heroRanged, heroSpeed, heroStatParts } from '../src/engine/queries';
+import { heroAtk, heroDef, heroRanged, heroSpeed, heroStatParts } from '../src/engine/stats';
 import { createGame, freshParty } from '../src/engine/state';
 import { ELITE_TRAITS, PIECE_TYPES, TRINKETS, type HeroState } from '../src/engine/types';
 import { hasKey, LANGS, setLang } from '../src/i18n';

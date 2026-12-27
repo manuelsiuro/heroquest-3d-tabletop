@@ -8,9 +8,8 @@ import {
   applyQuickFix,
   computeReachability,
   diagnoseChapter,
-  fixFrenchTypography,
-  hasFrenchTypographyIssue,
 } from '../../editor/core/validate';
+import { fixFrenchTypography, hasFrenchTypographyIssue } from '../../editor/core/french';
 import { registerEditorQuest } from '../../editor/runtime/questRegistry';
 
 describe('editor/core/validate & runtime registry', () => {

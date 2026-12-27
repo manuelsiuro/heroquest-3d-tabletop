@@ -18,7 +18,7 @@ import { boardOf } from '../src/engine/board';
 import { canHealWound, finishQuest, forgeUpgrade, healWound, newCampaign } from '../src/engine/campaign';
 import { buy, canForge, forgeCost, tradeInRefund } from '../src/engine/gear';
 import { spellDice } from '../src/engine/growth';
-import { heroAtk, heroDef } from '../src/engine/queries';
+import { heroAtk, heroDef } from '../src/engine/stats';
 import { playEvent, tideRound } from '../src/engine/tide';
 import { computeVisible } from '../src/engine/los';
 import { createGame } from '../src/engine/state';

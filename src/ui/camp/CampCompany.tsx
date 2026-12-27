@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Campaign } from '../../engine/campaign';
-import { heroDef, heroSpeed } from '../../engine/queries';
+import { heroDef, heroSpeed } from '../../engine/stats';
 import { t } from '../../i18n';
 import { Icon } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';

@@ -8,7 +8,7 @@ import { exitSteps, floodRise } from '../src/engine/collapse';
 import * as dev from '../src/engine/devOps';
 import { boardOfState, heroById, standable, terrainAt, terrainOf } from '../src/engine/queries';
 import { damageHero } from '../src/engine/combat';
-import { firesAtRound } from '../src/engine/reducer';
+import { firesAtRound } from '../src/engine/rounds';
 import { createGame } from '../src/engine/state';
 import { GameState, QuestDef } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';

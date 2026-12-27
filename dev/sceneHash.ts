@@ -3,6 +3,8 @@
 // The same hashes before and after a change prove the 3D world did not move. The Checks page
 // (/dev/#/checks) runs it in a frame and compares the result with its saved baseline; on its own
 // the page shows the hashes, and `window.__hashes` holds them.
+import type { Object3D, Scene } from 'three';
+
 let seed = 12345;
 Math.random = () => {
   seed = (seed + 0x6d2b79f5) | 0;
@@ -19,13 +21,22 @@ const { loadFigures, gameFigures } = await import('../src/render/models');
 const { World } = await import('../src/render/scene/world');
 const { createTitleScene } = await import('../src/render/title');
 
-const scenes = new Set<any>();
+// the title scene keeps its Scene to itself: every Scene something is added to is noted here
+const scenes = new Set<Scene>();
 const origAdd = THREE.Object3D.prototype.add;
-THREE.Object3D.prototype.add = function (this: any, ...o: any[]) {
-  if (this.isScene) scenes.add(this);
-  return origAdd.apply(this, o as any);
-} as any;
-const biggest = () => { let best: any = null, n = -1; scenes.forEach((s) => { let c = 0; s.traverse(() => c++); if (c > n) { n = c; best = s; } }); return best; };
+THREE.Object3D.prototype.add = function <T extends Object3D>(this: T, ...o: Object3D[]): T {
+  if (this instanceof THREE.Scene) scenes.add(this);
+  return origAdd.apply(this, o) as T;
+};
+/** The noted scene with the most objects (the others are the post pipeline's). */
+function biggest(): Scene {
+  const size = (s: Scene) => {
+    let n = 0;
+    s.traverse(() => n++);
+    return n;
+  };
+  return [...scenes].reduce((best, s) => (size(s) > size(best) ? s : best));
+}
 
 class H {
   h = 0x811c9dc5 >>> 0;
@@ -49,6 +60,7 @@ class H {
     for (let i = 0; i < a.length; i++) this.n(a[i]);
   }
 }
+// (what is hashed below is read by name off whatever kind of texture, material or object comes: hence the `any`s)
 const texSeen = new WeakMap<object, number>();
 function texHash(t: any): number {
   if (!t) return 0;
@@ -111,7 +123,8 @@ function geoHash(g: any): number {
 }
 /** `?detail=high:ashgate`: that scene's objects one by one in `window.__detail`, to find what changed. */
 const DETAIL = new URLSearchParams(location.search).get('detail');
-const detail: Array<{ path: string; mat: string; geo: string }> = ((window as any).__detail = []);
+const detail: Array<{ path: string; mat: string; geo: string }> = [];
+Object.assign(window, { __detail: detail });
 function sceneHash(root: any, key = ''): { all: string; count: number; geo: string; mat: string; xf: string } {
   const all = new H(), geo = new H(), mat = new H(), xf = new H();
   let count = 0;
@@ -168,6 +181,6 @@ for (const quality of ['high', 'low'] as const) {
   out[`title:${quality}`] = sceneHash(sc);
   t.dispose();
 }
-(window as any).__hashes = out;
+Object.assign(window, { __hashes: out });
 document.getElementById('out')!.textContent = JSON.stringify(out, null, 1);
 if (window.parent !== window) parent.postMessage({ source: 'ashen-dev', type: 'scene-hashes', hashes: out }, location.origin);

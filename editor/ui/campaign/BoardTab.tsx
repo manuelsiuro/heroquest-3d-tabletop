@@ -164,7 +164,7 @@ function Card({ pack, i, check, isCurrent, isHeld, drop, grip, chapters, edit, o
             {warnings > 0 && <span className="ed-badge ed-badge-warn">{warnings} {warnings === 1 ? 'warning' : 'warnings'}</span>}
             {errors + warnings === 0 && <span className="ed-badge ed-badge-ok">No issues</span>}
             <button type="button" className={`ed-badge ${faults ? 'ed-badge-fail' : branch ? 'ed-badge-info' : 'ed-badge-brass'}`} aria-expanded={open} onClick={() => setOpen(!open)}>
-              {branch ? conditionText(pack, c) : 'Always played'} <EdIcon name={open ? 'up' : 'down'} size={10} />
+              {branch ? branchText(pack, c) : 'Always played'} <EdIcon name={open ? 'up' : 'down'} size={10} />
             </button>
           </div>
         </div>
@@ -197,7 +197,7 @@ function Card({ pack, i, check, isCurrent, isHeld, drop, grip, chapters, edit, o
   );
 }
 
-function conditionText(pack: ScenarioPack, { when }: ScenarioChapter): string {
+function branchText(pack: ScenarioPack, { when }: ScenarioChapter): string {
   const has = (when?.has ?? []).map((f) => factLabel(pack, f)).join(' and ');
   const not = (when?.not ?? []).map((f) => factLabel(pack, f)).join(' or ');
   return [has && `If ${has}`, not && `${has ? 'but not' : 'Unless'} ${not}`].filter(Boolean).join(', ');
