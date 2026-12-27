@@ -6,6 +6,7 @@ import { FOLK_HOME } from '../content/world/folk';
 import type { PlaceId } from '../content/world/places';
 import { WORLD_QUESTS } from '../content/world/quests';
 import { companyGold, type Campaign } from './campaign';
+import { settledBonds } from './fireside';
 import { holds } from './folk';
 import { withWorld, worldOf } from './journey';
 import { HERO_ORDER, type HeroClass } from './types';
@@ -32,7 +33,7 @@ export function valeSums(c: Campaign): { vale: number; works: number } {
 }
 
 /** All that the epilogue is told by. */
-export const endingFacts = (c: Campaign): string[] => [...worldOf(c).facts, ...(companyGold(c) >= FULL_PURSE ? ['purse:full'] : [])];
+export const endingFacts = (c: Campaign): string[] => [...worldOf(c).facts, ...(companyGold(c) >= FULL_PURSE ? ['purse:full'] : []), ...settledBonds(c)];
 
 /** A card as it is told to one company. */
 export interface EpiloguePage {

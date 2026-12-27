@@ -5,6 +5,7 @@ import { dawnWard, findRound } from './finds/carry';
 import { runEnemyPhase } from './ai';
 import { collapseRound, floodRise } from './collapse';
 import type { Ctx } from './ctx';
+import { meetTrigger } from './echoes';
 import { coolCoals } from './effects';
 import { hasTalent, matchFoes, raiseWall } from './growth';
 import { ailRound } from './traits/active';
@@ -34,6 +35,7 @@ export function fireTriggers(ctx: Ctx, match: (w: TriggerWhen) => boolean) {
     if ((!again && ctx.s.fired.includes(tr.id)) || !match(tr.when)) continue;
     if (!again) ctx.s.fired.push(tr.id);
     if (tr.message) ctx.ev.push({ t: 'message', key: tr.message });
+    meetTrigger(ctx, tr.id);
     if (tr.flood) floodRise(ctx, tr.flood.spread, tr.flood.chill ?? 0);
     if (ctx.s.phase === 'won' || ctx.s.phase === 'lost') return;
     for (const sp of tr.spawn) {

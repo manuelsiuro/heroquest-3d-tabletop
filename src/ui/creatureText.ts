@@ -1,5 +1,5 @@
 // A catalogue creature's rule in words, every number taken from the rule itself (content/bestiary).
-import type { Ail, SigStep, Signature, Traits } from '../content/bestiary/traits';
+import type { Ail, Mark, SigStep, Signature, Traits } from '../content/bestiary/traits';
 import { AIL_ROUNDS } from '../content/bestiary/traits';
 import { t, getLang } from '../i18n';
 
@@ -72,6 +72,8 @@ function stepText(st: SigStep): string {
   switch (st[0]) {
     case 'ail':
       return t('step.ail', { ail: ail(st[1], st[2], st[3]) });
+    case 'ground':
+      return t(`step.ground.${st[1]}`);
     case 'call':
       return t('step.call', { kind: kind(st[1]), n: st[2] });
     default:
@@ -79,6 +81,12 @@ function stepText(st: SigStep): string {
   }
 }
 
+/** The steps of a move, in order. */
+export const stepsText = (sg: Signature): string => sg.steps.map(stepText).join(t('sig.sep'));
+
+/** What a move's mark takes in, and how to answer it. */
+export const markText = ([kind, n]: Mark): string => t(`omen.mark.${kind}`, { n: tiles((n as number | undefined) ?? 1) });
+
 /** A signature move: "Name (every 3 rounds, every hero in sight within 6 tiles): …". */
 export const signatureText = (sg: Signature): string =>
-  t('sig.text', { name: sg.name[getLang()], every: every(sg.every), aim: t(`sig.aim.${sg.aim}`, { r: tiles(sg.range) }), steps: sg.steps.map(stepText).join(t('sig.sep')) });
+  t(sg.mark ? 'sig.told' : 'sig.text', { name: sg.name[getLang()], every: every(sg.every), aim: t(`sig.aim.${sg.aim}`, { r: tiles(sg.range) }), steps: stepsText(sg), mark: sg.mark ? markText(sg.mark) : '' });

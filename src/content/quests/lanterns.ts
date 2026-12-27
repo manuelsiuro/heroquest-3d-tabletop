@@ -49,7 +49,7 @@ export const LANTERNS: QuestDef = {
     { type: 'cultist', x: 17, y: 9 },
     { type: 'orc', x: 16, y: 10 },
     { type: 'hound', x: 3, y: 13 },
-    { id: 'matron', type: 'graveclaw_ghoul', x: 17, y: 2, name: 'boss.matron', boss: true, body: 4, atk: 3, def: 1 },
+    { id: 'matron', type: 'graveclaw_ghoul', x: 17, y: 2, name: 'boss.matron', boss: true, body: 4, atk: 3, def: 1, phase2At: 2 },
     { type: 'ghoul', x: 15, y: 3, fixed: true },
     { type: 'skeleton', x: 19, y: 4 },
   ],

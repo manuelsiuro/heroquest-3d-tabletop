@@ -15,6 +15,10 @@ import { forceSidequests } from '../src/content/delve/sidequests';
 import { delveId } from '../src/content/delve/spec';
 import { questById } from '../src/content/quests';
 import { cloneState } from '../src/engine/clone';
+import { pairOf, questBonds } from '../src/engine/bonds';
+import { resolveAttack } from '../src/engine/combat';
+import { push } from '../src/engine/effects';
+import { hold } from '../src/engine/hold';
 import * as dev from '../src/engine/devOps';
 import { activeHero, attackTargets, bashTargets, beltTargets, boardOfState, disarmable, holyWaterTargets, interactTargets, isFree } from '../src/engine/queries';
 import { heroSpells, spellTargets } from '../src/engine/spells';
@@ -206,6 +210,45 @@ describe("the animator's copy of the state follows the rules", () => {
       }
       expect(drift.slice(0, 5)).toEqual([]);
     }
+  });
+
+  it('on a boss held twice over', () => {
+    const s = sandbox(ASHGATE, 3, { quietEvents: true });
+    const m = Object.assign(s.monsters[0], { alive: true, aware: true, boss: true });
+    const twice = dev.devStep(s, (ctx) => {
+      hold(ctx, ctx.s.monsters[0]);
+      hold(ctx, ctx.s.monsters[0]);
+    });
+    expect(twice.events.map((e) => e.t)).toEqual(['pinned', 'steady']);
+    expect(check(`hold ${m.id}`, s, twice)).toEqual([]);
+  });
+
+  it('on a foe thrown back', () => {
+    const s = sandbox(ASHGATE, 3, { quietEvents: true });
+    const [h] = s.heroes;
+    const b = boardOfState(s);
+    // the hero, the foe beside them and open floor behind it
+    const at = [...Array(b.w * b.h).keys()].find((i) => b.region[i] > 0 && [0, 1, 2, 3].every((n) => !s.terrain[i + n] && isFree(s, b, (i % b.w) + n, Math.floor(i / b.w)) && b.region[i + n] === b.region[i]))!;
+    const [x, y] = [at % b.w, Math.floor(at / b.w)];
+    Object.assign(h, { x, y });
+    Object.assign(s.monsters[0], { alive: true, aware: true, x: x + 1, y });
+    const thrown = dev.devStep(s, (ctx) => push(ctx, ctx.s.monsters[0], ctx.s.heroes[0], 2));
+    expect(thrown.events.map((e) => e.t)).toContain('pushed');
+    expect(check('push', s, thrown)).toEqual([]);
+  });
+
+  it('when a friend takes the edge off a blow', () => {
+    const s = sandbox(ASHGATE, 3, { quietEvents: true });
+    const [h, friend] = s.heroes;
+    [friend.x, friend.y] = [h.x, h.y];
+    s.bonds = questBonds();
+    s.bonds.rank[pairOf(h.id, friend.id)] = 3;
+    Object.assign(h, { body: 60, maxBody: 60 });
+    const foe = s.monsters[0].id;
+    s.monsters[0].alive = true;
+    const blow = dev.devStep(s, (ctx) => void resolveAttack(ctx, { kind: 'monster', id: foe }, { kind: 'hero', id: h.id }, 30));
+    expect(blow.events.map((e) => e.t)).toContain('bond');
+    expect(check('bond', s, blow)).toEqual([]);
   });
 
   it('over most kinds of event', () => {

@@ -4,10 +4,10 @@
 import { useState } from 'react';
 import { forceSidequests } from '../content/delve/sidequests';
 import { delveId, type DelveSize } from '../content/delve/spec';
-import { questById } from '../content/quests';
 import * as dev from '../engine/devOps';
 import { sidequestSpot } from '../engine/sidequest';
 import { SIDEQUEST_KINDS, type SidequestKind } from '../engine/types';
+import { questOf } from '../engine/queries';
 import { sidequestLines } from '../ui/sidequests';
 import { Btn, Row, Section, selectCls } from './controls';
 import type { QuestDrawer } from './sections';
@@ -17,7 +17,7 @@ const SIZES: DelveSize[] = ['long', 'vast', 'huge'];
 export function SidequestSection({ d, start }: { d: QuestDrawer | null; start(id: string): void }) {
   const [size, setSize] = useState<DelveSize>('long');
   const lines = d ? sidequestLines(d.s) : [];
-  const q = d ? questById(d.s.questId) : null;
+  const q = d ? questOf(d.s) : null;
   /** A new floor (the first of three, so it has a stair) carrying exactly `kinds`. */
   const newFloor = (kinds: SidequestKind[]) => {
     const id = delveId({ size, floors: 3, floor: 0, seed: 1 + (Date.now() % 1_000_000) });

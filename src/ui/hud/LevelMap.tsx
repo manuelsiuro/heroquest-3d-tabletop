@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { isDelve } from '../../content/delve/spec';
 import { HEROES } from '../../content/heroes';
-import { questById } from '../../content/quests';
 import { EDGE_OPEN, EDGE_WALL } from '../../engine/board';
-import { boardOfState, folkOf, visibleOf } from '../../engine/queries';
+import { boardOfState, folkOf, questOf, visibleOf } from '../../engine/queries';
 import type { GameState } from '../../engine/types';
 import { t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
@@ -62,7 +62,7 @@ const diamond = (r: number): Array<[number, number]> => [[0, -r], [r, 0], [0, r]
  * know, the heroes, the foes in sight and the way out once seen. Pure: the state in, pixels out.
  */
 function drawLevelMap(cv: HTMLCanvasElement, s: GameState, cell: number, box: Box) {
-  const q = questById(s.questId);
+  const q = questOf(s);
   const b = boardOfState(s);
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = Math.round(box.w * cell * dpr);
@@ -156,12 +156,13 @@ function drawLevelMap(cv: HTMLCanvasElement, s: GameState, cell: number, box: Bo
   for (const x of folkOf(s)) if (seen(x.y * b.w + x.x)) dot(x.x, x.y, cell * 0.34, FOLK, '#1a120c');
   // a delve floor's side quests, once their place is seen: a gold mark on the prisoner, the relic,
   // the champion in sight and the vault; a small fire on each of the vault's braziers
+  // (a chapter's are a riddle: only those lit)
   for (const def of q.sidequests ?? []) {
     const st = s.sidequests?.find((x) => x.id === def.id);
     if (!st) continue;
     for (const id of def.braziers ?? []) {
       const f = q.furniture[Number(id.slice(1))];
-      if (f && seen(f.y * b.w + f.x)) dot(f.x, f.y, cell * 0.26, s.kindled.includes(id) ? BRAZIER_LIT : BRAZIER_COLD, '#1a120c');
+      if (f && (isDelve(q.id) || s.kindled.includes(id)) && seen(f.y * b.w + f.x)) dot(f.x, f.y, cell * 0.26, s.kindled.includes(id) ? BRAZIER_LIT : BRAZIER_COLD, '#1a120c');
     }
     if (st.status !== 'open') continue;
     const [x, y] = sidequestSpot(s, q, def);
@@ -219,7 +220,7 @@ export function LevelMap({ state, onFocus, onClose }: { state: GameState; onFocu
   const b = boardOfState(state);
   const box = useMemo(() => exploredBox(state), [state]);
   // (a village names its people)
-  const people = useMemo(() => (questById(state.questId).peaceful ? neighbours(state) : []), [state]);
+  const people = useMemo(() => (questOf(state).peaceful ? neighbours(state) : []), [state]);
   // the largest whole cell that fits the window (the modal's frame and title take about 200 px);
   // a vast explored part scrolls rather than shrinking below 5 px a tile
   const fit = Math.floor(Math.min((window.innerWidth - 80) / box.w, (window.innerHeight - 210) / box.h));

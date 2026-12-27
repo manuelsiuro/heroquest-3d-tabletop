@@ -1,6 +1,7 @@
 import { ManaCost } from '../hud/Mana';
 import { useState, type ReactElement } from 'react';
 import { BLESSING_IDS } from '../../content/blessings';
+import { BOSS } from '../../content/bosses';
 import { CAMPAIGN, CAPSTONE_NEEDS, MAX_LEVEL, TALENT_PATHS } from '../../content/growth';
 import { DOWNED } from '../../content/downed';
 import { HEROES } from '../../content/heroes';
@@ -25,6 +26,7 @@ import { BELT_ITEMS, type BeltItem, type Biome, ELITE_TRAITS, HERO_ORDER, type M
 import { useSettings } from '../../game/settings';
 import { keyLabel, t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
+import { BondRules } from '../camp/BondRules';
 import { blessingRule } from '../camp/Road';
 import { TalentList } from '../camp/Talents';
 import { OathWords } from '../reckoning/oaths';
@@ -192,6 +194,8 @@ function Combat() {
       </div>
       <Section title={t('help.melee.title')} body={t('help.melee.body')} />
       <Section title={t('help.plans.title')} body={t('help.plans.body')} />
+      <Section title={t('help.bosses.title')} body={t('help.bosses.body')} />
+      <Section title={t('help.holds.title')} body={t('help.holds.body', { n: BOSS.steadyRounds })} />
       <Section title={t('help.body.title')} body={t('help.body.body', { n: DOWNED.body })} />
       <Section title={t('help.crit.title')} body={t('help.crit.body', { n: CRIT_BONUS })} />
     </>
@@ -247,6 +251,10 @@ function Company() {
             ))}
           </section>
         ))}
+      </div>
+      <Section title={t('help.bonds.title')} body={t('help.bonds.body')} />
+      <div className="mb-4">
+        <BondRules />
       </div>
       <Section title={t('help.road.title')} body={t('help.road.body')} />
       <Section title={t('help.blessings.title')} body={t('help.blessings.body')} />

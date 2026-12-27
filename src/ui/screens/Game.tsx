@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isLesson } from '../../content/reckoning';
-import { questById } from '../../content/quests';
 import { weatherOver } from '../../content/world/weather';
 import { foePlans, type FoePlan } from '../../engine/ai';
 import type { Campaign } from '../../engine/campaign';
 import { worldOf } from '../../engine/journey';
 import { unread } from '../../engine/logbook';
-import { activeHero, beltCount, boardOfState, reachable } from '../../engine/queries';
+import { activeHero, beltCount, boardOfState, questOf, reachable } from '../../engine/queries';
 import { disarmer } from '../../engine/travel';
 import { BELT_ITEMS, type GameState, type HeroClass } from '../../engine/types';
 import { audio } from '../../game/audio';
 import type { QuestSave, QuestStore } from '../../game/saves';
 import { useSettings } from '../../game/settings';
+import { omenSigns } from '../../render/scene/omenMarks';
 import { t, useLang } from '../../i18n';
 import type { CameraView, PickResult } from '../../render/scene/world';
 import { ActionBar } from '../hud/ActionBar';
@@ -25,6 +25,7 @@ import { EventCard } from '../hud/EventCard';
 import { FolkNames, nearestFolk } from '../hud/FolkNames';
 import { GoalPointer, useFollowHero } from '../hud/GoalPointer';
 import { GroundTip } from '../hud/GroundTip';
+import { OmenBar } from '../hud/OmenBar';
 import { HeroCards } from '../hud/HeroCards';
 import { QuestIntro } from '../hud/QuestIntro';
 import { TopBar } from '../hud/TopBar';
@@ -65,11 +66,11 @@ export function Game(props: {
   onHelp(): void;
   onSettings(): void;
 }) {
-  useLang();
+  const lang = useLang();
   const settings = useSettings();
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
-  const quest = questById(props.start.questId);
+  const quest = questOf(props.start);
   const [mode, setMode] = useState<Mode>(null);
   /** The action bar's open list (spellbook, belt). */
   const [barMenu, setBarMenu] = useState<Menu>(null);
@@ -154,6 +155,12 @@ export function Game(props: {
   // what the foes in sight mean to do, over their heads and on the hero cards
   const plans = useMemo(() => (settings.plans && !busy ? foePlans(s) : NO_PLANS), [s, busy, settings.plans]);
   useEffect(() => world.current?.setPlans(plans), [world, plans]);
+
+  // the moves the bosses announce, and what they resist: part of the rules, so always shown
+  const signs = useMemo(() => (lang ? omenSigns(s) : []), [s, lang]);
+  useEffect(() => {
+    if (!busy) world.current?.setOmens(signs);
+  }, [world, signs, busy]);
 
   useDevLink({ world, table, openLevelUp: panels.reopenGrowth, onEnd: props.onEnd }, [s, busy]);
 
@@ -256,6 +263,16 @@ export function Game(props: {
 
       <TopBar state={s} dread={feedback.liveDread ?? s.dread ?? 0} {...bar} chronicleOpen={chronicleOpen} onView={nextView} view={VIEWS[view]} log={logOpener} />
       <HeroCards state={s} busy={busy} foes={foesTurn} plans={plans} onSelect={selectHero} />
+      {!busy && (
+        <OmenBar
+          state={s}
+          onTell={(m) => {
+            const tile = m.y * boardOfState(s).w + m.x;
+            world.current?.focus(m.x, m.y);
+            setGroundTip((g) => (g?.tile === tile ? null : { tile, x: innerWidth / 2, y: innerHeight / 2, touch: true, panel: true }));
+          }}
+        />
+      )}
       {chronicleOpen && <Chronicle lines={log} calm={quest.peaceful} onClose={() => setChronicleOpen(false)} />}
 
       <div

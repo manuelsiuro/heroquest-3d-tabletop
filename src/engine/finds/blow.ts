@@ -10,7 +10,8 @@ import { TRINKET } from '../../content/trinkets';
 import { cheb } from '../board';
 import type { Ctx } from '../ctx';
 import { hasTalent, talentDice, talentPierce } from '../growth';
-import { dreadLevel, onBoard } from '../queries';
+import { hold } from '../hold';
+import { dreadLevel, onBoard, steady } from '../queries';
 import { next } from '../rng';
 import { heroAtk, heroRanged } from '../stats';
 import type { GameState, HeroState, MonsterState } from '../types';
@@ -52,10 +53,9 @@ export function findGuard(ctx: Ctx, h: HeroState, damage: number): number {
 export function findWound(ctx: Ctx, h: HeroState, m: MonsterState) {
   if (!m.alive) return;
   const pct = findSum(h, 'stun');
-  if (pct > 0 && !m.frozen && next(ctx.s) * 100 < pct) {
-    m.frozen = true;
+  if (pct > 0 && !m.frozen && !steady(ctx.s, m) && next(ctx.s) * 100 < pct) {
     ctx.ev.push({ t: 'findPower', hero: h.id, power: 'stun', foe: m.id });
-    ctx.ev.push({ t: 'frozen', id: m.id });
+    hold(ctx, m);
   }
   const crack = hasTalent(h, 'cracked_plate') ? TALENT.crackDice : 0;
   for (const [key, stat, floor, most] of [['rend', 'def', 0, findSum(h, 'rend') + crack], ['cow', 'atk', 1, findSum(h, 'cow')]] as const) {

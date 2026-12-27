@@ -7,7 +7,7 @@ import { moveKey } from '../content/bosses';
 import { questById } from '../content/quests';
 import { LEVEL_BODY, TALENT } from '../content/growth';
 import { TRINKET } from '../content/trinkets';
-import { foesAwake, monsterVisible, visibleOf } from '../engine/queries';
+import { foesAwake, monsterVisible, questOf, visibleOf } from '../engine/queries';
 import { BELT_ITEMS, type BeltItem, type Biome, type ConsumableId, type GameEvent, type GameState, type HeroClass, type ItemId, OPEN_AIR, type ValuableId } from '../engine/types';
 import { BELT_UI, EVENT_TOLD_BY_DESC, eventDescParams, eventIsGood, eventIsQuiet, gainKey, roomIsGood } from './contentText';
 import { TextRef, actorName, captiveName, folkName, heroName, monsterName, ref } from './text';
@@ -194,6 +194,7 @@ const LINES: { [T in Exclude<GameEvent['t'], Untold>]: (e: Extract<GameEvent, { 
     }
   },
   message: (e, { push, s }) => push(ref(messageKey(e.key, s.questId)), 'danger'),
+  echo: (e, { push }) => push(ref(`echo.${e.id}`), 'magic'),
   free: (e, { push, s, open }) => push(ref(open ? 'log.free.road' : 'log.free', { hero: heroName(e.hero), name: captiveName(s) }), 'victory'),
   lead: (e, { push, s }) => push(ref('log.lead', { hero: heroName(e.hero), name: captiveName(s) }), 'info'),
   seal: (e, { push }) => push(ref('log.seal', { hero: heroName(e.hero), n: e.sealed, total: e.total }), 'victory'),
@@ -273,7 +274,7 @@ const LINES: { [T in Exclude<GameEvent['t'], Untold>]: (e: Extract<GameEvent, { 
   gate: (e, { push }) => push(ref(e.open ? 'log.gate.open' : 'log.gate.shut'), 'info'),
   sidequest(e, { push, s }) {
     // a delve floor's side quest: a brazier of the vault lit, done or failed
-    const def = questById(s.questId).sidequests?.find((d) => d.id === e.id);
+    const def = questOf(s).sidequests?.find((d) => d.id === e.id);
     if (!def) return;
     if (e.status === 'progress') push(ref('log.side.lit', { hero: heroName(e.hero ?? s.active), n: e.n ?? 0, total: e.total ?? 0 }), 'magic');
     else push(ref(e.status === 'done' ? 'log.side.done' : 'log.side.failed', { quest: sidequestTitle(s, def) }), e.status === 'done' ? 'victory' : 'danger');
@@ -296,6 +297,11 @@ const LINES: { [T in Exclude<GameEvent['t'], Untold>]: (e: Extract<GameEvent, { 
   crush: (e, { push, mon }) => push(ref('log.crush', { hero: heroName(e.hero), monster: mon(e.id) }), 'victory'),
   lurk: (e, { push, mon, biome }) => push(ref(biome === 'graveyard' ? 'log.lurk.grave' : 'log.lurk', { monster: mon(e.id), hero: heroName(e.hero) }), 'danger'),
   ritual: (e, { push, mon }) => push(ref(`log.ritual.${e.stage}`, { monster: mon(e.id) }), e.stage === 'broken' ? 'combat' : 'danger'),
+  omen(e, { push, mon }) {
+    if (e.stage === 'begin') push(ref('log.omen.begin', { monster: mon(e.id), move: ref(e.move) }), 'danger');
+    else push(ref(e.stage === 'broken' && e.held ? 'log.omen.held' : `log.omen.${e.stage}`, { monster: mon(e.id) }), 'combat');
+  },
+  steady: (e, { push, mon }) => push(ref('log.steady', { monster: mon(e.id) }), 'danger'),
   // the later monsters' ways
   web: (e, { push, mon }) => push(ref('log.web', { monster: mon(e.id), hero: heroName(e.hero) }), 'danger'),
   stuck: (e, { push }) => push(ref('log.stuck', { hero: heroName(e.hero) }), 'danger'),
@@ -329,6 +335,7 @@ const LINES: { [T in Exclude<GameEvent['t'], Untold>]: (e: Extract<GameEvent, { 
   skill: (e, { push }) => push(ref('log.skill', { hero: heroName(e.hero), skill: ref(`skill.${e.skill}.name`) }), 'magic'),
   down: (e, { push }) => push(ref('log.down', { hero: heroName(e.hero), n: e.rounds }), 'danger'),
   raise: (e, { push }) => push(e.by ? ref('log.raise', { hero: heroName(e.hero), by: heroName(e.by) }) : ref('log.carried', { hero: heroName(e.hero) }), 'victory'),
+  bond: (e, { push }) => push(ref(`log.bond.${e.how}`, { hero: heroName(e.hero), friend: heroName(e.friend), n: e.n }), 'magic'),
   pinned: (e, { push, mon }) => push(ref('log.pinned', { monster: mon(e.id) }), 'combat'),
   phase(e, { push, s }) {
     // a new round shows as a heading in the chronicle, not as a line

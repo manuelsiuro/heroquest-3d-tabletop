@@ -1,6 +1,6 @@
 // Side quests on delve floors (numbers in content/sidequests.ts; content/delve/sidequests.ts places
-// them). Every rule here runs only when the state has `sidequests`, which a written quest never
-// has, so the written quests play exactly as before.
+// them), and the vault of a chapter's puzzle (content/world/echoes.ts). Every rule here runs only when
+// the state has `sidequests`: few written quests do, and the others play exactly as before.
 // - rescue: the prisoner is the quest's companion: freed and led like one (reducer); safe once next
 //   to the stair (the stair up on the last floor); foes next to them strike them when no hero is
 //   next to that foe; slain, the side quest fails.

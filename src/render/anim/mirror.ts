@@ -195,6 +195,7 @@ export const MIRROR: { [K in GameEvent['t']]: Mirror<K> } = {
     if (m) sh.monsters.push(structuredClone(m));
   },
   message: null,
+  echo: null,
   free: follow,
   seal: propSealed,
   escape: (sh, e) => {
@@ -205,7 +206,10 @@ export const MIRROR: { [K in GameEvent['t']]: Mirror<K> } = {
     } else if (sh.companion) sh.companion.escaped = true;
   },
   cleave: null,
-  bossPhase: null,
+  bossPhase: (sh, e) => {
+    const m = monsterById(sh, e.id);
+    if (m) m.phase = 2;
+  },
   holyWater: null,
   use: null,
   loot: null,
@@ -248,6 +252,7 @@ export const MIRROR: { [K in GameEvent['t']]: Mirror<K> } = {
   pick: null,
   sigil: null,
   lastStand: null,
+  bond: null,
   drain: null,
   explode: pieceGone,
   chandelier: pieceGone,
@@ -352,6 +357,9 @@ export const MIRROR: { [K in GameEvent['t']]: Mirror<K> } = {
   ail: null,
   trait: null,
   signature: null,
+  // (the marks are the world's own layer: anim/creatures.ts)
+  omen: null,
+  steady: null,
   blink: (sh, e) => moveTo(sh, { kind: 'monster', id: e.id }, e.x, e.y),
   drag: (sh, e) => moveTo(sh, { kind: 'hero', id: e.hero }, e.x, e.y),
   root: (sh, e) => {

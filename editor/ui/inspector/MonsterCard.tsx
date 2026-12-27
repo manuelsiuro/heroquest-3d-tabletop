@@ -1,17 +1,26 @@
 // The Inspector's card for a monster.
 
+import { MOVE_IDS, moveOf, MOVES, secondOf } from '../../../src/content/bosses';
 import { bandOf, isStoryFoe } from '../../../src/engine/casting';
 import { HABITAT_LABELS, MONSTER_CATALOG } from '../../core/catalog';
 import { moveMonster, updateMonster } from '../../core/ops';
+import { signatureText } from '../../../src/ui/creatureText';
 import { MonsterSelect } from '../Pickers';
 import { EdIcon } from '../icons';
-import { type CardProps, CheckField, CoordRow, KeySelect, ObjectHead, OptionalNumberField, TextField } from './fields';
+import { type CardProps, CheckField, CoordRow, KeySelect, ObjectHead, OptionalNumberField, OptionalSelectField, TextField } from './fields';
+
+/** The announced moves a boss may be given, by name. */
+const MOVE_NAMES = MOVE_IDS.map((id) => [id, MOVES[id].name.en] as const);
 
 export function MonsterCard({ q, index, edit, tools }: CardProps) {
   const m = q.monsters[index];
   if (!m) return null;
   const meta = MONSTER_CATALOG[m.type];
   const summons = m.phase2Summon ?? [];
+  const own = moveOf({ ...m, move: undefined });
+  const ownSecond = secondOf({ ...m, move2: undefined });
+  const firstMove = moveOf(m);
+  const secondMove = moveOf({ ...m, phase: 2 });
   return (
     <div className="ed-card">
       <ObjectHead title={meta.label} onDuplicate={tools.onDuplicate} onDelete={tools.onDelete} />
@@ -56,7 +65,15 @@ export function MonsterCard({ q, index, edit, tools }: CardProps) {
       <CheckField label="Boss monster" checked={Boolean(m.boss)} onChange={(on) => edit((q) => updateMonster(q, index, { boss: on || undefined }))} />
       {m.boss && (
         <>
+          <OptionalSelectField label="Great move" none={own ? `${own.name.en} (its own)` : '(none)'} value={m.move} options={MOVE_NAMES} onChange={(move) => edit((q) => updateMonster(q, index, { move }))} />
+          <div className="ed-hint">{firstMove ? signatureText(firstMove) : 'It only walks and strikes.'}</div>
           <OptionalNumberField label="Phase 2 Trigger HP" min={1} placeholder="e.g. 3" value={m.phase2At} onChange={(n) => edit((q) => updateMonster(q, index, { phase2At: n }), `mon:${index}:p2`)} />
+          {m.phase2At !== undefined && (
+            <>
+              <OptionalSelectField label="Phase 2 move" none={ownSecond ? `${MOVES[ownSecond].name.en} (its own)` : '(the same)'} value={m.move2} options={MOVE_NAMES} onChange={(move2) => edit((q) => updateMonster(q, index, { move2 }))} />
+              {secondMove && <div className="ed-hint">{signatureText(secondMove)}</div>}
+            </>
+          )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span className="ed-label">Phase 2 Summons</span>

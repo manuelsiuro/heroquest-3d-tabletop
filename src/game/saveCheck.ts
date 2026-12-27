@@ -5,8 +5,11 @@
 
 import { maxMana } from '../engine/mana';
 import { BLESSING_IDS } from '../content/blessings';
+import { BOND_DEEDS, PAIR_IDS } from '../content/bonds';
+import { type MoveId, moveOf, MOVES } from '../content/bosses';
 import { EVENT_CARDS } from '../content/events';
 import { FINDS, type FindId } from '../content/finds/finds';
+import { FIRE_IDS, FIRESIDE, type FireId } from '../content/fireside';
 import { ownsFind } from '../engine/finds/carry';
 import { FIND_SLOTS } from '../content/finds/powers';
 import { CAMPAIGN, classTalents, MAX_LEVEL } from '../content/growth';
@@ -23,12 +26,14 @@ import { CARDS } from '../content/treasure';
 import { MEETING_IDS } from '../content/world/meetings';
 import { PLACE_IDS, TRACKS } from '../content/world/places';
 import { boardFor } from '../engine/board';
+import type { Bonds, QuestBonds } from '../engine/bonds';
+import { echoed } from '../engine/echoes';
 import { risen, type Campaign, type LogDates } from '../engine/campaign';
 import type { ScenarioRun } from '../scenario/run';
 import { freshParty } from '../engine/state';
 import {
   BELT_ITEMS, DIFFICULTIES, GROWTH_STATS, HERO_ORDER, RISE_STATS, TALENTS, TRINKETS, VALUABLES,
-  type GameState, type HeroClass, type HeroGrowth, type PartyHero, type TrinketOffer, type WeaponId,
+  type GameState, type HeroClass, type HeroGrowth, type MonsterState, type PartyHero, type TrinketOffer, type WeaponId,
 } from '../engine/types';
 import { newWorld, type World } from '../engine/vale';
 
@@ -149,6 +154,25 @@ function mendStory(v: unknown): PastStory | null {
   };
 }
 
+/** The talks that are over keep the lines they had: one that is no longer written is left out. */
+function mendBonds(v: unknown): Bonds | undefined {
+  if (!isRaw(v)) return undefined;
+  const said = (id: FireId, lines: unknown) => {
+    const { lines: first, ask, end = [] } = FIRESIDE[id];
+    return known([...first, ...(ask ? [...ask.a, ...ask.b] : []), ...end].map(([, line]) => line).concat(ask ? ['a', 'b'] : []), lines);
+  };
+  const told = Object.fromEntries(FIRE_IDS.filter((id) => isRaw(v.told) && Array.isArray(v.told[id])).map((id) => [id, said(id, (v.told as Raw)[id])]));
+  const fell = known(HERO_ORDER, v.fell);
+  return { points: counts(v.points, PAIR_IDS), told, ...(fell.length ? { fell } : {}) };
+}
+
+/** A quest's own record of the bonds; one that makes no sense is dropped: the quest goes on without. */
+function mendQuestBonds(v: unknown): QuestBonds | undefined {
+  if (!isRaw(v) || !isRaw(v.rank) || !isRaw(v.done)) return undefined;
+  const done = Object.fromEntries(Object.entries(v.done).filter(([p]) => oneOf(PAIR_IDS, p)).map(([p, d]) => [p, counts(d, BOND_DEEDS)]));
+  return { rank: counts(v.rank, PAIR_IDS), done, eased: known(PAIR_IDS, v.eased) };
+}
+
 const isQuest = (id: string): boolean => {
   try {
     return Boolean(questById(id));
@@ -185,6 +209,7 @@ export function mendCampaign(raw: unknown): Campaign | null {
   if (c.roads !== undefined) c.roads = known(ROAD_IDS, c.roads);
   if (c.world !== undefined) put(c, 'world', mendWorld(c.world));
   if (c.log !== undefined) put(c, 'log', mendLog(c.log));
+  if (c.bonds !== undefined) put(c, 'bonds', mendBonds(c.bonds));
   if (c.past !== undefined) c.past = count(c.past);
   mendAgain(c);
   if (c.stories !== undefined) c.stories = list(c.stories).flatMap((x) => mendStory(x) ?? []);
@@ -221,12 +246,12 @@ const placed = (o: unknown, w: number, h: number, ...nums: string[]): o is Raw =
 /** The lists a game always has. */
 const LISTS = ['searchedRooms', 'deck', 'dropped', 'fired', 'loot', 'smoke', 'kindled', 'events', 'vents', 'masonry', 'entered', 'pieces', 'bones', 'cracks', 'habitats', 'traders'] as const;
 /** Those only some games have. */
-const SOME_LISTS = ['keys', 'sidequests', 'coals', 'mutators', 'oaths', 'facts'] as const;
+const SOME_LISTS = ['keys', 'sidequests', 'coals', 'mutators', 'oaths', 'facts', 'echoes'] as const;
 
 /** Whether a saved game can be gone on with: its quest is known, its lists fit that quest's board, its figures are whole. */
 export function soundGame(raw: unknown): raw is GameState {
   if (!isRaw(raw) || raw.v !== 2 || typeof raw.questId !== 'string' || !isQuest(raw.questId)) return false;
-  const q = questById(raw.questId);
+  const q = echoed(questById(raw.questId), strings(raw.echoes));
   const { w, h } = boardFor(q, strings(raw.facts));
   const s = raw as unknown as GameState;
   if (!isNum(s.round) || !isNum(s.rng) || !isNum(s.dread) || !isNum(s.nextId) || !oneOf(['heroes', 'enemies', 'won', 'lost'], s.phase)) return false;
@@ -246,6 +271,15 @@ export function soundGame(raw: unknown): raw is GameState {
   return s.offer === null || isOffer(s.offer);
 }
 
+/** A boss's announced move and what it was given: left out when damaged, or not known any more. */
+function mendBoss(m: MonsterState): MonsterState {
+  const { move, move2, omen, steady, ...rest } = m;
+  const known = (id: unknown): id is MoveId => typeof id === 'string' && Object.hasOwn(MOVES, id);
+  const sound = isRaw(omen) && isNum(omen.due) && isNum(omen.left) && Array.isArray(omen.tiles) && omen.tiles.every(isNum) && (omen.hero === undefined || oneOf(HERO_ORDER, omen.hero));
+  const kept: MonsterState = { ...rest, ...(known(move) ? { move } : {}), ...(known(move2) ? { move2 } : {}), ...(isNum(steady) ? { steady } : {}) };
+  return sound && moveOf(kept)?.mark ? { ...kept, omen } : kept;
+}
+
 /** A sound game with what an older save lacks, and without cards that are no longer in the packs. */
 export function mendGame(s: GameState): GameState {
   const fresh = freshParty();
@@ -258,7 +292,9 @@ export function mendGame(s: GameState): GameState {
     delete (h as unknown as Raw).usedSpells;
   }
   const cards = (pile: unknown[], pack: readonly unknown[]) => pile.filter((i): i is number => isNum(i) && i in pack);
-  const out = { ...s, heroes, deck: cards(s.deck, CARDS), events: cards(s.events, EVENT_CARDS) };
+  const out = { ...s, heroes, monsters: s.monsters.map(mendBoss), deck: cards(s.deck, CARDS), events: cards(s.events, EVENT_CARDS) };
+  for (const k of ['facts', 'echoes'] as const) if (s[k] !== undefined) out[k] = strings(s[k]);
+  if (s.bonds !== undefined) put(out, 'bonds', mendQuestBonds(s.bonds));
   mendAgain(out);
   return out;
 }

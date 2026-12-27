@@ -107,6 +107,13 @@ describe('setting out again', () => {
     expect(twice.stories!.map((s) => [s.cycle, s.way, s.oaths])).toEqual([[1, 'read', []], [2, 'burned', ['lamp']]]);
   });
 
+  it('the heroes remember each other: ranks and talks stay, the last quest’s falls do not', () => {
+    const bonds: Campaign['bonds'] = { points: { 'sellsword.ranger': 9 }, told: { 'sellsword.ranger.1': [] } as never, fell: ['ranger'] };
+    const next = beginAgain(ended({ bonds }), [], NOW);
+    expect(next.bonds).toEqual({ points: bonds.points, told: bonds.told });
+    expect(CAMPAIGN_FATE.bonds).toBe('own');
+  });
+
   it('is saved and mended; an old campaign and an old quest open as they are', () => {
     const c = json(beginAgain(ended(), ['drums'], NOW));
     expect(mendCampaign(json(c))).toEqual(c);

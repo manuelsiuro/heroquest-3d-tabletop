@@ -1,6 +1,7 @@
 // Where the bot's heroes go: a foe near by, a friend on the ground, the floor's side quests planned as one
 // route, a chest or a trader on the way, else the quest's own goal.
 
+import { isDelve } from '../src/content/delve/spec';
 import { SIDEQUEST } from '../src/content/sidequests';
 import { roundsLeft } from '../src/engine/downed';
 import { boardOfState, companionAt, dreadLevel, heroAt, leverOf, monsterAt, monsterVisible, onBoard, questOf, standable, visibleOf } from '../src/engine/queries';
@@ -358,10 +359,10 @@ const ERRAND_TIDE = 2;
 /** Gold in one purse that makes a trader worth a visit. */
 const ERRAND_GOLD = 150;
 
-/** A written quest's chest or trader worth going to on the way to `goal`, from hero h's tile: the one that adds the fewest steps. */
+/** A written quest's chest or trader worth going to on the way to `goal`, from hero h's tile: the one that adds the fewest steps (a delve floor's are left: its side quests lead). */
 function errand(run: BotRun, h: HeroState, goal: [number, number]): [number, number] | null {
   const s = run.state;
-  if (s.sidequests || s.collapse || h.relic || s.companion?.freed || dreadLevel(s) >= ERRAND_TIDE || !sideFit(s, ERRAND_FIT) || weak(h)) return null;
+  if (isDelve(s.questId) || s.collapse || h.relic || s.companion?.freed || dreadLevel(s) >= ERRAND_TIDE || !sideFit(s, ERRAND_FIT) || weak(h)) return null;
   const b = boardOfState(s);
   const { w } = b;
   const places = [

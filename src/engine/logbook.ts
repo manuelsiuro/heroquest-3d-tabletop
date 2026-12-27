@@ -8,11 +8,11 @@ import { LEADS, TALES, type Lead, type TaleKind } from '../content/world/log';
 import type { PlaceId } from '../content/world/places';
 import { ERRANDS } from '../content/world/talks';
 import type { Campaign } from './campaign';
+import { settledBonds } from './fireside';
 import { holds } from './folk';
 import { boardId, errands, nextErrand, withWorld, worldOf, type Errand } from './journey';
 import { PLEDGES, pledge, promises } from './talk';
 import type { ConsumableId } from './types';
-import type { World } from './vale';
 
 export interface TaleLine {
   /** The fact it tells of. */
@@ -63,7 +63,7 @@ const asOf = (c: Campaign, live: readonly string[] = []): Campaign => {
 };
 
 /** All the logbook goes by. */
-const factsOf = (w: World): string[] => [...(w.met ?? []).map((m) => `meet:${m}`), ...Object.keys(w.deeds).map((p) => `deed:${p}`), ...w.facts];
+const factsOf = (c: Campaign, w = worldOf(c)): string[] => [...(w.met ?? []).map((m) => `meet:${m}`), ...Object.keys(w.deeds).map((p) => `deed:${p}`), ...w.facts, ...settledBonds(c)];
 
 const heard = ({ heard }: Lead, facts: readonly string[]) => heard.some((when) => holds(when, facts));
 
@@ -73,7 +73,7 @@ const leadId = (id: string) => `lead:${id}`;
 
 /** Every line there is to write, in the order things happened as far as the campaign knows. */
 function linesOf(c: Campaign): string[] {
-  const facts = factsOf(worldOf(c));
+  const facts = factsOf(c);
   const written = new Set([...TALES.map(([f]) => f), ...PLEDGES.map((p) => promiseId(p.quest))]);
   // (a promise that is settled is old news: its tale is told)
   const old = (f: string) => f.startsWith('take:') && facts.includes(f.replace('take:', 'paid:'));
@@ -114,7 +114,7 @@ function rewardOf(c: Campaign, { folk, thanks }: (typeof PLEDGES)[number]): Prom
 export function logbookOf(campaign: Campaign, live?: readonly string[]): Logbook {
   const c = asOf(noted(campaign, live), live);
   const w = worldOf(c);
-  const facts = factsOf(w);
+  const facts = factsOf(c);
   const { lines, read } = c.log!;
   const at = new Map(lines.map(([id], i) => [id, i]));
   const fresh = (id: string) => at.get(id)! >= read;

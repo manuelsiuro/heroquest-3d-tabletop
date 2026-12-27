@@ -16,6 +16,7 @@ import { CACHE_GOLD, CARDS, scaleTreasureGold } from '../content/treasure';
 import { foundGold, herbHeal } from '../content/trinkets';
 import { TALENT, XP } from '../content/growth';
 import { cheb, inside } from './board';
+import { countBonds } from './bonds';
 import { takeCache } from './chests';
 import { damageHero, damageMonster, explodeBarrel, heal, resolveAttack } from './combat';
 import { heroActor, monsterActor, type Ctx } from './ctx';
@@ -23,9 +24,11 @@ import { stuckInWeb } from './foeWays';
 import { aim, castSpell, useBeltItem } from './effects';
 import { fleetfoot, gainXp, grow, hasTalent, needsKit } from './growth';
 import { cloneState } from './clone';
+import { meetSeen } from './echoes';
 import { bashDoor, revealHidden, unlockDoor } from './doors';
 import { leap } from './leap';
 import { payMana } from './mana';
+import { pin } from './hold';
 import { holdingWin, win } from './outcome';
 import { skillTargets } from './skills';
 import { travelLeg } from './travel';
@@ -87,7 +90,11 @@ export function runStep(state: GameState, fn: (ctx: Ctx) => string | null | void
   const ctx: Ctx = { s, b: boardOfState(s), q: questOf(s), ev: [] };
   setWorking(s, true);
   const err = fn(ctx);
-  if (!err) settle(ctx);
+  if (!err) {
+    settle(ctx);
+    if (s.echoes) meetSeen(ctx);
+    countBonds(ctx);
+  }
   setWorking(s, false);
   if (err) return { state, events: [], error: err };
   return { state: s, events: ctx.ev };
@@ -383,8 +390,7 @@ const SKILL_DOES: Record<HeroSkillId, (ctx: Ctx, h: HeroState, target: string | 
   },
   pinning_shot: (ctx, h, target) => {
     const m = monsterById(ctx.s, target!)!;
-    m.pinned = ctx.s.round + SKILL.pinRounds - 1;
-    ctx.ev.push({ t: 'pinned', id: m.id });
+    pin(ctx, m, SKILL.pinRounds);
     damageMonster(ctx, m, SKILL.pinDamage + (hasTalent(h, 'barbed_shot') ? TALENT.barbDamage : 0), 'hazard', h.id);
   },
   ash_step: (ctx, h, _target, x, y) => {

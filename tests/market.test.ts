@@ -11,7 +11,8 @@ import { pickOutcome } from '../src/ui/screens/game/pick';
 import { hero, ok, revive, sandbox, tile } from './helpers';
 
 const rich = (): Campaign => {
-  const c = newCampaign();
+  // (the stalls are drawn from the day a campaign began: always the same one here)
+  const c = { ...newCampaign(), started: 1 };
   c.party[0].finds.spare = ['oakhewer', 'swiftfeather'];
   c.party[0].valuables = ['garnet', 'garnet', 'jade_idol'];
   c.party[0].gold = 500;

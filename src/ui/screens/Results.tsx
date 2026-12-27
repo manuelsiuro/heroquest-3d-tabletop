@@ -4,6 +4,7 @@ import { cycleOf, cyclePay, oathPay, questPay } from '../../content/reckoning';
 import { questById } from '../../content/quests';
 import { parseDelveId } from '../../content/delve/spec';
 import { findsGained, pendingOffer, type Campaign } from '../../engine/campaign';
+import { deedsFelt } from '../../engine/echoes';
 import type { TrinketId } from '../../engine/types';
 import type { Written } from '../../game/book';
 import { audio } from '../../game/audio';
@@ -17,7 +18,7 @@ import { menuStage, useMenuStage, useShort } from '../stage/menuStage';
 import type { QuestEnd } from './game/useQuestPlay';
 import { JournalScreen } from './Journal';
 import { FindsGained } from './results/FindsGained';
-import { BookGains, CompanyFeats, LevelGained } from './results/parts';
+import { BondsGained, BookGains, CompanyFeats, LevelGained } from './results/parts';
 
 /**
  * Back in the vault with the company: they cheer a victory; a defeat is met in silence. A trinket
@@ -85,6 +86,7 @@ export function Results({
   }, [reading]);
   const q = questById(end.state.questId);
   const delve = parseDelveId(q.id);
+  const deeds = deedsFelt(end.state);
   const story = end.won && !day ? aftermath(q.id) : null;
   const delveDone = end.won && delve !== null && delve.floor === delve.floors - 1;
   const words = day ? (end.won ? 'daily.won' : 'daily.lost') : (story ?? (delveDone ? 'result.delveDone' : end.won && delve ? 'result.delveWonText' : end.won && custom ? 'result.customWon' : end.won ? 'result.wonText' : 'result.lostText'));
@@ -174,11 +176,17 @@ export function Results({
                 {t('result.lootGold', { n: end.stats.loot })}
               </p>
             )}
+            {deeds.length > 0 && (
+              <p className="flex items-center gap-1.5 text-[0.86rem] text-[#e8c27a] [text-shadow:0_2px_6px_#000]">
+                <Icon name="hand" size={13} className="shrink-0" />
+                {t('result.echo', { n: deeds.filter((d) => d.met).length, total: deeds.length })}
+              </p>
+            )}
             {written && <BookGains written={written} onFoes={() => {
                   opener.current = document.activeElement as HTMLElement;
                   setReading(true);
                 }} />}
-            {/* a delve floor's side quests, done or not (a written quest has none: no wrapper, no gap) */}
+            {/* a delve floor's side quests, done or not (where there are none: no wrapper, no gap) */}
             {end.state.sidequests?.length ? (
               <>
                 <div className="w-full max-w-md [@media(max-height:520px)]:hidden">
@@ -189,6 +197,7 @@ export function Results({
                 </div>
               </>
             ) : null}
+            {end.won && <BondsGained before={before} after={campaign} />}
             <CompanyFeats end={end} party={campaign.party} ownGold={day !== undefined} tall={tall} sideways={sideways} />
           </div>
         </div>

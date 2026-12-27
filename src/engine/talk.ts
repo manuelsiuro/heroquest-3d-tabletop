@@ -10,7 +10,7 @@ import type { Ctx } from './ctx';
 import { addConsumable } from './party';
 import { holds } from './folk';
 import { folkOf, heroById, onBoard, questOf, touching } from './queries';
-import type { FolkDef, GameState, HeroClass, HeroState, QuestDef } from './types';
+import { HERO_ORDER, type FolkDef, type GameState, type HeroClass, type HeroState, type QuestDef } from './types';
 
 /** The villagers a hero stands next to. */
 export const folkNear = (s: GameState, b: Board, h: HeroState): FolkDef[] =>
@@ -24,23 +24,27 @@ export const greeting = (nodes: readonly TalkNode[], facts: readonly string[]): 
 
 export const nodeOf = (nodes: readonly TalkNode[], id: string): TalkNode | undefined => nodes.find((n) => n.id === id);
 
-/** The answers the company may give now. */
-export const replies = (node: TalkNode, facts: readonly string[]): Reply[] => node.replies.filter((r) => holds(r.when, facts));
+/** The heroes who are there to speak. */
+export const speakers = (s: GameState): HeroClass[] => s.heroes.filter(onBoard).map((h) => h.id);
+
+/** The answers the company may give now; one that is a single hero's, only with them there (`here`). */
+export const replies = (node: TalkNode, facts: readonly string[], here: readonly HeroClass[] = HERO_ORDER): Reply[] =>
+  node.replies.filter((r) => holds(r.when, facts) && (!r.hero || here.includes(r.hero)));
 
 /** What a villager has for the company that it has not heard yet: thanks to collect, work to take on, or news. */
 export type Unheard = 'reward' | 'work' | 'news';
 
-/** Words said once: an answer to them adds a fact that ends them. */
-const once = (n: TalkNode, r: Reply) => (r.facts ?? []).some((f) => n.when?.not?.includes(f));
+/** Words said once: an answer to them adds a fact that ends them, or ends what one hero alone had to say. */
+const once = (n: TalkNode, r: Reply) => (r.facts ?? []).some((f) => n.when?.not?.includes(f) || (r.hero && r.when?.not?.includes(f)));
 
-export function unheard(nodes: readonly TalkNode[], facts: readonly string[]): Unheard | null {
+export function unheard(nodes: readonly TalkNode[], facts: readonly string[], here?: readonly HeroClass[]): Unheard | null {
   const first = greeting(nodes, facts);
   if (!first) return null;
   const found = new Set<Unheard>();
   const seen = new Set([first]);
   // their first words, and what a question leads to
   for (const n of seen)
-    for (const r of replies(n, facts)) {
+    for (const r of replies(n, facts, here)) {
       if (once(n, r)) found.add(r.gold || r.items || r.facts!.some((f) => f.startsWith('paid:')) ? 'reward' : r.facts!.some((f) => /^(take|won):/.test(f)) ? 'work' : 'news');
       // (an answer that changes something leads on only once it is given)
       const next = r.to && !r.facts ? nodeOf(nodes, r.to) : undefined;
@@ -50,7 +54,7 @@ export function unheard(nodes: readonly TalkNode[], facts: readonly string[]): U
 }
 
 /** The same for a villager on this quest's board. */
-export const unheardFrom = (s: GameState, folk: FolkId): Unheard | null => unheard(talksOf(questOf(s), folk), s.facts ?? []);
+export const unheardFrom = (s: GameState, folk: FolkId): Unheard | null => unheard(talksOf(questOf(s), folk), s.facts ?? [], speakers(s));
 
 /** Something the vale's people wait for: a quest or an errand promised to someone, or thanks due for one done. */
 interface Owed {
@@ -94,7 +98,7 @@ export function talkTo(ctx: Ctx, who: HeroClass, folk: FolkId, node: string, rep
   if (!h || !folkNear(s, b, h).some((f) => f.id === folk)) return 'err.noFolk';
   const facts = s.facts ?? [];
   const said = nodeOf(talksOf(q, folk), node);
-  const r = said && holds(said.when, facts) ? replies(said, facts).find((x) => x.id === reply) : undefined;
+  const r = said && holds(said.when, facts) ? replies(said, facts, speakers(s)).find((x) => x.id === reply) : undefined;
   if (!r) return 'err.noFolk';
   const gold = r.gold ? pledge(r.gold, q.order) : 0;
   if (r.cost && h.gold < r.cost) return 'shop.tooPoor';

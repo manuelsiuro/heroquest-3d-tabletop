@@ -49,6 +49,8 @@ export const CAMPAIGN_FATE: Record<keyof Campaign, Fate> = {
   road: 'afresh',
   roads: 'afresh',
   world: 'afresh',
+  // (the heroes remember: ranks stay, and a talk they have had is not had again)
+  bonds: 'own',
   log: 'afresh',
   cycle: 'own',
   oaths: 'own',
@@ -110,6 +112,7 @@ export function beginAgain(c: Campaign, oaths: readonly OathId[], now: number): 
     party: c.party.map((h) => ({ ...along(h, HERO_FATE), gold: Math.min(RECKONING.purse, h.gold) }) as PartyHero),
     started: now,
     cycle: cycleOf(c) + 1,
+    ...(c.bonds ? { bonds: structuredClone({ points: c.bonds.points, told: c.bonds.told }) } : {}),
     ...(oaths.length ? { oaths: [...new Set(oaths)] } : {}),
     stories: [...(c.stories ?? []), storyOf(c, now)],
   };

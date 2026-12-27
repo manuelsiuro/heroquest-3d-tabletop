@@ -5,6 +5,7 @@ import type { BlessingId } from '../src/content/blessings';
 import { questById } from '../src/content/quests';
 import type { Again } from '../src/content/reckoning';
 import { tradeOf, TRADERS } from '../src/content/traders';
+import type { QuestBonds } from '../src/engine/bonds';
 import { gainOptions, hasTalent, pendingPicks, statPicks } from '../src/engine/growth';
 import { offerCost } from '../src/engine/market';
 import { activeHero, adjacentDoors, attackTargets, boardOfState, canDrink, interactables, meleeTargets, monsterVisible, onBoard, rangedTargets, reachable, visibleOf } from '../src/engine/queries';
@@ -17,6 +18,7 @@ import { unblockPrisoner, wayTo } from './doors';
 import { goalFor } from './goals';
 import kits from './kits.json';
 import { dirTo, hazardsOn } from './plan';
+import { dodge, markedNow } from './omens';
 import { act, type BotRun, moveTo } from './run';
 import { heldExit, tideHighNow } from './sidequests';
 
@@ -152,14 +154,15 @@ function walkAlong(run: BotRun, h: HeroState, p: number[]): boolean {
   }
   const reach = reachable(s, h.id);
   const held = heldExit(s);
+  const marked = markedNow(s);
   let target = -1;
   for (let i = p.length - 1; i >= 0; i--) {
     const walk = reach.get(p[i]);
     // never over more embers or vents than the plan itself crosses (nor over a held exit on the way elsewhere)
     if (walk && hazardsOn(s, walk) <= hazardsOn(s, p.slice(0, i + 1)) && (p[i] === held || !walk.includes(held))) {
-      // rather not end the walk on ground about to fall
+      // rather not end the walk on ground about to fall, or about to be struck
       if (target < 0) target = p[i];
-      if (!s.cracks.includes(p[i])) {
+      if (!s.cracks.includes(p[i]) && !marked.has(p[i])) {
         target = p[i];
         break;
       }
@@ -226,13 +229,19 @@ export function heroTurn(run: BotRun) {
     if (!m || !act(run, { a: 'attack', target: m.id })) break;
   }
   if (run.state.phase === 'heroes' && !run.state.collapse) toBones(run);
+  if (run.state.phase === 'heroes') dodge(run);
   if (run.state.phase === 'heroes') act(run, { a: 'end' });
 }
 
-/** `again`: the campaign's Reckoning and oaths, when it is not the first time through. */
-export function playQuest(questId: string, party: PartyHero[], seed: number, maxRounds = 60, blessing?: BlessingId, again: Again = {}): BotRun {
+/** What a company comes with: what it did in the vale, what its heroes are to each other, and its Reckoning and oaths when it is not the first time through. */
+export interface Past extends Again {
+  facts?: readonly string[];
+  bonds?: QuestBonds;
+}
+
+export function playQuest(questId: string, party: PartyHero[], seed: number, maxRounds = 60, blessing?: BlessingId, past: Past = {}): BotRun {
   const q = questById(questId);
-  const run: BotRun = { state: createGame(q, party, seed, { blessing, cycle: again.cycle, oaths: again.oaths }), events: [], actions: [] };
+  const run: BotRun = { state: createGame(q, party, seed, { blessing, ...past }), events: [], actions: [] };
   let guard = 0;
   while (run.state.phase === 'heroes' && run.state.round <= maxRounds && guard++ < 5000) heroTurn(run);
   return run;
@@ -251,13 +260,13 @@ export function kitFor(order: number, seed = 0): PartyHero[] {
   return structuredClone(held[seed % held.length]);
 }
 
-/** How the bot fares in quest q over seeds 1..n: win rate, heroes fallen per run, rounds per win. */
-export function measureQuest(q: QuestDef, seeds: number): { win: number; deaths: number; rounds: number } {
+/** How the bot fares in quest q over seeds 1..n, with a company of this past (none: nothing behind it): win rate, heroes fallen per run, rounds per win. */
+export function measureQuest(q: QuestDef, seeds: number, past?: Past): { win: number; deaths: number; rounds: number } {
   let wins = 0;
   let deaths = 0;
   let rounds = 0;
   for (let seed = 1; seed <= seeds; seed++) {
-    const run = playQuest(q.id, kitFor(q.order, seed), seed);
+    const run = playQuest(q.id, kitFor(q.order, seed), seed, undefined, undefined, past);
     if (run.state.phase === 'won') {
       wins++;
       rounds += run.state.round;

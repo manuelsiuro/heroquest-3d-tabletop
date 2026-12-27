@@ -140,7 +140,20 @@ export type SigStep =
   | ['tide', number]
   /** Every foe attacks with one more die on the next monster turn. */
   | ['fury']
-  | ['blink'];
+  | ['blink']
+  /** The marked tiles (bare ones) turn to rubble, or to embers that cool. */
+  | ['ground', 'rubble' | 'embers'];
+
+/**
+ * The tiles a move announced a round ahead will strike. Each asks for its own answer: step off
+ * them (`under` each aimed hero and `n` tiles round; a `line` through one; the foe's rows and
+ * columns, `cross`), step away from the foe (`round`, n tiles) or close to it (`far`, all beyond n),
+ * break its line of `sight`, stand by a wall or a pillar (`open`), leave the `water` and its edge.
+ * Two follow the heroes instead: `lone` strikes the aimed hero unless a friend stands beside them,
+ * `all` strikes everybody wherever they are, so only breaking the move answers it.
+ */
+export type Mark = ['under', number] | ['round', number] | ['far', number] | ['line'] | ['cross'] | ['sight'] | ['open'] | ['water'] | ['lone'] | ['all'];
+export type MarkKind = Mark[0];
 
 /** Whom a signature reaches: every hero in sight within range, or one of them. */
 export type SigAim = 'all' | 'nearest' | 'weakest' | 'farthest';
@@ -152,6 +165,12 @@ export interface Signature {
   range: number;
   aim: SigAim;
   steps: SigStep[];
+  /** Announced on these tiles before it lands (a boss's move only); none: it comes at once. */
+  mark?: Mark;
+  /** The share of the foe's full Body that, lost before it lands, breaks it (none: BOSS.breaks). */
+  breaks?: number;
+  /** Rounds between its announcement and its landing (none: one). */
+  wait?: number;
 }
 
 /** A creature's fighting numbers and ways; `src/content/monsters.ts` makes its MonsterDef of it. */

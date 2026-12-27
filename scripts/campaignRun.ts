@@ -11,11 +11,12 @@ import { tierOf } from '../src/content/bestiary/haunting';
 import { QUESTS } from '../src/content/quests';
 import { OATH_IDS } from '../src/content/reckoning';
 import { finishQuest, newCampaign, pendingOffer, type Campaign } from '../src/engine/campaign';
+import { questBonds } from '../src/engine/bonds';
 import { settleLedger } from '../src/engine/ending';
 import { beginAgain } from '../src/engine/reckoning';
 import type { PartyHero } from '../src/engine/types';
 import { betweenQuests, findsOf, noLog } from '../bot/botCamp';
-import { playQuest } from '../bot/bot';
+import { playQuest, type Past } from '../bot/bot';
 
 /** Tries at one quest before a campaign is given up. */
 const TRIES = 12;
@@ -33,6 +34,9 @@ const noRows = () => QUESTS.map(() => ({ played: 0, first: 0, tries: 0, deaths: 
 /** What happened in each Reckoning; `holdings`: what the company holds, in the row of the quest it sets out for. */
 const tables = Array.from({ length: cycles }, () => ({ rows: noRows(), holdings: QUESTS.map(noHolding), last: noHolding(), lost: 0 }));
 const purse = (p: readonly PartyHero[]) => p.reduce((t, h) => t + h.gold, 0);
+
+/** (the kits are measured without bonds: a company that begins again has kept its own) */
+const past = ({ cycle, oaths: kept, bonds }: Campaign): Past => ({ cycle, oaths: kept, ...(cycles > 1 ? { bonds: questBonds(bonds) } : {}) });
 
 type Table = (typeof tables)[number];
 const hold = (row: Table['last'], party: PartyHero[]) => {
@@ -53,7 +57,7 @@ function play(c: Campaign, k: number, { rows, holdings, last }: Table): { campai
     kits.push(c.party);
     hold(holdings[i], c.party);
     for (let attempt = 1; attempt <= TRIES; attempt++) {
-      const end = playQuest(q.id, c.party, k * 100 + attempt, 60, c.blessing, c).state;
+      const end = playQuest(q.id, c.party, k * 100 + attempt, 60, c.blessing, past(c)).state;
       row.tries++;
       if (attempt === 1) {
         row.deaths += end.heroes.filter((h) => !h.alive).length;
