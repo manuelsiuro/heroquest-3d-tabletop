@@ -8,7 +8,9 @@
 
 import * as THREE from 'three';
 import { floorMaterial, metalMaterial, stoneMaterial, wallMaterial } from './materials';
-import { buildCompany, buildMap, INITIAL_MENU_STATE, MenuStage, MenuState, QuestMark, Stage } from './menuStages';
+import { buildCompany } from './menuCompany';
+import { INITIAL_MENU_STATE, MenuStage, MenuState, QuestMark, Stage } from './menuStages';
+import { buildMap } from './menuTable';
 import type { HeroClass } from '../engine/types';
 import type { Quality, RigAnim } from './types';
 import { byTier } from './fx/tiers';
