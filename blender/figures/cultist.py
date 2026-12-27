@@ -2,34 +2,12 @@
 
 import math
 
-from mathutils import Vector
 
 from lib import kit
 from lib.anatomy import biped, boot, fist, mannequin, open_hand, plinth, robe_weights
 from lib.figure import Figure
-from lib.kit import add, ball, box, dist, lathe, lerp, limb, mul, norm, ring, sheet, smoothstep, sub, tube
+from lib.kit import add, ball, box, dist, lathe, lerp, limb, norm, ring, sheet, smoothstep, sub, tube
 from lib.mats import paint
-
-
-def dot(a, b):
-    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-
-
-def cross(a, b):
-    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
-
-
-def aim(o, d, at=(0, 0, 0), x=None):
-    """Turns a shape built along +y at the origin so that +y points along d, then moves it to `at`.
-    `x` (optional) is where the shape's local x should point (made square to d)."""
-    d = norm(d)
-    if x is None:
-        q = Vector((0, 1, 0)).rotation_difference(Vector(d))
-        A = Vector(at)
-        return kit.deform(o, lambda p: tuple(q @ Vector(p) + A))
-    u = norm(sub(x, mul(d, dot(x, d))))
-    w = cross(u, d)
-    return kit.deform(o, lambda p: tuple(at[i] + u[i] * p[0] + d[i] * p[1] + w[i] * p[2] for i in range(3)))
 
 
 def bell_sleeve(el, ha):
@@ -47,7 +25,7 @@ def bell_sleeve(el, ha):
 
     kit.deform(o, sag)
     kit.solidify(o, 0.006)
-    return aim(o, d, lerp(el, ha, 0.1), x=(0, -1, 0))
+    return kit.aim_flat(o, d, lerp(el, ha, 0.1), x=(0, -1, 0))
 
 
 def build():

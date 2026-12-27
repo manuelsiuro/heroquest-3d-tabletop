@@ -10,18 +10,8 @@ from mathutils import Matrix
 from lib import anim, kit
 from lib.anatomy import biped, boot, head, mannequin, open_hand, plinth, robe_weights
 from lib.figure import Figure
-from lib.kit import add, ball, limb, lerp, mul, ring, sheet, smoothstep, tube
+from lib.kit import add, ball, limb, lerp, mul, ring, sheet, smoothstep, tube, cross, curve
 from lib.mats import paint
-
-
-def interp(pts, x):
-    """Piecewise-linear y(x) through pts = [(x, y), ...] sorted by x."""
-    if x <= pts[0][0]:
-        return pts[0][1]
-    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-        if x <= x1:
-            return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
-    return pts[-1][1]
 
 
 def band(a, b, t, r, w=0.006):
@@ -35,10 +25,6 @@ def rag(phi, seed, depth):
     """How far a torn hem hangs below its line at angle phi: ragged tongues, never above it."""
     v = math.sin(phi * 5 + seed) * 0.45 + math.sin(phi * 11 + seed * 2.3) * 0.35 + math.sin(phi * 23 + seed * 0.7) * 0.2
     return depth * max(0.0, v + 0.25) / 1.25
-
-
-def cross(a, b):
-    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
 
 
 def sleeve(a, b, r0, r1, seed, depth=0.016):
@@ -183,10 +169,10 @@ def build():
         phi = u * 2 * math.pi
         lo = bottom - rag(phi, 1.3, 0.055)
         y = top - v * (top - lo)
-        r = interp(prof, y)
+        r = curve(prof, y)
         t = smoothstep(0.42, 0.22, y)
         r *= 1 + math.sin(phi * 6) * 0.05 * t
-        return (math.sin(phi) * r, y, math.cos(phi) * r * 0.86 + interp(spine, y))
+        return (math.sin(phi) * r, y, math.cos(phi) * r * 0.86 + curve(spine, y))
 
     tun = sheet(tunic_fn, nu=56, nv=26, thick=0.007)
     kit.noise_displace(tun, 0.003, 0.02, seed=5)
@@ -199,8 +185,8 @@ def build():
 
     # a rope tied round the waist, one end hanging
     wy = 0.395
-    fig.add(ring((0, wy, interp(spine, wy)), 0.093, 0.0055, sq=0.86, flat=1.0, seg=30, rseg=6, name='rope'), rope, 'hips')
-    kz = interp(spine, wy) + 0.093 * 0.86
+    fig.add(ring((0, wy, curve(spine, wy)), 0.093, 0.0055, sq=0.86, flat=1.0, seg=30, rseg=6, name='rope'), rope, 'hips')
+    kz = curve(spine, wy) + 0.093 * 0.86
     fig.add(tube([(0.03, wy, kz), (0.036, wy - 0.03, kz + 0.008), (0.03, wy - 0.07, kz + 0.006)], [0.0055, 0.005, 0.004], seg=6, name='ropeend'), rope, 'hips')
     fig.add(ball((0.03, wy, kz), 0.009, name='knot'), rope, 'hips')
 

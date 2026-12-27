@@ -102,16 +102,21 @@ describe('spoken lines', () => {
   });
 
   it('a line stopped while it is being decoded is not left playing', async () => {
+    let decoded = () => {};
+    let decoding = () => {};
+    const begun = new Promise<void>((r) => (decoding = r));
     const { v, log } = setup({
       play: async () => {
-        await settle();
+        decoding();
+        await new Promise<void>((r) => (decoded = r));
         return () => log.stopped.push('late');
       },
     });
     v.say('a');
-    await new Promise((r) => setTimeout(r, 5));
+    await begun;
     v.stop();
-    await new Promise((r) => setTimeout(r, 40));
+    decoded();
+    await settle();
     expect(log.stopped).toEqual(['late']);
   });
 

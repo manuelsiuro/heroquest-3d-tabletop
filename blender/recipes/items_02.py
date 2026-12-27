@@ -9,7 +9,7 @@ from families.signs import draw
 from families.trinkets import RR, gold, on_ring, silver
 from lib import kit, surface
 from lib.kit import add, ball, box, lathe, lerp, limb, mul, ring, sheet, tube
-from lib.mats import paint
+from lib.mats import glow, metal, paint
 from lib.prop import Prop
 from recipes import TILT, made, recipe
 
@@ -101,14 +101,6 @@ def pyre_band():
     it.add(cut_gem(c, 0.037, depth=0.9, sides=10), paint('#ff1f22', 'glow', emit=1.15, vary=0.2), 1.3)
     it.ghost(cut_gem(add(c, (0, 0.001, 0)), 0.0395, depth=0.9, sides=10), '#ff5a48', top='#ffc0a0', alpha=0.35, rough=0.04, flat=True)
     it.finish()
-
-
-def metal(color, rough=0.32, **kw):
-    return paint(color, 'metal', rough=rough, **kw)
-
-
-def glow(color, emit=2.0):
-    return paint(color, 'glow', emit=emit)
 
 
 # ---------------------------------------------------------------- staves

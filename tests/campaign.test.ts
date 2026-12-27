@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { ASHGATE } from './fixtures/quests';
 import { paidReward } from '../src/content/difficulty';
 import { QUESTS } from '../src/content/quests';
-import { finishQuest, newCampaign, unlockedQuests } from '../src/engine/campaign';
-import { buy, canBuy } from '../src/engine/gear';
+import { TRADE } from '../src/content/traders';
+import { ITEMS } from '../src/content/items';
+import { finishQuest, newCampaign, resolvePendingTrinket, setHeroSchools, transferGold, unlockedQuests } from '../src/engine/campaign';
+import { buy, canBuy, tradeInRefund } from '../src/engine/gear';
 import { createGame } from '../src/engine/state';
 import { SITES } from '../src/render/menuStages';
 import { playQuest } from '../bot/bot';
@@ -49,5 +52,57 @@ describe('campaign', () => {
 
   it('has a spot on the war-table map for every quest', () => {
     expect(SITES.length).toBe(QUESTS.length);
+  });
+
+  it('pays the smith’s price in trade-in on replacing weapon/body and dropping buckler for war_axe', () => {
+    const c = newCampaign();
+    const ss = { ...c.party[0], gold: 1000 };
+    const withBroad = buy(ss, 'broadsword');
+    const withShield = buy(withBroad, 'buckler');
+    const refund = Math.floor(ITEMS.broadsword.price * TRADE.known) + Math.floor(ITEMS.buckler.price * TRADE.known);
+    expect(tradeInRefund(withShield, 'war_axe')).toBe(refund);
+    const beforeGold = withShield.gold;
+    const withAxe = buy(withShield, 'war_axe');
+    expect(withAxe.equipment.weapon).toBe('war_axe');
+    expect(withAxe.equipment.shield).toBe(false);
+    expect(beforeGold - withAxe.gold).toBe(ITEMS.war_axe.price - refund);
+  });
+
+  it('blocks trap_kit for Runesmith, transfers gold, and respecs caster schools', () => {
+    let c = newCampaign();
+    const rs = { ...c.party.find((h) => h.cls === 'runesmith')!, gold: 500 };
+    expect(canBuy(rs, 'trap_kit')).toBe('shop.forbidden');
+
+    c = { ...c, party: c.party.map((h) => (h.cls === 'sellsword' ? { ...h, gold: 200 } : h.cls === 'arcanist' ? { ...h, gold: 20 } : h)) };
+    c = transferGold(c, 'sellsword', 'arcanist', 75);
+    expect(c.party.find((h) => h.cls === 'sellsword')!.gold).toBe(125);
+    expect(c.party.find((h) => h.cls === 'arcanist')!.gold).toBe(95);
+
+    c = setHeroSchools(c, 'arcanist', ['storm', 'grove']);
+    expect(c.party.find((h) => h.cls === 'arcanist')!.schools).toEqual(['storm', 'grove']);
+    // keeps limit
+    c = setHeroSchools(c, 'ranger', ['frost', 'ember']);
+    expect(c.party.find((h) => h.cls === 'ranger')!.schools).not.toHaveLength(2);
+  });
+
+  it('clears pendingTrinket when finishQuest completes', () => {
+    const c = { ...newCampaign(), pendingTrinket: { hero: 'sellsword' as const, options: ['bloodstone' as const], source: 'boss' as const } };
+    const g = createGame(ASHGATE, c.party, 1);
+    g.phase = 'won';
+    expect(finishQuest(c, g, 100).pendingTrinket).toBeUndefined();
+  });
+
+  it('resolvePendingTrinket equips valid trinket, handles decline, and clears pendingTrinket', () => {
+    const base = {
+      ...newCampaign(),
+      pendingTrinket: { hero: 'sellsword' as const, options: ['bloodstone' as const], source: 'boss' as const },
+    };
+    const picked = resolvePendingTrinket(base, 'bloodstone');
+    expect(picked.pendingTrinket).toBeUndefined();
+    expect(picked.party.find((h) => h.cls === 'sellsword')?.trinket).toBe('bloodstone');
+
+    const declined = resolvePendingTrinket(base, null);
+    expect(declined.pendingTrinket).toBeUndefined();
+    expect(declined.party.find((h) => h.cls === 'sellsword')?.trinket).toBeUndefined();
   });
 });

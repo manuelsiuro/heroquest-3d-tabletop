@@ -19,7 +19,7 @@ from lib.mats import paint
 
 from . import heads, humanoid as hu, serpent
 from .quadruped import tufts
-from .shapes import band, chain, coil, cut_gem, dim, hold as put, rivets, spike
+from .shapes import band, chain, cut_gem, dim, hold as put, rivets, spike
 
 HALF = math.pi / 2
 
@@ -41,7 +41,8 @@ POSES = dict(
 class Folk:
     def __init__(self, name, size=0.8, base=0.3, skin='#b98a63', kind='skin', pose='guard', lower='legs', tall=None, tris=8000, boss=False, motion=None, flare='#ffb347', skin_kw=None, upper=None, base_kind='monster', base_color=None, lift=0.0, tex=1024, **st):
         """size: height to the crown. lower: legs, or none (a tail, a robe that ends in air). tall: the figure's height
-        with hat and staff. st: anatomy.biped's joints and humanoid.stand's factors."""
+        with hat and staff. st: anatomy.biped's joints and humanoid.stand's factors. upper: not used; the recipes that
+        pass a longer upper arm were built and shipped without it."""
         p = POSES[pose]
         anims = {n: v for n, v in p.items() if isinstance(v, str)}
         if lower != 'legs':
@@ -100,7 +101,6 @@ class Folk:
                     t.add(limb(hk, (an[0], 0.035 * k, an[2] - 0.005), lr * 0.45, lr * 0.42), 'shin' + s)
                     fig.add(lathe([(0, 0.045), (0.021, 0.042), (0.026, 0.022), (0.033, 0.0), (0, 0)], c=(0, 0, 0), seg=18, sq=1.2), self.hoof if hasattr(self, 'hoof') else paint('#2a1f18', 'bone', edge=0.6), 'shin' + s, detail=0.8)
                     kit.transform(fig.parts[-1]['obj'], at=(an[0], 0, an[2]), scale=k * leg ** 0.3)
-                    self.hock = hk
                     continue
                 t.add(limb(add(hp, (0, 0.01, 0)), kn, lr * 1.12, lr * 0.8, bulge=lr * 0.25 * muscle, at=0.35), 'leg' + s)
                 t.add(ball(add(kn, (0, 0, lr * 0.12)), lr * 0.8), 'shin' + s)
@@ -148,7 +148,6 @@ class Folk:
             t.add(kit.aim(ring((0, 0, 0), a * 0.8, a * 0.16, seg=20), kit.norm(kit.sub(ha, el)), cuff), 'fore' + side)
 
     def _foot(self, t, s, q, an, lr, feet, toes):
-        k = self.k
         L, w = lr * (1.7 if feet != 'web' else 2.2), lr * (0.75 if feet != 'web' else 1.0)
         y = lr * 0.36
         t.add(limb((an[0], y, an[2] - lr * 0.35), (an[0] + q * lr * 0.12, y * 0.9, an[2] + L * 0.75), w * 0.85, w * 0.85, sq=0.55, hint=(0, 1, 0)), 'shin' + s)
@@ -387,7 +386,7 @@ class Folk:
         self.on_chest = at
         return at
 
-    def belt(self, color='#3a2416', buckle='bronze', y=0.0, w=1.0, h=1.0, gem=None, bone='torso', skull=False):
+    def belt(self, color='#3a2416', buckle='bronze', y=0.0, w=1.0, h=1.0, gem=None, bone='torso'):
         J, sw = self.J, self.sw * w
         yy, z = J['waist'][1] + y, J['chest'][2] * 0.4
         self.fig.add(ring((0, yy, z), sw * 0.84, 0.013 * self.k, sq=0.84, seg=36, flat=1.7 * h), self.leather(color) if isinstance(color, str) else color, bone, detail=0.9)
@@ -430,7 +429,7 @@ class Folk:
             self.fig.add(ring((0, y0 + 0.004, J['chest'][2] * 0.2), R * 0.97, 0.012 * k, sq=0.92, seg=36, flat=1.5), self.leather(belt) if isinstance(belt, str) else belt, 'hips', detail=0.7)
         return fn
 
-    def robe(self, color, trim=None, under=None, open_front=0.0, sleeves=True, cuff=0.056, hang=0.07, flare=0.95, folds=10, tatter=0.0, hem=0.012, belt=None, sash=None, tabard=None, tab_trim=None, trim_kind='metal', width=1.0, weights=None, collar=False, detail=2.1, seed=3, kind='cloth', flames=False, to=0.9):
+    def robe(self, color, trim=None, under=None, open_front=0.0, sleeves=True, cuff=0.056, hang=0.07, flare=0.95, folds=10, tatter=0.0, hem=0.012, belt=None, sash=None, tabard=None, tab_trim=None, trim_kind='metal', width=1.0, weights=None, detail=2.1, seed=3, kind='cloth', flames=False, to=0.9):
         fig, J = self.fig, self.J
         m = paint(color, kind, wash=0.95, edge=0.5, dirt=0.15 + 0.2 * (tatter > 0)) if isinstance(color, str) else color
         t = None if not trim else paint(trim, trim_kind, **(dict(rough=0.34) if trim_kind == 'metal' else {})) if isinstance(trim, str) else trim
@@ -458,7 +457,7 @@ class Folk:
             self.belt(belt, gem=sash)
         return fn
 
-    def mantle(self, color, r=0.115, drop=0.075, points=11, jag=0.022, trim=None, kind='cloth', gap=0.45, back=True, y=0.0, detail=1.2, fur=None):
+    def mantle(self, color, r=0.115, drop=0.075, points=11, jag=0.022, trim=None, kind='cloth', gap=0.45, y=0.0, detail=1.2, fur=None):
         """A short cape over the shoulders, its edge cut to points."""
         J, k = self.J, self.k
         n = add(J['neck'], (0, y, 0))
@@ -574,7 +573,6 @@ class Folk:
         if arms:
             for s in 'LR':
                 hu.pauldron(fig, J, s, m, t, shoulders or 0.075 * self.k, lames=lames, spikes=spikes)
-        self.plate_mats = m, t
         if legs:
             hu.plate_limbs(fig, J, m, t, arm=self.arm_r, leg=self.leg_r)
             for s in 'LR':
@@ -642,7 +640,7 @@ class Folk:
 
     # ---------------------------------------------------------------- a tail below
 
-    def coils(self, back, dark, belly, thick=1.0, turns=1.72, stripes=None, scale=1.0, tip=None, fluke=None, ridge=None):
+    def coils(self, back, dark, belly, thick=1.0, turns=1.72, stripes=None, scale=1.0, fluke=None, ridge=None):
         """A snake's tail from the waist, wound round the base."""
         fig, J, k = self.fig, self.J, thick
         for i, (h, t) in enumerate((((0, 0.12, 0), (0, 0.2, 0)), ((0, 0.05, 0), (0, 0.12, 0)), ((0.22, 0.04, 0.2), (0.3, 0.04, 0.26)))):

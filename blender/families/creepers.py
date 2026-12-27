@@ -38,7 +38,6 @@ def frog(name, hide, k=1.3, belly='#c9bd86', eye='#ffb52a', pupil='flat', r=0.1,
     def carve(o):
         for q in (-1, 1):
             kit.inflate(o, P(q * 0.17, 0.32, 1.08), R * 0.11, -R * 0.08)
-        b.head_o, b.head_tree = o, surface.bvh(o)
     h.then(carve)
     iris = paint(eye, 'glow', emit=glow) if glow else paint(eye, 'gem', rough=0.08)
     black = paint('#070505', 'gem', rough=0.05)
@@ -62,7 +61,7 @@ def frog(name, hide, k=1.3, belly='#c9bd86', eye='#ffb52a', pupil='flat', r=0.1,
 # ---------------------------------------------------------------- snakes
 
 
-def snake(name, mats, pattern, belly='#b7a878', eye='#ffae1a', thick=1.0, rise=0.375, head=0.036, height=None, base=0.34, turns=2.35, R0=0.235, neck=1.0, scale=0.0145, flare='#c9e04a', crown=None, hood=None, motion=None, tris=8000, lean=0.0, boss=False, neck_dress=None, **hd):
+def snake(name, mats, pattern, belly='#b7a878', eye='#ffae1a', thick=1.0, rise=0.375, head=0.036, height=None, base=0.34, turns=2.35, R0=0.235, neck=1.0, scale=0.0145, flare='#c9e04a', crown=None, hood=None, motion=None, tris=8000, lean=0.0, boss=False, **hd):
     """A coil with a raised neck. mats: scale paints, picked by pattern(row, a) -> index. hd: snake_head's options."""
     fig = Figure(name, height=height or rise + 0.09, base_r=base, tris=tris, boss=boss, motion={**dict(plan='serpent', cadence=1.4, heavy=min(0.6, max(0, thick - 1)), flare=flare), **(motion or {})})
     plinth(fig, 'monster')
@@ -98,7 +97,7 @@ def snake(name, mats, pattern, belly='#b7a878', eye='#ffae1a', thick=1.0, rise=0
     return fig
 
 
-def spread_hood(fig, up, color, inner, marks=None, wide=0.13, k=1.0, lining='#d8c48a'):
+def spread_hood(fig, up, color, inner, marks=None, wide=0.13, k=1.0):
     """A cobra's hood on the raised neck, facing forward, with bars across its lining."""
     top, bot = up[4], up[1]
 
@@ -113,15 +112,14 @@ def spread_hood(fig, up, color, inner, marks=None, wide=0.13, k=1.0, lining='#d8
     if marks:
         bars = [tube([fn(0.5 + s * 0.4 * f, 0.2 + i * 0.085, 0.009) for s in (-1, -0.5, 0, 0.5, 1)], [0.002, 0.0045, 0.0055, 0.0045, 0.002], seg=6, samples=3) for i, f in enumerate((0.7, 0.95, 1.0, 1.0, 0.9, 0.75, 0.5))]
         fig.add(kit.join(bars, 'bars'), marks, 'neck1', detail=0)
-    fig.hood_fn = fn
 
 
 # ---------------------------------------------------------------- shells
 
 
-def shell(fig, mat, bone='torso', c=(0, 0.2, 0), size=(0.2, 0.15, 0.24), scutes='low', peaks=None, seam=0.006, detail=2.4, rim=None, weights=None, seed=1, noise=0.004):
-    """A turtle's or beetle's dome: size = half-width, height, half-length. scutes: low plates, or 'spiked' pyramids of
-    height peaks. Returns S(a, t): the dome's surface by angle round the middle and distance from the top (0..1)."""
+def shell(fig, mat, bone='torso', c=(0, 0.2, 0), size=(0.2, 0.15, 0.24), peaks=None, detail=2.4, rim=None, weights=None, seed=1, noise=0.004):
+    """A turtle's or beetle's dome: size = half-width, height, half-length. peaks: the height
+    of pyramids in place of low plates. Returns S(a, t): the dome's surface by angle round the middle and distance from the top (0..1)."""
     rx, h, rz = size
 
     def S(a, t, lift=1.0):

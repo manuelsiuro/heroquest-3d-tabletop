@@ -58,6 +58,41 @@ def norm(a):
     return (a[0] / l, a[1] / l, a[2] / l)
 
 
+def dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def curve(pts, x):
+    """Reads y(x) off a polyline: pts = [(x, y), ...] sorted by x, flat beyond its ends."""
+    if x <= pts[0][0]:
+        return pts[0][1]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        if x <= x1:
+            return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+    return pts[-1][1]
+
+
+def profile(pts, y):
+    """Reads a value (a radius) at a height off pts = [(value, height), ...] listed from the top down."""
+    if y >= pts[0][1]:
+        return pts[0][0]
+    for (r0, y0), (r1, y1) in zip(pts, pts[1:]):
+        if y >= y1:
+            return r0 + (r1 - r0) * (y0 - y) / (y0 - y1)
+    return pts[-1][0]
+
+
+def on_path(path, t):
+    """The point at t (0..1) of a polyline, by its points and not by its length."""
+    x = t * (len(path) - 1)
+    i = min(int(x), len(path) - 2)
+    return lerp(path[i], path[i + 1], x - i)
+
+
 # ---------------------------------------------------------------- objects
 
 
@@ -558,15 +593,6 @@ def inflate(o, c, r, amount):
     return o
 
 
-def grab(o, c, r, vec):
-    """Drags the surface around c by vec (figure coords), like the Grab brush."""
-    a = coords(o)
-    d = np.linalg.norm(a - np.array(V(c)), axis=1)
-    a += _falloff(d, r)[:, None] * np.array(V(vec))
-    set_coords(o, a)
-    return o
-
-
 def crease(o, p0, p1, r, depth):
     """Cuts a groove (or raises a ridge with a negative depth) along the line p0-p1."""
     a = coords(o)
@@ -613,6 +639,14 @@ def aim(o, direction, at=(0, 0, 0), roll=0.0):
     o.data.transform(m)
     o.data.update()
     return o
+
+
+def aim_flat(o, d, at, x):
+    """As aim(), for a shape whose turn about `d` matters: its local x points along `x` (made square to d)."""
+    d = norm(d)
+    u = norm(sub(x, mul(d, dot(x, d))))
+    w = cross(u, d)
+    return deform(o, lambda p: tuple(at[i] + u[i] * p[0] + d[i] * p[1] + w[i] * p[2] for i in range(3)))
 
 
 def curvature(o):

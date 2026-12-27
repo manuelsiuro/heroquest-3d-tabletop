@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { DEFAULTS, mergeSettings } from '../src/game/settings';
+import { newCampaign } from '../src/engine/campaign';
 import { memoryStorage } from './helpers';
 
 describe('storage', () => {
@@ -136,5 +138,58 @@ describe('storage', () => {
     st.saveQuest({ state: createGame(questById('ashgate'), freshParty(), 1), log: [], savedAt: 1 });
     expect(JSON.parse(localStorage.getItem(st.KEYS.quest)!).delveGen).toBeUndefined();
     expect(st.loadQuest()?.state.questId).toBe('ashgate');
+  });
+
+  it('keeps slot 0 on legacy keys, isolates slots 1-2, lists and deletes cleanly', async () => {
+    const st = await import('../src/game/storage');
+    const c0 = { ...newCampaign(), completed: ['ashgate'] };
+    const c1 = { ...newCampaign(), completed: ['ashgate', 'lanterns'] };
+
+    st.saveCampaign(c0);
+    expect(localStorage.getItem(st.KEYS.campaign)).not.toBeNull();
+    expect(st.getActiveSlot()).toBe(0);
+
+    st.setActiveSlot(1);
+    expect(st.getActiveSlot()).toBe(1);
+    expect(st.loadCampaign()).toBeNull();
+    st.saveCampaign(c1);
+    expect(st.loadCampaign(0)?.completed).toEqual(['ashgate']);
+    expect(st.loadCampaign(1)?.completed).toEqual(['ashgate', 'lanterns']);
+    expect(st.loadCampaign(2)).toBeNull();
+
+    const list = st.listSaveSlots();
+    expect(list.length).toBe(st.SAVE_SLOTS);
+    expect(list[0].campaign?.completed).toEqual(['ashgate']);
+    expect(list[1].campaign?.completed).toEqual(['ashgate', 'lanterns']);
+    expect(list[2].campaign).toBeNull();
+
+    st.deleteSaveSlot(1);
+    expect(st.loadCampaign(1)).toBeNull();
+    expect(st.loadCampaign(0)?.completed).toEqual(['ashgate']);
+  });
+
+  it('sandbox mode protects all save slots and activeSlot', async () => {
+    const st = await import('../src/game/storage');
+    const real = newCampaign();
+    st.saveCampaign(real, 0);
+    st.saveCampaign(real, 2);
+    st.setActiveSlot(0);
+    st.setSandbox(true);
+    try {
+      st.setActiveSlot(2);
+      st.deleteSaveSlot(0);
+      st.saveCampaign({ ...real, completed: ['ashgate'] }, 2);
+    } finally {
+      st.setSandbox(false);
+    }
+    expect(st.getActiveSlot()).toBe(0);
+    expect(st.loadCampaign(0)).toEqual(real);
+    expect(st.loadCampaign(2)).toEqual(real);
+  });
+
+  it('defaults tapToConfirm to false and persists it via mergeSettings', () => {
+    expect(DEFAULTS.tapToConfirm).toBe(false);
+    expect(mergeSettings({ tapToConfirm: true }).tapToConfirm).toBe(true);
+    expect(mergeSettings({ tapToConfirm: 'yes' as unknown as boolean }).tapToConfirm).toBe(false);
   });
 });

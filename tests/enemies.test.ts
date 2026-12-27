@@ -9,27 +9,19 @@ import { BEHAVIOUR } from '../src/content/monsters';
 import { ASHGATE } from './fixtures/quests';
 import { lineOfSight, passable } from '../src/engine/los';
 import { resolveAttack } from '../src/engine/combat';
-import type { Ctx } from '../src/engine/ctx';
 import { afterBlow, leaderDice } from '../src/engine/foeWays';
 import * as dev from '../src/engine/devOps';
-import { boardOfState, isFree } from '../src/engine/queries';
+import { boardOfState, hazardous, isFree, touching } from '../src/engine/queries';
 import { DX, DY, GameState, MonsterType } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
 import { gameFigures } from '../src/render/models';
 import { createGame, freshParty } from '../src/engine/state';
 import { FIGURE_IDS } from '../src/render/models/figureList';
 import { VARIANT_LOOKS } from '../src/render/models/variants';
-import { endRound, hero, of, ok, place, revive, sandbox } from './helpers';
+import { endRound, hero, of, ok, place, revive, run, sandbox } from './helpers';
 
 // (the catalogue's creatures have their own tests: bestiary.test.ts)
 const DEEP = [...DEEP_KINDS, ...Object.values(VARIANTS).flat()].map((u) => u.kind);
-
-/** Runs `fn` inside a step on a copy of `s` (as a developer cheat would), returning the new state and events. */
-function within(s: GameState, fn: (ctx: Ctx) => void) {
-  const r = dev.devStep(s, (ctx) => void fn(ctx));
-  expect(r.error).toBeUndefined();
-  return r;
-}
 
 /** A free tile at walking distance `n` (straight line) from (x, y) in sight of it, or null. */
 function freeAt(s: GameState, x: number, y: number, n: number): [number, number] | null {
@@ -107,13 +99,13 @@ describe('the Deep Vaults’ own monsters', () => {
     const m = revive(s, s.monsters[0].id, 4, 2);
     m.type = 'wraith';
     const mind = h.mind;
-    let r = within(s, (ctx) => afterBlow(ctx, ctx.s.monsters[0], ctx.s.heroes[0], 99));
+    let r = run(s, (ctx) => afterBlow(ctx, ctx.s.monsters[0], ctx.s.heroes[0], 99));
     expect(hero(r.state, 'sellsword').mind).toBe(mind - BEHAVIOUR.chillMind);
     expect(of(r.events, 'chill')).toHaveLength(1);
     // no wound, no chill
-    r = within(r.state, (ctx) => afterBlow(ctx, ctx.s.monsters[0], ctx.s.heroes[0], 0));
+    r = run(r.state, (ctx) => afterBlow(ctx, ctx.s.monsters[0], ctx.s.heroes[0], 0));
     expect(of(r.events, 'chill')).toHaveLength(0);
-    for (let i = 0; i < 10; i++) r = within(r.state, (ctx) => afterBlow(ctx, ctx.s.monsters[0], ctx.s.heroes[0], 99));
+    for (let i = 0; i < 10; i++) r = run(r.state, (ctx) => afterBlow(ctx, ctx.s.monsters[0], ctx.s.heroes[0], 99));
     expect(hero(r.state, 'sellsword').mind).toBe(BEHAVIOUR.chillFloor);
   });
 
@@ -131,7 +123,7 @@ describe('the Deep Vaults’ own monsters', () => {
         alone(t, x, y);
         const m = revive(t, t.monsters[0].id, x - 1, y);
         m.type = 'hulk';
-        const r = within(t, (ctx) => afterBlow(ctx, ctx.s.monsters[0], ctx.s.heroes[0], 99));
+        const r = run(t, (ctx) => afterBlow(ctx, ctx.s.monsters[0], ctx.s.heroes[0], 99));
         expect([hero(r.state, 'sellsword').x, hero(r.state, 'sellsword').y]).toEqual([x + 1, y]);
         expect(of(r.events, 'knock')[0]).toMatchObject({ x: x + 1, y, hero: 'sellsword' });
         // a throw is no step: onto a trap, a pile or a key, the hero is slammed instead (nothing springs, nothing is picked up)
@@ -142,7 +134,7 @@ describe('the Deep Vaults’ own monsters', () => {
         ]) {
           const u = structuredClone(t);
           lay(u);
-          const r2 = within(u, (ctx) => afterBlow(ctx, ctx.s.monsters[0], ctx.s.heroes[0], 99));
+          const r2 = run(u, (ctx) => afterBlow(ctx, ctx.s.monsters[0], ctx.s.heroes[0], 99));
           expect([hero(r2.state, 'sellsword').x, hero(r2.state, 'sellsword').y]).toEqual([x, y]);
           expect(of(r2.events, 'knock')[0]).toMatchObject({ slam: true });
         }
@@ -159,7 +151,7 @@ describe('the Deep Vaults’ own monsters', () => {
         const body = h.body;
         const m = revive(t, t.monsters[0].id, x - 1, y);
         m.type = 'hulk';
-        const r = within(t, (ctx) => afterBlow(ctx, ctx.s.monsters[0], ctx.s.heroes[0], 99));
+        const r = run(t, (ctx) => afterBlow(ctx, ctx.s.monsters[0], ctx.s.heroes[0], 99));
         const after = hero(r.state, 'sellsword');
         expect([after.x, after.y]).toEqual([x, y]);
         expect(after.body).toBe(body - BEHAVIOUR.slamDamage);
@@ -176,7 +168,7 @@ describe('the Deep Vaults’ own monsters', () => {
       const m = revive(s, s.monsters[0].id, 4, 2);
       m.type = 'orc_crusher';
       m.atk = MONSTERS.orc_crusher.atk;
-      const r = within(s, (ctx) => resolveAttack(ctx, { kind: 'monster', id: m.id }, { kind: 'hero', id: 'sellsword' }, m.atk));
+      const r = run(s, (ctx) => resolveAttack(ctx, { kind: 'monster', id: m.id }, { kind: 'hero', id: 'sellsword' }, m.atk));
       const a = of(r.events, 'attack')[0];
       if (a.hits <= a.blocks) {
         expect(a.damage).toBe(0);
@@ -195,7 +187,7 @@ describe('the Deep Vaults’ own monsters', () => {
     revive(s, b.id, 5, 3).type = 'hound';
     revive(s, c.id, 3 + BEHAVIOUR.alphaRange + 1, 3).type = 'hound';
     const dice: number[] = [];
-    within(s, (ctx) => dice.push(...ctx.s.monsters.slice(0, 3).map((m) => leaderDice(ctx, m))));
+    run(s, (ctx) => dice.push(...ctx.s.monsters.slice(0, 3).map((m) => leaderDice(ctx, m))));
     expect(dice).toEqual([0, BEHAVIOUR.alphaDice, 0]);
   });
 
@@ -242,5 +234,73 @@ describe('where they stand', () => {
     const q = generateFloor({ size: 'vast', floors: 3, floor: 2, seed: 5 });
     // (a catalogue creature's comes with its folder: tests/catalogue.test.ts checks the files)
     for (const id of gameFigures(createGame(q, freshParty(), 1))) if (!id.startsWith('bestiary/')) expect(FIGURE_IDS).toContain(id);
+  });
+});
+
+/** A hulk at (x, y) facing a hero east of it, with two more free tiles east of the hero. */
+function hulkRow(s: GameState) {
+  const b = boardOfState(s);
+  s.entered = [...new Set(Array.from(b.region).filter((r) => r > 0))];
+  for (let y = 1; y < b.h - 1; y++)
+    for (let x = 1; x < b.w - 4; x++) {
+      const row = [0, 1, 2, 3].map((k) => [x + k, y] as [number, number]);
+      if (!row.every(([tx, ty]) => isFree(s, b, tx, ty) && !hazardous(s, ty * b.w + tx) && b.region[ty * b.w + tx] > 0)) continue;
+      if (!row.slice(1).every(([tx, ty]) => touching(s, b, tx - 1, ty, tx, ty))) continue;
+      if (s.traps.some((t) => t.y === y && t.x >= x && t.x <= x + 3) || s.loot.some((l) => l.y === y && l.x >= x && l.x <= x + 3)) continue;
+      return row;
+    }
+  throw new Error('no row');
+}
+
+describe("a hulk's throw", () => {
+  function setup() {
+    const s = sandbox();
+    const [[mx, my], [hx, hy], , [gx, gy]] = hulkRow(s);
+    const m = revive(s, s.monsters[0].id, mx, my);
+    m.type = 'hulk';
+    const h = place(s, 'ranger', hx, hy);
+    return { s, m, h, ghoul: [gx, gy] as [number, number] };
+  }
+
+  it('throws the hero back a tile, and not when the thorn band felled the hulk', () => {
+    const { s, m, h } = setup();
+    const x = h.x;
+    const thrown = run(s, (ctx) =>
+      afterBlow(
+        ctx,
+        ctx.s.monsters.find((o) => o.id === m.id)!,
+        hero(ctx.s, 'ranger'),
+        h.body + 1,
+      ),
+    );
+    expect(of(thrown.events, 'knock')[0]).toMatchObject({ x: x + 1 });
+    m.alive = false;
+    const felled = run(s, (ctx) =>
+      afterBlow(
+        ctx,
+        ctx.s.monsters.find((o) => o.id === m.id)!,
+        hero(ctx.s, 'ranger'),
+        h.body + 1,
+      ),
+    );
+    expect(of(felled.events, 'knock')).toEqual([]);
+    expect(hero(felled.state, 'ranger').x).toBe(x);
+  });
+
+  it('slams the hero instead when a lurking ghoul lies next to where they would land', () => {
+    const { s, m, h, ghoul } = setup();
+    const g = revive(s, s.monsters[1].id, ...ghoul);
+    g.aware = false;
+    g.lurking = true;
+    const r = run(s, (ctx) =>
+      afterBlow(
+        ctx,
+        ctx.s.monsters.find((o) => o.id === m.id)!,
+        hero(ctx.s, 'ranger'),
+        h.body + 1,
+      ),
+    );
+    expect(of(r.events, 'knock')[0]).toMatchObject({ slam: true, x: h.x });
+    expect(of(r.events, 'lurk')).toEqual([]);
   });
 });

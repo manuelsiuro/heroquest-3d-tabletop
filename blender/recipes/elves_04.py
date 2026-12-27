@@ -5,7 +5,7 @@ import math
 from families import humanoid as hu, magic, weapons
 from families.folk import Folk
 from families.ranged import bow
-from families.shapes import coil, crystal, cut_gem, spike
+from families.shapes import coil, crystal, spike
 from families.trinkets import skull
 from lib import kit
 from lib.kit import add, ball, limb, mul, ring, sheet, tube

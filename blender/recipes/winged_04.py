@@ -11,7 +11,7 @@ from families.shapes import crystal, spike
 from lib import kit, surface
 from lib.anatomy import plinth
 from lib.figure import Figure
-from lib.kit import add, ball, limb, lerp, mul, sheet, tube
+from lib.kit import add, ball, limb, lerp, mul, tube
 from lib.mats import paint
 from recipes import recipe
 

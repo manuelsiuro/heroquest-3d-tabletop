@@ -232,7 +232,6 @@ def coilguard():
     down = [add(w0, (0, -0.02, 0)), (0, 0.36, -0.012), (0.0, 0.26, -0.05), (-0.03, 0.17, -0.1)]
     ringp = serpent.spiral(0.135, 0.3, 1.72, 0.12, 0.045, start=math.pi + 0.55, n=40)
     pts = down + ringp + [(ringp[-1][0] * 1.02, 0.05, ringp[-1][2] + 0.07), (ringp[-1][0] * 0.9, 0.075, ringp[-1][2] + 0.13)]
-    n = len(pts)
     rad = [0.098, 0.097, 0.092, 0.086] + [0.084 - 0.062 * (i / 40) ** 1.25 for i in range(40)] + [0.013, 0.003]
     o, path, radius = serpent.body_tube(pts, rad, samples=4, seg=24)
     w = serpent.along(path, [(0, 'torso'), (0.02, 'hips'), (0.07, 'hips'), (0.12, 'tail1'), (0.4, 'tail1'), (0.5, 'tail2'), (0.9, 'tail2'), (0.97, 'tail3'), (1.0, 'tail3')])
@@ -260,7 +259,6 @@ def coilguard():
     fig.add(kit.join(ribs, 'ribs'), tan, 'head', detail=0.8)
     # a leaf-bladed spear
     H = J['handR']
-    L = 0.92
     parts = [(limb((0, -0.34, 0), (0, 0.5, 0), 0.0105, 0.0095, seg=12), paint('#4a3220', 'wood'), 0.9), (coil((0, -0.05, 0), (0, 0.05, 0), 0.0112, 8, 0.0024), paint('#2c4a38', 'leather'), 0)]
     from families.shapes import blade
     leaf = lambda t: (0.35 + 0.65 * math.sin(min(1, t * 1.6 + 0.12) * math.pi / 2) if t < 0.4 else 1.0 * (1 - ((t - 0.4) / 0.6) ** 1.6))

@@ -3,7 +3,7 @@ import { expect } from 'vitest';
 import { eventCardIndex } from '../src/content/events';
 import { forceSidequests } from '../src/content/delve/sidequests';
 import { delveId } from '../src/content/delve/spec';
-import { questById } from '../src/content/quests';
+import { questById, QUESTS } from '../src/content/quests';
 import { ASHGATE } from './fixtures/quests';
 import * as dev from '../src/engine/devOps';
 import type { Ctx } from '../src/engine/ctx';
@@ -11,6 +11,9 @@ import { boardOfState, heroById } from '../src/engine/queries';
 import { step } from '../src/engine/reducer';
 import { createGame, freshParty } from '../src/engine/state';
 import { Action, GameEvent, GameState, HeroClass, QuestDef, SidequestKind } from '../src/engine/types';
+import type { Campaign } from '../src/engine/campaign';
+import { newCampaign } from '../src/engine/campaign';
+import { newWorld, type World } from '../src/engine/vale';
 
 export const hero = heroById;
 export const W = (s: GameState) => boardOfState(s).w;
@@ -48,6 +51,9 @@ export function sandbox(q: QuestDef = ASHGATE, seed = 1, o: SandboxOptions = {})
   if (o.quietEvents) s.events = new Array(20).fill(eventCardIndex('quiet'));
   return s;
 }
+
+/** A sandbox where the event pile holds nothing. */
+export const calm = (q: QuestDef = ASHGATE, seed = 1) => sandbox(q, seed, { quietEvents: true });
 
 /** Brings a monster back, aware of the party (at x, y if given). */
 export const revive = (s: GameState, id: string, x?: number, y?: number) => {
@@ -111,12 +117,28 @@ export function sidequestFloors(firstSeed: number) {
   };
 }
 
-/** Gives the tests a fresh, empty localStorage (in memory) and returns what it holds. */
-export function memoryStorage(): Map<string, string> {
+/** The first `n` chapters, won. */
+export const won = (n: number) => QUESTS.slice(0, n).map((q) => q.id);
+/** A company on the vale's map, on its tenth day, with `chapters` won and `gold` each. */
+export const company = (w: Partial<World> = {}, chapters = 0, gold = 60): Campaign => {
+  const c = newCampaign();
+  return { ...c, started: 7, completed: won(chapters), party: c.party.map((h) => ({ ...h, gold })), world: { ...newWorld(), day: 10, food: 4, ...w } };
+};
+/** What the four carry between them. */
+export const purse = (c: Campaign) => c.party.reduce((n, h) => n + h.gold, 0);
+
+/**
+ * Gives the tests a fresh, empty localStorage (in memory) and returns what it holds. `fits` says
+ * whether the browser still takes a value; when it does not, writing throws as a full storage does.
+ */
+export function memoryStorage(fits: (value: string, key: string, held: Map<string, string>) => boolean = () => true): Map<string, string> {
   const mem = new Map<string, string>();
   (globalThis as unknown as { localStorage: unknown }).localStorage = {
     getItem: (k: string) => mem.get(k) ?? null,
-    setItem: (k: string, v: string) => void mem.set(k, v),
+    setItem: (k: string, v: string) => {
+      if (!fits(v, k, mem)) throw new Error('QuotaExceededError');
+      mem.set(k, v);
+    },
     removeItem: (k: string) => void mem.delete(k),
     key: (i: number) => [...mem.keys()][i] ?? null,
     get length() {

@@ -1,12 +1,11 @@
 // Regressions for the rules review: each case was a reproduced bug.
 import { describe, expect, it } from 'vitest';
+import { hero } from './helpers';
 import { ASHGATE, CARTOGRAPHER, LANTERNS } from './fixtures/quests';
 import { createGame, freshParty } from '../src/engine/state';
 import { step } from '../src/engine/reducer';
-import { activeHero, boardOfState, heroById, reachable, visibleOf } from '../src/engine/queries';
+import { activeHero, boardOfState, reachable, visibleOf } from '../src/engine/queries';
 import { spellTargets } from '../src/engine/spells';
-
-const hero = heroById;
 
 describe('rules regressions', () => {
   it('the foes act when the last hero to act falls on their own turn', () => {

@@ -154,6 +154,17 @@ describe('generated music tracks', () => {
     expect(asked.filter((u) => u.endsWith('loops.json'))).toHaveLength(1);
   });
 
+  it('keeps only the buffers of the track that plays, and none once stopped', async () => {
+    const { ctx } = fakeContext();
+    const m = new MusicTracks(ctx, {} as AudioNode, './', fakeFetch().fetcher);
+    await m.play('gate');
+    expect(m.cachedBufferIds.sort()).toEqual(['combat', 'gate']);
+    await m.play('forge');
+    expect(m.cachedBufferIds.sort()).toEqual(['combat', 'forge']);
+    m.stop();
+    expect(m.cachedBufferIds).toEqual([]);
+  });
+
   it('supports beat-quantized intensity transitions and boss rate/gain boosting without stubbed playbackRate', async () => {
     const { ctx, gains } = fakeContext();
     const { fetcher } = fakeFetch();

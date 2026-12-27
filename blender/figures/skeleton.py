@@ -2,34 +2,12 @@
 
 import math
 
-from mathutils import Vector
 
 from lib import kit
 from lib.anatomy import biped, plinth, skirt_weights
 from lib.figure import Figure
-from lib.kit import add, ball, box, lathe, lerp, limb, mul, norm, ring, smoothstep, sub, tube
+from lib.kit import add, ball, box, cross, dot, lathe, lerp, limb, mul, norm, ring, smoothstep, sub, tube
 from lib.mats import paint
-
-
-def dot(a, b):
-    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-
-
-def cross(a, b):
-    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
-
-
-def aim(o, d, at=(0, 0, 0), x=None):
-    """Turns a shape built along +y at the origin so that +y points along d, then moves it to `at`.
-    `x` (optional) is where the shape's local x should point (made square to d)."""
-    d = norm(d)
-    if x is None:
-        q = Vector((0, 1, 0)).rotation_difference(Vector(d))
-        A = Vector(at)
-        return kit.deform(o, lambda p: tuple(q @ Vector(p) + A))
-    u = norm(sub(x, mul(d, dot(x, d))))
-    w = cross(u, d)
-    return kit.deform(o, lambda p: tuple(at[i] + u[i] * p[0] + d[i] * p[1] + w[i] * p[2] for i in range(3)))
 
 
 def bony_hand(skin, bone, H, fore, grip, k):
@@ -288,13 +266,13 @@ def build():
     U = (0.75, 0, 0.66)
     fig.add(limb(add(HR, mul(D, -0.03)), add(HR, mul(D, 0.036)), 0.0078, 0.0078, seg=10), paint('#2a1d12', 'leather'), 'itemR')
     fig.add(ball(add(HR, mul(D, -0.042)), 0.0115, sq=(1, 0.85, 1)), rust, 'itemR')
-    fig.add(aim(box((0, 0, 0), (0.078, 0.011, 0.015), bevel=0.003), D, add(HR, mul(D, 0.042)), U), rust, 'itemR')
+    fig.add(kit.aim_flat(box((0, 0, 0), (0.078, 0.011, 0.015), bevel=0.003), D, add(HR, mul(D, 0.042)), U), rust, 'itemR')
     L = 0.36
     bl = kit.blade((0, 0, 0), (0, L, 0), 0.032, 0.008, taper=0.78, point=0.1, steps=14)
     for x, y, r in ((0.016, 0.085, 0.006), (-0.0155, 0.15, 0.0075), (0.0145, 0.21, 0.0045), (-0.014, 0.27, 0.005), (0.015, 0.125, 0.003)):
         kit.cut(bl, ball((x, y, 0), r, sq=(1, 1.3, 2.5), sub=2))
     kit.cut(bl, box((0.016, L + 0.004, 0), (0.05, 0.05, 0.05), rot=(0, 0, 0.75)))  # the point snapped off
-    fig.add(aim(bl, D, add(HR, mul(D, 0.046)), U), rusty_steel, 'itemR', detail=1.5)
+    fig.add(kit.aim_flat(bl, D, add(HR, mul(D, 0.046)), U), rusty_steel, 'itemR', detail=1.5)
 
     # ------------------------------------------------------------ cracked round shield
     sc = add(lerp(J['elbowL'], HL, 0.72), mul(N, 0.03))
@@ -309,12 +287,12 @@ def build():
         kit.crease(disc, (xk, 0.008, -0.1), (xk, 0.008, 0.1), 0.004, 0.0022)
     kit.crease(disc, (0.016, 0.006, 0.02), (0.085, 0.004, 0.012), 0.005, 0.004)  # a split running in from the bite
     kit.cut(disc, bite())
-    fig.add(aim(disc, N, sc, X), paint('#5a4028', 'wood', wash=0.9), 'itemL', detail=1.4)
+    fig.add(kit.aim_flat(disc, N, sc, X), paint('#5a4028', 'wood', wash=0.9), 'itemL', detail=1.4)
     rim = ring((0, 0.001, 0), 0.089, 0.0065, seg=36)
     kit.cut(rim, bite())
-    fig.add(aim(rim, N, sc, X), rust, 'itemL', detail=1.2)
+    fig.add(kit.aim_flat(rim, N, sc, X), rust, 'itemL', detail=1.2)
     boss = ball((0, 0.011, 0), 0.026, sq=(1, 0.62, 1), name='boss')
-    fig.add(aim(boss, N, sc, X), rusty_steel, 'itemL')
+    fig.add(kit.aim_flat(boss, N, sc, X), rusty_steel, 'itemL')
     studs = [ball((math.cos(i * math.pi / 3 + 0.5) * 0.064, 0.009, math.sin(i * math.pi / 3 + 0.5) * 0.064), 0.0055, sub=1) for i in (0, 2, 3, 4, 5)]
-    fig.add(aim(kit.join(studs, 'studs'), N, sc, X), rusty_steel, 'itemL')
+    fig.add(kit.aim_flat(kit.join(studs, 'studs'), N, sc, X), rusty_steel, 'itemL')
     fig.finish()

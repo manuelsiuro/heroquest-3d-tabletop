@@ -46,7 +46,7 @@ def beast_head(fig, at, r, mat, bone='head', jaw='jaw', pitch=0.0, yaw=0.0, **o)
         h.add(tube([P(k * ex * 0.35, ey + 0.2, ez + 0.32), P(k * ex * 0.8, ey + 0.28 * o['brow'], ez + 0.12), P(k * (ex + 0.12), ey + 0.12, ez - 0.3)], [r * 0.13 * o['brow'], r * 0.2 * o['brow'], r * 0.14], seg=8), bone)
         h.add(ball(P(k * 0.62, -0.18, 0.2), r * 0.45 * o['cheek'], sq=(0.85, 1, 1.15), rot=R), bone)
         if o['ear'] in ('point', 'bat', 'flop', 'round'):
-            ear(fig, h, P, r, k, o, bone, rnd)
+            ear(fig, h, P, r, k, o, bone)
     iris = paint(o['eye'], 'glow' if o['glow'] else 'gem', emit=o['glow'], edge=0, wash=0)
     tooth = paint(o['tooth'], 'bone')
 
@@ -117,7 +117,7 @@ def beast_head(fig, at, r, mat, bone='head', jaw='jaw', pitch=0.0, yaw=0.0, **o)
     return P
 
 
-def ear(fig, skin, P, r, k, o, bone, rnd):
+def ear(fig, skin, P, r, k, o, bone):
     x, y, z = o['ear_at']
     s = o['ear_size']
     if o['ear'] == 'point':
@@ -188,16 +188,3 @@ def beak(fig, P, r, mat, long=0.9, hook=0.45, thick=0.4, open_=0.25, bone='head'
     fig.add(tube([P(0, 0.12, 0.62), P(0, 0.14, 0.75 + long * 0.45), P(0, -0.02, 0.8 + long * 0.9), P(0, -hook, 0.78 + long)], [r * thick * 1.15, r * thick * 0.95, r * thick * 0.55, r * 0.03], seg=14, samples=5), mat, bone, detail=1.2)
     fig.add(tube([P(0, -0.22 - open_ * 0.3, 0.55), P(0, -0.26 - open_ * 0.7, 0.72 + long * 0.4), P(0, -0.2 - open_, 0.72 + long * 0.75)], [r * thick * 0.85, r * thick * 0.6, r * 0.05], seg=12, sq=0.6, samples=4, hint=(0, 1, 0)), mat, jaw or bone, detail=0.8)
 
-
-def lock_run(rnd, tree, spots, long, lean, r):
-    """Standing locks (a mane, a bristling back) at the surface points under `spots` [(origin, direction)]."""
-    out = []
-    for o, d in spots:
-        hit = surface.cast(tree, o, d)
-        if hit:
-            p, n = hit
-            L = long * rnd.uniform(0.75, 1.2)
-            tip = add(p, add(mul(n, L * 0.7), mul(lean, L * 0.7)))
-            m = add(p, add(mul(n, L * 0.5), mul(lean, L * 0.22)))
-            out.append(tube([add(p, mul(n, -r * 0.7)), m, tip], [r, r * 0.85, r * 0.05], seg=6, sq=0.7, samples=3))
-    return kit.join(out, 'mane') if out else None

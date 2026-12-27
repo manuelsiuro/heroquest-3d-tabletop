@@ -1,22 +1,19 @@
-// 0.8 interface helpers: trinket, elite, piece and behaviour rules quote the content's numbers; the
-// inventory's stat parts add up without the conditional ones; the Use button names what it does.
+// The rules told in the interface quote the content's numbers, and the Use button names what it does.
 import { describe, expect, it } from 'vitest';
 import { BEHAVIOUR } from '../src/content/monsters';
 import { PIECE } from '../src/content/pieces';
 import { ELITE } from '../src/content/elites';
 import { TRINKET } from '../src/content/trinkets';
 import { ASHGATE } from './fixtures/quests';
-import { heroAtk, heroDef, heroRanged, heroSpeed, heroStatParts } from '../src/engine/stats';
 import { createGame, freshParty } from '../src/engine/state';
-import { ELITE_TRAITS, PIECE_TYPES, TRINKETS, type HeroState } from '../src/engine/types';
+import { ELITE_TRAITS, PIECE_TYPES, TRINKETS } from '../src/engine/types';
 import { hasKey, LANGS, setLang } from '../src/i18n';
 import { eliteRule, foeBehaviour, percent, pieceRule, trinketRule } from '../src/ui/contentText';
 import { interactKind } from '../src/ui/hud/ActionBar';
-import { partText, statTotal } from '../src/ui/statParts';
 
 const s = createGame(ASHGATE, freshParty(), 1);
 
-describe('0.8 rules in the interface', () => {
+describe('rules in the interface', () => {
   it('quote every trinket’s number from the data', () => {
     const n: Record<string, number> = {
       wayfarer_buckle: TRINKET.buckleMove,
@@ -64,24 +61,6 @@ describe('0.8 rules in the interface', () => {
       expect(foeBehaviour('goblin')).toBeNull();
     }
     setLang('en');
-  });
-
-  it('adds a trinket’s conditional dice to no total, and says when they count', () => {
-    for (const base of s.heroes)
-      for (const trinket of TRINKETS)
-        for (const weapon of [undefined, 'crossbow'] as const) {
-          const h: HeroState = { ...base, trinket, equipment: { ...base.equipment, weapon } };
-          const p = heroStatParts(h);
-          expect(statTotal(p.attack)).toBe(heroAtk(h));
-          expect(statTotal(p.defence)).toBe(heroDef(h));
-          expect(statTotal(p.speed)).toBe(heroSpeed(h));
-          expect(statTotal(p.ranged)).toBe(heroRanged(h));
-        }
-    const fang = heroStatParts({ ...s.heroes[0], trinket: 'hunters_fang' }).attack.find((x) => x.when)!;
-    expect(partText(fang, false)).toBe(`Hunter’s Fang +${TRINKET.fangDice} vs a foe at full Body`);
-    const knot = heroStatParts({ ...s.heroes[0], trinket: 'iron_knot' }).defence.find((x) => x.when)!;
-    expect(partText(knot, false)).toBe(`Iron Knot +${TRINKET.knotDice} vs ranged attacks`);
-    expect(partText({ from: 'base', n: 3 }, true)).toBe('Base 3');
   });
 
   it('names what the Use button does with each thing in a room', () => {

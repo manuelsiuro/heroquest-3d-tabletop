@@ -37,3 +37,16 @@ it('its texts cannot replace the interface’s, only name what is its own', () =
   deactivateCustomScenario();
   expect(t('boss.king', undefined, 'fr')).not.toBe(words.fr);
 });
+
+it('registers and cleans up relic.* i18n keys for custom scenarios', () => {
+  const pack = listScenarios().find((x) => x.pack.id === 'pack_ossuary_choir')?.pack;
+  expect(pack).toBeDefined();
+  const qid = activateCustomScenario(pack!);
+  expect(t(`quest.${qid}.title`, undefined, 'en')).not.toBe(`quest.${qid}.title`);
+  expect(t('relic.ossuary_bell', undefined, 'en')).not.toBe('relic.ossuary_bell');
+  expect(t('relic.ossuary_bell', undefined, 'fr')).not.toBe('relic.ossuary_bell');
+  deactivateCustomScenario();
+  expect(t(`quest.${qid}.title`, undefined, 'en')).toBe(`quest.${qid}.title`);
+  expect(t('relic.ossuary_bell', undefined, 'en')).toBe('relic.ossuary_bell');
+  expect(t('relic.ossuary_bell', undefined, 'fr')).toBe('relic.ossuary_bell');
+});

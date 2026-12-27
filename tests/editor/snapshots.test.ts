@@ -1,23 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { memoryStorage } from '../helpers';
 import { createBlankScenario } from '../../editor/core/grid';
 import { AUTO_KEPT, deleteSnapshot, freeAutoSnapshots, listSnapshots, readSnapshot, SNAPSHOT_BUDGET, SNAPSHOT_KEYS, takeSnapshot } from '../../editor/core/snapshots';
 import type { ScenarioPack } from '../../src/scenario/pack';
 
-const store = new Map<string, string>();
+let store: Map<string, string>;
 /** Characters the browser takes in all. */
 let quota = Infinity;
 beforeEach(() => {
-  store.clear();
   quota = Infinity;
-  vi.stubGlobal('localStorage', {
-    getItem: (k: string) => store.get(k) ?? null,
-    setItem: (k: string, v: string) => {
-      const others = [...store].reduce((n, [key, val]) => n + (key === k ? 0 : val.length), 0);
-      if (others + v.length > quota) throw new Error('QuotaExceededError');
-      store.set(k, v);
-    },
-    removeItem: (k: string) => store.delete(k),
-  });
+  store = memoryStorage((v, k, held) => [...held].reduce((n, [key, val]) => n + (key === k ? 0 : val.length), v.length) <= quota);
 });
 afterEach(() => vi.unstubAllGlobals());
 
