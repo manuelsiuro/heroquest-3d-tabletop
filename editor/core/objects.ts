@@ -24,7 +24,7 @@ import {
 import { SOLID_PIECE } from '../../src/content/pieces';
 import { CHEST_KIND_LABELS, DOOR_PRESET_CATALOG, FURNITURE_CATALOG, KEY_CATALOG, MONSTER_CATALOG, PIECE_CATALOG, PROP_CATALOG, SIDEQUEST_LABELS, TRADER_CATALOG, TRAP_CATALOG } from './catalog';
 import { compressTerrainRects, terrainMapFromQuest } from './terrain';
-import type { Area, DoorSide, ObjectKind, ObjectRef, Selection } from './types';
+import type { Area, DoorPreset, DoorSide, ObjectKind, ObjectRef, Selection } from './types';
 
 export type Tile = [number, number];
 type Quarter = 0 | 1 | 2 | 3;
@@ -67,6 +67,8 @@ interface KindRow<T> {
   trim?(o: T, stays: (x: number, y: number) => boolean): T | null;
   ground(o: T): Ground;
   name(o: T, index: number): string;
+  /** Its colour and letters on a small plan. */
+  mark(o: T): { color: string; short: string };
   /** Kinds whose id the author may change. */
   id?: { of(o: T): string | undefined; set(o: T, id: string): T };
 }
@@ -109,10 +111,8 @@ const doorTiles = (d: DoorDef): Tile[] => {
 };
 export const bridgeTiles = (p: PieceDef): Tile[] => (p.type === 'bridge' ? (p.tiles ?? [[p.x, p.y]]) : [[p.x, p.y]]);
 
-function doorName(d: DoorDef): string {
-  const preset = d.rune ? (d.secret ? 'runeSecret' : 'rune') : d.illusory ? 'illusory' : d.portcullis ? 'portcullis' : d.lock ? 'locked' : d.stuck ? 'stuck' : d.secret ? 'secret' : 'wood';
-  return DOOR_PRESET_CATALOG[preset].label;
-}
+const doorPreset = (d: DoorDef): DoorPreset =>
+  d.rune ? (d.secret ? 'runeSecret' : 'rune') : d.illusory ? 'illusory' : d.portcullis ? 'portcullis' : d.lock ? 'locked' : d.stuck ? 'stuck' : d.secret ? 'secret' : 'wood';
 
 const door: KindRow<DoorDef> = {
   label: 'Door', plural: 'Doors', ...listOf('doors'),
@@ -122,22 +122,26 @@ const door: KindRow<DoorDef> = {
     return { ...o, x, y, d: turnedSide(o.d, t) };
   },
   ground: () => 'edge',
-  name: (o, i) => `d${i + 1} ${doorName(o)}`,
+  name: (o, i) => `d${i + 1} ${DOOR_PRESET_CATALOG[doorPreset(o)].label}`,
+  mark: (o) => ({ color: DOOR_PRESET_CATALOG[doorPreset(o)].color, short: '' }),
 };
 const monster: KindRow<MonsterPlacement> = {
   label: 'Monster', plural: 'Monsters', ...listOf('monsters'), ...onTile<MonsterPlacement>(), id: ownId(),
   ground: () => 'floor',
   name: (o) => MONSTER_CATALOG[o.type].label,
+  mark: (o) => MONSTER_CATALOG[o.type],
 };
 const chest: KindRow<ChestDef> = {
   label: 'Chest', plural: 'Chests', ...listOf('chests'), ...onTile<ChestDef>(), id: ownId(),
   ground: () => 'floor',
   name: (o) => (o.relic ? 'Relic Chest' : o.kind ? CHEST_KIND_LABELS[o.kind] : 'Chest'),
+  mark: (o) => (o.relic ? { color: '#ffbf47', short: '★' } : { color: '#d49d46', short: '¢' }),
 };
 const trader: KindRow<TraderDef> = {
   label: 'Trader', plural: 'Traders', ...listOf('traders'), ...onTile<TraderDef>(),
   ground: () => 'floor',
   name: (o) => TRADER_CATALOG[o.trader].label,
+  mark: (o) => TRADER_CATALOG[o.trader],
 };
 const furniture: KindRow<FurnitureDef> = {
   label: 'Furniture', plural: 'Furniture', ...listOf('furniture'),
@@ -149,16 +153,19 @@ const furniture: KindRow<FurnitureDef> = {
   },
   ground: () => 'floor',
   name: (o) => FURNITURE_CATALOG[o.type].label,
+  mark: (o) => FURNITURE_CATALOG[o.type],
 };
 const trap: KindRow<TrapDef> = {
   label: 'Trap', plural: 'Traps', ...listOf('traps'), ...onTile<TrapDef>(),
   ground: () => 'floor',
   name: (o) => TRAP_CATALOG[o.type].label,
+  mark: (o) => TRAP_CATALOG[o.type],
 };
 const prop: KindRow<PropDef> = {
   label: 'Altar', plural: 'Altars & Shrines', ...listOf('props'), ...onTile<PropDef>(), id: ownId(),
   ground: () => 'floor',
   name: (o) => PROP_CATALOG[o.type].label,
+  mark: (o) => PROP_CATALOG[o.type],
 };
 const piece: KindRow<PieceDef> = {
   label: 'Room Piece', plural: 'Room Pieces', ...listOf('pieces'),
@@ -173,11 +180,13 @@ const piece: KindRow<PieceDef> = {
   },
   ground: (o) => (SOLID_PIECE[o.type] ? 'floor' : 'over'),
   name: (o) => PIECE_CATALOG[o.type].label,
+  mark: (o) => PIECE_CATALOG[o.type],
 };
 const key: KindRow<KeyDef> = {
   label: 'Floor Key', plural: 'Floor Keys', ...listOf('keys'), ...onTile<KeyDef>(),
   ground: () => 'floor',
   name: (o) => KEY_CATALOG[o.key].label,
+  mark: (o) => ({ color: KEY_CATALOG[o.key].color, short: 'K' }),
 };
 const trigger: KindRow<TriggerDef> = {
   label: 'Trigger', plural: 'Triggers', ...listOf('triggers'), id: ownId(),
@@ -187,11 +196,13 @@ const trigger: KindRow<TriggerDef> = {
   trim: (o, stays) => ({ ...o, spawn: o.spawn.filter((s) => stays(s.x, s.y)) }),
   ground: () => 'mark',
   name: (o) => `Trigger, ${o.spawn.length} foe${o.spawn.length === 1 ? '' : 's'}`,
+  mark: () => ({ color: '#ff8250', short: '+' }),
 };
 const sidequest: KindRow<SidequestDef> = {
   label: 'Side Quest', plural: 'Side Quests', ...listOf('sidequests'), ...onTile<SidequestDef>(), id: ownId(),
   ground: () => 'mark',
   name: (o) => SIDEQUEST_LABELS[o.kind],
+  mark: () => ({ color: '#ffcf56', short: '★' }),
 };
 const start: KindRow<Tile> = {
   label: 'Hero Start', plural: 'Hero Starts',
@@ -201,6 +212,7 @@ const start: KindRow<Tile> = {
   turned: (o, t) => t.at(...o),
   ground: () => 'floor',
   name: (_, i) => `Hero ${i + 1}`,
+  mark: () => ({ color: '#72c483', short: 'H' }),
 };
 const exit: KindRow<Tile> = {
   label: 'Exit Stair', plural: 'Exit Stair',
@@ -210,6 +222,7 @@ const exit: KindRow<Tile> = {
   turned: (o, t) => t.at(...o),
   ground: () => 'floor',
   name: () => 'Exit Stair',
+  mark: () => ({ color: '#e8cf9f', short: 'X' }),
 };
 const companion: KindRow<{ x: number; y: number }> = {
   label: 'Companion', plural: 'Companion', ...onTile<{ x: number; y: number }>(),
@@ -217,6 +230,7 @@ const companion: KindRow<{ x: number; y: number }> = {
   put: (q, list) => ({ ...q, companion: list[0] }),
   ground: () => 'floor',
   name: () => 'Companion',
+  mark: () => ({ color: '#7fb0ea', short: '@' }),
 };
 
 /** The kinds that can be selected, in the order the outliner lists them. */
@@ -227,6 +241,7 @@ const folk: KindRow<FolkDef> = {
   label: 'Villager', plural: 'Villagers', ...listOf('folk'), ...onTile<FolkDef>(),
   ground: () => 'floor',
   name: (o) => o.id,
+  mark: () => ({ color: '#e0b98a', short: 'V' }),
 };
 const scenery: KindRow<SceneryDef> = {
   label: 'Scenery', plural: 'Scenery', ...listOf('scenery'),
@@ -237,6 +252,7 @@ const scenery: KindRow<SceneryDef> = {
   },
   ground: () => 'rock',
   name: (o) => o.kind,
+  mark: () => ({ color: '#8f8a7c', short: 'S' }),
 };
 const UNLISTED = { folk, scenery };
 

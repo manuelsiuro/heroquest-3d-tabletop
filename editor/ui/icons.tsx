@@ -68,7 +68,19 @@ export type EdIconName =
   | 'sun'
   | 'eye'
   | 'up'
-  | 'down';
+  | 'down'
+  | 'area'
+  | 'line'
+  | 'corridor'
+  | 'measure'
+  | 'mirror'
+  | 'search'
+  | 'lock'
+  | 'unlock'
+  | 'hidden'
+  | 'history'
+  | 'pieces'
+  | 'help';
 
 const PATHS: Record<EdIconName, ReactNode> = {
   select: <path d="M5 3l14 9-6 1.5L9.5 20z" />,
@@ -185,4 +197,27 @@ const PATHS: Record<EdIconName, ReactNode> = {
   ),
   up: <path d="M6 15l6-6 6 6" />,
   down: <path d="M6 9l6 6 6-6" />,
+  area: <path d="M4 8V5a1 1 0 0 1 1-1h3M11 4h2M16 4h3a1 1 0 0 1 1 1v3M20 11v2M20 16v3a1 1 0 0 1-1 1h-3M13 20h-2M8 20H5a1 1 0 0 1-1-1v-3M4 13v-2" />,
+  line: (
+    <>
+      <path d="M6.5 17.5l11-11" />
+      <circle cx="5" cy="19" r="2" />
+      <circle cx="19" cy="5" r="2" />
+    </>
+  ),
+  corridor: <path d="M3 3h6v6H3zM15 15h6v6h-6zM6 9v7a2 2 0 0 0 2 2h7M10 6h6a2 2 0 0 1 2 2v7" />,
+  measure: <path d="M3 16L16 3l5 5L8 21l-5-5zM7 12l2 2M10 9l3 3M13 6l2 2" />,
+  mirror: <path d="M12 3v18M9 7L3 17h6V7zM15 7l6 10h-6V7z" />,
+  search: (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-4-4" />
+    </>
+  ),
+  lock: <path d="M6 11h12v9H6zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11" />,
+  unlock: <path d="M6 11h12v9H6zM8.5 11V7.5a3.5 3.5 0 0 1 6.8-1.2" />,
+  hidden: <path d="M4 4l16 16M9.5 5.5A9.6 9.6 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3 3.6M6 7.3A17 17 0 0 0 2 12s4 7 10 7a9.6 9.6 0 0 0 4.5-1.1" />,
+  history: <path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5M12 8v4l3 2" />,
+  pieces: <path d="M4 9h4a2 2 0 1 1 4 0h4v4a2 2 0 1 1 0 4v3H4z" />,
+  help: <path d="M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1-1.5 2.3M12 18h.01" />,
 };

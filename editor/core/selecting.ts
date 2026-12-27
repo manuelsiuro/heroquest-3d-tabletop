@@ -3,7 +3,7 @@
 import type { QuestDef } from '../../src/engine/types';
 import { clearRect, dropLostDoors, doorFits, regionAt, setTiles } from './digging';
 import { isRoomChar, mapSize, nextFreeRoomLetter } from './grid';
-import { ALL_ROWS, boxOf, idOf, inArea, isObject, KINDS, nameOf, objectOf, OBJECT_KINDS, rebuild, refKey, refTo, shiftBy, standing, tilesOf, trimmed, type AnyKind, type Tile, type Turn } from './objects';
+import { ALL_ROWS, boxOf, idOf, inArea, isObject, KINDS, nameOf, objectOf, OBJECT_KINDS, rebuild, refKey, refTo, standing, tilesOf, trimmed, type AnyKind, type Tile, type Turn } from './objects';
 import { clearTerrainOnTiles, compressTerrainRects, terrainMapFromQuest } from './terrain';
 import type { Area, ObjectKind, ObjectRef, ScenarioChapter, Selection } from './types';
 
@@ -62,14 +62,12 @@ export function boundsOf(q: QuestDef, sel: Selection): Area | null {
 export type Outcome = { quest: QuestDef; reason?: undefined } | { quest?: undefined; reason: string };
 
 /**
- * Moves objects by (dx, dy), all or none. Each needs its ground under it (floor; rock for scenery).
+ * Moves (or turns) objects, all or none. Each needs its ground under it (floor; rock for scenery).
  * Doors belong to their walls: they stay when other things move, and move only on their own.
  */
-export function moveObjects(q: QuestDef, items: readonly ObjectRef[], dx: number, dy: number): Outcome {
-  if (!dx && !dy) return { quest: q };
+export function moveObjects(q: QuestDef, items: readonly ObjectRef[], t: Turn): Outcome {
   const moving = items.every((r) => r.kind === 'door') ? items : items.filter((r) => r.kind !== 'door');
   const keys = new Set(moving.map(refKey));
-  const t = shiftBy(dx, dy);
   for (const ref of moving) {
     const row = KINDS[ref.kind];
     const o = objectOf(q, ref);

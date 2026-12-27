@@ -9,7 +9,7 @@ import { copyOf, duplicate, lay, misfit, parseFragment } from '../../editor/core
 import { createBlankChapter, createBlankQuest, createBlankScenario, mapSize, relayMap, resizeSides } from '../../editor/core/grid';
 import { createHistory, jumpHistory, pushHistory } from '../../editor/core/history';
 import { measure, sightFrom } from '../../editor/core/measuring';
-import { mirrored, objectOf, quarterTurn, shiftBy } from '../../editor/core/objects';
+import { inTurn, mirrored, objectOf, quarterTurn, shiftBy } from '../../editor/core/objects';
 import { placeMonster, placePiece, toggleOrPlaceDoor, updatePiece } from '../../editor/core/ops';
 import { outline } from '../../editor/core/outline';
 import { presentIn, replaceType } from '../../editor/core/replace';
@@ -86,14 +86,23 @@ describe('several objects at once', () => {
   it('move together or not at all, and doors stay in their walls', () => {
     const q = createBlankQuest();
     const items = objectsIn(q, { x: 12, y: 1, w: 4, h: 9 });
-    const res = moveObjects(q, [...items, { kind: 'door', index: 1 }], 0, -1);
+    const res = moveObjects(q, [...items, { kind: 'door', index: 1 }], shiftBy(0, -1));
     expect(res.reason).toMatch(/rock/);
     const some = items.filter((r) => r.kind === 'monster' || r.kind === 'chest');
-    const moved = moveObjects(q, [...some, { kind: 'door', index: 1 }], 0, -1).quest!;
+    const moved = moveObjects(q, [...some, { kind: 'door', index: 1 }], shiftBy(0, -1)).quest!;
     expect(moved.monsters[1]).toMatchObject({ x: 13, y: 6 });
     expect(moved.chests[0]).toMatchObject({ x: 14, y: 8 });
     expect(moved.doors).toEqual(q.doors);
-    expect(moveObjects(q, [{ kind: 'door', index: 0 }], 0, 1).reason).toMatch(/no wall/);
+    expect(moveObjects(q, [{ kind: 'door', index: 0 }], shiftBy(0, 1)).reason).toMatch(/no wall/);
+  });
+
+  it('turn about their middle', () => {
+    const q = createBlankQuest();
+    const group = [{ kind: 'furniture' as const, index: 1 }, { kind: 'monster' as const, index: 0 }];
+    // the table (7,8) 2×1 and a goblin at (8,2) round a box of 2×7
+    const moved = moveObjects({ ...q, monsters: [{ ...q.monsters[0], y: 7 }] }, group, inTurn(shiftBy(-7, -7), quarterTurn(2), shiftBy(7, 7)));
+    expect(moved.quest!.furniture[1]).toEqual({ type: 'table', x: 7, y: 7, h: 2, rot: 1 });
+    expect(moved.quest!.monsters[0]).toMatchObject({ x: 8, y: 8 });
   });
 
   it('are deleted with every link renumbered', () => {
@@ -109,8 +118,8 @@ describe('several objects at once', () => {
 
   it('take side quest markers along with what they are about', () => {
     const q = { ...createBlankQuest(), sidequests: [{ id: 'q1', kind: 'relic' as const, x: 14, y: 9, gold: 1, relic: 'crown' }] };
-    expect(moveObjects(q, [{ kind: 'chest', index: 0 }], -1, 0).quest!.sidequests![0]).toMatchObject({ x: 13, y: 9 });
-    expect(moveObjects(q, [{ kind: 'sidequest', index: 0 }], -1, 0).quest!.chests[0].x).toBe(14);
+    expect(moveObjects(q, [{ kind: 'chest', index: 0 }], shiftBy(-1, 0)).quest!.sidequests![0]).toMatchObject({ x: 13, y: 9 });
+    expect(moveObjects(q, [{ kind: 'sidequest', index: 0 }], shiftBy(-1, 0)).quest!.chests[0].x).toBe(14);
   });
 
   it('are renamed with all that names them', () => {
@@ -172,7 +181,7 @@ describe('a piece of the map', () => {
     expect(quest.chests[1].relic).toBe('crown_2');
     expect(i18n.relics.crown_2.fr).toBe('Couronne');
     // its door led to a corridor that is not there: it stays behind, and is said
-    expect(res.notes.join()).toMatch(/1 door led nowhere/);
+    expect(res.notes!.join()).toMatch(/1 door led nowhere/);
   });
 
   it('is refused where it cannot fit, or takes the place of what is there', () => {
@@ -292,8 +301,8 @@ describe('the names of the steps', () => {
   const step = (change: (q: QuestDef) => QuestDef) => describeStep(pack, { ...pack, chapters: [{ ...pack.chapters[0], quest: change(q) }] });
   it('say what an edit did', () => {
     expect(step((n) => placeMonster(n, 2, 5, 'orc').quest)).toBe('Added Orc Brute');
-    expect(step((n) => removeObjects(n, [{ kind: 'monster', index: 0 }]))).toBe('Removed Goblin');
-    expect(step((n) => moveObjects(n, [{ kind: 'monster', index: 1 }], 0, 1).quest!)).toBe('Moved Skeleton');
+    expect(step((n) => removeObjects(n, [{ kind: 'monster', index: 0 }]))).toBe('Removed Goblin Skulker');
+    expect(step((n) => moveObjects(n, [{ kind: 'monster', index: 1 }], shiftBy(0, 1)).quest!)).toBe('Moved Skeleton');
     expect(step((n) => ({ ...n, map: n.map.map((r, i) => (i === 1 ? r.replace('##', '..') : r)) }))).toBe('Painted 2 tiles');
     expect(step((n) => ({ ...n, themes: { ...n.themes, A: 'crypt' } }))).toBe('Changed a room');
     expect(step((n) => ({ ...n, reward: 3 }))).toBe('Changed the quest’s settings');
