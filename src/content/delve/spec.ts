@@ -152,4 +152,7 @@ export function parseDelveId(id: string): DelveSpec | null {
   return spec.floors >= 1 && spec.floor < spec.floors && delveId(spec) === id ? spec : null;
 }
 
+/** The run a floor belongs to: the floors of one delve share its size, floor count and seed. */
+export const delveRun = (d: DelveSpec) => `${d.size}-${d.floors}-${d.seed}`;
+
 export const isDelve = (id: string) => id.startsWith(DELVE_PREFIX);

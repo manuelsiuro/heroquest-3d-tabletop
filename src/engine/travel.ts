@@ -8,6 +8,7 @@ import { TRAVEL } from '../content/travel';
 import type { Board } from './board';
 import type { Ctx } from './ctx';
 import { stuckInWeb } from './foeWays';
+import { needsKit } from './growth';
 import { cheapest, costed, stepsTo } from './path';
 import { boardOfState, companionAt, foesInSight, hazardous, heroAt, heroById, isFree, monsterAt, moveCost, onBoard, questOf, standable, touching, wayOut } from './queries';
 import { heroSpeed } from './stats';
@@ -67,10 +68,10 @@ export function trapInWay(s: GameState, h: HeroState, goal: number): TrapState |
   return null;
 }
 
-/** Who can disarm a found trap: the runesmith by craft, else whoever carries a kit (none: null). */
+/** Who can disarm a found trap: whoever needs no kit for it (the runesmith first), else who carries one (none: null). */
 export function disarmer(s: GameState): HeroState | null {
   const up = s.heroes.filter((h) => onBoard(h) && h.downed === undefined);
-  return up.find((h) => HEROES[h.cls].runecraft) ?? up.find((h) => h.trapKits > 0) ?? null;
+  return up.find((h) => HEROES[h.cls].runecraft) ?? up.find((h) => !needsKit(h) || h.trapKits > 0) ?? null;
 }
 
 /** Why the company cannot travel to `goal` behind h (an i18n key), or null. */

@@ -10,15 +10,12 @@ import { CAMPAIGN, CAPSTONE_NEEDS, FOE_MATCH, LEVEL_BODY, MAX_LEVEL, STAT_CAP, S
 import { findSpellDice, findSum } from '../content/finds/sum';
 import { HEROES } from '../content/heroes';
 import { MONSTERS } from '../content/monsters';
-import { parseDelveId, type DelveSpec } from '../content/delve/spec';
+import { delveRun, parseDelveId } from '../content/delve/spec';
 import { cheb } from './board';
 import type { Ctx } from './ctx';
 import { GROWTH_STATS, Gain, GrowthStat, HeroClass, HeroGrowth, HeroState, MonsterState, PartyHero, RISE_STATS, RiseStat, SpellDef, TalentId, XpReason } from './types';
 
 const heroOf = (ctx: Ctx, id: HeroClass) => ctx.s.heroes.find((h) => h.id === id);
-
-/** A delve run: the same size, floor count and seed (the floors of one delve). */
-const delveRun = (d: DelveSpec) => `${d.size}-${d.floors}-${d.seed}`;
 
 /** A fresh hero's growth in run `run`. */
 const freshGrowth = (run: string): HeroGrowth => ({ run, xp: 0, level: 1, picks: [] });

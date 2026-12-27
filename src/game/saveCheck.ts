@@ -4,9 +4,11 @@
 // taken whole or not at all, for its board and its figures must agree.
 
 import { maxMana } from '../engine/mana';
+import type { Signature } from '../content/bestiary/traits';
 import { BLESSING_IDS } from '../content/blessings';
-import { BOND_DEEDS, PAIR_IDS } from '../content/bonds';
-import { type MoveId, moveOf, MOVES } from '../content/bosses';
+import { BOND, BOND_DEEDS, PAIR_IDS } from '../content/bonds';
+import { BOSS, type MoveId, moveOf, MOVES } from '../content/bosses';
+import { MAX_WOUNDS } from '../content/difficulty';
 import { EVENT_CARDS } from '../content/events';
 import { FINDS, type FindId } from '../content/finds/finds';
 import { FIRE_IDS, FIRESIDE, type FireId } from '../content/fireside';
@@ -91,10 +93,14 @@ function mendHero(h: PartyHero & Raw, fresh: PartyHero) {
   if (!oneOf(TRINKETS, h.trinket)) delete h.trinket;
   // (a talent once, and only the class's own)
   if (h.talents !== undefined) h.talents = known(classTalents(h.cls), [...new Set(list(h.talents))]);
-  if (h.rises !== undefined) h.rises = known(RISE_STATS, h.rises);
+  if (h.rises !== undefined) {
+    const rises = known(RISE_STATS, h.rises);
+    // (each no oftener than a level may give it)
+    h.rises = rises.filter((st, i) => rises.slice(0, i).filter((x) => x === st).length < CAMPAIGN.cap[st]);
+  }
   if (h.level !== undefined) h.level = Math.min(CAMPAIGN.maxLevel, Math.max(1, count(h.level)));
   if (h.honed !== undefined) h.honed = counts(h.honed, Object.keys(FINDS));
-  if (h.wounds !== undefined) h.wounds = count(h.wounds);
+  if (h.wounds !== undefined) h.wounds = Math.min(MAX_WOUNDS, count(h.wounds));
   if (h.growth !== undefined) put(h as PartyHero, 'growth', mendGrowth(h.growth));
 }
 
@@ -166,7 +172,8 @@ function mendBonds(v: unknown): Bonds | undefined {
   };
   const told = Object.fromEntries(FIRE_IDS.filter((id) => isRaw(v.told) && Array.isArray(v.told[id])).map((id) => [id, said(id, (v.told as Raw)[id])]));
   const fell = known(HERO_ORDER, v.fell);
-  return { points: counts(v.points, PAIR_IDS), told, ...(fell.length ? { fell } : {}) };
+  const points = Object.fromEntries(Object.entries(counts(v.points, PAIR_IDS)).map(([p, n]) => [p, Math.min(BOND.ranks[BOND.ranks.length - 1], n)]));
+  return { points, told, ...(fell.length ? { fell } : {}) };
 }
 
 /** A quest's own record of the bonds; one that makes no sense is dropped: the quest goes on without. */
@@ -292,12 +299,15 @@ export function soundGame(raw: unknown): raw is GameState {
   return s.offer === null || isOffer(s.offer);
 }
 
-/** A boss's announced move and what it was given: left out when damaged, or not known any more. */
-function mendBoss(m: MonsterState): MonsterState {
+/** The rounds from the announcement of the slowest move to its fall. */
+const LONGEST_WAIT = Math.max(...Object.values<Signature>(MOVES).map((mv) => mv.wait ?? 1));
+
+/** A boss's announced move and what it was given: left out when damaged, or not known any more, or set for a round too far off to be the game's own. */
+function mendBoss(m: MonsterState, { round, terrain }: GameState): MonsterState {
   const { move, move2, omen, steady, ...rest } = m;
   const known = (id: unknown): id is MoveId => typeof id === 'string' && Object.hasOwn(MOVES, id);
-  const sound = isRaw(omen) && isNum(omen.due) && isNum(omen.left) && Array.isArray(omen.tiles) && omen.tiles.every(isNum) && (omen.hero === undefined || oneOf(HERO_ORDER, omen.hero));
-  const kept: MonsterState = { ...rest, ...(known(move) ? { move } : {}), ...(known(move2) ? { move2 } : {}), ...(isNum(steady) ? { steady } : {}) };
+  const sound = isRaw(omen) && isNum(omen.due) && omen.due - round <= LONGEST_WAIT && isNum(omen.left) && Array.isArray(omen.tiles) && omen.tiles.every((i) => Number.isInteger(i) && i >= 0 && i < terrain.length) && (omen.hero === undefined || oneOf(HERO_ORDER, omen.hero));
+  const kept: MonsterState = { ...rest, ...(known(move) ? { move } : {}), ...(known(move2) ? { move2 } : {}), ...(isNum(steady) ? { steady: Math.min(steady, round + BOSS.steadyRounds) } : {}) };
   return sound && moveOf(kept)?.mark ? { ...kept, omen } : kept;
 }
 
@@ -314,7 +324,7 @@ export function mendGame(s: GameState): GameState {
     if (h.guard && !isNum(h.guard.at)) delete h.guard;
   }
   const cards = (pile: unknown[], pack: readonly unknown[]) => pile.filter((i): i is number => isNum(i) && i in pack);
-  const out = { ...s, heroes, monsters: s.monsters.map(mendBoss), deck: cards(s.deck, CARDS), events: cards(s.events, EVENT_CARDS) };
+  const out = { ...s, heroes, monsters: s.monsters.map((m) => mendBoss(m, s)), deck: cards(s.deck, CARDS), events: cards(s.events, EVENT_CARDS) };
   for (const k of ['facts', 'echoes'] as const) if (s[k] !== undefined) out[k] = strings(s[k]);
   if (s.hunt !== undefined) put(out, 'hunt', mendHunt(s.hunt));
   out.loot = s.loot.map((l) => (l.trophies === undefined ? l : { ...l, trophies: known(TROPHY_IDS, l.trophies) }));
