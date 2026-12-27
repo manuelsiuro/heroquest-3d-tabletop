@@ -3,27 +3,19 @@
 // toll at the start of a round. Runs only for kinds with traits.
 
 import { findHas } from '../../content/finds/sum';
-import { AIL_ROUNDS, type SigStep } from '../../content/bestiary/traits';
-import { moveOf } from '../../content/bosses';
+import { AIL_ROUNDS, type Signature, type SigStep } from '../../content/bestiary/traits';
+import { BOSS, moveOf } from '../../content/bosses';
 import { damageHero, mindResist, resolveAttack } from '../combat';
 import { heroActor, monsterActor, type Ctx } from '../ctx';
 import { eventful, knockBack } from '../foeWays';
-import { lineOfSight, passable } from '../los';
-import { hazardous, inSmoke, isFree, onBoard, pinned, terrainAt, terrainRule } from '../queries';
+import { passable } from '../los';
+import { hazardous, isFree, onBoard, pinned, terrainAt, terrainRule } from '../queries';
+import { shuffle } from '../rng';
 import { spawnNear } from '../spawn';
 import { DX, DY, type HeroState, type MonsterState, type MonsterType } from '../types';
 import { changeDread, setTerrainTiles, updateVision } from '../world';
+import { bareTiles, gap, inReach, omenHeroes, ready, signatureTargets } from './omens';
 import { did, mark, setAil, traitsOf } from './passive';
-
-const gap = (m: MonsterState, h: HeroState) => Math.abs(h.x - m.x) + Math.abs(h.y - m.y);
-
-/** Heroes m can see within `range` tiles, nearest first (smoke hides them). */
-function inReach(ctx: Ctx, m: MonsterState, range: number): HeroState[] {
-  const { s, b } = ctx;
-  return s.heroes.filter((h) => onBoard(h) && !inSmoke(s, h) && gap(m, h) <= range && lineOfSight(b, s.doors, m.x, m.y, h.x, h.y)).sort((a, c) => gap(m, a) - gap(m, c));
-}
-
-const ready = (ctx: Ctx, m: MonsterState, key: string, every: number) => ctx.s.round - (did(m, key) ?? -99) >= every;
 
 /** Roots a hero through the next round, unless a root or a web already holds them in this one. */
 function root(ctx: Ctx, m: MonsterState, h: HeroState) {
@@ -164,36 +156,57 @@ function onSelf(ctx: Ctx, m: MonsterState, first: HeroState, step: SigStep): boo
 const CALL_MAX = 4;
 const allies = (ctx: Ctx, kind: string) => ctx.s.monsters.filter((o) => o.alive && o.type === kind).length;
 
-/** The heroes foe m's own move would reach now, or null while it rests or nobody is in reach. */
-function signatureTargets(ctx: Ctx, m: MonsterState): HeroState[] | null {
-  const sg = moveOf(m);
-  if (!sg || !ready(ctx, m, 'signature', sg.every)) return null;
-  const seen = inReach(ctx, m, sg.range);
-  if (!seen.length) return null;
-  if (sg.aim === 'all') return seen;
-  return [sg.aim === 'nearest' ? seen[0] : sg.aim === 'farthest' ? seen[seen.length - 1] : seen.slice().sort((a, c) => a.body - c.body)[0]];
-}
-
+/** A move that comes unannounced. */
 function signature(ctx: Ctx, m: MonsterState): boolean {
-  const targets = signatureTargets(ctx, m);
+  const sg = moveOf(m);
+  if (!sg || sg.mark) return false;
+  const targets = signatureTargets(ctx.s, m);
   if (!targets) return false;
   mark(m, 'signature', ctx.s.round);
+  unleash(ctx, m, sg, targets, []);
+  return true;
+}
+
+/** The move takes effect on the heroes it reaches (some), over the tiles it marked. */
+function unleash(ctx: Ctx, m: MonsterState, sg: Signature, targets: HeroState[], tiles: number[]) {
   ctx.ev.push({ t: 'signature', id: m.id });
-  for (const step of moveOf(m)!.steps) {
+  for (const step of sg.steps) {
     if (!m.alive || ctx.s.phase !== 'enemies') break;
-    if (onSelf(ctx, m, targets[0], step)) continue;
-    for (const h of targets) if (onBoard(h) && m.alive) onHero(ctx, m, h, step);
+    if (step[0] === 'ground') breakGround(ctx, tiles, step[1]);
+    else if (!onSelf(ctx, m, targets[0], step)) for (const h of targets) if (onBoard(h) && m.alive) onHero(ctx, m, h, step);
   }
+}
+
+/** Some of the marked tiles turn to rubble, or to embers for a while. */
+function breakGround(ctx: Ctx, marked: number[], ground: 'rubble' | 'embers') {
+  const { s } = ctx;
+  const tiles = shuffle(s, bareTiles(ctx, marked)).slice(0, BOSS.groundTiles);
+  if (!tiles.length) return;
+  setTerrainTiles(ctx, tiles, ground);
+  if (ground === 'embers') (s.coals ??= []).push({ tiles, until: s.round + BOSS.embersRounds });
+}
+
+/**
+ * The move a boss announced falls, when its round has come: on whoever it still catches, and on
+ * nobody's hurt if they all answered it. True: that was the boss's turn.
+ */
+function omenFalls(ctx: Ctx, m: MonsterState): boolean {
+  if (!m.omen || m.omen.due > ctx.s.round) return false;
+  const caught = omenHeroes(ctx.s, m);
+  const { tiles } = m.omen;
+  delete m.omen;
+  if (caught.length) unleash(ctx, m, moveOf(m)!, caught, tiles);
+  else ctx.ev.push({ t: 'omen', id: m.id, stage: 'missed' });
   return true;
 }
 
 /** The move foe m would spend its next turn on, if any, and the one hero it is aimed at, if one (traitTurn below plays them in this order). */
 export function plannedPower(ctx: Ctx, m: MonsterState): { hero?: HeroState } | null {
-  const move = signatureTargets(ctx, m);
+  const move = moveOf(m)?.mark ? null : signatureTargets(ctx.s, m);
   if (move) return moveOf(m)!.aim === 'all' ? {} : { hero: move[0] };
   const t = traitsOf(m);
   if (!t) return null;
-  if (t.breath && ready(ctx, m, 'breath', t.breath[2]) && inReach(ctx, m, t.breath[1]).length) return {};
+  if (t.breath && ready(ctx.s, m, 'breath', t.breath[2]) && inReach(ctx.s, m, t.breath[1]).length) return {};
   if (t.summon && canSummon(ctx, m)) return {};
   if (t.mend && mendTarget(ctx, m)) return {};
   const hexed = t.hex && hexTarget(ctx, m);
@@ -204,13 +217,13 @@ export function plannedPower(ctx: Ctx, m: MonsterState): { hero?: HeroState } | 
 
 const canSummon = (ctx: Ctx, m: MonsterState): boolean => {
   const { summon } = traitsOf(m)!;
-  return (did(m, 'summoned') ?? 0) < summon![2] && ready(ctx, m, 'summon', summon![1]) && inReach(ctx, m, 8).length > 0;
+  return (did(m, 'summoned') ?? 0) < summon![2] && ready(ctx.s, m, 'summon', summon![1]) && inReach(ctx.s, m, 8).length > 0;
 };
 
 /** The most hurt foe a mender would tend. */
 const mendTarget = (ctx: Ctx, m: MonsterState): MonsterState | undefined => {
   const [, range, every] = traitsOf(m)!.mend!;
-  if (!ready(ctx, m, 'mend', every)) return undefined;
+  if (!ready(ctx.s, m, 'mend', every)) return undefined;
   return ctx.s.monsters
     .filter((o) => o !== m && o.alive && o.aware && o.body < o.maxBody && Math.abs(o.x - m.x) + Math.abs(o.y - m.y) <= range)
     .sort((a, c) => c.maxBody - c.body - (a.maxBody - a.body))[0];
@@ -218,12 +231,12 @@ const mendTarget = (ctx: Ctx, m: MonsterState): MonsterState | undefined => {
 
 const hexTarget = (ctx: Ctx, m: MonsterState): HeroState | undefined => {
   const [ail, , , range, every] = traitsOf(m)!.hex!;
-  return ready(ctx, m, 'hex', every) ? inReach(ctx, m, range).find((o) => !o.ails?.[ail]) : undefined;
+  return ready(ctx.s, m, 'hex', every) ? inReach(ctx.s, m, range).find((o) => !o.ails?.[ail]) : undefined;
 };
 
 const gazeTarget = (ctx: Ctx, m: MonsterState): HeroState | undefined => {
   const [range, every] = traitsOf(m)!.gaze!;
-  return ready(ctx, m, 'gaze', every) ? inReach(ctx, m, range).find((o) => o.webbed === undefined || o.webbed < ctx.s.round) : undefined;
+  return ready(ctx.s, m, 'gaze', every) ? inReach(ctx.s, m, range).find((o) => o.webbed === undefined || o.webbed < ctx.s.round) : undefined;
 };
 
 // ---------------------------------------------------------------- on its turn
@@ -233,11 +246,11 @@ export function traitTurn(ctx: Ctx, m: MonsterState): boolean {
   const { s } = ctx;
   const t = traitsOf(m);
   if (t?.regen) restore(ctx, m, t.regen, 'regen');
-  if (signature(ctx, m)) return true;
+  if (omenFalls(ctx, m) || signature(ctx, m)) return true;
   if (!t) return false;
 
-  if (t.breath && ready(ctx, m, 'breath', t.breath[2])) {
-    const seen = inReach(ctx, m, t.breath[1]);
+  if (t.breath && ready(ctx.s, m, 'breath', t.breath[2])) {
+    const seen = inReach(ctx.s, m, t.breath[1]);
     if (seen.length) {
       mark(m, 'breath', s.round);
       ctx.ev.push({ t: 'trait', id: m.id, trait: 'breath' });
@@ -272,12 +285,12 @@ export function traitTurn(ctx: Ctx, m: MonsterState): boolean {
     return true;
   }
   // these two leave it its turn
-  if (t.pull && ready(ctx, m, 'pull', t.pull[1])) {
-    const near = inReach(ctx, m, t.pull[0]);
+  if (t.pull && ready(ctx.s, m, 'pull', t.pull[1])) {
+    const near = inReach(ctx.s, m, t.pull[0]);
     if (near.length && gap(m, near[0]) > 1 && drag(ctx, m, near[0])) mark(m, 'pull', s.round);
   }
-  if (t.blink && ready(ctx, m, 'blink', t.blink[1])) {
-    const near = inReach(ctx, m, t.blink[0]);
+  if (t.blink && ready(ctx.s, m, 'blink', t.blink[1])) {
+    const near = inReach(ctx.s, m, t.blink[0]);
     if (near.length && gap(m, near[0]) > 1 && leap(ctx, m, near[0])) mark(m, 'blink', s.round);
   }
   return false;

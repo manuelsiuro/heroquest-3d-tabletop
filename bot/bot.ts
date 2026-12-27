@@ -17,6 +17,7 @@ import { unblockPrisoner, wayTo } from './doors';
 import { goalFor } from './goals';
 import kits from './kits.json';
 import { dirTo, hazardsOn } from './plan';
+import { dodge, markedNow } from './omens';
 import { act, type BotRun, moveTo } from './run';
 import { heldExit, tideHighNow } from './sidequests';
 
@@ -152,14 +153,15 @@ function walkAlong(run: BotRun, h: HeroState, p: number[]): boolean {
   }
   const reach = reachable(s, h.id);
   const held = heldExit(s);
+  const marked = markedNow(s);
   let target = -1;
   for (let i = p.length - 1; i >= 0; i--) {
     const walk = reach.get(p[i]);
     // never over more embers or vents than the plan itself crosses (nor over a held exit on the way elsewhere)
     if (walk && hazardsOn(s, walk) <= hazardsOn(s, p.slice(0, i + 1)) && (p[i] === held || !walk.includes(held))) {
-      // rather not end the walk on ground about to fall
+      // rather not end the walk on ground about to fall, or about to be struck
       if (target < 0) target = p[i];
-      if (!s.cracks.includes(p[i])) {
+      if (!s.cracks.includes(p[i]) && !marked.has(p[i])) {
         target = p[i];
         break;
       }
@@ -226,6 +228,7 @@ export function heroTurn(run: BotRun) {
     if (!m || !act(run, { a: 'attack', target: m.id })) break;
   }
   if (run.state.phase === 'heroes' && !run.state.collapse) toBones(run);
+  if (run.state.phase === 'heroes') dodge(run);
   if (run.state.phase === 'heroes') act(run, { a: 'end' });
 }
 

@@ -1,5 +1,7 @@
 export interface BannerState {
   text: string;
+  /** Who the words are about, over them. */
+  title?: string;
   tone: 'info' | 'danger' | 'victory';
   id: number;
   /** How long it shows, in ms: its animation fills the whole time. */
@@ -25,8 +27,9 @@ export function Banner({ banner }: { banner: BannerState }) {
           className="f-logo max-w-3xl text-center text-[2rem] sm:text-[3.2rem]"
           style={{ backgroundImage: GRADIENT[banner.tone] }}
         >
-          {banner.text}
+          {banner.title ?? banner.text}
         </div>
+        {banner.title && <p className="max-w-xl text-center font-display text-[1.02rem] leading-snug text-[#ffe9d2] [text-shadow:0_1px_4px_#000] sm:text-[1.3rem]">{banner.text}</p>}
         <div className="f-rule w-[min(28.75rem,70vw)]" aria-hidden="true" />
       </div>
     </div>

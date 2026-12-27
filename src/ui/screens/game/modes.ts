@@ -3,7 +3,7 @@
 // under it or a figure, and the action a pick makes; the highlights, the taps and the action
 // bar's prompt all read it.
 import type { FindId } from '../../../content/finds/finds';
-import { findTargets, useRule } from '../../../engine/finds/targets';
+import { findTargets, onlyHolds, useRule } from '../../../engine/finds/targets';
 import { HEROES } from '../../../content/heroes';
 import { SKILLS } from '../../../content/skills';
 import { SPELLS } from '../../../content/spells';
@@ -65,6 +65,10 @@ const MODES: { [K in Picking['kind']]: ModeRule<ModeOf<K>> } = {
     action: (m, target, w) => (isTileTarget(target) ? { a: 'useFind', find: m.find, ...tileXY(target, w) } : { a: 'useFind', find: m.find, target }),
   },
 };
+
+/** What was picked only holds its target: a boss that shakes holds off is none. */
+export const modeHolds = (m: Picking): boolean =>
+  (m.kind === 'spell' && Boolean(SPELLS[m.spell].holds)) || (m.kind === 'belt' && m.item === 'snare_net') || (m.kind === 'find' && onlyHolds(useRule(m.find)!));
 
 const rule = (m: Picking) => MODES[m.kind] as ModeRule<Picking>;
 

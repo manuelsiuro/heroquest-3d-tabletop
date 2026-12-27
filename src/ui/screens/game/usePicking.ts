@@ -23,6 +23,8 @@ export interface GroundTipAt {
   x: number;
   y: number;
   touch?: boolean;
+  /** Opened from a button, not from the board: it may cover the tile, never a panel. */
+  panel?: boolean;
   /** Why the tap on it did nothing, in words. */
   why?: string;
   /** The blow a second tap on the same foe strikes. */

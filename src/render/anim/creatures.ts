@@ -6,6 +6,7 @@ import { moveOf } from '../../content/bosses';
 import { monsterById } from '../../engine/queries';
 import type { GameEvent } from '../../engine/types';
 import type { BurstKind } from '../types';
+import { omenSigns } from '../scene/omenMarks';
 import { type Handlers, TEXT } from './context';
 
 type TraitNote = Extract<GameEvent, { t: 'trait' }>['trait'];
@@ -55,10 +56,42 @@ export const creatures = {
     const m = monsterById(cx.sh, e.id);
     const sg = m && moveOf(m);
     if (!sg) return;
+    world.dropOmen(e.id);
     hooks.sound('slam');
     world.floatText(world.head(key), sg.name[getLang()], TEXT.crit, true);
     world.shake(0.12);
     await pause(world.anim(key, 'cast') * 0.7);
+  },
+
+  // the name over its head, the tiles hatched: both stay until the move falls (scene/omenMarks.ts)
+  omen: async (e, cx) => {
+    const { world, hooks, pause } = cx;
+    const key = `monster:${e.id}` as const;
+    if (e.stage === 'begin') {
+      const signs = omenSigns(cx.next);
+      const mine = signs.find((o) => o.id === e.id);
+      const at = world.tileOf(key);
+      if (at) world.frameTiles([at, ...cx.tilesXY(mine?.tiles ?? [])]);
+      const d = world.anim(key, 'cast');
+      hooks.sound('chant');
+      world.setOmens(signs);
+      await pause(Math.max(0.7, d * 0.8));
+      return;
+    }
+    world.dropOmen(e.id);
+    hooks.sound(e.stage === 'broken' ? 'fizzle' : 'slam');
+    if (e.stage === 'broken') world.fx.burst('dust', world.chest(key));
+    else world.anim(key, 'cast');
+    world.floatText(cx.nameAt(key, 1), t(`fx.omen.${e.stage}`), e.stage === 'broken' ? TEXT.streak : TEXT.nothing, true);
+    await pause(0.7);
+  },
+
+  steady: async (e, cx) => {
+    const { world, hooks, pause } = cx;
+    const key = `monster:${e.id}` as const;
+    hooks.sound('block');
+    world.floatText(cx.nameAt(key, 1), t('fx.steady'), TEXT.resisted, true);
+    await pause(0.35);
   },
 
   blink: async (e, cx) => {

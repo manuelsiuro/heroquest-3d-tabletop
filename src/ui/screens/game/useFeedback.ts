@@ -71,12 +71,13 @@ export function useFeedback(o: {
           await world.current?.wait(st.fast ? 0.25 : 0.5);
         }
       },
-      banner: (text, tone) =>
+      banner: (text, tone, title) =>
         new Promise<void>((done) => {
           const st = settings.current;
-          const dur = st.reducedMotion ? 700 : st.fast ? 900 : 1400;
+          const read = title ? text.length * (st.fast ? 22 : 40) : 0;
+          const dur = Math.max(read, st.reducedMotion ? 700 : st.fast ? 900 : 1400);
           const id = ++bannerId.current;
-          setBanner({ text, tone, id, ms: dur });
+          setBanner({ text, title, tone, id, ms: dur });
           setTimeout(() => {
             // (a later banner may be up by now)
             setBanner((b) => (b?.id === id ? null : b));

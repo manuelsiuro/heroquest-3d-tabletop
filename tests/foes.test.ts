@@ -1,6 +1,6 @@
 // How the foes play: doors, distance and smoke, the bosses' own moves, and the forecast of what they mean to do.
 import { describe, expect, it } from 'vitest';
-import { BOSS_MOVES, moveOf } from '../src/content/bosses';
+import { MOVES, moveOf, secondOf } from '../src/content/bosses';
 import { DELVE_BOSSES } from '../src/content/delve/spec';
 import { QUESTS } from '../src/content/quests';
 import { foePlans, runEnemyPhase } from '../src/engine/ai';
@@ -54,12 +54,16 @@ describe('the bosses', () => {
     const written = QUESTS.flatMap((q) => q.monsters.filter((m) => m.boss));
     expect(written.length).toBeGreaterThan(6);
     for (const m of written) expect(moveOf(m), m.name).toBeDefined();
-    for (const b of DELVE_BOSSES) expect(moveOf(b), b.name).toBeDefined();
-    const moves = Object.values(BOSS_MOVES).map((m) => JSON.stringify([m.aim, m.steps]));
+    for (const b of DELVE_BOSSES) expect(moveOf({ ...b, boss: true }), b.name).toBeDefined();
+    // no two of the library's moves do the same
+    const moves = Object.values(MOVES).map((m) => JSON.stringify([m.aim, m.mark, m.steps]));
     expect(new Set(moves).size).toBe(moves.length);
-    // whoever a boss calls shares its figure, which its quest loads
-    for (const q of QUESTS)
-      for (const m of q.monsters) for (const st of (m.name && BOSS_MOVES[m.name]?.steps) || []) if (st[0] === 'call') expect(st[1]).toBe(m.type);
+    // every one has a second act, with another move
+    for (const m of [...written, ...DELVE_BOSSES.map((b) => ({ ...b, boss: true }))]) {
+      expect(m.phase2At, m.name).toBeGreaterThan(0);
+      expect(secondOf(m), m.name).toBeDefined();
+      expect(moveOf({ ...m, phase: 2 }), m.name).not.toBe(moveOf(m));
+    }
   });
 
   it('uses it with a hero in reach, then not again for a while', () => {
@@ -74,10 +78,10 @@ describe('the bosses', () => {
       const ctx = ctxOf(s);
       runEnemyPhase(ctx);
       s.round++;
-      return kinds(ctx.ev).includes('signature');
+      return kinds(ctx.ev).filter((k) => k === 'signature' || k === 'omen');
     };
-    const fired = [used(), used(), used()];
-    expect(fired.filter(Boolean)).toHaveLength(1);
+    // announced at the end of its turn, fallen at the next one, then it rests
+    expect([used(), used(), used()]).toEqual([['omen'], ['signature'], []]);
   });
 });
 
