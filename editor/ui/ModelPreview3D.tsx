@@ -39,7 +39,7 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
   const model = useModelPreview(spec, quality, cacheEpoch, { spin, paused: collapsed });
 
   return (
-    <div className={`ed-preview ${collapsed ? 'is-collapsed' : ''}`} aria-label={`${spec.title} 3D preview`}>
+    <div className="ed-preview" aria-label={`${spec.title} 3D preview`}>
       {collapsed && (
         <div className="ed-preview-collapsed-bar">
           <Name spec={spec} />

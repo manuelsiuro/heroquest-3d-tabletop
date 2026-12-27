@@ -213,14 +213,6 @@
 
 /* ---------------------------------------------------------- outliner */
 
-.ed-tabs {
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.ed-tab {
-  padding: 0 0.125rem;
-}
-
 .ed-outliner {
   display: flex;
   flex-direction: column;

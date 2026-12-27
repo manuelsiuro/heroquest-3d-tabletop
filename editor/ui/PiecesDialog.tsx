@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Fragment } from '../core/fragment';
 import { mapSize } from '../core/grid';
-import { allPrefabs, deletePrefab, exportPrefabs, importPrefabs, ownPrefabs, renamePrefab, savePrefab, type Prefab } from '../core/prefabs';
+import { allPrefabs, deletePrefab, exportPrefabs, importPrefabs, ownPrefabs, renamePrefab, savePrefab } from '../core/prefabs';
+import type { Prefab } from '../core/readyPieces';
 import { pieceSummary } from '../core/fragment';
 import { EdIcon } from './icons';
 import { Dialog } from './Dialog';
