@@ -2,6 +2,8 @@
 // runs (scripts/dev/devServer.ts); browser checks drive a tool page in a frame. A new check: add
 // it to CHECKS (and, for an npm script, to SERVER_CHECKS in devServer.ts).
 import { PREFIX } from '../../src/game/storage';
+import type { LoopCheck } from '../music';
+import type { Finding } from '../uiAudit';
 import { h } from './dom';
 import { TOOLS } from './tools';
 
@@ -351,16 +353,6 @@ const scene: Check = {
   saveBaseline: (c) => putBaseline('scene.json', c),
 };
 
-interface LoopCheck {
-  id: string;
-  expected: number;
-  decoded: number;
-  rate: number;
-  seamStep: number;
-  p999: number;
-  ok: boolean;
-}
-
 const music: Check = {
   id: 'music',
   title: 'Music loop points',
@@ -547,8 +539,6 @@ function sweepRuns(): SweepRun[] {
     return DEFAULT_SWEEP;
   }
 }
-
-type Finding = { kind: string; text: string; where: string };
 
 const uiSweep: Check = {
   id: 'uisweep',
