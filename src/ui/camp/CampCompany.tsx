@@ -8,6 +8,7 @@ import { FramedPortrait } from '../forge/parts';
 import { TrinketBadge } from '../forge/trinket';
 import { LevelBadge } from '../hud/Growth';
 import { SpellBookButton } from '../market/SpellBook';
+import { untried } from './untried';
 import { CampfireButton } from './Campfire';
 
 /** Phones: an icon button with its name under it, on the line of the heroes' gold. */
@@ -42,7 +43,7 @@ export function CampCompany({ campaign: c, tall, onMarket, onCampaign }: { campa
                 {p.trinket && <TrinketBadge id={p.trinket} size={tall ? 20 : 22} />}
                 {Boolean(p.wounds) && (
                   <span
-                    className="absolute -top-1 -left-1 rounded-full border border-[#ff7a6a] bg-[#5a140e] px-1 text-[0.65rem] font-bold leading-tight text-[#ffd5ce]"
+                    className="absolute -top-1 -right-1 rounded-full border border-[#ff7a6a] bg-[#5a140e] px-1 text-[0.65rem] font-bold leading-tight text-[#ffd5ce]"
                     aria-label={t('wound.badge', { n: p.wounds! })}
                   >
                     −{p.wounds}
@@ -57,31 +58,35 @@ export function CampCompany({ campaign: c, tall, onMarket, onCampaign }: { campa
           );
         })}
       </ul>
-      {tall ? (
-        <Named label={t('campaign.market')}>
-          <button className="f-btn f-btn-icon" onClick={onMarket} aria-label={t('campaign.market')}>
-            <Icon name="coin" size={20} />
-          </button>
-        </Named>
-      ) : (
-        <button className="f-btn mb-5" onClick={onMarket}>
-          <Icon name="coin" size={18} />
-          {t('campaign.market')}
-        </button>
-      )}
-      {tall ? (
-        <Named label={t('spells.title')}>
-          <SpellBookButton icon campaign={c} onChange={onCampaign} />
-        </Named>
-      ) : (
-        <SpellBookButton className="mb-5" campaign={c} onChange={onCampaign} />
-      )}
-      {tall ? (
-        <Named label={t('fire.name')}>
-          <CampfireButton icon campaign={c} onChange={onCampaign} />
-        </Named>
-      ) : (
-        <CampfireButton className="mb-5" campaign={c} onChange={onCampaign} />
+      {!untried(c) && (
+        <>
+          {tall ? (
+            <Named label={t('campaign.market')}>
+              <button className="f-btn f-btn-icon" onClick={onMarket} aria-label={t('campaign.market')}>
+                <Icon name="coin" size={20} />
+              </button>
+            </Named>
+          ) : (
+            <button className="f-btn mb-5" onClick={onMarket}>
+              <Icon name="coin" size={18} />
+              {t('campaign.market')}
+            </button>
+          )}
+          {tall ? (
+            <Named label={t('spells.title')}>
+              <SpellBookButton icon campaign={c} onChange={onCampaign} />
+            </Named>
+          ) : (
+            <SpellBookButton className="mb-5" campaign={c} onChange={onCampaign} />
+          )}
+          {tall ? (
+            <Named label={t('fire.name')}>
+              <CampfireButton icon campaign={c} onChange={onCampaign} />
+            </Named>
+          ) : (
+            <CampfireButton className="mb-5" campaign={c} onChange={onCampaign} />
+          )}
+        </>
       )}
     </div>
   );

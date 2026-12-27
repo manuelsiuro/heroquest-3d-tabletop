@@ -12,7 +12,7 @@ import { EVENT_CARDS, ROOM_WEIGHTS } from '../src/content/events';
 import { monsterVisible, visibleOf } from '../src/engine/queries';
 import { hasKey, LANGS, setLang, t, type Lang } from '../src/i18n';
 import { beltError, beltRule } from '../src/ui/contentText';
-import { linesFor, lootGoldOf, newNarration } from '../src/ui/chronicle';
+import { linesFor, newNarration } from '../src/ui/chronicle';
 import { TextRef } from '../src/ui/text';
 import { TIDE_EFFECTS, TIDE_FALLS, tideRises } from '../src/ui/tide';
 import { TRINKET } from '../src/content/trinkets';
@@ -64,13 +64,12 @@ describe('loot, belt items and critical hits', () => {
     expect(check({ t: 'damage', to: { kind: 'monster', id: goblin.id }, amount: 1, cause: 'fire' }, ['log.damage'])[0].tone).toBe('combat');
   });
 
-  it('narrates drops and gathering, and keeps the gold for the results', () => {
+  it('narrates drops and gathering', () => {
     check({ t: 'loot', id: 'l1', x: 2, y: 2, gold: 25, items: ['fire_flask'], from: goblin.id }, ['log.loot']);
     check({ t: 'loot', id: 'l2', x: 2, y: 2, gold: 25, items: [], from: '' }, ['log.lootFound']);
     const a = check({ t: 'gather', hero: 'sellsword', id: 'l1', gold: 25, items: ['smoke_bomb'] }, ['log.gather']);
-    const b = check({ t: 'gather', hero: 'runesmith', id: 'l2', gold: 40, items: [], end: true }, ['log.gatherEnd']);
+    check({ t: 'gather', hero: 'runesmith', id: 'l2', gold: 40, items: [], end: true }, ['log.gatherEnd']);
     expect(a[0].tone).toBe('treasure');
-    expect(lootGoldOf([...a, ...b])).toBe(65);
   });
 
   it('marks critical hits and kill streaks', () => {

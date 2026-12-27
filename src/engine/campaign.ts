@@ -195,11 +195,11 @@ function homeFromVale(c: Campaign, end: GameState, party: PartyHero[]): Campaign
 /** The road's luck at this point of the campaign: the same however often a save is loaded. */
 export const roadRng = (c: Campaign, what: string) => ({ rng: hash(`road:${c.started}:${c.completed.length}:${what}`) });
 
-/** The scene that waits on the road to the next quest, one not met yet (none after the last quest). */
+/** The scene that waits on the road to the next quest, one not met yet. None after the last quest, nor after a company's very first: its first levels are enough news. */
 function meetRoad(c: Campaign): Campaign {
   const met = c.roads ?? [];
   const left = ROAD_IDS.filter((id) => !met.includes(id));
-  if (!left.length || QUESTS.every((q) => c.completed.includes(q.id))) return c;
+  if (!left.length || QUESTS.every((q) => c.completed.includes(q.id)) || (c.completed.length === 1 && cycleOf(c) === 1)) return c;
   const road = left[int(roadRng(c, 'scene'), left.length)];
   return { ...c, road, roads: [...met, road] };
 }

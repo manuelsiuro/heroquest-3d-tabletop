@@ -7,7 +7,8 @@ import { t } from '../../i18n';
 import { blessingRule } from '../camp/Road';
 import { Icon, type IconName } from '../forge/icons';
 
-const WATCH_ICON: readonly IconName[] = ['flame', 'flame', 'candle', 'eye'];
+/** (no flame: on the map it marks the story) */
+const WATCH_ICON: readonly IconName[] = ['hourglass', 'hourglass', 'candle', 'eye'];
 
 /** `brief`: on a narrow phone, where the pointer below needs the room. */
 export function Status({ campaign: c, brief }: { campaign: Campaign; brief: boolean }) {

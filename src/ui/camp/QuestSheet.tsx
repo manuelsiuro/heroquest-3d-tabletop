@@ -11,7 +11,7 @@ import { chapterName } from '../text';
 import { CampDifficulty } from './DifficultyButton';
 import { QuestStatus } from './QuestPicker';
 
-/** The chosen chapter: its briefing, goal and reward, and how to set out. */
+/** The chosen chapter: its goal and reward, and how to set out. */
 export function QuestSheet({ campaign: c, quest: q, mark, sideways, onStart, onVale, onCampaign, onEnding, onAgain }: {
   campaign: Campaign;
   quest: QuestDef;
@@ -38,14 +38,10 @@ export function QuestSheet({ campaign: c, quest: q, mark, sideways, onStart, onV
           <h2 className={`f-title leading-tight ${sideways ? 'text-[1.25rem]' : 'text-[1.6rem] max-[400px]:text-[1.4rem]'}`}>{t(`quest.${q.id}.title`)}</h2>
         </div>
         <div className="f-sheet px-4 py-3">
-          <p className="text-[0.98rem] leading-relaxed first-letter:float-left first-letter:mr-1.5 first-letter:font-display first-letter:text-[2.3rem] first-letter:leading-[0.9] first-letter:text-[#7d2c0c]">
-            {t(`quest.${q.id}.brief`)}
-          </p>
+          {/* the chapter's story is told, and read aloud, at the quest's own door: here, what is asked */}
+          <h3 className="font-display text-[0.78rem] font-bold tracking-[0.06em] text-[#7d2c0c] uppercase">{t('objective.label')}</h3>
+          <p className="text-[1.02rem] leading-relaxed">{t(`quest.${q.id}.goal`)}</p>
         </div>
-        <p className="text-[0.95rem] leading-snug text-[#e3d3b4]">
-          <span className="f-kicker mr-2 !text-[0.66rem] !text-[#ff9a4a]">{t('objective.label')}</span>
-          {t(`quest.${q.id}.goal`)}
-        </p>
         <p className="flex items-center gap-1.5 text-[0.92rem] text-[#e8c27a]">
           <Icon name="coin" size={14} /> <span className="f-num">{t('campaign.reward', { n: questPay(q.reward, c) })}</span>
         </p>

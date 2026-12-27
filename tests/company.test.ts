@@ -158,7 +158,7 @@ describe('blessings', () => {
 describe('the road', () => {
   const on = (won: number, gold = 3000): Campaign => ({ ...rich(gold), completed: QUESTS.slice(0, won).map((q) => q.id) });
 
-  it('a scene after each first victory but the last, never the same one twice', () => {
+  it('a scene after each first victory but the very first and the last, never the same one twice', () => {
     let c = rich(0);
     const met: string[] = [];
     for (const q of QUESTS) {
@@ -171,7 +171,7 @@ describe('the road', () => {
       c = chooseRoad(c, null).campaign;
       expect(c.road).toBeUndefined();
     }
-    expect(met).toHaveLength(QUESTS.length - 1);
+    expect(met).toHaveLength(QUESTS.length - 2);
     expect(new Set(met).size).toBe(met.length);
   });
 

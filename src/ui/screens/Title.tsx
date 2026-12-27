@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { questT } from '../text';
-import { QUESTS } from '../../content/quests';
+import { questById, QUESTS } from '../../content/quests';
 import type { Campaign } from '../../engine/campaign';
 import { audio } from '../../game/audio';
 import { listSaveSlots, loadQuest } from '../../game/saves';
@@ -166,7 +166,7 @@ export function Title(props: {
           {save && props.campaign && (
             <button className="f-menu-item is-main flex-col !items-start !gap-0" onClick={click(props.onContinue)} data-autofocus>
               <span>{t('menu.continue')}</span>
-              <small className="truncate">{t('menu.continueSub', { quest: questT(save.state.questId, 'title'), round: save.state.round })}</small>
+              <small className="truncate">{questById(save.state.questId).peaceful ? questT(save.state.questId, 'title') : t('menu.continueSub', { quest: questT(save.state.questId, 'title'), round: save.state.round })}</small>
             </button>
           )}
           {props.campaign && <Entry title={t('menu.campaign')} sub={t('menu.campaignSub', { n: QUESTS.length })} main={!save} onClick={click(props.onCampaign)} />}

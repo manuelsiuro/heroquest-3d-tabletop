@@ -2,7 +2,7 @@
 import { keyLabel, t } from '../../i18n';
 import { useWindowKeys } from '../components/hooks';
 import { Icon } from '../forge/icons';
-import { Waiting } from '../forge/parts';
+import { NewDot } from '../forge/grade';
 import { KEYS, keyOf } from '../hud/keys';
 
 export interface LogOpener {
@@ -22,7 +22,8 @@ export function LogButton({ unread, onOpen, disabled, className = '' }: LogOpene
   return (
     <button className={`f-btn f-btn-icon relative ${className}`} onClick={onOpen} disabled={disabled} aria-label={label} title={`${label} (${keyLabel(keyOf('log'))})`}>
       <Icon name="quill" size={20} />
-      <Waiting n={unread} />
+      {/* (a point and no count: a number says that something waits for an answer) */}
+      {unread > 0 && <NewDot />}
     </button>
   );
 }

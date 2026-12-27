@@ -263,7 +263,8 @@ An action that cannot be done now is greyed but still takes a press, and a messa
 **Guard** (S; `GUARD`, `TOGETHER` in `content/guard.ts`, rules in `engine/guard.ts`) spends the action and
 ends the turn: the first foe to step beside the hero is stopped and struck, or shot when it comes into view
 if their weapon is ranged. On a boss the stop is a hold (`engine/hold.ts`). Guarded tiles show corners and a
-small shield, never the hatching of a boss's move. A melee blow at a foe that another standing hero touches has a die more.
+small shield, never the hatching of a boss's move. A bow's are painted only while the order is confirmed. The button comes with
+the first foe of the first quest, and lights only when nothing else is left to do (`guardMoment`, `ui/hud/Coach.tsx`). A melee blow at a foe that another standing hero touches has a die more.
 Undo stands in the place of Roll, so the other actions never move. While the foes play, the
 bar says so. A question over the bar (`ConfirmBar.tsx`, marked `data-ask`) leaves the board its
 keys: Enter takes the answer in focus, Escape says no. The chronicle is as tall as what it holds.
@@ -403,6 +404,9 @@ named foe always, by another now and then, with its loot; its dice are its own, 
 They all go to one pouch of the company's (`Campaign.pouch`, `engine/pouch.ts`), only for a quest won the first
 time, and up to a limit by quest, by delve and on the road (`TROPHY`). The smith breaks a spare find down into
 fittings. One order can be the company's goal: the camp, the logbook, the results and each trophy that falls tell how far it is.
+
+Before anything is won the camp shows only the way in, the settings and Help (`untried`, `ui/camp/untried.ts`): the
+stalls, spells, fire, vale and logbook come with the first victory, and the road's scenes with the second.
 
 They restock after each quest won, deeper as the campaign goes on (`campDepth`). After the first victory the apothecary has
 one bargain within reach of a first purse (`BARGAIN`, `content/traders.ts`). A trader on a quest's

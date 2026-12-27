@@ -1,5 +1,5 @@
 import { ManaCost } from '../hud/Mana';
-import { useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
 import { BLESSING_IDS } from '../../content/blessings';
 import { BOSS } from '../../content/bosses';
 import { CAMPAIGN, CAPSTONE_NEEDS, MAX_LEVEL, TALENT_PATHS } from '../../content/growth';
@@ -567,10 +567,35 @@ const showTab = (el: HTMLElement | null) => {
   if (row) row.scrollLeft = el.offsetLeft - row.offsetLeft - (row.clientWidth - el.offsetWidth) / 2;
 };
 
+/** The parts of a long page, to go straight to one: a phone shows an eighth of the longest. */
+function Parts({ page }: { page: RefObject<HTMLDivElement | null> }) {
+  const [parts, setParts] = useState<HTMLElement[]>([]);
+  useEffect(() => setParts([...page.current!.querySelectorAll<HTMLElement>('h3.f-title')]), [page]);
+  if (parts.length < 5) return null;
+  return (
+    <nav className="mb-4 flex flex-wrap gap-1.5" aria-label={t('help.on')}>
+      {parts.map((h, i) => (
+        <button
+          key={i}
+          className="f-choice min-h-11 px-3 text-[0.82rem]"
+          onClick={() => {
+            h.tabIndex = -1;
+            h.focus({ preventScroll: true });
+            h.scrollIntoView({ block: 'start' });
+          }}
+        >
+          {h.textContent}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
 export function Help({ onClose }: { onClose(): void }) {
   useLang();
   const [tab, setTab] = useState<Tab>('basics');
   const Page = PAGES[tab];
+  const page = useRef<HTMLDivElement>(null);
   return (
     <Modal title={t('help.title')} onClose={onClose} wide>
       <div role="tablist" aria-label={t('help.title')} className="scroll-x mb-4 flex gap-1.5 sm:flex-wrap [@media(max-height:520px)]:flex-nowrap">
@@ -590,7 +615,10 @@ export function Help({ onClose }: { onClose(): void }) {
         ))}
       </div>
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-        <Page />
+        <Parts key={tab} page={page} />
+        <div ref={page} className="[&_h3]:scroll-mt-3 [&_h3]:outline-none">
+          <Page />
+        </div>
       </div>
     </Modal>
   );

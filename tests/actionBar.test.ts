@@ -9,10 +9,14 @@ import { createGame, freshParty } from '../src/engine/state';
 import type { GameState } from '../src/engine/types';
 import { ActionBar } from '../src/ui/hud/ActionBar';
 import { ConfirmBar } from '../src/ui/hud/ConfirmBar';
-import { advanceCoach, coachDone, coachTip, type CoachState } from '../src/ui/hud/Coach';
+import { advanceCoach, coachDone, coachTip, guardMoment, type CoachState } from '../src/ui/hud/Coach';
 import { GroundTip } from '../src/ui/hud/GroundTip';
 import { trapInWay } from '../src/engine/travel';
 import { pickOutcome, whyNothing } from '../src/ui/screens/game/pick';
+import { heroButtons } from '../src/ui/hud/heroButtons';
+import { untried } from '../src/ui/camp/untried';
+import { newCampaign } from '../src/engine/campaign';
+import { questById } from '../src/content/quests';
 import { ASHGATE } from './fixtures/quests';
 import { calm, revive, tile, W } from './helpers';
 
@@ -96,6 +100,65 @@ it('the tutorial shows how to look around on a touch screen, then how to walk, t
   c = advanceCoach(c, { t: 'trap', hero: 'sellsword', trap: 'spear', damage: 1 });
   expect(seen(c, true)).toBe('stair');
   expect(seen(advanceCoach(c, { t: 'phase', phase: 'enemies', round: 3 }), true)).toBeNull();
+});
+
+it('the tide has its two rounds of the tutorial, whatever is rolled meanwhile', () => {
+  const s = createGame(ASHGATE, freshParty(), 1);
+  s.monsters.forEach((m) => (m.alive = false));
+  s.doors[0].open = true;
+  const c: CoachState = { done: ['roll', 'move', 'attack', 'end', 'treasure'], hidden: false };
+  for (const [round, rolled] of [[3, undefined], [3, 4], [4, undefined], [4, 2]] as const) {
+    s.round = round;
+    Object.assign(activeHero(s)!.turn, { rolled, moveLeft: rolled });
+    expect(coachTip(s, c, true)).toBe('tide');
+  }
+  s.round = 5;
+  expect(coachTip(s, c, true)).toBe('look');
+});
+
+describe('standing guard is suggested', () => {
+  /** This hero, their steps walked, with a foe in sight and out of reach. */
+  const facing = (cls: 'sellsword' | 'arcanist') => {
+    const s = calm();
+    s.active = cls;
+    const h = activeHero(s)!;
+    Object.assign(h.turn, { rolled: 3, moveLeft: 0 });
+    revive(s, 'm1', h.x + 2, h.y + 1);
+    return { s, h, lit: () => heroButtons(s, h, false).find((b) => b.id === 'guard')!.primary };
+  };
+
+  it('once the steps are walked, and not before', () => {
+    const { s, h, lit } = facing('sellsword');
+    expect(guardMoment(s)).toBe(true);
+    expect(lit()).toBe(true);
+    h.turn.moveLeft = 2;
+    expect(lit()).toBe(false);
+  });
+
+  it('never in the place of a spell that can be cast, nor of a friend to help up', () => {
+    expect(guardMoment(facing('arcanist').s)).toBe(false);
+    const { s, h } = facing('sellsword');
+    const friend = s.heroes.find((x) => x !== h)!;
+    Object.assign(friend, { x: h.x + 1, y: h.y, body: 0, downed: 3 });
+    expect(guardMoment(s)).toBe(false);
+  });
+
+  it('and its button comes with the first foe of the first quest', () => {
+    const has = (s: GameState) => heroButtons(s, activeHero(s)!, false).some((b) => b.id === 'guard');
+    const s = createGame(questById('ashgate'), freshParty(), 1);
+    expect(has(s)).toBe(false);
+    s.monsters[0].alive = false;
+    expect(has(s)).toBe(true);
+    expect(has(createGame(questById('lanterns'), freshParty(), 1))).toBe(true);
+  });
+});
+
+it('a camp with nothing done yet shows the way in and no more', () => {
+  const c = newCampaign();
+  expect(untried(c)).toBe(true);
+  expect(untried({ ...c, completed: ['ashgate'] })).toBe(false);
+  expect(untried({ ...c, cycle: 2 })).toBe(false);
+  expect(untried({ ...c, party: c.party.map((h) => ({ ...h, gold: 5 })) })).toBe(false);
 });
 
 describe('a found trap in the way', () => {

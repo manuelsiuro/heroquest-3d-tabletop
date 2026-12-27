@@ -5,7 +5,7 @@ import { SPELLS } from '../../../content/spells';
 import { blastTiles } from '../../../engine/combatPreview';
 import { attackTargets, barrelBlast, boardOfState, canAct, flaskArea, flaskVictims, foesNear, meleeTargets, pieceTargets } from '../../../engine/queries';
 import { besideFoe } from '../../../engine/finds/blow';
-import { guardTiles, onGuard } from '../../../engine/guard';
+import { guardShoots, guardTiles, onGuard } from '../../../engine/guard';
 import { canTravel, travelPath } from '../../../engine/travel';
 import { HERO_ORDER, type GameState, type HeroClass, type HeroState, type MonsterState } from '../../../engine/types';
 import type { World } from '../../../render/scene/world';
@@ -36,8 +36,8 @@ export function useBoardHighlights(
     const w = world.current;
     if (!w) return;
     const b = boardOfState(s);
-    // the tiles watched stay lit while the foes move
-    const guarded = s.heroes.filter((x) => onGuard(s, b, x)).flatMap((x) => guardTiles(s, b, x));
+    // the tiles watched stay lit while the foes move; not an archer's: they would cover the whole room, a boss's marks with it
+    const guarded = s.heroes.filter((x) => onGuard(s, b, x) && !guardShoots(x)).flatMap((x) => guardTiles(s, b, x));
     if (busy || !h) {
       w.setHighlights({ guarded });
       w.setTargets([]);

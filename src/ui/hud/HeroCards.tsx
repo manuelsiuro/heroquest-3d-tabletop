@@ -33,6 +33,7 @@ export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, 
         const left = roundsLeft(s, h);
         // a village has no turns, so no steps to count
         const steps = h.turn.rolled != null && !peaceful;
+        const stepsLeft = steps && !h.turn.done && h.alive && !h.escaped;
         const status = left
           ? t('hud.down', { n: left })
           : !h.alive
@@ -78,8 +79,8 @@ export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, 
                   !
                 </span>
               )}
-              {/* the level: a delve hero's there (a + while its choice waits), else the campaign's */}
-              {(h.growth ?? h.level) && <LevelBadge level={h.growth?.level ?? h.level!} waiting={pendingPicks(h) > 0} className="absolute -top-2 -left-2 z-[2]" />}
+              {/* the level: a delve hero's there (a + while its choice waits), else the campaign's (on a phone the steps left take its place) */}
+              {(h.growth ?? h.level) && <LevelBadge level={h.growth?.level ?? h.level!} waiting={pendingPicks(h) > 0} className={`absolute -top-2 -left-2 z-[2] ${stepsLeft ? 'max-sm:hidden' : ''}`} />}
               {/* the selected hero: a second tap opens the inventory */}
               {active && (
                 <span className="f-plate is-small absolute -top-1.5 -right-1.5 inline-flex h-[1.375rem] w-[1.375rem] items-center justify-center text-[#ffd28a]" aria-hidden="true">
@@ -114,8 +115,9 @@ export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, 
               </span>
             </span>
             {/* portrait phones & short landscape: remaining move steps + active effects over the portrait */}
-            {steps && !h.turn.done && h.alive && !h.escaped && (
+            {stepsLeft && (
               <span className="f-num pointer-events-none absolute top-0.5 left-0.5 z-[2] inline-flex items-center gap-0.5 rounded-sm bg-black/80 px-1 text-[0.6875rem] leading-tight text-[#ffe2a0] sm:hidden" aria-hidden="true">
+                <Icon name="boots" size={10} />
                 {h.turn.moveLeft}
               </span>
             )}

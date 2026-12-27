@@ -112,7 +112,9 @@ const WENDLE: Reply[] = [...need('names'), { id: 'king', to: 'king' }, ...asIt('
 const ODO: Reply[] = [...ahead('odo', 'galleries'), ...relics('odo'), ...need('supper'), { id: 'king', to: 'king' }, ...asIt('pell', 'book', ['burned', 'kept']), { id: 'columns', hero: 'runesmith', when: { has: ['won:fallinghall'] }, to: 'columns' }, BYE];
 /** The page about her brother: brought back to him, unless it lay in the ledger when that was burned. */
 const CRANE: Reply[] = [
-  ...asIt('crane', 'aldith', ['truth']),
+  // (his recorded words say the vale's debts were burned: not when the ledger was read out or kept whole)
+  ...(['ledger:read', 'ledger:kept'] as const).map((way): Reply => ({ id: 'crane', when: { has: ['aldith:truth', way] }, to: 'crane.whole' })),
+  { id: 'crane', when: { has: ['aldith:truth'], not: ['ledger:read', 'ledger:kept'] }, to: 'crane.truth' },
   { id: 'crane', when: { has: ['aldith:kind', 'ledger:burned'], not: ['page:saved'] }, to: 'crane.ash' },
   { id: 'crane', when: { has: ['aldith:kind'] }, to: 'crane.kind' },
 ];
@@ -308,6 +310,6 @@ export const TALKS: Record<FolkId, TalkNode[]> = {
     { id: 'page.two', sub: true, replies: [BYE] },
     { id: 'end', when: { has: ['won:throne'] }, replies: QUILL },
     { id: 'idle', replies: QUILL },
-    ...about('ledger', 'ledger.closed', ...LEDGER_WAYS.map((way) => `ledger.${way}`), 'king', 'crane.truth', 'crane.kind', 'crane.ash', 'chair'),
+    ...about('ledger', 'ledger.closed', ...LEDGER_WAYS.map((way) => `ledger.${way}`), 'king', 'crane.truth', 'crane.whole', 'crane.kind', 'crane.ash', 'chair'),
   ],
 };

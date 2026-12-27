@@ -175,12 +175,6 @@ export function Results({
             {end.won && !custom && <RelicsWoken woken={wokenSince(before.party, end.state.heroes)} />}
             {onCampaign && <FindsGained finds={finds} prize={prize} campaign={campaign} before={before.party} onCampaign={onCampaign} />}
             {end.won && !custom && <TrophiesGained end={end.state} campaign={campaign} />}
-            {end.stats.loot > 0 && (
-              <p className="flex items-center gap-1.5 text-[0.86rem] text-[#cdbb98] italic [text-shadow:0_2px_6px_#000]">
-                <Icon name="coin" size={12} className="text-[#d9a35a]" />
-                {t('result.lootGold', { n: end.stats.loot })}
-              </p>
-            )}
             {deeds.length > 0 && (
               <p className="flex items-center gap-1.5 text-[0.86rem] text-[#e8c27a] [text-shadow:0_2px_6px_#000]">
                 <Icon name="hand" size={13} className="shrink-0" />

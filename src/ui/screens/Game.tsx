@@ -36,6 +36,7 @@ import { ChoiceBar } from './game/ChoiceBar';
 import type { DisambigOption } from './game/disambiguate';
 import { GamePanels } from './game/GamePanels';
 import { nextSpot } from './game/goal';
+import { untried } from '../camp/untried';
 import { mayGuard } from './game/leftUndone';
 import { modeAction, modeTargets, type Mode } from './game/modes';
 import { startTableAudio } from './game/tableAudio';
@@ -187,7 +188,7 @@ export function Game(props: {
     [setInventory, setLevelMap, setMenu, table]
   );
   const { onLog, campaign } = props;
-  const logOpener = useMemo(() => onLog && { unread: unread(campaign, s.facts), onOpen: () => onLog(table.state()) }, [onLog, campaign, s.facts, table]);
+  const logOpener = useMemo(() => (onLog && !untried(campaign) ? { unread: unread(campaign, s.facts), onOpen: () => onLog(table.state()) } : undefined), [onLog, campaign, s.facts, table]);
   const nextView = useCallback(() => {
     setView((v) => {
       const n = (v + 1) % VIEWS.length;

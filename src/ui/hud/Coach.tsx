@@ -1,8 +1,8 @@
 import { maxMana } from '../../engine/mana';
 import { canCast, heroSpells, spellTargets } from '../../engine/spells';
-import { activeHero, adjacentDoors, boardOfState, canAct, canSearchTraps, canSearchTreasure, visibleOf } from '../../engine/queries';
+import { activeHero, adjacentDoors, boardOfState, canAct, canSearchTraps, canSearchTreasure, interactTargets, visibleOf } from '../../engine/queries';
 import { canTravel, disarmer } from '../../engine/travel';
-import type { GameEvent, GameState } from '../../engine/types';
+import type { GameEvent, GameState, HeroState } from '../../engine/types';
 import { keyLabel, t, useLang } from '../../i18n';
 import { updateSettings } from '../../game/settings';
 import { Icon } from '../forge/icons';
@@ -53,11 +53,14 @@ export function advanceCoach(c: CoachState, e: GameEvent): CoachState {
   }
 }
 
-/** The first good moment to stand guard: foes in sight, an action left, no step left to take and nothing in reach. */
+/** Whether a spell can be cast now, with something to cast it at. */
+const spellReady = (s: GameState, h: HeroState): boolean => canAct(s, h) && heroSpells(h).some((sp) => !canCast(s, h, sp.id) && spellTargets(s, h, sp.id).length > 0);
+
+/** A good moment to stand guard: foes in sight, an action left, no step left to take, nothing in reach (a friend to help up least of all) and no spell to cast. */
 export function guardMoment(s: GameState): boolean {
   if (s.phase !== 'heroes') return false;
   const h = activeHero(s);
-  return h.turn.rolled != null && h.turn.moveLeft === 0 && mayGuard(s, h);
+  return h.turn.rolled != null && h.turn.moveLeft === 0 && mayGuard(s, h) && !spellReady(s, h) && !interactTargets(s, h).length;
 }
 
 /** The tutorial tip that fits the moment, or null. Tips retire once the player has done the thing. */
@@ -82,15 +85,15 @@ export function coachTip(s: GameState, c: CoachState, touch = false): string | n
     (k === 'tide' && s.round > 4);
   if (s.heroes.some((x) => x.downed !== undefined)) return 'fallen';
   // a caster with a foe in sight: what the blue gems are, until a first spell is cast
-  if (foes && !done('spell') && canAct(s, h) && heroSpells(h).some((sp) => !canCast(s, h, sp.id) && spellTargets(s, h, sp.id).length)) return 'spell';
+  if (foes && !done('spell') && spellReady(s, h)) return 'spell';
   if (!done('guard') && guardMoment(s)) return 'guard';
   if (foes && !done('attack')) return 'attack';
   if (!done('roll') && h.turn.rolled == null) return 'roll';
   if (!done('move') && adjacentDoors(s, h).length) return 'door';
   if (!done('move') && h.turn.rolled != null) return 'move';
-  // after round 2 the tide has begun to rise: one word about the meter, while nothing presses
-  if (s.round >= 3 && !foes && !done('tide') && h.turn.rolled == null) return 'tide';
   if (done('attack') && !foes && !done('treasure') && canSearchTreasure(s, h) == null) return 'treasure';
+  // after round 2 the tide has begun to rise: one word about the meter, while nothing presses
+  if (s.round >= 3 && !foes && !done('tide')) return 'tide';
   if ((h.turn.acted || (h.turn.rolled != null && h.turn.moveLeft === 0)) && !done('end')) return 'end';
   // a first trap found: why the company will not cross it, and who can deal with it
   if (!foes && !done('disarm') && s.traps.some((x) => x.found && !x.spent)) return disarmer(s) ? 'disarm' : 'disarmNone';

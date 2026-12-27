@@ -89,7 +89,7 @@ export function LastChoice({ onDecide, onLater }: { onDecide(way: LedgerWay): vo
               <button className="f-btn !min-h-12 flex-1" onClick={onLater}>
                 {t('ending.later')}
               </button>
-              <button className="f-btn f-btn-ember !min-h-12 flex-[1.4]" onClick={decide} aria-disabled={!way}>
+              <button className={`f-btn !min-h-12 flex-[1.4] ${way ? 'f-btn-ember' : 'opacity-60'}`} onClick={decide} aria-disabled={!way}>
                 {t('ending.decide')}
               </button>
             </div>
