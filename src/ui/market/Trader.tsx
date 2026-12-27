@@ -63,7 +63,7 @@ export function TraderTabs({ ids, value, onPick, columns }: { ids: readonly Trad
           }}
         >
           <TraderPortrait id={id} size={columns ? 34 : 44} hot={id === value} />
-          <span className="max-w-full truncate font-display text-[0.64rem] max-[400px]:text-[0.6rem] max-[400px]:tracking-[-0.05em] font-bold tracking-[-0.02em] sm:text-[0.72rem]">{t(`trader.${id}.title`)}</span>
+          <span className="max-w-full truncate font-display text-[0.64rem] font-bold tracking-[-0.05em] sm:text-[0.72rem]">{t(`trader.${id}.title`)}</span>
         </button>
       ))}
     </div>

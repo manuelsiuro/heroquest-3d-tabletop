@@ -4,7 +4,7 @@
 
 import { BLESSING_IDS } from '../src/content/blessings';
 import { BOND, PAIR_IDS } from '../src/content/bonds';
-import { delveId, type DelveSize } from '../src/content/delve/spec';
+import { delveId, isDelve, type DelveSize } from '../src/content/delve/spec';
 import { FINDS, type FindId } from '../src/content/finds/finds';
 import { FIND_SLOTS } from '../src/content/finds/powers';
 import { QUESTS, questById } from '../src/content/quests';
@@ -15,25 +15,33 @@ import { HEROES } from '../src/content/heroes';
 import { placeQuestId, wildId, WILDS } from '../src/content/world/ids';
 import { WORLD_QUESTS } from '../src/content/world/quests';
 import { questBonds } from '../src/engine/bonds';
+import { CAMPAIGN, classTalents } from '../src/content/growth';
+import { OATH_IDS } from '../src/content/reckoning';
+import { TROPHY } from '../src/content/trophies';
+import { PASTS } from '../src/content/world/echoes';
+import { foePlans } from '../src/engine/ai';
 import { cloneState } from '../src/engine/clone';
+import { previewAttack, previewMet, previewSpell } from '../src/engine/combatPreview';
 import { newCampaign, finishQuest } from '../src/engine/campaign';
 import { receiveFind } from '../src/engine/finds/carry';
 import { canUseFind, findTargets, useRule } from '../src/engine/finds/targets';
-import { gainOptions, pendingPicks } from '../src/engine/growth';
-import { guardBlock } from '../src/engine/guard';
+import { holds } from '../src/engine/folk';
+import { gainOptions, pendingPicks, raised } from '../src/engine/growth';
+import { guardBlock, guardTiles } from '../src/engine/guard';
 import { buyError, sellable } from '../src/engine/market';
 import {
   activeHero, adjacentDoors, attackTargets, bashTargets, beltTargets, boardOfState, canDrink, canSearchTraps, canSearchTreasure, canUse, canUseSkill, disarmable, holyWaterTargets,
-  interactTargets, onBoard, pieceTargets, reachable, standable,
+  interactTargets, onBoard, pieceTargets, questOf, reachable, standable,
 } from '../src/engine/queries';
 import { step } from '../src/engine/reducer';
 import { skillTargets } from '../src/engine/skills';
 import { canCast, heroSpells, spellTargets } from '../src/engine/spells';
 import { createGame } from '../src/engine/state';
-import { folkNear, greeting, replies, talksOf } from '../src/engine/talk';
+import { folkNear, greeting, nodeOf, replies, speakers, talksOf } from '../src/engine/talk';
 import { tradersNear } from '../src/engine/trade';
+import { omenTiles } from '../src/engine/traits/omens';
 import { canTravel } from '../src/engine/travel';
-import { BELT_ITEMS, DELVE_MUTATORS, DIFFICULTIES, type Action, type GameEvent, type GameState, type HeroState } from '../src/engine/types';
+import { BELT_ITEMS, DELVE_MUTATORS, DIFFICULTIES, RISE_STATS, type Action, type GameEvent, type GameState, type HeroState } from '../src/engine/types';
 import { rng } from '../src/lib/math';
 import { kitFor } from './bot';
 
@@ -75,9 +83,13 @@ function legalActions(s: GameState, r: Rand): Action[][] {
     ...sellable(h).map(({ goods }): Action => ({ a: 'sell', hero: h.id, trader: t.id, goods })),
   ]));
   add(folkNear(s, b, h).flatMap((f) => {
-    const node = greeting(talksOf(questById(s.questId), f.id), s.facts ?? []);
-    if (!node) return [];
-    return replies(node, s.facts ?? []).filter((x) => !x.cost || h.gold >= x.cost).map((x): Action => ({ a: 'talk', hero: h.id, folk: f.id, node: node.id, reply: x.id }));
+    const nodes = talksOf(questOf(s), f.id);
+    const facts = s.facts ?? [];
+    const first = greeting(nodes, facts);
+    if (!first) return [];
+    // their first words, and what these lead to
+    const said = [first, ...replies(first, facts, speakers(s)).flatMap((x) => nodeOf(nodes, x.to ?? '') ?? [])].filter((n) => holds(n.when, facts));
+    return said.flatMap((node) => replies(node, facts, speakers(s)).filter((x) => !x.cost || h.gold >= x.cost).map((x): Action => ({ a: 'talk', hero: h.id, folk: f.id, node: node.id, reply: x.id })));
   }));
   if (questById(s.questId).peaceful) add([{ a: 'depart' }]);
   // these two may be refused (nothing known that way, a find the hero cannot do without)
@@ -161,6 +173,8 @@ export function flaws(s: GameState): string[] {
   }
   for (const m of s.monsters) {
     if (m.alive && !(m.body >= 1 && m.body <= m.maxBody)) out.push(`${m.id} is alive with ${m.body}/${m.maxBody} Body`);
+    if (m.omen && !(m.alive && m.boss && m.omen.left > 0 && m.omen.due >= s.round)) out.push(`${m.id} prepares a move it cannot make: ${JSON.stringify(m.omen)}`);
+    if (m.boss && m.frozen) out.push(`${m.id}, a boss, is frozen`);
     if (m.atk < 0 || m.def < 0) out.push(`${m.id} has ${m.atk} attack and ${m.def} defence dice`);
   }
   if (new Set(s.monsters.map((m) => m.id)).size !== s.monsters.length) out.push('two monsters share an id');
@@ -171,6 +185,20 @@ export function flaws(s: GameState): string[] {
   }
   if (s.phase === 'enemies') out.push('the foes never finished');
   return out;
+}
+
+/** Everything the board tells of what may come is asked: it may neither throw nor change the state (which is frozen). */
+function forecast(s: GameState) {
+  const b = boardOfState(s);
+  for (const p of foePlans(s)) if (p.met) previewMet(s, p.id, p.met);
+  for (const m of s.monsters) omenTiles(s, m);
+  const h = activeHero(s);
+  guardTiles(s, b, h);
+  for (const m of attackTargets(s, h)) {
+    const p = previewAttack(s, h.id, m.id)!;
+    if (!(p.killChance >= 0 && p.killChance <= 1.000001 && p.avgDamage >= 0)) throw new Error(`odds of ${JSON.stringify(p)}`);
+  }
+  for (const sp of heroSpells(h)) if (SPELLS[sp.id].target === 'foe') for (const id of spellTargets(s, h, sp.id)) previewSpell(s, h.id, sp.id, id);
 }
 
 /** Nobody who is dead or gone strikes or walks, told by the events of one action. */
@@ -239,13 +267,21 @@ function fuzzStart({ questId, seed }: FuzzGame): GameState {
   for (const h of party) {
     for (let k = 0; k < 3; k++) receiveFind(h, pick(r, finds));
     for (const it of BELT_ITEMS) if (r() < 0.4) h.belt[it] = (h.belt[it] ?? 0) + 1;
+    // any of their talents, a capstone without the two before it too
+    h.talents = classTalents(h.cls).filter((id) => h.talents?.includes(id) || r() < 0.3);
+    const more = pick(r, RISE_STATS);
+    if (raised({ rises: h.rises }, more) < CAMPAIGN.cap[more]) h.rises = [...(h.rises ?? []), more];
   }
+  const cycle = 1 + Math.floor(r() * 5);
   const some = r() < 0.5;
   const s = createGame(q, party, seed, {
     difficulty: pick(r, DIFFICULTIES),
     ...(some ? { mutators: DELVE_MUTATORS.filter(() => r() < 0.5) } : {}),
     ...(r() < 0.4 ? { blessing: pick(r, BLESSING_IDS) } : {}),
     ...(seed % 2 ? { bonds: questBonds({ points: Object.fromEntries(PAIR_IDS.map((p, i) => [p, BOND.ranks[(seed + i) % 3]])), told: {} }) } : {}),
+    ...(cycle > 1 && !isDelve(questId) ? { cycle, oaths: OATH_IDS.filter(() => r() < 0.3) } : {}),
+    facts: PASTS[pick(r, ['none', 'good', 'other'] as const)],
+    hunt: pick(r, [0, 2, TROPHY.quest]),
   });
   // a random player dies young: most companies are sturdier than they should be
   if (r() < 0.75) for (const h of s.heroes) h.body = h.maxBody = 30;
@@ -256,8 +292,19 @@ function fuzzStart({ questId, seed }: FuzzGame): GameState {
 const content = (v: unknown) =>
   JSON.stringify(v, (_, o: unknown) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1))) : o));
 
-/** Plays game `g` at random for at most `steps` actions and stops at the first flaw. */
-export function fuzz(g: FuzzGame, steps: number): FuzzResult {
+/** The first place where two values differ, and how. */
+function unlike(a: unknown, b: unknown, at = ''): string | null {
+  if (content(a) === content(b)) return null;
+  if (a && b && typeof a === 'object' && typeof b === 'object')
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      const found = unlike((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${at}.${k}`);
+      if (found) return found;
+    }
+  return `${at} ${JSON.stringify(a)} became ${JSON.stringify(b)}`;
+}
+
+/** Plays game `g` at random for at most `steps` actions and stops at the first flaw. `load`: reads a stored game as the app does (null: refused). */
+export function fuzz(g: FuzzGame, steps: number, load: (s: GameState) => GameState | null = (s) => s): FuzzResult {
   const r = rng(g.seed * 104729 + 3);
   let s = freeze(fuzzStart(g));
   const res: FuzzResult = { steps: 0, end: s, done: {}, actions: [] };
@@ -283,10 +330,17 @@ export function fuzz(g: FuzzGame, steps: number): FuzzResult {
     res.steps++;
     // a game loaded from its save goes on the same
     if (r() < 0.1) {
-      const saved = JSON.parse(JSON.stringify(s)) as GameState;
+      const saved = load(JSON.parse(JSON.stringify(s)) as GameState);
+      if (!saved) return fail(`${said}: the save before it is refused`);
+      if (content(saved) !== content(s)) return fail(`${said}: the save before it opens as another game: ${unlike(s, saved)}`);
       const again = step(saved, act);
       if (content(again) !== content(next)) return fail(`${said} goes another way after a save`);
-      if (JSON.stringify(cloneState(saved)) !== JSON.stringify(s)) return fail(`${said} changes the state it is given`);
+      if (content(cloneState(saved)) !== content(s)) return fail(`${said} changes the state it is given`);
+      try {
+        forecast(s);
+      } catch (e) {
+        return fail(`the forecast before ${said} throws ${(e as Error).stack}`);
+      }
       const odd = nonsense(s, r);
       try {
         const no = step(s, odd);

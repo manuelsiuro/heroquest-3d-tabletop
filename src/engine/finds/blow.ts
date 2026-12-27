@@ -56,11 +56,11 @@ export function findGuard(ctx: Ctx, h: HeroState, damage: number): number {
   return Math.max(1, damage - findSum(h, 'grit'));
 }
 
-/** After hero h wounded foe m, which still lives: stun, rend and cow. */
-export function findWound(ctx: Ctx, h: HeroState, m: MonsterState) {
+/** After hero h wounded foe m, which still lives: stun (if the wound `mayHold` it), rend and cow. */
+export function findWound(ctx: Ctx, h: HeroState, m: MonsterState, mayHold: boolean) {
   if (!m.alive) return;
   const pct = findSum(h, 'stun');
-  if (pct > 0 && !m.frozen && !steady(ctx.s, m) && next(ctx.s) * 100 < pct) {
+  if (mayHold && pct > 0 && !m.frozen && !steady(ctx.s, m) && next(ctx.s) * 100 < pct) {
     ctx.ev.push({ t: 'findPower', hero: h.id, power: 'stun', foe: m.id });
     hold(ctx, m);
   }

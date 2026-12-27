@@ -139,13 +139,14 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
   const m = monsterById(s, to.id)!;
   // a fire spell (and the ember scroll's bolt, a cinder bolt) burns too
   const fire = Boolean(opts.fire) || (opts.spell !== undefined && Boolean(SPELLS[opts.spell].fire));
+  const act = m.phase;
   if (damage > 0) damageMonster(ctx, m, damage, null, from.kind === 'hero' ? from.id : undefined, fire);
   // spines bite the hand that wounds it (a reach weapon's too: it is hand to hand)
   const spines = traitsOf(m)?.thorns;
   if (spines && damage > 0 && m.alive && attacker && !opts.ranged && !opts.spell) damageHero(ctx, attacker, spines, 'hazard');
   if (attacker && damage > 0) {
-    heroWound(ctx, attacker, m, opts);
-    talentWound(ctx, attacker, m, opts);
+    heroWound(ctx, attacker, m, opts, act);
+    talentWound(ctx, attacker, m, opts, act);
   }
   return !m.alive;
 }
@@ -161,8 +162,11 @@ export function heroBlow(ctx: Ctx, h: HeroState, m: MonsterState, ranged: boolea
   return resolveAttack(ctx, heroActor(h.id), monsterActor(m.id), dice, { ranged, fire });
 }
 
-/** What a hero's finds add to a wound they dealt: fire, a stun, dice torn off the foe, Body drunk, a second foe swept. */
-function heroWound(ctx: Ctx, h: HeroState, m: MonsterState, { spell, swept }: AttackOpts) {
+/**
+ * What a hero's finds add to a wound they dealt: fire, a stun, dice torn off the foe, Body drunk, a second foe swept.
+ * `act`: the boss's as the blow fell. The wound that opens the second one does not hold it: its new move stands.
+ */
+function heroWound(ctx: Ctx, h: HeroState, m: MonsterState, { spell, swept }: AttackOpts, act: number) {
   const { s, b } = ctx;
   const sear = findSum(h, 'sear');
   if (sear > 0 && m.alive) {
@@ -170,7 +174,7 @@ function heroWound(ctx: Ctx, h: HeroState, m: MonsterState, { spell, swept }: At
     damageMonster(ctx, m, sear, 'fire', h.id);
   }
   if (spell && m.alive) damageMonster(ctx, m, burnDamage(h), 'fire', h.id);
-  findWound(ctx, h, m);
+  findWound(ctx, h, m, m.phase === act);
   const leech = onBoard(h) ? heal(h, findSum(h, 'leech')) : 0;
   if (leech > 0) ctx.ev.push({ t: 'findPower', hero: h.id, power: 'leech', foe: m.id }, { t: 'heal', to: h.id, amount: leech, cause: 'item' });
   const cleave = findSum(h, 'cleave');
@@ -181,14 +185,14 @@ function heroWound(ctx: Ctx, h: HeroState, m: MonsterState, { spell, swept }: At
 }
 
 /** What the capstones make of a wound: the ground shakes, the fire spreads, the foe is held where it stands. */
-function talentWound(ctx: Ctx, h: HeroState, m: MonsterState, { spell, ranged }: AttackOpts) {
+function talentWound(ctx: Ctx, h: HeroState, m: MonsterState, { spell, ranged }: AttackOpts, act: number) {
   const { s, b } = ctx;
   const near = (at: { x: number; y: number }) =>
     s.monsters.filter((o) => o !== m && o.alive && !o.lurking && cheb(o.x, o.y, at.x, at.y) <= 1 && lineOfSight(b, s.doors, at.x, at.y, o.x, o.y));
   if (s.phase === 'won' || s.phase === 'lost') return;
   if (!spell && !ranged && hasTalent(h, 'aftershock')) for (const o of near(h)) damageMonster(ctx, o, TALENT.shockDamage, 'hazard', h.id);
   if (spell && !m.alive && hasTalent(h, 'wildfire')) for (const o of near(m)) damageMonster(ctx, o, TALENT.wildDamage, 'fire', h.id);
-  if (ranged && !spell && m.alive && !pinned(s, m) && !steady(s, m) && hasTalent(h, 'hobble')) pin(ctx, m, 1);
+  if (ranged && !spell && m.alive && m.phase === act && !pinned(s, m) && !steady(s, m) && hasTalent(h, 'hobble')) pin(ctx, m, 1);
 }
 
 export function damageHero(ctx: Ctx, h: HeroState, amount: number, cause: HeroDamageCause | null) {

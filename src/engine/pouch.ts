@@ -3,7 +3,7 @@
 
 import type { OrderId } from '../content/orders';
 import { PART_IDS, TROPHY, type PartId, type Parts } from '../content/trophies';
-import { isDelve, parseDelveId } from '../content/delve/spec';
+import { delveRun, isDelve, parseDelveId } from '../content/delve/spec';
 import { isWorld, parseWorldId } from '../content/world/ids';
 import type { GameState } from './types';
 
@@ -27,10 +27,7 @@ export const plusParts = (a: Parts, b: Parts, sign: 1 | -1 = 1): Parts =>
   Object.fromEntries(PART_IDS.map((id): [PartId, number] => [id, (a[id] ?? 0) + sign * (b[id] ?? 0)]).filter(([, n]) => n > 0));
 
 /** A descent's floors count together. */
-const runOf = (questId: string): string => {
-  const d = parseDelveId(questId)!;
-  return `${d.size}-${d.floors}-${d.seed}`;
-};
+const runOf = (questId: string): string => delveRun(parseDelveId(questId)!);
 /** An ambush, or a place of the vale fought for again. */
 const onRoad = (questId: string): boolean => {
   const id = parseWorldId(questId);

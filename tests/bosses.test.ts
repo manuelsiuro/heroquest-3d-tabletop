@@ -197,6 +197,17 @@ describe('holding a boss', () => {
     expect(steady(s, m)).toBe(false);
   });
 
+  it('the shot that opens its second act does not hold it: the new move stands', () => {
+    const { s, m } = arena('fireHome', { body: 5, phase2At: 4, move2: 'inPerson', def: 0 });
+    place(s, 'ranger', 13, 6).talents = ['hobble'];
+    const r = run(s, (ctx) => resolveAttack(ctx, { kind: 'hero', id: 'ranger' }, { kind: 'monster', id: m.id }, 30, { ranged: true }));
+    expect(of(r.events, 'bossPhase')).toHaveLength(1);
+    expect(of(r.events, 'omen').map((e) => e.stage)).toEqual(['begin']);
+    const after = r.state.monsters.find((x) => x.id === m.id)!;
+    expect(after.omen).toBeDefined();
+    expect(after.steady).toBeUndefined();
+  });
+
   it('takes the move it prepares instead, when there is one', () => {
     const { s, m } = arena('fireHome');
     place(s, 'sellsword', 13, 5);
@@ -257,6 +268,19 @@ describe('saves', () => {
     expect(mended).toEqual(king);
     expect(moveOf(mended)).toBe(MOVES.sentence);
     expect(moveOf({ ...mended, phase: 2 })).toBe(MOVES.inPerson);
+  });
+
+  it('an omen or a resistance set for a round far off, or off the board, does not last', () => {
+    const { s, m } = arena('fireHome');
+    place(s, 'sellsword', 13, 4);
+    announce(s, m);
+    m.steady = s.round + 500;
+    expect(mendGame(structuredClone(s)).monsters[0].steady).toBe(s.round + BOSS.steadyRounds);
+    for (const bad of [{ due: s.round + 500 }, { tiles: [s.terrain.length] }, { tiles: [0.5] }]) {
+      const c = structuredClone(s);
+      Object.assign(c.monsters[0].omen!, bad);
+      expect(mendGame(c).monsters[0].omen, JSON.stringify(bad)).toBeUndefined();
+    }
   });
 
   it('a damaged omen or an unknown move is left out, a sound one kept', () => {
