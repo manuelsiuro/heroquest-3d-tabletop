@@ -10,10 +10,11 @@ import { CATALOGUE, CATALOGUE_BUDGET, modelPath, type CatalogueEntry } from '../
 import { freeModel, preloadFigures } from '../src/render/models/figureAssets';
 import { createGltfRig } from '../src/render/models/gltfRig';
 import { CLIPS } from '../src/render/models/figureList';
-import type { Quality, Rig, RigAnim } from '../src/render/types';
+import type { Rig, RigAnim } from '../src/render/types';
 import { ENTRY_OF, PROMPTS, type Prompt } from './catalogueSource';
+import { kept } from './kit/browser';
 import { h } from './kit/dom';
-import { addBoardSlab, addPreviewLights, createStage, qualitySelect, stagePost, startQuality } from './stage';
+import { addBoardSlab, addPreviewLights, createStage, drawStats, qualitySelect, stagePost, startQuality } from './stage';
 
 interface Row extends Prompt {
   entry: CatalogueEntry | null;
@@ -25,7 +26,7 @@ const rows: Row[] = PROMPTS.map((p) => ({ ...p, entry: byId.get(ENTRY_OF[p.id]) 
 
 type Mark = { verdict?: 'good' | 'redo'; note?: string };
 const MARKS = 'ashen-catalogue-marks';
-const marks: Record<string, Mark> = JSON.parse(localStorage.getItem(MARKS) ?? '{}');
+const marks = kept<Mark>(MARKS);
 function setMark(id: string, m: Mark) {
   marks[id] = { ...marks[id], ...m };
   if (!marks[id].verdict && !marks[id].note) delete marks[id];
@@ -40,7 +41,7 @@ function marksText() {
 
 // ---------------------------------------------------------------- the stage
 
-let quality = startQuality('high');
+const quality = startQuality('high');
 const { renderer, scene, camera, controls } = createStage(32);
 const post = stagePost(renderer, scene, camera, quality);
 addBoardSlab(scene, 6, 6);
@@ -219,10 +220,8 @@ nav.button('Previous', () => step(-1), { title: 'Left arrow' });
 nav.button('Next', () => step(1), { title: 'Right arrow' });
 nav.button('Turn', (on) => (turning = on), { toggle: true, on: turning });
 nav.button('Beside a hero', (on) => void showHero(on), { toggle: true });
-qualitySelect(nav, quality, (q: Quality) => {
-  quality = q;
-  location.reload();
-});
+// (the models are built at a quality: a change reloads the page)
+qualitySelect(nav, quality, () => location.reload());
 const anim = ui.section('Animation');
 const clips = anim.el.parentElement!;
 for (const a of CLIPS.filter((c): c is RigAnim => c !== 'idle' && c !== 'walk'))
@@ -424,6 +423,6 @@ function loop() {
   controls.update();
   renderer.info.reset();
   post.render(dt);
-  if (frames++ % 30 === 0) info(`quality ${quality} · ${renderer.info.render.calls} draw calls · ${renderer.info.render.triangles} triangles`);
+  if (frames++ % 30 === 0) info(`quality ${quality} · ${drawStats(renderer)}`);
 }
 loop();

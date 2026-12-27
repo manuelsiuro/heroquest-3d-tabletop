@@ -9,6 +9,7 @@ import type { School, SpellDef, SpellId } from '../src/engine/types';
 import { getLang, setLang, t, type Lang } from '../src/i18n';
 import { spellDesc } from '../src/ui/contentText';
 import { installForge } from '../src/ui/forge/textures';
+import { copyText, kept } from './kit/browser';
 import { h } from './kit/dom';
 
 // Install forged-iron CSS variables (--frame-panel, --frame-socket, --tex-iron) without importing game forge.css.
@@ -102,17 +103,6 @@ const SPELL_PROMPTS: Record<SpellId, string> = Object.fromEntries(
   ]),
 ) as Record<SpellId, string>;
 
-async function copyText(text: string, btn: HTMLButtonElement, targetEl: HTMLElement, idleLabel: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    btn.textContent = 'Copied';
-  } catch {
-    getSelection()?.selectAllChildren(targetEl);
-    btn.textContent = 'Selected: press Ctrl/Cmd+C';
-  }
-  setTimeout(() => (btn.textContent = idleLabel), 2000);
-}
-
 const PRESETS: Record<PresetId, () => SpellDef[]> = {
   arcanist_ef: () => [...spellsOfSchool('ember'), ...spellsOfSchool('frost')],
   arcanist_sg: () => [...spellsOfSchool('storm'), ...spellsOfSchool('grove')],
@@ -154,18 +144,9 @@ function spellChips(sp: SpellDef): string[] {
 
 // ---------------------------------------------------------------- state
 
-const picks: Partial<Record<SpellId, SpellArtStyle>> = (() => {
-  try {
-    const raw = JSON.parse(localStorage.getItem(PICKS_KEY) ?? '{}') as Record<string, string>;
-    const clean: Partial<Record<SpellId, SpellArtStyle>> = {};
-    for (const [k, v] of Object.entries(raw)) {
-      if (k in SPELLS && VALID_STYLES.has(v)) clean[k as SpellId] = v as SpellArtStyle;
-    }
-    return clean;
-  } catch {
-    return {};
-  }
-})();
+const picks: Partial<Record<SpellId, SpellArtStyle>> = Object.fromEntries(
+  Object.entries(kept<string>(PICKS_KEY)).filter(([id, style]) => id in SPELLS && VALID_STYLES.has(style)),
+);
 
 const initSchool = query.get('school');
 const initSize = query.get('size');
@@ -546,7 +527,7 @@ function syncPicksUI() {
     (left.length && chosen.length ? ` Keep current SVG for: ${left.map((sp) => sp.id).join(', ')}.` : '');
 }
 
-copyPicksBtn.onclick = () => copyText(picksTextEl.textContent ?? '', copyPicksBtn, picksTextEl, 'Copy');
+copyPicksBtn.onclick = () => copyText(picksTextEl.textContent ?? '', copyPicksBtn, picksTextEl);
 
 clearPicksBtn.onclick = clearAll;
 

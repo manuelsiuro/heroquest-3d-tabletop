@@ -4,6 +4,7 @@
 import { PREFIX } from '../../src/game/storage';
 import type { LoopCheck } from '../music';
 import type { Finding } from '../uiAudit';
+import { kept } from './browser';
 import { h } from './dom';
 import { TOOLS } from './tools';
 
@@ -56,13 +57,7 @@ export interface Check {
 const RESULTS = 'ashen-dev.checks.v1';
 const MAX_LOG = 60_000;
 
-export function loadResults(): Record<string, Result> {
-  try {
-    return JSON.parse(localStorage.getItem(RESULTS) ?? '{}') as Record<string, Result>;
-  } catch {
-    return {};
-  }
-}
+export const loadResults = () => kept<Result>(RESULTS);
 
 export function saveResult(id: string, r: Result) {
   const all = loadResults();

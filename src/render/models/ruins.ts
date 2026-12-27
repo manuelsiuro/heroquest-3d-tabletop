@@ -1,7 +1,7 @@
 // What is left of Varnhold, for the vale's map (render/vale): a broken watchtower, crypts, a pit
 // wheel, the smoking forge, drowned roofs, the archive's porch, the stewards' hall and its rubble, the
-// citadel, the city's wall and its dead houses (deadHouses.ts), and the survivors' camp. Built like buildings.ts: merged meshes by material,
-// front to +Z. A name ending in `Fire` is the light of the one before it, set apart so it can go out.
+// citadel, the city's wall and its dead houses (deadHouses.ts), and the survivors' camp. Built like
+// buildings.ts: merged meshes by material, front to +Z. A name ending in `Fire` is the light of the one before it, set apart so it can go out.
 
 import * as THREE from 'three';
 import { Mason, type Building } from './buildings';
