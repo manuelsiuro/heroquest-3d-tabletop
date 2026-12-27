@@ -7,6 +7,7 @@ import { t, useLang } from '../../i18n';
 import type { QuestMark } from '../../render/title';
 import { BlessingChip } from '../camp/BlessingChip';
 import { CampCompany } from '../camp/CampCompany';
+import { CampfireButton } from '../camp/Campfire';
 import { QuestChips, QuestList } from '../camp/QuestPicker';
 import { QuestSheet } from '../camp/QuestSheet';
 import { inFieldOrDialog, useWindowKeys } from '../components/hooks';
@@ -70,6 +71,7 @@ export function CampaignScreen(props: {
         </button>
       )}
       {sideways && <SpellBookButton icon campaign={c} onChange={props.onCampaign} />}
+      {sideways && <CampfireButton icon campaign={c} onChange={props.onCampaign} />}
       <button className={`f-btn ${sideways ? 'f-btn-icon' : 'max-sm:w-11 max-sm:!px-0'}`} onClick={() => props.onVale()} aria-label={t('vale.camp')} title={t('vale.camp')}>
         <Icon name="boots" size={18} />
         {!sideways && <span className="max-sm:hidden">{t('vale.camp')}</span>}

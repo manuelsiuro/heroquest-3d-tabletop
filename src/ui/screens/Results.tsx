@@ -15,7 +15,7 @@ import { TrinketOffer } from '../hud/TrinketOffer';
 import { SidequestChips, SidequestList } from '../hud/Sidequests';
 import { menuStage, useMenuStage, useShort } from '../stage/menuStage';
 import type { QuestEnd } from './game/useQuestPlay';
-import { BookGains, CompanyFeats, FindsGained } from './results/parts';
+import { BondsGained, BookGains, CompanyFeats, FindsGained } from './results/parts';
 
 /**
  * Back in the vault with the company: they cheer a victory; a defeat is met in silence. A trinket
@@ -157,6 +157,7 @@ export function Results({
               </div>
             </>
           ) : null}
+          {end.won && <BondsGained before={before} after={campaign} />}
           <CompanyFeats end={end} party={campaign.party} ownGold={day !== undefined} tall={tall} sideways={sideways} />
         </div>
         <div className="pointer-events-auto col-span-2 flex flex-wrap justify-center gap-2 pt-1">

@@ -49,6 +49,17 @@ Meetings (`src/content/world/meetings.ts`, texts `meet.<id>`): strangers with a 
 
 Three places are on no map until somebody tells of them: **the eel weir** (*la pêcherie d'anguilles*; a box of letters to a daughter), **the hermit's rock** (*le rocher de l'ermite*; an old bird with a beak and one chair), **the wyrm's bones** (*les os du dragon*; a moth keeps what people leave there). Pip and the scholar know the weir; the piper and the scholar the hermit; the hermit and the wolf the bones.
 
+## By the fire
+
+What the four owe, told in pairs by the campfire (`src/content/fireside.ts`, texts `fire.<pair>.<rank>`). These facts must not move:
+
+- **Kaela**, about 30. Eight winters ago she was hired to see five carts of families, twenty-three people, over Merrow Ford (*le gué de Merrow*). Her captain counted the fires on the far bank and the company left in the night. She went back alone, one night late. She keeps the thirty silver of the first half in a second purse, counts the sleepers twice a night, and cannot read; Maelis teaches her. Settled: Brannoc cuts the stone for the thirty silver, and one child, **Linnet**, six then and fourteen now, got away.
+- **Brannoc**, about 60. At twenty he cut stone in Varnhold with his mother **Hedda**. They hung the doors of the Ashgate; his counterweight let one sergeant shut them in four breaths. Settled: Hanne tells him what the doors kept out, and he draws the archive a door without a lock.
+- **Sylwen**, about 35. At seventeen she tracked runaways for the man in the oiled coat: fourteen, who only owed money, and he sold them. The fifteenth, a woman with a child in a hollow oak, she let go. Fourteen notches under the grip of her bow. It was she who followed Linnet's tracks. Settled: the buyer's book gives the fourteen their names, and nine may be alive.
+- **Maelis**, about 70. Hers was the thirty-second chair of the archive. She read in the king's sums that the city was pledged, wrote Quill Ashby a warning, kept it, and left. Settled: Kaela reads the letter aloud, and Quill has forgiven her.
+
+Rank 1 notices something, rank 2 tells it, rank 3 settles it. Nobody consoles; they do something useful instead.
+
 ## Voices
 
 - **Narrator**: present tense, short sentences, one concrete thing at a time, dry. Never explains a feeling, never says "epic".

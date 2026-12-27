@@ -1,4 +1,5 @@
 // Every text worth a voice, as JSON: `npx tsx voice/lines.ts` (all of them), `--count` (how much there is).
+import { FIRE_IDS, FIRESIDE } from '../src/content/fireside';
 import { TALKS } from '../src/content/world/talks';
 import { fixedText, textHash } from '../src/game/voice';
 import { en } from '../src/i18n/en';
@@ -15,11 +16,21 @@ export interface Line {
 
 const HEROES = 'sellsword|runesmith|ranger|arcanist';
 const nodes = new Map<string, string>(Object.entries(TALKS).flatMap(([folk, list]) => list.map((n) => [`talk.${folk}.${n.id}`, folk] as [string, string])));
+/** The talks by the fire, and who says each line of them. */
+const fireside = new Map<string, string>(
+  FIRE_IDS.flatMap((id) => {
+    const { lines, ask, end = [] } = FIRESIDE[id];
+    const own = ask ? [[ask.who, 'a'] as const, [ask.who, 'b'] as const, ...ask.a, ...ask.b] : [];
+    return [...lines, ...own, ...end].map(([who, line]): [string, string] => [`fire.${id}.${line}`, who]);
+  }),
+);
 
 /** Who says a text, or null when nobody should: labels, rules, answers the player picks. */
 export function roleOf(key: string): string | null {
   const folk = nodes.get(key);
   if (folk) return folk;
+  const fire = fireside.get(key);
+  if (fire) return fire;
   const bark = key.match(new RegExp(`^bark\\.\\w+\\.(${HEROES})\\.\\d$`));
   if (bark) return bark[1];
   // a master's words when the company first sees them: a role each, so that each may have a voice

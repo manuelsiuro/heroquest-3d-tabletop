@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Campaign } from '../../engine/campaign';
 import type { HeroClass } from '../../engine/types';
 import { t } from '../../i18n';
+import { CampfireButton } from '../camp/Campfire';
 import { Icon } from '../forge/icons';
 import { HeroPack } from '../market/HeroPack';
 import { SpellBookButton } from '../market/SpellBook';
@@ -22,6 +23,7 @@ export function Company({ campaign, onChange, onTalents, onClose }: { campaign: 
         )}
         <div className="flex flex-wrap gap-2">
           <SpellBookButton campaign={campaign} onChange={onChange} />
+          <CampfireButton campaign={campaign} onChange={onChange} />
           {onTalents && (
             <button className="f-btn f-btn-ember" onClick={onTalents}>
               <Icon name="crown" size={16} />

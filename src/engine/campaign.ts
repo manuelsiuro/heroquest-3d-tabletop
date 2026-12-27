@@ -8,8 +8,9 @@ import { questById, QUESTS } from '../content/quests';
 import { ROAD_IDS, type RoadId } from '../content/road';
 import { SPELLS_CARRIED, spellsOfSchool } from '../content/spells';
 import { isDelve } from '../content/delve/spec';
-import { isWorld } from '../content/world/ids';
+import { isWorld, parseWorldId } from '../content/world/ids';
 import { isRune, piled, putOnFind, stowFind, takeFind, takeOffFind } from './finds/carry';
+import { bondsAfter, type Bonds } from './bonds';
 import { campaignTalents, carriedGrowth } from './growth';
 import { withHero } from './party';
 import { hash, int } from './rng';
@@ -39,6 +40,8 @@ export interface Campaign {
   roads?: RoadId[];
   /** The company's travels in Harrow Vale (engine/vale.ts); none until it first sets out. */
   world?: World;
+  /** What the heroes are to each other (engine/bonds.ts, engine/fireside.ts); none until a quest brings two of them closer. */
+  bonds?: Bonds;
   /** The company's logbook (engine/logbook.ts); a campaign from before there was one starts it as it goes on. */
   log?: LogDates;
 }
@@ -124,11 +127,20 @@ export function finishQuest(c: Campaign, end: GameState, reward: number, pick?: 
       ...withGrowth(end.questId, h),
     };
   });
+  const bonds = bondsAfter(c.bonds, end, wonBefore(c, end.questId));
+  if (bonds) c = { ...c, bonds };
   if (isWorld(end.questId)) return homeFromVale(c, end, party);
   // a delve floor is not a campaign quest: its gold and finds stay, the campaign's chapters do not move
   const completed = isDelve(end.questId) || c.completed.includes(end.questId) ? c.completed : [...c.completed, end.questId];
   const next: Campaign = { ...c, party, completed, market: { visit: c.market.visit + 1, sold: [] }, pendingTrinket: undefined, blessing: undefined, ...(c.world ? { world: afterChapter(c.world, end.questId) } : {}) };
   return completed === c.completed ? next : meetRoad(next);
+}
+
+/** Not a first victory: a chapter or a place's quest won already, an ambush, a floor of the Deep Vaults. */
+function wonBefore(c: Campaign, questId: string): boolean {
+  const id = parseWorldId(questId);
+  if (!id) return isDelve(questId) || c.completed.includes(questId);
+  return Boolean(id.wild || id.again || c.world?.facts.includes(id.base.replace('vale.', 'won:')));
 }
 
 /** Back on the vale's map. A walk through the village changes nothing but purses and promises: no new wares, and the company's blessing stays. */

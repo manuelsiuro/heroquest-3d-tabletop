@@ -3,6 +3,7 @@
 // Game cheats run like an action: on a working copy, pushing the same events the
 // reducer would, so the 3D view, the chronicle and the end of a quest follow.
 
+import { BOND, PAIR_IDS } from '../content/bonds';
 import type { FindId } from '../content/finds/finds';
 import { gainFind } from './finds/carry';
 import { EVENT_CARDS, EventCardId } from '../content/events';
@@ -350,6 +351,12 @@ export const setTerrain = (x: number, y: number, terrain: Terrain | null) => (ct
 export const campaignGold = (c: Campaign, n: number): Campaign => ({
   ...c,
   party: c.party.map((p) => ({ ...p, gold: Math.max(0, p.gold + n) })),
+});
+
+/** Every pair's bond at this rank, its talks still to be had. */
+export const campaignBonds = (c: Campaign, rank: number): Campaign => ({
+  ...c,
+  bonds: { points: Object.fromEntries(PAIR_IDS.map((p) => [p, rank ? BOND.ranks[rank - 1] : 0])), told: {} },
 });
 
 /** Marks every quest but the last as won, so all of them can be started. */

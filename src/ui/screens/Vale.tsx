@@ -1,12 +1,14 @@
 // Harrow Vale: the land as a map on the table (render/vale), the company walking its roads, and what
 // there is to do where it stands. Rules: engine/vale.ts and engine/journey.ts.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { pairOfTalk, type FireId } from '../../content/fireside';
 import type { FindId } from '../../content/finds/finds';
 import { questById } from '../../content/quests';
 import { MEETINGS } from '../../content/world/meetings';
 import { PLACES, type PlaceId } from '../../content/world/places';
 import { weatherOf } from '../../content/world/weather';
 import type { Campaign } from '../../engine/campaign';
+import { talksWaiting } from '../../engine/fireside';
 import { boardId, explained, flee, nextErrand, questHere, returnBoard, worldOf } from '../../engine/journey';
 import type { GameState } from '../../engine/types';
 import { tripOf, wayTo, wonAt } from '../../engine/vale';
@@ -15,12 +17,15 @@ import { useSettings } from '../../game/settings';
 import { useVoice } from '../../game/voice';
 import { t, useLang } from '../../i18n';
 import type { ValeMap } from '../../render/vale/valeMap';
+import { FireTalk } from '../camp/FireTalk';
 import { inFieldOrDialog, useTransient, useViewport, useWindowKeys } from '../components/hooks';
 import { Icon } from '../forge/icons';
 import { FindArt } from '../forge/itemArt';
+import { Waiting } from '../forge/parts';
 import { ScreenHeader } from '../forge/screen';
 import { LogButton, type LogOpener } from '../log/LogButton';
 import { useShort } from '../stage/menuStage';
+import { pairName } from '../text';
 import { Company } from '../vale/Company';
 import { Ambush, Away, Hint } from '../vale/dialogs';
 import { doingsAt } from '../vale/doings';
@@ -61,6 +66,8 @@ export function ValeScreen(props: {
   const [sel, setSel] = useState<PlaceId>(w.ambush?.to ?? w.meeting?.to ?? props.look.to ?? w.at);
   const [note, setNote] = useTransient<{ words: string; find?: FindId }>(5200);
   const [company, setCompany] = useState(false);
+  /** The talk of two heroes the night has left awake: offered until the company moves on. */
+  const [awake, setAwake] = useState<{ id: FireId; open?: true } | null>(null);
   const tall = useViewport((vw, vh) => vw / Math.max(1, vh) < 0.9);
   const short = useShort();
 
@@ -117,6 +124,16 @@ export function ValeScreen(props: {
     setNote({ words: hungry ? `${words} ${t('vale.hungry')}` : words, find });
   };
 
+  const sleep = (next: Campaign, words: string) => {
+    change(next, words);
+    const [id] = talksWaiting(next);
+    setAwake(id ? { id } : null);
+  };
+  const moveOn = () => {
+    setAwake(null);
+    void setOut(way);
+  };
+
   // ---------------------------------------------------------------- the panel
   // (on the road the campaign may be there already: the company on the map is not, nor can anything be done)
   const here = !walking && sel === w.at;
@@ -129,8 +146,9 @@ export function ValeScreen(props: {
   const quest = again ? questById(again) : won ? null : place.story ? questById(place.story) : place.quest ? questById(boardId(c, place.quest)) : null;
   const trip = way.length ? tripOf(w, way, c.started) : null;
   const next = nextErrand(c);
+  const talks = talksWaiting(c).length;
   const board = here ? questHere(c) ?? again : null;
-  const doings = doingsAt(c, sel, { here, walking, trip, again, board }, { setOut: () => void setOut(way), play: props.onPlay, trade: props.onMarket, change });
+  const doings = doingsAt(c, sel, { here, walking, trip, again, board }, { setOut: moveOn, play: props.onPlay, trade: props.onMarket, change, sleep });
 
   useWindowKeys((e) => {
     if (inFieldOrDialog(e) || document.querySelector('[role=dialog]') || walking || meeting) return;
@@ -187,6 +205,14 @@ export function ValeScreen(props: {
             <span>{note.words}</span>
           </p>
         )}
+        {awake && !w.ambush && !meeting && (
+          <button className="f-plate anim-rise pointer-events-auto flex min-h-11 items-center gap-2 px-3 text-left text-[0.88rem] leading-tight text-[#ffe2ac]" onClick={() => setAwake({ ...awake, open: true })}>
+            <Icon name="flame" size={17} className="shrink-0 text-[#ff9a4a]" />
+            <span>
+              {t('fire.awake', { pair: pairName(pairOfTalk(awake.id)) })} <b className="underline underline-offset-2">{t('fire.listen')}</b>
+            </span>
+          </button>
+        )}
       </div>
 
       <div
@@ -195,9 +221,11 @@ export function ValeScreen(props: {
         style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)', paddingTop: tall ? 0 : 'calc(var(--safe-top) + 12px)' }}
       >
         <div className={`justify-end gap-2 ${meeting ? 'hidden' : 'pointer-events-auto flex'} ${tall ? 'pr-1' : ''}`}>
-          <button className={`f-btn ${props.onTalents ? 'f-btn-ember' : ''}`} onClick={() => setCompany(true)} disabled={walking || props.away !== null}>
+          <button className={`f-btn relative ${props.onTalents ? 'f-btn-ember' : ''}`} onClick={() => setCompany(true)} disabled={walking || props.away !== null}>
             <Icon name={props.onTalents ? 'crown' : 'shield'} size={17} />
             {t('vale.company')}
+            {talks > 0 && <span className="sr-only">{t('fire.waits', { n: talks })}</span>}
+            <Waiting n={talks} />
           </button>
           <LogButton {...props.log} disabled={walking} />
           <button className="f-btn f-btn-icon" onClick={props.onHelp} aria-label={t('menu.help')}>
@@ -237,6 +265,7 @@ export function ValeScreen(props: {
         )}
       </div>
 
+      {awake?.open && <FireTalk campaign={c} id={awake.id} onChange={props.onCampaign} onClose={() => setAwake(null)} />}
       {company && (
         <Company
           campaign={c}

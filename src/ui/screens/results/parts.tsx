@@ -1,5 +1,7 @@
 // What a quest brought, on its results screen.
 import type { FindId } from '../../../content/finds/finds';
+import type { Campaign } from '../../../engine/campaign';
+import { bondsOf } from '../../../engine/fireside';
 import { bestMoments } from '../../../engine/tally';
 import type { PartyHero } from '../../../engine/types';
 import type { Written } from '../../../game/book';
@@ -10,6 +12,7 @@ import { Icon } from '../../forge/icons';
 import { FindArt } from '../../forge/itemArt';
 import { FramedPortrait } from '../../forge/parts';
 import { TrinketBadge } from '../../forge/trinket';
+import { pairName } from '../../text';
 import type { QuestEnd } from '../game/useQuestPlay';
 
 /** What the company's book gained: deeds, records, creatures met for the first time. */
@@ -38,6 +41,25 @@ export function BookGains({ written }: { written: Written }) {
           {t('result.newFoes', { n: written.newFoes.length })}
         </li>
       )}
+    </ul>
+  );
+}
+
+/** The pairs of heroes the quest brought closer, and whether a talk waits for them. */
+export function BondsGained({ before, after }: { before: Campaign; after: Campaign }) {
+  const gained = bondsOf(after).flatMap((b, i) => {
+    const n = b.points - bondsOf(before)[i].points;
+    return n > 0 ? [{ ...b, n }] : [];
+  });
+  if (!gained.length) return null;
+  return (
+    <ul className="scroll-y pointer-events-auto flex max-h-[4.75rem] flex-wrap justify-center gap-1.5" aria-label={t('result.bonds')}>
+      {gained.map((b) => (
+        <li key={b.pair} className={`f-socket flex items-center gap-1.5 px-3 py-1.5 text-[0.78rem] ${b.waits ? 'text-[#ffcf7a]' : 'text-[#cdbb98]'}`} title={b.waits && t('result.bond.up')}>
+          <Icon name={b.waits ? 'flame' : 'heart'} size={13} label={b.waits && t('result.bond.up')} />
+          {pairName(b.pair)} <span className="f-num">+{b.n}</span>
+        </li>
+      ))}
     </ul>
   );
 }

@@ -116,6 +116,7 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | An objective | `Objective`, `OBJECTIVE_NEEDS_EXIT` (`engine/types.ts`), how it is won (`engine/outcome.ts`), who may leave by the exit (`mayLeave`, `engine/queries.ts`), its checks (`engine/validate.ts`), the bot's way (`mainGoal`, `bot/goals.ts`), the editor's `OBJECTIVES` (`questSchema.ts`) and `OBJECTIVE_CATALOG` (`catalog.ts`) | `objectiveProgress` (`ui/objective.ts`), `objective.<kind>` texts |
 | A villager, or something they say | `FOLK_IDS` (`content/world/folk.ts`), `TALKS` (`content/world/talks.ts`: lines, answers, and the facts they need and give), or a quest's own `talks`, which stand in for them there (`talksOf`, `engine/talk.ts`), where they stand in the quest's `folk` (with `when`, only once those quests are won; in a scenario, any fact of the chapters before), their village in `FOLK_HOME`; an errand of words alone, its steps in `ERRANDS` | a figure (`blender/figures/villagers.py`, `LIGHT_FIGURES`; or one already met, `folkFigure`) and its portrait in `public/traders`, `folk.<id>.*` and `talk.<id>.*` texts (an answer given in many places: `talk.any.*`), `errand.<id>`; `tests/story.test.ts` plays the whole story |
 | A line of the logbook | for a fact, a row in `TALES`; for something told that points to a place, one in `LEADS` (`content/world/log.ts`); a promise needs none | `tale.<fact>`, `lead.<id>`, and `todo.<fact>` for a step of `ERRANDS`; `tests/logbook.test.ts` fails for a fact with no line |
+| A talk by the campfire | `FIRESIDE` (`content/fireside.ts`): its lines, the facts some need, the player's choice; what brings two heroes closer and what a rank gives, in `BOND` (`content/bonds.ts`) | `fire.<pair>.<rank>.*` texts in both languages; `tests/bonds.test.ts` walks every way through every talk |
 | A scene on the road | `ROAD` (`content/road.ts`): two options, their price, odds and effects | its picture in `SCENES` (`ui/camp/RoadArt.tsx`), `road.<id>.*` texts |
 | A blessing | `BLESSING_IDS`, `BLESSING`, `BLESSING_N` (`content/blessings.ts`), its effect where the rule lives | `blessing.<id>` and `.desc` texts |
 | A deed | `DEEDS` (`content/deeds.ts`): a test on what the quest and the book hold | `DEED_ICON` (`ui/camp/deedIcons.ts`), `deed.<id>` and `.desc` texts |
@@ -783,7 +784,7 @@ deaths and the levels reached.
 `npx tsx scripts/showquest.ts [questId]` prints a quest map with its pieces, terrain (`~` water,
 `:` rubble, `_` chasm, `░` dark), room pieces, keys, traders, portcullises, triggers, habitats,
 objective, reward and validation result.
-`npx tsx scripts/winrates.ts [seeds] [questId]` reports bot win rates, rounds and deaths per quest.
+`npx tsx scripts/winrates.ts [seeds] [questId] [--bonds]` reports bot win rates, rounds and deaths per quest (`--bonds`: with every bond at its last rank).
 `tests/balance.test.ts` has the bot win every quest often enough (the final one at least 40%
 of the time) and checks that difficulty rises across the ten. The heroes' kits (`kitFor` in
 `bot/bot.ts`) are what companies hold in played campaigns: `npx tsx scripts/campaignRun.ts
@@ -803,6 +804,10 @@ In a dev build the game screen exposes `window.__world`, `window.__state()` and 
 - **The road** (`content/road.ts`, `engine/road.ts`, `ui/camp/Road.tsx`): a scene after each victory,
   with two choices whose price and odds are shown, or none. Its luck comes from the campaign's own
   seed, so loading a save again changes nothing.
+- **Bonds** (`content/bonds.ts`, `engine/bonds.ts`): each pair of heroes earns points in a quest won for a friend
+  raised, one tended, and foes felled side by side, each once a quest. A rank opens a talk by the fire
+  (`content/fireside.ts`, `engine/fireside.ts`, `ui/camp/Campfire.tsx`), at the camp or on the vale's map, and the
+  last two give a small perk. A quest keeps the ranks it began with (`GameState.bonds`); without them it counts nothing.
 - **Blessings** (`content/blessings.ts`): one at a time rests on the company until its next victory.
 
 ## The logbook
