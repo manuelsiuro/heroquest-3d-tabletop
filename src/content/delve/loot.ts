@@ -7,8 +7,9 @@
 import { CHEST_DEPTH_SHIFT, CHEST_KINDS_OF, CHEST_LOOT, DELVE_TREASURE, RACK_ITEMS, consumableTable, valuableTable } from '../chests';
 import { DX, DY, type ChestDef, type ChestKind, type ConsumableId, type QuestDef, type Theme, type ValuableId } from '../../engine/types';
 import { rng } from '../../lib/math';
-import { doorTiles, occupancy, pick, roomStaysOpen, type Rand } from './grid';
+import { doorTiles, occupancy, roomStaysOpen } from './grid';
 import { floorRand, STREAM, type DelveSpec } from './spec';
+import { pick, type Rand } from '../../lib/draw';
 
 /** The kind of chest a room of this theme holds at this depth. */
 function chestKindFor(theme: Theme, depth: number, r: Rand): ChestKind {

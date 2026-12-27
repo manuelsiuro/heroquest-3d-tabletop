@@ -4,7 +4,7 @@
 // rock inside their box too: 1-tile columns, a solid core. Every mask is one 4-connected piece.
 
 import { ROOM_SHAPES, type VaultBiome, type RoomShape, type Theme } from '../../engine/types';
-import { pick, type Rand } from './grid';
+import { pick, type Rand } from '../../lib/draw';
 
 export interface ShapedRoom {
   shape: RoomShape;

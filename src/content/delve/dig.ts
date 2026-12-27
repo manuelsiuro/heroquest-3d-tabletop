@@ -1,7 +1,7 @@
 // Digs a corridor of a delve floor through the rock, from one doorway to another.
 
 import { DX, DY } from '../../engine/types';
-import type { Rand } from './grid';
+import type { Rand } from '../../lib/draw';
 
 /** What a tile of the grid holds, when it is no room's index. */
 export const ROCK = -1;

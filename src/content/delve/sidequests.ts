@@ -12,8 +12,9 @@ import { SIDEQUEST_KINDS, type ChestDef, type MonsterPlacement, type QuestDef, t
 import { hashStr } from '../../lib/math';
 import { MONSTERS } from '../monsters';
 import { CAPTIVES, CHAMPION_TRAITS, CHAMPIONS, championTypes, guardType, SIDE_RELICS, SIDEQUEST, SIDEQUEST_REWARD, SIDEQUEST_SIZE_BONUS, SIDEQUEST_WEIGHT } from '../sidequests';
-import { doorTiles, occupancy, pick, roomStaysOpen, stepsFrom, type Rand } from './grid';
+import { doorTiles, occupancy, roomStaysOpen, stepsFrom } from './grid';
 import { DELVE_SIZES, delveId, depthOf, floorRand, STREAM, type DelveSpec } from './spec';
+import { pick, type Rand } from '../../lib/draw';
 
 /** Side quests the developer tool asks for on a floor not made yet (its id), in place of the random draw. */
 const FORCED = new Map<string, SidequestKind[]>();

@@ -4,7 +4,6 @@
 import { VALUABLE_GOLD } from '../content/chests';
 import { tierOf } from '../content/bestiary/haunting';
 import { findTable } from '../content/finds/placing';
-import { pick, type Rand } from '../content/delve/grid';
 import { FINDS, type FindId } from '../content/finds/finds';
 import { CONSUMABLES, ITEMS } from '../content/items';
 import { TRADE, tradable, tradeOf, tradeOfFind, TRADERS, type TraderId } from '../content/traders';
@@ -16,6 +15,7 @@ import { buy, canBuy, gearWorth, tradeInRefund, unequip, wearFree } from './gear
 import { addConsumable, consumableCount, withHero } from './party';
 import { heroAtk, heroDef, heroSpeed } from './queries';
 import type { ConsumableId, Goods, HeroClass, ItemId, Offer, PartyHero } from './types';
+import { pick, type Rand } from '../lib/draw';
 
 const findPrice = (id: FindId): number => TRADE.price[tierOf(id)];
 

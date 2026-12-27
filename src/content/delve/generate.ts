@@ -5,7 +5,7 @@
 
 import { DX, DY, type VaultBiome, type ChestDef, type FurnitureDef, type FurnitureType, type MonsterPlacement, type MonsterType, type PieceDef, type QuestDef, type RoomShape, type Terrain, type TerrainDef, type Theme, type TrapDef } from '../../engine/types';
 import { CORRIDOR } from './dig';
-import { pick, roomStaysOpen, type Rand } from './grid';
+import { roomStaysOpen } from './grid';
 import { layOut, type Layout, type Room } from './layout';
 import { startBlock } from './roomShapes';
 import { withDoorWorks } from './doors';
@@ -15,6 +15,7 @@ import { addSidequests } from './sidequests';
 import { hauntFloor } from '../bestiary/haunting';
 import { placeFinds } from '../finds/placing';
 import { DELVE, DELVE_SIZES, delveBossFor, delveId, delveObjective, depthOf, floorRand, isLastFloor, STREAM, type DelveSpec } from './spec';
+import { pick, type Rand } from '../../lib/draw';
 
 /** The settings floors are drawn from, from the first floor down (the last floor of a multi-floor delve is always a throne hall). */
 const DEPTHS: VaultBiome[] = ['gate', 'catacomb', 'mine', 'forge', 'cavern', 'flooded', 'graveyard', 'sunken', 'ruin'];

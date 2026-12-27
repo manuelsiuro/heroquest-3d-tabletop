@@ -1,34 +1,11 @@
-// Small helpers the delve generator's steps share: weighted draws, shuffles, walks over the grid,
-// what stands on each tile, and whether a room stays one piece once something more is put in it.
+// Small helpers the delve generator's steps share: walks over the grid, what stands on each tile, and whether a room stays one piece once something more is put in it.
 
 import { SOLID_PIECE } from '../pieces';
 import { DX, DY, type DoorDef, type QuestDef } from '../../engine/types';
 import { DIR_OF, furnitureTiles, pieceTiles } from '../../engine/board';
 
-/** A random stream of numbers in [0, 1) (lib/math.ts rng). */
-export type Rand = () => number;
-
 /** The sides of a tile, by direction index (engine/types DX, DY). */
 export const SIDE = ['N', 'E', 'S', 'W'] as const;
-
-/** One entry of a `[value, weight, ...]` table, by weight (one draw). */
-export function pick<T>(r: Rand, table: ReadonlyArray<readonly [T, number, ...unknown[]]>): T {
-  let roll = r() * table.reduce((t, row) => t + row[1], 0);
-  for (const row of table) {
-    roll -= row[1];
-    if (roll < 0) return row[0];
-  }
-  return table[table.length - 1][0];
-}
-
-/** Shuffles `a` in place (Fisher-Yates, one draw per element but the first) and returns it. */
-export function shuffle<T>(r: Rand, a: T[]): T[] {
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(r() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
 
 /**
  * Steps from tile `from` to every tile a walk reaches over a `W`-wide grid of `n` tiles, moving

@@ -3,9 +3,10 @@
 
 import { DX, DY, type DoorDef, type RoomShape, type Theme, type VaultBiome } from '../../engine/types';
 import { CORRIDOR, dig, ROCK } from './dig';
-import { pick, SIDE, stepsFrom, type Rand } from './grid';
+import { SIDE, stepsFrom } from './grid';
 import { shapeRoom, sideTiles } from './roomShapes';
 import { DELVE_SIZES, floorRand, STREAM, type DelveSpec } from './spec';
+import { pick, type Rand } from '../../lib/draw';
 
 /** A room: its bounding box, and the tiles of its shape inside it (the rest of the box is rock). */
 export interface Room {
