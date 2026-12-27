@@ -11,7 +11,7 @@ export interface ChapterActions {
   onAdd(): void;
   onDuplicate(idx: number): void;
   onDelete(idx: number): void;
-  onMove(idx: number, dir: -1 | 1): void;
+  onMoveTo(from: number, to: number): void;
 }
 
 export interface ScenarioTabProps {
@@ -156,10 +156,10 @@ export function ScenarioTab({ pack, chapterIndex, editPack, editChapter, chapter
                   {ch.i18n.title.en || ch.quest.id}
                 </span>
               </button>
-              <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm ed-btn-icon" aria-label="Move chapter up" title="Move chapter up" disabled={idx === 0} onClick={() => chapters.onMove(idx, -1)}>
+              <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm ed-btn-icon" aria-label="Move chapter up" title="Move chapter up" disabled={idx === 0} onClick={() => chapters.onMoveTo(idx, idx - 1)}>
                 <EdIcon name="up" size={11} />
               </button>
-              <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm ed-btn-icon" aria-label="Move chapter down" title="Move chapter down" disabled={idx === pack.chapters.length - 1} onClick={() => chapters.onMove(idx, 1)}>
+              <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm ed-btn-icon" aria-label="Move chapter down" title="Move chapter down" disabled={idx === pack.chapters.length - 1} onClick={() => chapters.onMoveTo(idx, idx + 1)}>
                 <EdIcon name="down" size={11} />
               </button>
               <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm ed-btn-icon" aria-label="Duplicate chapter" title="Duplicate chapter" onClick={() => chapters.onDuplicate(idx)}>

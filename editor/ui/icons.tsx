@@ -67,6 +67,8 @@ export type EdIconName =
   | 'refresh'
   | 'sun'
   | 'eye'
+  | 'campaign'
+  | 'grip'
   | 'up'
   | 'down';
 
@@ -183,6 +185,8 @@ const PATHS: Record<EdIconName, ReactNode> = {
       <circle cx="12" cy="12" r="2.5" />
     </>
   ),
+  campaign: <path d="M5 4v16M5 6h5M5 13h5M10 3h10v6H10zM10 10.5h10v6H10zM5 20h15" />,
+  grip: <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" strokeWidth="2.6" />,
   up: <path d="M6 15l6-6 6 6" />,
   down: <path d="M6 9l6 6 6-6" />,
 };

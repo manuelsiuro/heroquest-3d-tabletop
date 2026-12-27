@@ -25,6 +25,7 @@ import { doorAtEdge, doorIsPreset, entitiesAtTile } from '../core/ops';
 import { terrainMapFromQuest } from '../core/terrain';
 import type { DoorSide, LayerFlags, Selection, ToolId, ToolOptions } from '../core/types';
 import type { ReachabilityMap } from '../core/validate';
+import type { Heat } from './HeatBar';
 import { EdIcon } from './icons';
 
 export interface BlueprintHandle {
@@ -42,6 +43,8 @@ interface BlueprintProps {
   reachability: ReachabilityMap | null;
   /** What one game would draw, shown instead of what was placed. */
   cast: Cast | null;
+  /** What the simulated games did here, tile by tile. */
+  heat?: Heat | null;
   pickMode?: 'door' | 'tile' | null;
   ref?: Ref<BlueprintHandle>;
   onToggleLayer(k: keyof LayerFlags): void;
@@ -158,7 +161,7 @@ function drawCurvedLink(
 }
 
 export function BlueprintCanvas(props: BlueprintProps) {
-  const { quest, fitKey, tool, toolOpts, selection, layers, reachability, cast, pickMode } = props;
+  const { quest, fitKey, tool, toolOpts, selection, layers, reachability, cast, heat, pickMode } = props;
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const layersWrapRef = useRef<HTMLDivElement>(null);
@@ -323,6 +326,16 @@ export function BlueprintCanvas(props: BlueprintProps) {
           else ctx.fillStyle = 'rgba(240, 96, 80, 0.34)';
           ctx.fillRect(x * z, y * z, z, z);
         }
+      }
+    }
+
+    if (heat) {
+      // the root: a few tiles of the way everybody takes would leave all the others pale
+      const most = Math.sqrt(Math.max(1, ...Object.values(heat.counts)));
+      for (const [k, n] of Object.entries(heat.counts)) {
+        const i = Number(k);
+        ctx.fillStyle = `rgba(${heat.rgb}, ${0.12 + 0.7 * (Math.sqrt(n) / most)})`;
+        ctx.fillRect((i % mapW) * z, Math.floor(i / mapW) * z, z, z);
       }
     }
 
@@ -1207,7 +1220,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
     }
 
     ctx.restore();
-  }, [quest, cast, board, terrainMap, layers, reachability, selection, tool, toolOpts, pickMode, mapW, mapH]);
+  }, [quest, cast, heat, board, terrainMap, layers, reachability, selection, tool, toolOpts, pickMode, mapW, mapH]);
 
   drawRef.current = draw;
 

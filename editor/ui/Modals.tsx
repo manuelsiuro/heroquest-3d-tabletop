@@ -15,9 +15,11 @@ import {
 import { createBlankChapter } from '../core/grid';
 import type { PartyPreset, ScenarioChapter, ScenarioPack } from '../core/types';
 import { runBalanceSimulation, type SimulationReport } from '../runtime/simulator';
+import type { Trace } from '../runtime/trace';
+import { downloadText } from './download';
 import { EdIcon } from './icons';
 
-function Dialog({
+export function Dialog({
   title,
   wide,
   onClose,
@@ -112,13 +114,7 @@ export function ImportExportModal({
   const download = () => {
     const ext = tab === 'ts' ? 'ts' : tab === 'json' ? 'json' : 'txt';
     const name = tab === 'json' ? `${pack.id}.scenario.json` : `${chapter.quest.id}.${ext}`;
-    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadText(name, content);
     onToast(`Downloaded ${name}`);
   };
 
@@ -458,11 +454,14 @@ export function BalanceModal({
   chapter,
   defaultPreset,
   onPlaytestSeed,
+  onTrace,
   onClose,
 }: {
   chapter: ScenarioChapter;
   defaultPreset: PartyPreset;
   onPlaytestSeed?(seed: number, preset: PartyPreset, finds: boolean): void;
+  /** Where the games took place, for the plan's heatmap. */
+  onTrace(trace: Trace, games: number): void;
   onClose(): void;
 }) {
   const [preset, setPreset] = useState<PartyPreset>(defaultPreset);
@@ -493,6 +492,7 @@ export function BalanceModal({
         startSeed,
         maxRounds,
         signal: ac.signal,
+        onTrace,
         onProgress: (done, total, partial) => {
           setProgress({ done, total });
           setReport(partial);
