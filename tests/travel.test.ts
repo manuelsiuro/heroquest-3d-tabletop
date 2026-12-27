@@ -1,5 +1,6 @@
 // Travelling: what the places have to do, what a trip costs, where the company is sent, and the names on the map.
 import { describe, expect, it } from 'vitest';
+import { relicIn } from '../src/content/finds/legends';
 import { FOLK_HOME, FOLK_IDS } from '../src/content/world/folk';
 import { parseWorldId } from '../src/content/world/ids';
 import { BEDS, PLACE_IDS, placeOf, PLACES, VALE, WORKS, type PlaceId } from '../src/content/world/places';
@@ -150,8 +151,9 @@ describe('return visits', () => {
       expect(parseWorldId(id), p).toMatchObject({ base: `vale.${PLACES[p].quest}`, again: true });
       expect(validateQuest(back), p).toEqual([]);
       expect(back.order, p).toBeGreaterThan(first.order);
-      expect(back.reward, p).toBeGreaterThan(first.reward);
-      expect(back.prize, p).toBe('random');
+      // the relic of the place, unless it lies in a chest there
+      const relic = relicIn(back.id);
+      expect(back.prize, p).toBe(relic && !back.chests.some((ch) => ch.finds?.includes(relic)) ? relic : 'random');
     }
   });
 

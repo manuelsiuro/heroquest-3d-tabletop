@@ -22,7 +22,7 @@ export const SETS = {
   reading_room: { pieces: ['acolytes_robe', 'scholars_ring', 'scribes_well'], two: { mana: 2 }, three: { recall: 1 } },
   two_tides: { pieces: ['tidefork', 'twin_tide_staff', 'risingwater_pendant'], shared: true, two: { surge: 1 }, three: { guard: 1 } },
   wall_and_breach: { pieces: ['rampart_shield', 'gatebreaker'], shared: true, two: { brace: 1 } },
-  sworn_kin: { pieces: ['kindred_tear', 'vowkeeper_medal'], shared: true, two: { gang: 1 } },
+  sworn_kin: { pieces: ['kindred_tear', 'vowkeeper_medal'], shared: true, two: { herbs: 1 } },
 } as const satisfies Record<string, FindSet>;
 
 export type SetId = keyof typeof SETS;

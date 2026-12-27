@@ -28,7 +28,7 @@ export const RELICS = {
   oathblade: { home: 'lanterns', teller: 'keeper', deed: 'brink', n: 3, wakes: { feast: 1 } },
   bellbreaker: { home: 'bellfield', teller: 'keeper', deed: 'undead', n: 10, wakes: { undead: 1 } },
   yewsong: { home: 'cartographer', teller: 'keeper', deed: 'slain', n: 10, wakes: { aim: 1 } },
-  rampart_shield: { home: 'galleries', teller: 'odo', deed: 'blocked', n: 20, wakes: { spikes: 1 } },
+  rampart_shield: { home: 'galleries', teller: 'odo', deed: 'blocked', n: 40, wakes: { spikes: 1 } },
   hellvein_blade: { home: 'cinders', teller: 'odo', deed: 'worthy', n: 3, wakes: { cleave: 1 } },
   kindred_tear: { home: 'sunken', teller: 'odo', deed: 'raised', n: 3, wakes: { regen: 5 } },
   worldheart_orb: { home: 'archive', teller: 'odo', deed: 'spells', n: 20, wakes: { spell: 1 } },
