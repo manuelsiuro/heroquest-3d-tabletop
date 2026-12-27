@@ -4,12 +4,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { HAUNT } from '../../src/content/bestiary/haunting';
 import type { FindId } from '../../src/content/finds/finds';
+import { gradeOf } from '../../src/content/finds/grades';
 import { questDepth } from '../../src/content/depth';
 import { isStoryFoe, type Cast } from '../../src/engine/casting';
 import type { MonsterType, QuestDef } from '../../src/engine/types';
 import { FIND_CATALOG, goodsLabel, HABITAT_LABELS, MONSTER_CATALOG, TRADER_CATALOG } from '../core/catalog';
 import { castReport, catalogueModels, type CastReport, type Tally } from '../core/cast';
-import { CreaturePicture, FindPicture, TierBadge } from './Pickers';
+import { CreaturePicture, FindPicture, GradeBadge, TierBadge } from './Pickers';
 import { EdIcon } from './icons';
 
 const GAMES = 50;
@@ -26,12 +27,12 @@ interface CastPanelProps {
   onFocusTile(x: number, y: number): void;
 }
 
-function Row({ picture, name, tier, note, onClick }: { picture: ReactNode; name: string; tier?: number; note: string; onClick?(): void }) {
+function Row({ picture, name, badge, note, onClick }: { picture: ReactNode; name: string; badge?: ReactNode; note: string; onClick?(): void }) {
   const inner = (
     <>
       {picture}
       <span className="ed-ellipsis" style={{ flex: 1 }}>{name}</span>
-      {tier !== undefined && <TierBadge tier={tier} />}
+      {badge}
       <span className="ed-palette-card-meta">{note}</span>
     </>
   );
@@ -43,10 +44,10 @@ function Row({ picture, name, tier, note, onClick }: { picture: ReactNode; name:
 }
 
 const foeRow = (type: MonsterType, note: string, key: string, onClick?: () => void) => (
-  <Row key={key} picture={<CreaturePicture type={type} size={22} />} name={MONSTER_CATALOG[type].label} tier={MONSTER_CATALOG[type].tier} note={note} onClick={onClick} />
+  <Row key={key} picture={<CreaturePicture type={type} size={22} />} name={MONSTER_CATALOG[type].label} badge={<TierBadge tier={MONSTER_CATALOG[type].tier} />} note={note} onClick={onClick} />
 );
 const findRow = (id: FindId, note: string, key: string, onClick?: () => void) => (
-  <Row key={key} picture={<FindPicture id={id} size={22} />} name={FIND_CATALOG[id].label} tier={FIND_CATALOG[id].tier} note={note} onClick={onClick} />
+  <Row key={key} picture={<FindPicture id={id} size={22} />} name={FIND_CATALOG[id].label} badge={<GradeBadge grade={gradeOf(id)} />} note={note} onClick={onClick} />
 );
 
 function Tallies<T extends string>({ title, list, games, row }: { title: string; list: Tally<T>; games: number; row(id: T, note: string, key: string): ReactNode }) {

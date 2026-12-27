@@ -9,7 +9,7 @@ import { ROAD_IDS, type RoadId } from '../content/road';
 import { SPELLS_CARRIED, spellsOfSchool } from '../content/spells';
 import { isDelve } from '../content/delve/spec';
 import { isWorld } from '../content/world/ids';
-import { isRune, piled, putOnFind, stowFind, takeFind, takeOffFind } from './finds/carry';
+import { isRune, lookedAt, ownsFind, piled, putOnFind, stowFind, takeFind, takeOffFind } from './finds/carry';
 import { campaignTalents, carriedGrowth } from './growth';
 import { withHero } from './party';
 import { hash, int } from './rng';
@@ -272,6 +272,9 @@ export function campGive(c: Campaign, from: HeroClass, to: HeroClass, id: FindId
   return given ? withHero(next, to, (h) => stowFind(h, id, given!)) : c;
 }
 
+/** The player has looked at these finds of a hero's. */
+export const campLook = (c: Campaign, cls: HeroClass, ids: readonly FindId[]): Campaign => withHero(c, cls, (h) => lookedAt(h, ids));
+
 /** How many of each find a company has; a rune counts once, however many heroes learned it. */
 function findCounts(party: readonly PartyHero[]): Map<FindId, number> {
   const out = new Map<FindId, number>();
@@ -287,4 +290,11 @@ function findCounts(party: readonly PartyHero[]): Map<FindId, number> {
 export function findsGained(before: readonly PartyHero[], after: readonly PartyHero[]): FindId[] {
   const had = findCounts(before);
   return [...findCounts(after)].flatMap(([id, n]) => new Array<FindId>(Math.max(0, n - (had.get(id) ?? 0))).fill(id));
+}
+
+/** Who has a find now, each once: those who gained one since `before` first. */
+export function holdersOf(party: readonly PartyHero[], id: FindId, before: readonly PartyHero[]): HeroClass[] {
+  const count = (h?: PartyHero) => (h && findCounts([h]).get(id)) ?? 0;
+  const had = (h: PartyHero) => count(before.find((b) => b.cls === h.cls));
+  return party.filter((h) => ownsFind(h, id)).sort((a, b) => Number(count(b) > had(b)) - Number(count(a) > had(a))).map((h) => h.cls);
 }

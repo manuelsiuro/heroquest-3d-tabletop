@@ -326,6 +326,7 @@ function Ending({ session, screen }: { session: Session; screen: Extract<Screen,
       day={day}
       written={screen.written}
       onDescend={day ? undefined : session.descendFrom(end)}
+      onCampaign={day ? undefined : updateCampaign}
       onPick={(pick) => {
         if (!day && campaign?.pendingTrinket) updateCampaign(resolvePendingTrinket(campaign, pick));
       }}

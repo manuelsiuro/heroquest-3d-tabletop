@@ -1,22 +1,19 @@
 // What a quest brought, on its results screen.
-import type { FindId } from '../../../content/finds/finds';
 import { bestMoments } from '../../../engine/tally';
 import type { PartyHero } from '../../../engine/types';
 import type { Written } from '../../../game/book';
 import { t } from '../../../i18n';
 import { DEED_ICON } from '../../camp/deedIcons';
-import { findText } from '../../findText';
 import { Icon } from '../../forge/icons';
-import { FindArt } from '../../forge/itemArt';
 import { FramedPortrait } from '../../forge/parts';
 import { TrinketBadge } from '../../forge/trinket';
 import type { QuestEnd } from '../game/useQuestPlay';
 
-/** What the company's book gained: deeds, records, creatures met for the first time. */
-export function BookGains({ written }: { written: Written }) {
+/** What the company's book gained: deeds, records, creatures met for the first time (`onFoes` opens the journal on them). */
+export function BookGains({ written, onFoes }: { written: Written; onFoes(): void }) {
   if (!written.deeds.length && !written.records.length && !written.newFoes.length) return null;
   return (
-    <ul className="scroll-y pointer-events-auto flex max-h-[max(17vh,4.75rem)] flex-wrap justify-center gap-1.5">
+    <ul className="flex flex-wrap justify-center gap-1.5">
       {written.deeds.map((id) => (
         <li key={id} className="f-socket anim-rise flex items-center gap-2 py-1.5 pr-3 pl-2 text-left" title={t(`deed.${id}.desc`)}>
           <Icon name={DEED_ICON[id]} size={20} className="text-[#ffcf7a]" />
@@ -33,33 +30,15 @@ export function BookGains({ written }: { written: Written }) {
         </li>
       ))}
       {written.newFoes.length > 0 && (
-        <li className="f-socket flex items-center gap-2 px-3 py-1.5 text-[0.82rem] text-[#cdbb98]" title={written.newFoes.map((m) => t(`monster.${m}`)).join(', ')}>
-          <Icon name="book" size={15} />
-          {t('result.newFoes', { n: written.newFoes.length })}
+        <li>
+          <button className="f-btn !min-h-11 !px-3 !text-[0.8rem]" title={written.newFoes.map((m) => t(`monster.${m}`)).join(', ')} onClick={onFoes}>
+            <Icon name="book" size={15} />
+            {t('result.newFoes', { n: written.newFoes.length })}
+            <Icon name="forward" size={13} />
+          </button>
         </li>
       )}
     </ul>
-  );
-}
-
-/** `prize`: the quest's own, told apart when it comes first. */
-export function FindsGained({ finds, prize }: { finds: FindId[]; prize: QuestEnd['state']['prize'] }) {
-  if (!finds.length) return null;
-  return (
-    <div className="pointer-events-auto w-full">
-      <h2 className="f-kicker mb-1">{t('result.finds')}</h2>
-      <ul className="scroll-y flex max-h-[19vh] flex-wrap justify-center gap-1.5">
-        {finds.map((id, i) => (
-          <li key={`${id}${i}`} className="f-socket flex items-center gap-1.5 py-1 pr-2.5 pl-1 text-left" title={findText(id)}>
-            <FindArt id={id} size={34} />
-            <span className="font-display text-[0.78rem] leading-tight font-bold text-[#f0dcb4]">
-              {t(`item.${id}.name`)}
-              {i === 0 && id === prize && <span className="block text-[0.66rem] text-[#e8c27a]">{t('result.prize')}</span>}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
 
