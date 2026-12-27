@@ -2,10 +2,8 @@
 
 import type { HabitatId } from '../../src/content/bestiary/habitats';
 import type { TraderId } from '../../src/content/traders';
-import { DIR_OF, furnitureTiles } from '../../src/engine/board';
+import { furnitureTiles } from '../../src/engine/board';
 import {
-  DX,
-  DY,
   type ChestDef,
   type ChestKind,
   type DoorDef,
@@ -28,17 +26,43 @@ import {
   type TriggerDef,
 } from '../../src/engine/types';
 import { FURNITURE_CATALOG } from './catalog';
+import { edgeKey } from './digging';
 import { ensureUniqueId, isValidFloorTile, mapSize } from './grid';
-import { removeFolk, removeScenery } from './places';
-import { clearTerrainOnTiles, terrainMapFromQuest } from './terrain';
-import type { DoorPreset, DoorSide, Selection } from './types';
+import { bridgeTiles, KINDS, refTo, relink, type Tile } from './objects';
+import { moveFolk, moveScenery, removeScenery } from './places';
+import { clearChasms, clearTerrainOnTiles } from './terrain';
+import type { DoorPreset, DoorSide, ObjectKind, ObjectRef, Selection } from './types';
 
-function edgeKey(x: number, y: number, d: DoorSide): string {
-  const dir = DIR_OF[d];
-  const a = `${x},${y}`;
-  const b = `${x + DX[dir]},${y + DY[dir]}`;
-  return a < b ? `${a}|${b}` : `${b}|${a}`;
+/** The quest with an object placed, and its number in its list. */
+interface Placed {
+  quest: QuestDef;
+  index: number;
 }
+
+/** Puts an object in its list, in place of the one at `at`; below zero, at the end. */
+function put(q: QuestDef, kind: ObjectKind, at: number, o: object): Placed {
+  const list = [...KINDS[kind].list(q)];
+  const index = at < 0 ? list.length : at;
+  list[index] = o;
+  return { quest: KINDS[kind].put(q, list), index };
+}
+
+function removeAt(q: QuestDef, kind: ObjectKind, index: number): QuestDef {
+  const list = KINDS[kind].list(q);
+  return list[index] === undefined ? q : KINDS[kind].put(q, list.filter((_, i) => i !== index));
+}
+
+const isAt = (x: number, y: number) => (o: { x: number; y: number }) => o.x === x && o.y === y;
+
+/** Takes the fields that say nothing out of an object: `flags` when off or empty, `numbers` when unset. */
+function tidy<T extends object>(o: T, flags: ReadonlyArray<keyof T>, numbers: ReadonlyArray<keyof T> = []): T {
+  const loose: Partial<T> = o;
+  for (const k of flags) if (!o[k] || (Array.isArray(o[k]) && !o[k].length)) delete loose[k];
+  for (const k of numbers) if (o[k] === undefined) delete loose[k];
+  return o;
+}
+
+// ---------------------------------------------------------------- doors
 
 export function doorAtEdge(q: QuestDef, x: number, y: number, d: DoorSide): number {
   const k = edgeKey(x, y, d);
@@ -74,26 +98,8 @@ export function doorIsPreset(d: DoorDef, preset: DoorPreset, lockColor: KeyColor
 
 /** Puts a door in the list. One that nothing opens from afar loses its lever, rune stone, sconce or vault. */
 function setDoor(q: QuestDef, index: number, door: DoorDef): QuestDef {
-  const doors = q.doors.slice();
-  doors[index] = door;
-  const next = { ...q, doors };
-  return door.portcullis || door.rune ? next : relinkDoors(next, (ref) => (ref === `d${index + 1}` ? undefined : ref));
-}
-
-/** Renames the doors the pieces and side quests point at; `undefined` unlinks. */
-function relinkDoors(q: QuestDef, rename: (ref: string) => string | undefined): QuestDef {
-  const relink = <K extends string, T extends { [k in K]?: string }>(list: T[] | undefined, key: K): T[] | undefined =>
-    list?.map((o) => {
-      const ref: string | undefined = o[key];
-      const to = ref && rename(ref);
-      if (to === ref) return o;
-      const copy = { ...o, [key]: to };
-      if (!to) delete copy[key];
-      return copy;
-    });
-  const pieces = relink(q.pieces, 'door');
-  const sidequests = relink(q.sidequests, 'vault');
-  return { ...q, ...(pieces ? { pieces } : {}), ...(sidequests ? { sidequests } : {}) };
+  const { quest } = put(q, 'door', index, door);
+  return door.portcullis || door.rune ? quest : relink(quest, (i) => (i === index ? undefined : i), (i) => i);
 }
 
 export function toggleOrPlaceDoor(
@@ -111,18 +117,9 @@ export function toggleOrPlaceDoor(
 }
 
 export function updateDoor(q: QuestDef, index: number, patch: Partial<DoorDef>): QuestDef {
-  if (index < 0 || index >= q.doors.length) return q;
+  if (!q.doors[index]) return q;
   const merged: DoorDef = { ...q.doors[index], ...patch };
-  // Clean undefined / false optional flags for tidy TS output
-  if (!merged.secret) delete merged.secret;
-  if (!merged.portcullis) delete merged.portcullis;
-  if (!merged.lock) delete merged.lock;
-  if (!merged.stuck) delete merged.stuck;
-  if (merged.toughness === undefined) delete merged.toughness;
-  if (!merged.rune) delete merged.rune;
-  if (!merged.illusory) delete merged.illusory;
-  if (!merged.hint) delete merged.hint;
-  return setDoor(q, index, merged);
+  return setDoor(q, index, tidy(merged, ['secret', 'portcullis', 'lock', 'stuck', 'rune', 'illusory', 'hint'], ['toughness']));
 }
 
 /** Moves a door to another edge of the map, if there is none there. */
@@ -133,14 +130,14 @@ export function moveDoor(q: QuestDef, index: number, x: number, y: number, d: Do
   return updateDoor(q, index, { x, y, d });
 }
 
-/** Removes a door and shifts `d<n>` references in pieces & sidequests so links stay accurate. */
+/** Removes a door; what points at the others follows their new numbers. */
 export function removeDoor(q: QuestDef, index: number): QuestDef {
-  if (index < 0 || index >= q.doors.length) return q;
-  return relinkDoors({ ...q, doors: q.doors.filter((_, i) => i !== index) }, (ref) => {
-    const n = /^d\d+$/.test(ref) ? Number(ref.slice(1)) - 1 : -1;
-    return n === index ? undefined : n > index ? `d${n}` : ref;
-  });
+  if (!q.doors[index]) return q;
+  return relink(removeAt(q, 'door', index), (i) => renumbered(i, index), (i) => i);
 }
+
+/** The number an object has once the one at `gone` has left the list. */
+const renumbered = (i: number, gone: number) => (i === gone ? undefined : i > gone ? i - 1 : i);
 
 // ---------------------------------------------------------------- monsters
 
@@ -150,8 +147,7 @@ export function placeMonster(
   y: number,
   type: MonsterType,
   opts: { boss?: boolean; key?: KeyColor; fixed?: boolean; band?: string } = {}
-): { quest: QuestDef; index: number } {
-  const existing = q.monsters.findIndex((m) => m.x === x && m.y === y);
+): Placed {
   const entry: MonsterPlacement = { type, x, y };
   if (opts.boss) {
     entry.boss = true;
@@ -160,38 +156,16 @@ export function placeMonster(
   if (opts.key) entry.key = opts.key;
   if (opts.fixed) entry.fixed = true;
   if (opts.band) entry.band = opts.band;
-  if (existing >= 0) {
-    const monsters = q.monsters.slice();
-    monsters[existing] = entry;
-    return { quest: { ...q, monsters }, index: existing };
-  }
-  return { quest: { ...q, monsters: [...q.monsters, entry] }, index: q.monsters.length };
+  return put(q, 'monster', q.monsters.findIndex(isAt(x, y)), entry);
 }
 
 export function updateMonster(q: QuestDef, index: number, patch: Partial<MonsterPlacement>): QuestDef {
-  if (index < 0 || index >= q.monsters.length) return q;
-  const monsters = q.monsters.slice();
-  const next: MonsterPlacement = { ...monsters[index], ...patch };
-  if (!next.id) delete next.id;
-  if (!next.name) delete next.name;
-  if (!next.boss) delete next.boss;
-  if (next.body === undefined) delete next.body;
-  if (next.atk === undefined) delete next.atk;
-  if (next.def === undefined) delete next.def;
-  if (next.phase2At === undefined) delete next.phase2At;
-  if (!next.phase2Summon?.length) delete next.phase2Summon;
-  if (!next.key) delete next.key;
-  if (!next.fixed) delete next.fixed;
-  if (!next.awake) delete next.awake;
-  if (!next.band) delete next.band;
-  monsters[index] = next;
-  return { ...q, monsters };
+  if (!q.monsters[index]) return q;
+  const next = tidy({ ...q.monsters[index], ...patch }, ['id', 'name', 'boss', 'phase2Summon', 'key', 'fixed', 'awake', 'band'], ['body', 'atk', 'def', 'phase2At']);
+  return put(q, 'monster', index, next).quest;
 }
 
-export function removeMonster(q: QuestDef, index: number): QuestDef {
-  if (index < 0 || index >= q.monsters.length) return q;
-  return { ...q, monsters: q.monsters.filter((_, i) => i !== index) };
-}
+export const removeMonster = (q: QuestDef, index: number): QuestDef => removeAt(q, 'monster', index);
 
 export function moveMonster(q: QuestDef, index: number, x: number, y: number): QuestDef {
   if (!isValidFloorTile(q, x, y)) return q;
@@ -205,8 +179,7 @@ export function placeChest(
   x: number,
   y: number,
   opts: { gold?: number; kind?: ChestKind; bounty?: boolean } = {}
-): { quest: QuestDef; index: number } {
-  const existing = q.chests.findIndex((c) => c.x === x && c.y === y);
+): Placed {
   const entry: ChestDef = { x, y, gold: opts.gold ?? 50 };
   if (opts.kind) {
     entry.kind = opts.kind;
@@ -214,57 +187,33 @@ export function placeChest(
     if (opts.kind === 'rack') entry.gear = true;
   }
   if (opts.bounty) entry.bounty = true;
-  if (existing >= 0) {
-    const chests = q.chests.slice();
-    chests[existing] = entry;
-    return { quest: { ...q, chests }, index: existing };
-  }
-  return { quest: { ...q, chests: [...q.chests, entry] }, index: q.chests.length };
+  return put(q, 'chest', q.chests.findIndex(isAt(x, y)), entry);
 }
 
 export function updateChest(q: QuestDef, index: number, patch: Partial<ChestDef>): QuestDef {
-  if (index < 0 || index >= q.chests.length) return q;
-  const chests = q.chests.slice();
-  const next: ChestDef = { ...chests[index], ...patch };
-  if (!next.id) delete next.id;
-  if (!next.items?.length) delete next.items;
-  if (!next.relic) delete next.relic;
-  if (!next.trap) delete next.trap;
-  if (!next.key) delete next.key;
-  if (!next.valuables?.length) delete next.valuables;
+  if (!q.chests[index]) return q;
+  const next: ChestDef = tidy({ ...q.chests[index], ...patch }, ['id', 'items', 'relic', 'trap', 'key', 'valuables', 'finds', 'bounty']);
   // chosen finds are always there, so nothing is drawn
-  if (!next.finds?.length) delete next.finds;
-  else delete next.bounty;
-  if (!next.bounty) delete next.bounty;
+  if (next.finds) delete next.bounty;
   if (!next.kind) {
     delete next.kind;
     delete next.locked;
     delete next.gear;
     delete next.trinket;
   } else {
-    next.locked = next.kind === 'strongbox' ? true : undefined;
-    if (!next.locked) delete next.locked;
-    if (next.kind === 'rack') {
-      if (patch.kind === 'rack' && patch.gear === undefined) next.gear = true;
-      if (next.gear === false) delete next.gear;
-    } else {
-      delete next.gear;
-    }
+    if (next.kind === 'strongbox') next.locked = true;
+    else delete next.locked;
+    // a rack is made with gear on it
+    if (next.kind === 'rack' && patch.kind === 'rack' && patch.gear === undefined) next.gear = true;
+    if (next.kind !== 'rack' || next.gear === false) delete next.gear;
     if (!next.trinket) delete next.trinket;
   }
-  chests[index] = next;
-  return { ...q, chests };
-}
-
-function removeChest(q: QuestDef, index: number): QuestDef {
-  if (index < 0 || index >= q.chests.length) return q;
-  return { ...q, chests: q.chests.filter((_, i) => i !== index) };
+  return put(q, 'chest', index, next).quest;
 }
 
 export function moveChest(q: QuestDef, index: number, x: number, y: number): QuestDef {
-  if (index < 0 || index >= q.chests.length) return q;
-  if (!isValidFloorTile(q, x, y)) return q;
   const old = q.chests[index];
+  if (!old || !isValidFloorTile(q, x, y)) return q;
   const next = updateChest(q, index, { x, y });
   if (!q.sidequests?.length) return next;
   const sidequests = q.sidequests.map((sq) =>
@@ -275,32 +224,15 @@ export function moveChest(q: QuestDef, index: number, x: number, y: number): Que
 
 // ---------------------------------------------------------------- traders
 
-export function placeTrader(q: QuestDef, x: number, y: number, trader: TraderId): { quest: QuestDef; index: number } {
-  const traders = q.traders ?? [];
-  const existing = traders.findIndex((t) => t.x === x && t.y === y);
-  const entry: TraderDef = { trader, x, y };
-  if (existing >= 0) return { quest: updateTrader(q, existing, entry), index: existing };
-  return { quest: { ...q, traders: [...traders, entry] }, index: traders.length };
-}
+export const placeTrader = (q: QuestDef, x: number, y: number, trader: TraderId): Placed =>
+  put(q, 'trader', q.traders?.findIndex(isAt(x, y)) ?? -1, { trader, x, y } satisfies TraderDef);
 
-export function updateTrader(q: QuestDef, index: number, patch: Partial<TraderDef>): QuestDef {
-  const traders = q.traders ?? [];
-  if (index < 0 || index >= traders.length) return q;
-  const next = traders.slice();
-  next[index] = { ...next[index], ...patch };
-  return { ...q, traders: next };
-}
+export const updateTrader = (q: QuestDef, index: number, patch: Partial<TraderDef>): QuestDef =>
+  q.traders?.[index] ? put(q, 'trader', index, { ...q.traders[index], ...patch }).quest : q;
 
 export function moveTrader(q: QuestDef, index: number, x: number, y: number): QuestDef {
   if (!isValidFloorTile(q, x, y)) return q;
   return updateTrader(q, index, { x, y });
-}
-
-function removeTrader(q: QuestDef, index: number): QuestDef {
-  const traders = q.traders ?? [];
-  if (index < 0 || index >= traders.length) return q;
-  const next = traders.filter((_, i) => i !== index);
-  return { ...q, traders: next.length ? next : undefined };
 }
 
 // ---------------------------------------------------------------- quest settings
@@ -309,11 +241,7 @@ type QuestSettings = Pick<QuestDef, 'habitats' | 'depth' | 'prize' | 'wanderer'>
 
 /** Sets what each game draws from; what is empty or automatic is left out of the quest. */
 export function updateQuestSettings(q: QuestDef, patch: Partial<QuestSettings>): QuestDef {
-  const next: QuestDef = { ...q, ...patch };
-  if (!next.habitats?.length) delete next.habitats;
-  if (next.depth === undefined) delete next.depth;
-  if (!next.prize) delete next.prize;
-  return next;
+  return tidy({ ...q, ...patch }, ['habitats', 'prize'], ['depth']);
 }
 
 export const toggleHabitat = (q: QuestDef, id: HabitatId): QuestDef => {
@@ -329,7 +257,7 @@ export function placeFurniture(
   y: number,
   type: FurnitureType,
   opts: { w?: number; h?: number; rot?: 0 | 1 | 2 | 3 } = {}
-): { quest: QuestDef; index: number } {
+): Placed {
   const meta = FURNITURE_CATALOG[type];
   const entry: FurnitureDef = { type, x, y };
   const w = opts.w ?? meta.defaultW;
@@ -338,131 +266,58 @@ export function placeFurniture(
   if (h > 1) entry.h = h;
   if (opts.rot) entry.rot = opts.rot;
   const footprint = furnitureTiles(entry);
-  const existing = q.furniture.findIndex((f) => {
-    const fTiles = furnitureTiles(f);
-    return fTiles.some(([fx, fy]) => footprint.some(([ex, ey]) => fx === ex && fy === ey));
-  });
-  if (existing >= 0) {
-    const furniture = q.furniture.slice();
-    furniture[existing] = entry;
-    return { quest: { ...q, furniture }, index: existing };
-  }
-  return { quest: { ...q, furniture: [...q.furniture, entry] }, index: q.furniture.length };
+  const under = q.furniture.findIndex((f) => furnitureTiles(f).some(([fx, fy]) => footprint.some(([ex, ey]) => fx === ex && fy === ey)));
+  return put(q, 'furniture', under, entry);
 }
 
 export function updateFurniture(q: QuestDef, index: number, patch: Partial<FurnitureDef>): QuestDef {
-  if (index < 0 || index >= q.furniture.length) return q;
-  const furniture = q.furniture.slice();
-  const next: FurnitureDef = { ...furniture[index], ...patch };
+  if (!q.furniture[index]) return q;
+  const next: FurnitureDef = tidy({ ...q.furniture[index], ...patch }, ['rot']);
   if (next.w !== undefined && next.w <= 1) delete next.w;
   if (next.h !== undefined && next.h <= 1) delete next.h;
-  if (!next.rot) delete next.rot;
-  furniture[index] = next;
-  return { ...q, furniture };
+  return put(q, 'furniture', index, next).quest;
 }
 
 export function rotateFurniture(q: QuestDef, index: number): QuestDef {
-  if (index < 0 || index >= q.furniture.length) return q;
   const f = q.furniture[index];
-  const w = f.w ?? 1;
-  const h = f.h ?? 1;
-  const rot = (((f.rot ?? 0) + 1) % 4) as 0 | 1 | 2 | 3;
-  return updateFurniture(q, index, {
-    w: h > 1 ? h : undefined,
-    h: w > 1 ? w : undefined,
-    rot: rot || undefined,
-  });
+  if (!f) return q;
+  return updateFurniture(q, index, { w: f.h ?? 1, h: f.w ?? 1, rot: (((f.rot ?? 0) + 1) % 4) as 0 | 1 | 2 | 3 });
 }
 
+/** Removes a piece of furniture; the side quests' braziers follow their new numbers. */
 export function removeFurniture(q: QuestDef, index: number): QuestDef {
-  if (index < 0 || index >= q.furniture.length) return q;
-  const furniture = q.furniture.filter((_, i) => i !== index);
-  const removedRef = `f${index}`;
-  const remap = (b: string) => {
-    const n = Number(b.slice(1));
-    return n > index ? `f${n - 1}` : b;
-  };
-  const sidequests = q.sidequests?.map((sq) => {
-    if (!sq.braziers) return sq;
-    const copy: SidequestDef = { ...sq, braziers: sq.braziers.filter((b) => b !== removedRef).map(remap) };
-    if (!copy.braziers?.length) delete copy.braziers;
-    return copy;
-  });
-  return { ...q, furniture, ...(sidequests ? { sidequests } : {}) };
+  if (!q.furniture[index]) return q;
+  return relink(removeAt(q, 'furniture', index), (i) => i, (i) => renumbered(i, index));
 }
 
 export function moveFurniture(q: QuestDef, index: number, x: number, y: number): QuestDef {
-  if (index < 0 || index >= q.furniture.length) return q;
   const f = q.furniture[index];
-  const candidate = { ...f, x, y };
-  if (!furnitureTiles(candidate).every(([tx, ty]) => isValidFloorTile(q, tx, ty))) return q;
+  if (!f || !furnitureTiles({ ...f, x, y }).every(([tx, ty]) => isValidFloorTile(q, tx, ty))) return q;
   return updateFurniture(q, index, { x, y });
-}
-
-export function moveTrap(q: QuestDef, index: number, x: number, y: number): QuestDef {
-  if (!isValidFloorTile(q, x, y)) return q;
-  return updateTrap(q, index, { x, y });
-}
-
-export function moveProp(q: QuestDef, index: number, x: number, y: number): QuestDef {
-  if (!isValidFloorTile(q, x, y)) return q;
-  return updateProp(q, index, { x, y });
 }
 
 // ---------------------------------------------------------------- traps
 
-export function placeTrap(q: QuestDef, x: number, y: number, type: TrapType): { quest: QuestDef; index: number } {
-  const existing = q.traps.findIndex((t) => t.x === x && t.y === y);
-  const entry: TrapDef = { x, y, type };
-  if (existing >= 0) {
-    const traps = q.traps.slice();
-    traps[existing] = entry;
-    return { quest: { ...q, traps }, index: existing };
-  }
-  return { quest: { ...q, traps: [...q.traps, entry] }, index: q.traps.length };
-}
+export const placeTrap = (q: QuestDef, x: number, y: number, type: TrapType): Placed => put(q, 'trap', q.traps.findIndex(isAt(x, y)), { x, y, type } satisfies TrapDef);
 
-export function updateTrap(q: QuestDef, index: number, patch: Partial<TrapDef>): QuestDef {
-  if (index < 0 || index >= q.traps.length) return q;
-  const traps = q.traps.slice();
-  traps[index] = { ...traps[index], ...patch };
-  return { ...q, traps };
-}
+export const updateTrap = (q: QuestDef, index: number, patch: Partial<TrapDef>): QuestDef => (q.traps[index] ? put(q, 'trap', index, { ...q.traps[index], ...patch }).quest : q);
 
-function removeTrap(q: QuestDef, index: number): QuestDef {
-  if (index < 0 || index >= q.traps.length) return q;
-  return { ...q, traps: q.traps.filter((_, i) => i !== index) };
-}
+export const moveTrap = (q: QuestDef, index: number, x: number, y: number): QuestDef => (isValidFloorTile(q, x, y) ? updateTrap(q, index, { x, y }) : q);
 
 // ---------------------------------------------------------------- props
 
-export function placeProp(q: QuestDef, x: number, y: number, type: PropType): { quest: QuestDef; index: number } {
+export function placeProp(q: QuestDef, x: number, y: number, type: PropType): Placed {
   const props = q.props ?? [];
-  const existing = props.findIndex((p) => p.x === x && p.y === y);
-  const id = ensureUniqueId(type === 'ward_altar' ? 'altar' : 'shrine', props.map((p) => p.id));
-  const entry: PropDef = { id, type, x, y };
-  if (existing >= 0) {
-    const next = props.slice();
-    next[existing] = { ...entry, id: props[existing].id };
-    return { quest: { ...q, props: next }, index: existing };
-  }
-  return { quest: { ...q, props: [...props, entry] }, index: props.length };
+  const existing = props.findIndex(isAt(x, y));
+  // one that stood there leaves its id, which the objective may name
+  const id = props[existing]?.id ?? ensureUniqueId(type === 'ward_altar' ? 'altar' : 'shrine', props.map((p) => p.id));
+  return put(q, 'prop', existing, { id, type, x, y } satisfies PropDef);
 }
 
-export function updateProp(q: QuestDef, index: number, patch: Partial<PropDef>): QuestDef {
-  const props = q.props ?? [];
-  if (index < 0 || index >= props.length) return q;
-  const next = props.slice();
-  next[index] = { ...next[index], ...patch };
-  return { ...q, props: next };
-}
+export const updateProp = (q: QuestDef, index: number, patch: Partial<PropDef>): QuestDef =>
+  q.props?.[index] ? put(q, 'prop', index, { ...q.props[index], ...patch }).quest : q;
 
-function removeProp(q: QuestDef, index: number): QuestDef {
-  const props = q.props ?? [];
-  if (index < 0 || index >= props.length) return q;
-  const next = props.filter((_, i) => i !== index);
-  return { ...q, props: next.length ? next : undefined };
-}
+export const moveProp = (q: QuestDef, index: number, x: number, y: number): QuestDef => (isValidFloorTile(q, x, y) ? updateProp(q, index, { x, y }) : q);
 
 // ---------------------------------------------------------------- pieces
 
@@ -472,122 +327,51 @@ export function placePiece(
   y: number,
   type: PieceType,
   opts: { door?: string; hidden?: boolean } = {}
-): { quest: QuestDef; index: number } {
-  const pieces = q.pieces ?? [];
-  const existing = pieces.findIndex((p) =>
-    p.type === 'bridge' ? (p.tiles ?? [[p.x, p.y]]).some(([tx, ty]) => tx === x && ty === y) : p.x === x && p.y === y
-  );
+): Placed {
+  const existing = q.pieces?.findIndex((p) => bridgeTiles(p).some(([tx, ty]) => tx === x && ty === y)) ?? -1;
   const entry: PieceDef = { type, x, y };
   if (type === 'bridge') entry.tiles = [[x, y]];
   if (opts.door && (type === 'lever' || type === 'runestone' || type === 'sconce')) entry.door = opts.door;
   if (opts.hidden && type === 'sconce') entry.hidden = true;
-  const base = existing >= 0
-    ? { ...q, pieces: pieces.map((pc, i) => (i === existing ? entry : pc)) }
-    : { ...q, pieces: [...pieces, entry] };
-  const idx = existing >= 0 ? existing : pieces.length;
-  if (type === 'bridge') {
-    const tMap = terrainMapFromQuest(base);
-    if (tMap.get(`${x},${y}`) === 'chasm') {
-      return { quest: clearTerrainOnTiles(base, [[x, y]]), index: idx };
-    }
-  }
-  return { quest: base, index: idx };
+  const placed = put(q, 'piece', existing, entry);
+  return type === 'bridge' ? { ...placed, quest: clearChasms(placed.quest, [[x, y]]) } : placed;
 }
 
 export function updatePiece(q: QuestDef, index: number, patch: Partial<PieceDef>): QuestDef {
-  const pieces = q.pieces ?? [];
-  if (index < 0 || index >= pieces.length) return q;
-  const next = pieces.slice();
-  const merged: PieceDef = { ...next[index], ...patch };
-  if (!merged.door) delete merged.door;
-  if (!merged.hidden) delete merged.hidden;
-  if (merged.type !== 'bridge') delete merged.tiles;
-  next[index] = merged;
-  return { ...q, pieces: next };
+  if (!q.pieces?.[index]) return q;
+  const next: PieceDef = tidy({ ...q.pieces[index], ...patch }, ['door', 'hidden']);
+  if (next.type !== 'bridge') delete next.tiles;
+  return put(q, 'piece', index, next).quest;
 }
 
+/** A bridge over these tiles: it stands at the first, and is what is walked on where there was a chasm. */
+const layBridge = (q: QuestDef, index: number, tiles: Tile[]): QuestDef => clearChasms(updatePiece(q, index, { x: tiles[0][0], y: tiles[0][1], tiles }), tiles);
+
+/** Adds a tile to a bridge or takes it out; the last one takes the bridge along. */
 export function toggleBridgeTile(q: QuestDef, index: number, x: number, y: number): QuestDef {
-  const pieces = q.pieces ?? [];
-  if (index < 0 || index >= pieces.length) return q;
-  const p = pieces[index];
-  if (p.type !== 'bridge') return q;
-  const tiles = (p.tiles ?? [[p.x, p.y]]).slice();
-  const found = tiles.findIndex(([tx, ty]) => tx === x && ty === y);
-  if (found >= 0) {
-    if (tiles.length === 1) return removePiece(q, index);
-    tiles.splice(found, 1);
-  } else {
-    tiles.push([x, y]);
-  }
-  const [hx, hy] = tiles[0];
-  let next = updatePiece(q, index, { x: hx, y: hy, tiles });
-  const tMap = terrainMapFromQuest(next);
-  const chasmTiles = tiles.filter(([tx, ty]) => tMap.get(`${tx},${ty}`) === 'chasm');
-  if (chasmTiles.length) next = clearTerrainOnTiles(next, chasmTiles);
-  return next;
+  const p = q.pieces?.[index];
+  if (p?.type !== 'bridge') return q;
+  const tiles = bridgeTiles(p);
+  const rest = tiles.filter(([tx, ty]) => tx !== x || ty !== y);
+  if (!rest.length) return removeAt(q, 'piece', index);
+  return layBridge(q, index, rest.length < tiles.length ? rest : [...tiles, [x, y]]);
 }
 
 export function movePiece(q: QuestDef, index: number, x: number, y: number): QuestDef {
-  const pieces = q.pieces ?? [];
-  if (index < 0 || index >= pieces.length) return q;
-  const p = pieces[index];
-  if (p.type === 'bridge') {
-    const dx = x - p.x;
-    const dy = y - p.y;
-    if (dx === 0 && dy === 0) return q;
-    const curTiles = p.tiles ?? [[p.x, p.y]];
-    const shifted = curTiles.map(([tx, ty]): [number, number] => [tx + dx, ty + dy]);
-    if (!shifted.every(([tx, ty]) => isValidFloorTile(q, tx, ty))) return q;
-    let next = updatePiece(q, index, { x: shifted[0][0], y: shifted[0][1], tiles: shifted });
-    const tMap = terrainMapFromQuest(next);
-    const chasmTiles = shifted.filter(([tx, ty]) => tMap.get(`${tx},${ty}`) === 'chasm');
-    if (chasmTiles.length) next = clearTerrainOnTiles(next, chasmTiles);
-    return next;
-  }
-  if (!isValidFloorTile(q, x, y)) return q;
-  return updatePiece(q, index, { x, y });
-}
-
-function removePiece(q: QuestDef, index: number): QuestDef {
-  const pieces = q.pieces ?? [];
-  if (index < 0 || index >= pieces.length) return q;
-  const next = pieces.filter((_, i) => i !== index);
-  return { ...q, pieces: next.length ? next : undefined };
+  const p = q.pieces?.[index];
+  if (!p || (p.x === x && p.y === y)) return q;
+  const tiles = bridgeTiles(p).map(([tx, ty]): Tile => [tx + x - p.x, ty + y - p.y]);
+  if (!tiles.every(([tx, ty]) => isValidFloorTile(q, tx, ty))) return q;
+  return p.type === 'bridge' ? layBridge(q, index, tiles) : updatePiece(q, index, { x, y });
 }
 
 // ---------------------------------------------------------------- keys & markers
 
-export function placeKey(q: QuestDef, x: number, y: number, key: KeyColor): { quest: QuestDef; index: number } {
-  const keys = q.keys ?? [];
-  const existing = keys.findIndex((k) => k.x === x && k.y === y);
-  const entry: KeyDef = { key, x, y };
-  if (existing >= 0) {
-    const next = keys.slice();
-    next[existing] = entry;
-    return { quest: { ...q, keys: next }, index: existing };
-  }
-  return { quest: { ...q, keys: [...keys, entry] }, index: keys.length };
-}
+export const placeKey = (q: QuestDef, x: number, y: number, key: KeyColor): Placed => put(q, 'key', q.keys?.findIndex(isAt(x, y)) ?? -1, { key, x, y } satisfies KeyDef);
 
-export function updateKey(q: QuestDef, index: number, patch: Partial<KeyDef>): QuestDef {
-  const keys = q.keys ?? [];
-  if (index < 0 || index >= keys.length) return q;
-  const next = keys.slice();
-  next[index] = { ...next[index], ...patch };
-  return { ...q, keys: next };
-}
+export const updateKey = (q: QuestDef, index: number, patch: Partial<KeyDef>): QuestDef => (q.keys?.[index] ? put(q, 'key', index, { ...q.keys[index], ...patch }).quest : q);
 
-export function moveKey(q: QuestDef, index: number, x: number, y: number): QuestDef {
-  if (!isValidFloorTile(q, x, y)) return q;
-  return updateKey(q, index, { x, y });
-}
-
-function removeKey(q: QuestDef, index: number): QuestDef {
-  const keys = q.keys ?? [];
-  if (index < 0 || index >= keys.length) return q;
-  const next = keys.filter((_, i) => i !== index);
-  return { ...q, keys: next.length ? next : undefined };
-}
+export const moveKey = (q: QuestDef, index: number, x: number, y: number): QuestDef => (isValidFloorTile(q, x, y) ? updateKey(q, index, { x, y }) : q);
 
 export function setStartTile(q: QuestDef, slot: 0 | 1 | 2 | 3, x: number, y: number): QuestDef {
   const start = q.start.slice();
@@ -622,7 +406,7 @@ export const setCompanionTile = (q: QuestDef, x: number, y: number): QuestDef =>
 
 // ---------------------------------------------------------------- triggers & sidequests
 
-export function addTrigger(q: QuestDef, preset?: Partial<TriggerDef>): { quest: QuestDef; index: number } {
+export function addTrigger(q: QuestDef, preset?: Partial<TriggerDef>): Placed {
   const triggers = q.triggers ?? [];
   const id = ensureUniqueId(preset?.id ?? 'wave', triggers.map((t) => t.id));
   const tr: TriggerDef = {
@@ -632,26 +416,15 @@ export function addTrigger(q: QuestDef, preset?: Partial<TriggerDef>): { quest: 
     ...(preset?.flood ? { flood: preset.flood } : {}),
     ...(preset?.message ? { message: preset.message } : {}),
   };
-  return { quest: { ...q, triggers: [...triggers, tr] }, index: triggers.length };
+  return put(q, 'trigger', -1, tr);
 }
 
 export function updateTrigger(q: QuestDef, index: number, patch: Partial<TriggerDef>): QuestDef {
-  const triggers = q.triggers ?? [];
-  if (index < 0 || index >= triggers.length) return q;
-  const next = triggers.slice();
-  const merged: TriggerDef = { ...next[index], ...patch };
-  if (!merged.message) delete merged.message;
-  if (!merged.flood) delete merged.flood;
-  next[index] = merged;
-  return { ...q, triggers: next };
+  if (!q.triggers?.[index]) return q;
+  return put(q, 'trigger', index, tidy({ ...q.triggers[index], ...patch }, ['message', 'flood'])).quest;
 }
 
-export function removeTrigger(q: QuestDef, index: number): QuestDef {
-  const triggers = q.triggers ?? [];
-  if (index < 0 || index >= triggers.length) return q;
-  const next = triggers.filter((_, i) => i !== index);
-  return { ...q, triggers: next.length ? next : undefined };
-}
+export const removeTrigger = (q: QuestDef, index: number): QuestDef => removeAt(q, 'trigger', index);
 
 export function addTriggerSpawn(q: QuestDef, triggerId: string, type: MonsterType, x: number, y: number): QuestDef {
   const triggers = q.triggers ?? [];
@@ -663,9 +436,7 @@ export function addTriggerSpawn(q: QuestDef, triggerId: string, type: MonsterTyp
 export function updateTriggerSpawn(q: QuestDef, triggerIndex: number, spawnIndex: number, patch: Partial<TriggerDef['spawn'][number]>): QuestDef {
   const cur = q.triggers?.[triggerIndex]?.spawn;
   if (!cur?.[spawnIndex]) return q;
-  const next = { ...cur[spawnIndex], ...patch };
-  if (next.body === undefined) delete next.body;
-  if (next.atk === undefined) delete next.atk;
+  const next = tidy({ ...cur[spawnIndex], ...patch }, [], ['body', 'atk']);
   return updateTrigger(q, triggerIndex, { spawn: cur.map((sp, i) => (i === spawnIndex ? next : sp)) });
 }
 
@@ -674,33 +445,21 @@ export function moveTriggerSpawn(q: QuestDef, triggerIndex: number, spawnIndex: 
 }
 
 export function removeTriggerSpawn(q: QuestDef, triggerIndex: number, spawnIndex: number): QuestDef {
-  const triggers = q.triggers ?? [];
-  if (triggerIndex < 0 || triggerIndex >= triggers.length) return q;
-  return updateTrigger(q, triggerIndex, { spawn: triggers[triggerIndex].spawn.filter((_, i) => i !== spawnIndex) });
+  const spawn = q.triggers?.[triggerIndex]?.spawn;
+  return spawn ? updateTrigger(q, triggerIndex, { spawn: spawn.filter((_, i) => i !== spawnIndex) }) : q;
 }
 
-export function addSidequest(q: QuestDef, kind: SidequestKind): { quest: QuestDef; index: number } {
+export function addSidequest(q: QuestDef, kind: SidequestKind): Placed {
   const sidequests = q.sidequests ?? [];
   const id = ensureUniqueId(`q${sidequests.length + 1}`, sidequests.map((s) => s.id));
   const [sx, sy] = q.start[0] ?? [1, 1];
   const entry: SidequestDef = { id, kind, x: sx, y: sy, gold: 40 };
-  return { quest: { ...q, sidequests: [...sidequests, entry] }, index: sidequests.length };
+  return put(q, 'sidequest', -1, entry);
 }
 
 export function updateSidequest(q: QuestDef, index: number, patch: Partial<SidequestDef>): QuestDef {
-  const sidequests = q.sidequests ?? [];
-  if (index < 0 || index >= sidequests.length) return q;
-  const next = sidequests.slice();
-  const merged: SidequestDef = { ...next[index], ...patch };
-  if (!merged.captive) delete merged.captive;
-  if (!merged.relic) delete merged.relic;
-  if (!merged.target) delete merged.target;
-  if (!merged.trait) delete merged.trait;
-  if (!merged.braziers?.length) delete merged.braziers;
-  if (!merged.vault) delete merged.vault;
-  if (!merged.items?.length) delete merged.items;
-  next[index] = merged;
-  return { ...q, sidequests: next };
+  if (!q.sidequests?.[index]) return q;
+  return put(q, 'sidequest', index, tidy({ ...q.sidequests[index], ...patch }, ['captive', 'relic', 'target', 'trait', 'braziers', 'vault', 'items'])).quest;
 }
 
 export function moveSidequest(q: QuestDef, index: number, x: number, y: number): QuestDef {
@@ -708,113 +467,79 @@ export function moveSidequest(q: QuestDef, index: number, x: number, y: number):
   return updateSidequest(q, index, { x, y });
 }
 
-export function removeSidequest(q: QuestDef, index: number): QuestDef {
-  const sidequests = q.sidequests ?? [];
-  if (index < 0 || index >= sidequests.length) return q;
-  const next = sidequests.filter((_, i) => i !== index);
-  return { ...q, sidequests: next.length ? next : undefined };
-}
+export const removeSidequest = (q: QuestDef, index: number): QuestDef => removeAt(q, 'sidequest', index);
 
-// ---------------------------------------------------------------- duplicate & hit-testing & erase
+// ---------------------------------------------------------------- what is on a tile
 
-export function entitiesAtTile(q: QuestDef, x: number, y: number): Selection[] {
-  const out: Selection[] = [];
-  const startIdx = q.start.findIndex(([sx, sy]) => sx === x && sy === y);
-  if (startIdx >= 0) out.push({ kind: 'start', index: startIdx });
-  if (q.exit && q.exit[0] === x && q.exit[1] === y) out.push({ kind: 'exit' });
-  if (q.companion && q.companion.x === x && q.companion.y === y) out.push({ kind: 'companion' });
+/** The kinds a tile may hold, the topmost first (a door stands between two tiles: doorAtEdge). */
+const TOP_DOWN: readonly ObjectKind[] = ['start', 'exit', 'companion', 'monster', 'chest', 'trader', 'folk', 'key', 'prop', 'piece', 'trap', 'furniture', 'sidequest', 'trigger', 'scenery'];
 
-  q.monsters.forEach((m, i) => {
-    if (m.x === x && m.y === y) out.push({ kind: 'monster', index: i });
+/** Everything on a tile, the topmost first (of heroes who start there together, the first alone). */
+export function entitiesAtTile(q: QuestDef, x: number, y: number): ObjectRef[] {
+  return TOP_DOWN.flatMap((kind) => {
+    const { list, tiles } = KINDS[kind];
+    const here = list(q).flatMap((o, i) => (tiles(o).some(([tx, ty]) => tx === x && ty === y) ? [refTo(kind, i)] : []));
+    return kind === 'start' ? here.slice(0, 1) : here;
   });
-  q.chests.forEach((c, i) => {
-    if (c.x === x && c.y === y) out.push({ kind: 'chest', index: i });
-  });
-  (q.traders ?? []).forEach((t, i) => {
-    if (t.x === x && t.y === y) out.push({ kind: 'trader', index: i });
-  });
-  (q.folk ?? []).forEach((f, i) => {
-    if (f.x === x && f.y === y) out.push({ kind: 'folk', index: i });
-  });
-  (q.keys ?? []).forEach((k, i) => {
-    if (k.x === x && k.y === y) out.push({ kind: 'key', index: i });
-  });
-  (q.props ?? []).forEach((p, i) => {
-    if (p.x === x && p.y === y) out.push({ kind: 'prop', index: i });
-  });
-  (q.pieces ?? []).forEach((p, i) => {
-    const match = p.type === 'bridge' ? (p.tiles ?? [[p.x, p.y]]).some(([tx, ty]) => tx === x && ty === y) : p.x === x && p.y === y;
-    if (match) out.push({ kind: 'piece', index: i });
-  });
-  q.traps.forEach((t, i) => {
-    if (t.x === x && t.y === y) out.push({ kind: 'trap', index: i });
-  });
-  q.furniture.forEach((f, i) => {
-    if (furnitureTiles(f).some(([fx, fy]) => fx === x && fy === y)) out.push({ kind: 'furniture', index: i });
-  });
-  (q.sidequests ?? []).forEach((sq, i) => {
-    if (sq.x === x && sq.y === y) out.push({ kind: 'sidequest', index: i });
-  });
-  (q.triggers ?? []).forEach((tr, i) => {
-    if (tr.spawn.some((sp) => sp.x === x && sp.y === y)) out.push({ kind: 'trigger', index: i });
-  });
-  (q.scenery ?? []).forEach((s, i) => {
-    if (furnitureTiles(s).some(([sx, sy]) => sx === x && sy === y)) out.push({ kind: 'scenery', index: i });
-  });
-  return out;
 }
 
 export function entityAtTile(q: QuestDef, x: number, y: number): Selection {
-  const hits = entitiesAtTile(q, x, y);
-  if (hits.length > 0) return hits[0];
+  const [top] = entitiesAtTile(q, x, y);
+  if (top) return top;
   const { w, h } = mapSize(q);
-  if (x >= 0 && y >= 0 && x < w && y < h) return { kind: 'tile', x, y };
-  return { kind: 'none' };
+  return x >= 0 && y >= 0 && x < w && y < h ? { kind: 'tile', x, y } : { kind: 'none' };
 }
 
-/** `keep` names what is locked against erasing. */
-export function eraseAtTile(q: QuestDef, x: number, y: number, keep: (what: Selection['kind'] | 'terrain') => boolean = () => false): QuestDef {
-  // Skip hero start tiles so entities stacked under a start can still be erased
-  const hit = entitiesAtTile(q, x, y).find((s) => s.kind !== 'start' && !keep(s.kind));
-  if (hit) {
-    switch (hit.kind) {
-      case 'monster':
-        return removeMonster(q, hit.index);
-      case 'chest':
-        return removeChest(q, hit.index);
-      case 'trader':
-        return removeTrader(q, hit.index);
-      case 'folk':
-        return removeFolk(q, hit.index);
-      case 'scenery':
-        return removeScenery(q, hit.index);
-      case 'key':
-        return removeKey(q, hit.index);
-      case 'prop':
-        return removeProp(q, hit.index);
-      case 'piece': {
-        const p = q.pieces?.[hit.index];
-        if (p?.type === 'bridge') return toggleBridgeTile(q, hit.index, x, y);
-        return removePiece(q, hit.index);
-      }
-      case 'trap':
-        return removeTrap(q, hit.index);
-      case 'furniture':
-        return removeFurniture(q, hit.index);
-      case 'exit':
-        return { ...q, exit: undefined };
-      case 'companion':
-        return { ...q, companion: undefined };
-      case 'sidequest':
-        return removeSidequest(q, hit.index);
-      case 'trigger': {
-        const tr = q.triggers?.[hit.index];
-        if (!tr) return q;
-        const spIdx = tr.spawn.findIndex((sp) => sp.x === x && sp.y === y);
-        if (spIdx >= 0) return removeTriggerSpawn(q, hit.index, spIdx);
-        return q;
-      }
-    }
+/** Takes away the topmost thing on a tile, or else its terrain. `keep` names what is locked against erasing. */
+export function eraseAtTile(q: QuestDef, x: number, y: number, keep: (what: ObjectKind | 'terrain') => boolean = () => false): QuestDef {
+  // the heroes' starts stay, and what lies under one can still be erased
+  const hit = entitiesAtTile(q, x, y).find((o) => o.kind !== 'start' && !keep(o.kind));
+  if (!hit) return keep('terrain') ? q : clearTerrainOnTiles(q, [[x, y]]);
+  switch (hit.kind) {
+    case 'scenery':
+      return removeScenery(q, hit.index);
+    case 'furniture':
+      return removeFurniture(q, hit.index);
+    case 'trigger':
+      return removeTriggerSpawn(q, hit.index, q.triggers![hit.index].spawn.findIndex(isAt(x, y)));
+    case 'piece':
+      if (q.pieces![hit.index].type === 'bridge') return toggleBridgeTile(q, hit.index, x, y);
   }
-  return keep('terrain') ? q : clearTerrainOnTiles(q, [[x, y]]);
+  return removeAt(q, hit.kind, 'index' in hit ? hit.index : 0);
+}
+
+/** Moves one object to a tile, when it can stand there. */
+export function moveEntity(q: QuestDef, sel: Selection, x: number, y: number): QuestDef {
+  switch (sel.kind) {
+    case 'monster':
+      return moveMonster(q, sel.index, x, y);
+    case 'chest':
+      return moveChest(q, sel.index, x, y);
+    case 'trader':
+      return moveTrader(q, sel.index, x, y);
+    case 'folk':
+      return moveFolk(q, sel.index, x, y);
+    case 'scenery':
+      return moveScenery(q, sel.index, x, y);
+    case 'furniture':
+      return moveFurniture(q, sel.index, x, y);
+    case 'trap':
+      return moveTrap(q, sel.index, x, y);
+    case 'prop':
+      return moveProp(q, sel.index, x, y);
+    case 'piece':
+      return movePiece(q, sel.index, x, y);
+    case 'key':
+      return moveKey(q, sel.index, x, y);
+    case 'sidequest':
+      return moveSidequest(q, sel.index, x, y);
+    case 'start':
+      return moveStart(q, sel.index, x, y);
+    case 'exit':
+      return moveExit(q, x, y);
+    case 'companion':
+      return moveCompanion(q, x, y);
+    default:
+      return q;
+  }
 }

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { memoryStorage } from '../helpers';
-import { copyOf, lay, mirroredPiece, turnedRight } from '../../editor/core/fragment';
+import { copyOf, mirroredPiece, turnedRight } from '../../editor/core/fragment';
+import { lay } from '../../editor/core/laying';
 import { createBlankChapter, resizeMap } from '../../editor/core/grid';
 import { allPrefabs, deletePrefab, exportPrefabs, importPrefabs, ownPrefabs, PREFAB_KEY, renamePrefab, savePrefab } from '../../editor/core/prefabs';
 import { READY_PIECES } from '../../editor/core/readyPieces';

@@ -3,9 +3,9 @@
 import type { QuestDef } from '../../src/engine/types';
 import { clearRect, dropLostDoors, doorFits, regionAt, setTiles } from './digging';
 import { isRoomChar, mapSize, nextFreeRoomLetter } from './grid';
-import { ALL_ROWS, boxOf, idOf, inArea, isObject, KINDS, nameOf, objectOf, OBJECT_KINDS, rebuild, refKey, refTo, standing, tilesOf, trimmed, type Tile, type Turn } from './objects';
+import { ALL_ROWS, boxOf, bridgeTiles, idOf, inArea, isObject, KINDS, nameOf, objectOf, OBJECT_KINDS, rebuild, refKey, refTo, standing, tilesOf, trimmed, type Tile, type Turn } from './objects';
 import { openPlots, seatScenery } from './places';
-import { clearTerrainOnTiles, compressTerrainRects, terrainMapFromQuest } from './terrain';
+import { clearChasms, clearTerrainOnTiles, terrainMapFromQuest, tileOf, withTerrain, type PaintableTerrain } from './terrain';
 import type { Area, ObjectKind, ObjectRef, Selection } from './types';
 import type { ScenarioChapter } from '../../src/scenario/pack';
 
@@ -90,9 +90,7 @@ const plotsAmong = (items: readonly ObjectRef[]): number[] => items.flatMap((r) 
 
 /** A bridge laid over a chasm is what is walked on there. */
 export function spanChasms(q: QuestDef): QuestDef {
-  const chasm = terrainMapFromQuest(q);
-  const under = (q.pieces ?? []).filter((p) => p.type === 'bridge').flatMap((p) => KINDS.piece.tiles(p)).filter(([x, y]) => chasm.get(`${x},${y}`) === 'chasm');
-  return under.length ? clearTerrainOnTiles(q, under) : q;
+  return clearChasms(q, (q.pieces ?? []).flatMap((p) => (p.type === 'bridge' ? bridgeTiles(p) : [])));
 }
 
 /** Deletes objects; the heroes' starts stay, for a quest needs its four. */
@@ -149,15 +147,14 @@ export function turnArea(q: QuestDef, a: Area, t: Turn): Outcome {
     }
   const landing = new Set(put.map(([x, y]) => `${x},${y}`));
   for (const [at, ref] of standing(q).floor) {
-    const [x, y] = at.split(',').map(Number);
+    const [x, y] = tileOf(at);
     if (!inside(x, y) && landing.has(at)) return { reason: `${nameOf(q, ref)} stands at (${x}, ${y}).` };
   }
-  const ground = new Map<string, NonNullable<ReturnType<ReturnType<typeof terrainMapFromQuest>['get']>>>();
-  const terrain = [...terrainMapFromQuest(q)].map(([k, type]) => ({ at: k.split(',').map(Number) as Tile, type }));
+  const ground = new Map<string, PaintableTerrain>();
+  const terrain = [...terrainMapFromQuest(q)].map(([k, type]) => ({ at: tileOf(k), type }));
   for (const { at, type } of terrain) if (!inside(...at)) ground.set(`${at}`, type);
   for (const { at, type } of terrain) if (inside(...at)) ground.set(`${t.at(...at)}`, type);
-  const rects = compressTerrainRects(ground, w, h);
-  const laid = setTiles(setTiles({ ...named, map: q.map, terrain: rects.length ? rects : undefined }, lifted), put);
+  const laid = setTiles(setTiles(withTerrain({ ...named, map: q.map }, ground, w, h), lifted), put);
   const part: Turn = { at: (x, y) => (inside(x, y) ? t.at(x, y) : [x, y]), facing: t.facing };
   const next = rebuild(laid, (kind, o, _, row) => {
     if (kind === 'trigger') return row.turned(o, part);

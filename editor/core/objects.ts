@@ -23,7 +23,7 @@ import {
 } from '../../src/engine/types';
 import { SOLID_PIECE } from '../../src/content/pieces';
 import { CHEST_KIND_LABELS, DOOR_PRESET_CATALOG, FOLK_CATALOG, FURNITURE_CATALOG, KEY_CATALOG, MONSTER_CATALOG, PIECE_CATALOG, PROP_CATALOG, SCENERY_CATALOG, SIDEQUEST_LABELS, TRADER_CATALOG, TRAP_CATALOG } from './catalog';
-import { compressTerrainRects, terrainMapFromQuest } from './terrain';
+import { terrainMapFromQuest, tileOf, withTerrain } from './terrain';
 import type { Area, DoorPreset, DoorSide, LayerFlags, ObjectKind, ObjectRef, Selection } from './types';
 
 export type Tile = [number, number];
@@ -111,7 +111,8 @@ const doorTiles = (d: DoorDef): Tile[] => {
   const dir = DIR_OF[d.d];
   return [[d.x, d.y], [d.x + DX[dir], d.y + DY[dir]]];
 };
-const bridgeTiles = (p: PieceDef): Tile[] => (p.type === 'bridge' ? (p.tiles ?? [[p.x, p.y]]) : [[p.x, p.y]]);
+/** The tiles of a room piece: a bridge may have many. */
+export const bridgeTiles = (p: PieceDef): Tile[] => (p.type === 'bridge' ? (p.tiles ?? [[p.x, p.y]]) : [[p.x, p.y]]);
 
 const doorPreset = (d: DoorDef): DoorPreset =>
   d.rune ? (d.secret ? 'runeSecret' : 'rune') : d.illusory ? 'illusory' : d.portcullis ? 'portcullis' : d.lock ? 'locked' : d.stuck ? 'stuck' : d.secret ? 'secret' : 'wood';
@@ -314,7 +315,8 @@ export function relink(q: QuestDef, doorAt: (i: number) => number | undefined, f
     if (!next.vault) delete next.vault;
     if (next.braziers) {
       next.braziers = next.braziers.flatMap((b) => {
-        const to = /^f\d+$/.test(b) ? furnitureAt(Number(b.slice(1))) : undefined;
+        if (!/^f\d+$/.test(b)) return [b];
+        const to = furnitureAt(Number(b.slice(1)));
         return to === undefined ? [] : [`f${to}`];
       });
       if (!next.braziers.length) delete next.braziers;
@@ -390,11 +392,10 @@ export function turnMap(q: QuestDef, t: Turn, w: number, h: number, piece = fals
   });
   const ground: ReturnType<typeof terrainMapFromQuest> = new Map();
   for (const [k, type] of terrainMapFromQuest(q)) {
-    const [nx, ny] = t.at(...(k.split(',').map(Number) as Tile));
+    const [nx, ny] = t.at(...tileOf(k));
     if (inside(nx, ny)) ground.set(`${nx},${ny}`, type);
   }
-  const terrain = compressTerrainRects(ground, w, h);
-  const laid: QuestDef = { ...q, map: rows.map((r) => r.join('')), terrain: terrain.length ? terrain : undefined };
+  const laid = withTerrain({ ...q, map: rows.map((r) => r.join('')) }, ground, w, h);
   return rebuild(laid, (kind, o, _, row) => {
     const next = row.turned(o, t);
     return piece && kind === 'door' ? (row.tiles(next).some(([x, y]) => inside(x, y)) ? next : null) : trimmed(row, next, inside);
