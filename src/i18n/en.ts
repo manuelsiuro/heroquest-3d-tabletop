@@ -1027,7 +1027,7 @@ export const en = {
   'settings.coach': 'Tutorial tips',
   'settings.defaults': 'Default settings',
   'settings.reset': 'Reset progress',
-  'settings.resetConfirm': 'Erase the campaign, its saved quest and the progress of the scenarios? Settings are kept.',
+  'settings.resetConfirm': 'Erase the campaign, its saved quest and the progress of the scenarios (which all saves share)? Settings are kept.',
   'settings.resetDone': 'Progress erased.',
 
   // ---------------------------------------------------------------- help

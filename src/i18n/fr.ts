@@ -1016,7 +1016,7 @@ const raw: Record<Key, string> = {
   'settings.coach': 'Conseils du tutoriel',
   'settings.defaults': 'Réglages par défaut',
   'settings.reset': 'Effacer la progression',
-  'settings.resetConfirm': 'Effacer la campagne, sa quête sauvegardée et la progression des scénarios ? Les réglages sont conservés.',
+  'settings.resetConfirm': 'Effacer la campagne, sa quête sauvegardée et la progression des scénarios (commune à toutes les sauvegardes) ? Les réglages sont conservés.',
   'settings.resetDone': 'Progression effacée.',
 
   'help.title': 'Comment jouer',
