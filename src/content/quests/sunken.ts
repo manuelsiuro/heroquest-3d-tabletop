@@ -51,7 +51,7 @@ export const SUNKEN: QuestDef = {
     { type: 'spitgland_slug', x: 8, y: 11 },
     { type: 'spitgland_slug', x: 16, y: 12 },
     { type: 'ghoul', x: 21, y: 6 },
-    { id: 'reeve', type: 'peatbound_dead', x: 20, y: 11, name: 'boss.reeve', body: 5, atk: 4, def: 2, boss: true },
+    { id: 'reeve', type: 'peatbound_dead', x: 20, y: 11, name: 'boss.reeve', body: 5, atk: 4, def: 2, phase2At: 3, boss: true },
     { type: 'spitgland_slug', x: 3, y: 11 },
     { type: 'ghoul', x: 6, y: 1 },
     { type: 'spitgland_slug', x: 16, y: 1 },

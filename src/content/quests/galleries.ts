@@ -58,7 +58,7 @@ export const GALLERIES: QuestDef = {
     { type: 'goblin', x: 14, y: 11 },
     { type: 'dusk_jackal', x: 1, y: 11 },
     { type: 'dusk_jackal', x: 10, y: 13 },
-    { id: 'gorgath', type: 'scarhide_orc', name: 'boss.gorgath', boss: true, x: 20, y: 8, body: 3, atk: 3, def: 2 },
+    { id: 'gorgath', type: 'scarhide_orc', name: 'boss.gorgath', boss: true, x: 20, y: 8, body: 4, atk: 3, def: 2, phase2At: 2 },
     { type: 'hound', x: 19, y: 3 },
     { type: 'goblin', x: 9, y: 5 },
     { type: 'orc', x: 6, y: 6 },

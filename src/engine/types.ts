@@ -5,6 +5,7 @@ import type { CreatureId } from '../content/bestiary/creatures';
 import type { Ail, AilState, TraitId } from '../content/bestiary/traits';
 import type { HabitatId } from '../content/bestiary/habitats';
 import type { BlessingId } from '../content/blessings';
+import type { MoveId } from '../content/bosses';
 import type { FindId } from '../content/finds/finds';
 import type { FindSlot } from '../content/finds/powers';
 import type { TraderId } from '../content/traders';
@@ -98,6 +99,8 @@ export interface SpellDef {
   heal?: number;
   /** Frees its target of webs and ailments. */
   cures?: true;
+  /** All it does is hold its target: a boss that shakes holds off is no target. */
+  holds?: true;
   /** Foe rolls its Mind in dice; any block resists. */
   mindSave?: boolean;
   /** Burns: a skeleton it fells does not rise, and a tile spell's blast sets off the barrels it reaches. */
@@ -360,6 +363,9 @@ export interface MonsterPlacement {
   /** When body drops to this value or below the first time, the boss enters phase 2. */
   phase2At?: number;
   phase2Summon?: MonsterType[];
+  /** The boss's move, and the one it changes to in phase 2 (none: its name's or its kind's, content/bosses.ts). */
+  move?: MoveId;
+  move2?: MoveId;
   /** Carries a key, dropped where it falls (the Deep Vaults). */
   key?: KeyColor;
   /** A written quest's story foe: the same in every game (a boss, a key carrier and one with an id always are). */
@@ -683,6 +689,18 @@ export interface HeroState extends PartyHero {
   stood?: boolean;
 }
 
+/** A boss's move announced ahead. */
+export interface Omen {
+  /** The round at whose end it lands. */
+  due: number;
+  /** The tiles it falls on (none for one that follows the heroes). */
+  tiles: number[];
+  /** The one hero a move that follows them is aimed at. */
+  hero?: HeroClass;
+  /** Body the boss must still lose for the move to break. */
+  left: number;
+}
+
 export interface MonsterState {
   id: string;
   type: MonsterType;
@@ -701,6 +719,13 @@ export interface MonsterState {
   phase: 1 | 2;
   phase2At?: number;
   phase2Summon?: MonsterType[];
+  /** The moves its placement gives it (MonsterPlacement). */
+  move?: MoveId;
+  move2?: MoveId;
+  /** The move it prepares, already announced (engine/traits/omens.ts). */
+  omen?: Omen;
+  /** A boss that was held: the last round in which it shakes off another hold (engine/hold.ts). */
+  steady?: number;
   /** An elite: one more Body and a trait (see content/elites.ts). */
   elite?: EliteTrait;
   /** A skeleton that already rose from its bones once: its next death is final. */
@@ -913,7 +938,7 @@ export interface GameState {
   /** Consecutive monster deaths that dropped nothing (the next drop is guaranteed after a few). */
   dry: number;
   smoke: SmokeState[];
-  /** Ground a spell set alight, until the end of round `until`. */
+  /** Ground a spell (or a boss's move) set alight, until the end of round `until`. */
   coals?: Array<{ tiles: number[]; until: number }>;
   /** Per tile: 0 plain, else 1 + index in TERRAINS. */
   terrain: number[];
@@ -1170,6 +1195,12 @@ export type GameEvent =
   | { t: 'trait'; id: string; trait: TraitId; hero?: HeroClass; n?: number }
   /** A lord or a named foe uses its signature move; what it does follows. */
   | { t: 'signature'; id: string }
+  /** A boss announces a move (`move`: its name's i18n key), loses it (to wounds, or `held`), or lets it fall on nobody. */
+  | { t: 'omen'; id: string; stage: 'begin'; move: string }
+  | { t: 'omen'; id: string; stage: 'broken'; held?: true }
+  | { t: 'omen'; id: string; stage: 'missed' }
+  /** A boss held not long ago shakes off a hold. */
+  | { t: 'steady'; id: string }
   /** A creature vanishes and appears on (x, y). */
   | { t: 'blink'; id: string; x: number; y: number }
   /** A creature drags a hero to its side. */

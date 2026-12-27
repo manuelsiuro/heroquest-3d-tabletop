@@ -54,7 +54,7 @@ export const FALLINGHALL: QuestDef = {
       body: 9,
       atk: 6,
       def: 3,
-      phase2At: 3,
+      phase2At: 4,
       phase2Summon: ['rattling_bones', 'barrowguard_wight', 'barrowguard_wight'],
     },
     // Balgrun Runeshoulder, the hall's mason

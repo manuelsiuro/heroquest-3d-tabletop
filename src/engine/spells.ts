@@ -4,7 +4,7 @@ import { carriedSpells, SPELLS } from '../content/spells';
 import { leapTiles, tilesInSight } from './leap';
 import { lineOfSight } from './los';
 import { manaCost } from './mana';
-import { boardOfState, canTakeAction, companionAt, foesNear, heroAt, monsterVisible, onBoard, questOf, standable, visibleOf } from './queries';
+import { boardOfState, canTakeAction, companionAt, foesNear, heroAt, monsterVisible, onBoard, questOf, standable, steady, visibleOf } from './queries';
 import type { GameState, HeroState, SpellDef, SpellId } from './types';
 
 export const heroSpells = (h: HeroState): SpellDef[] => h.schools.flatMap((sc) => carriedSpells(h, sc));
@@ -48,7 +48,7 @@ export function spellTargets(s: GameState, h: HeroState, spell: SpellId): string
   if (def.leap) return leapTiles(s, h, def.leap).map(String);
   if (def.target === 'foe') {
     return foesNear(s, h.x, h.y, Infinity)
-      .filter((m) => !def.rend || m.def > 0)
+      .filter((m) => (!def.rend || m.def > 0) && !(def.holds && steady(s, m)))
       .map((m) => m.id);
   }
   if (def.target === 'ally') {

@@ -29,6 +29,7 @@ import { meetSeen } from './echoes';
 import { bashDoor, revealHidden, unlockDoor } from './doors';
 import { leap } from './leap';
 import { payMana } from './mana';
+import { pin } from './hold';
 import { holdingWin, win } from './outcome';
 import { skillTargets } from './skills';
 import { travelLeg } from './travel';
@@ -391,8 +392,7 @@ const SKILL_DOES: Record<HeroSkillId, (ctx: Ctx, h: HeroState, target: string | 
   },
   pinning_shot: (ctx, h, target) => {
     const m = monsterById(ctx.s, target!)!;
-    m.pinned = ctx.s.round + SKILL.pinRounds - 1;
-    ctx.ev.push({ t: 'pinned', id: m.id });
+    pin(ctx, m, SKILL.pinRounds);
     damageMonster(ctx, m, SKILL.pinDamage + (hasTalent(h, 'barbed_shot') ? TALENT.barbDamage : 0), 'hazard', h.id);
   },
   ash_step: (ctx, h, _target, x, y) => {

@@ -60,7 +60,7 @@ export const CARTOGRAPHER: QuestDef = {
     { type: 'ghoul', x: 4, y: 8 },
     // Dorgan Hidewhip, who bought the prisoners
     { type: 'leatherapron_slaver', x: 9, y: 14, fixed: true, body: 3, def: 1 },
-    { id: 'vaultkeeper', type: 'bastion_keybearer', name: 'boss.vaultkeeper', boss: true, x: 14, y: 14, body: 4, atk: 3, def: 2 },
+    { id: 'vaultkeeper', type: 'bastion_keybearer', name: 'boss.vaultkeeper', boss: true, x: 14, y: 14, body: 4, atk: 3, def: 2, phase2At: 2 },
     { type: 'brindle_hound', x: 20, y: 12 },
     { type: 'ghoul', x: 19, y: 14 },
     { type: 'orc', x: 12, y: 15 },

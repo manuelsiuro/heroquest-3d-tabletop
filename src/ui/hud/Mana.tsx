@@ -1,6 +1,7 @@
 // Mana as the interface shows it: what a spell costs, and why one cannot be cast.
 import { MANA } from '../../content/spells';
 import { maxMana, manaCost, roundsToCast } from '../../engine/mana';
+import { steadyInSight } from '../../engine/queries';
 import { canCast, spellTargets } from '../../engine/spells';
 import type { GameState, HeroState, SpellDef } from '../../engine/types';
 import { t } from '../../i18n';
@@ -29,5 +30,5 @@ export function whyNotCast(s: GameState, h: HeroState, sp: SpellDef): string | n
   }
   if (err) return t(err);
   if (spellTargets(s, h, sp.id).length) return null;
-  return t(sp.heal ? 'err.noHurt' : 'err.noSpellTarget');
+  return t(sp.heal ? 'err.noHurt' : sp.holds && steadyInSight(s) ? 'err.steady' : 'err.noSpellTarget');
 }

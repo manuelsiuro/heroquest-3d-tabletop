@@ -3,7 +3,7 @@
 import { FINDS, type FindId } from '../../content/finds/finds';
 import type { UseRule } from '../../content/finds/powers';
 import { leapTiles, tilesInSight } from '../leap';
-import { canTakeAction, foesNear } from '../queries';
+import { canTakeAction, foesNear, steady, steadyInSight } from '../queries';
 import type { GameState, HeroState } from '../types';
 
 export const useRule = (id: FindId): UseRule | null => {
@@ -11,13 +11,19 @@ export const useRule = (id: FindId): UseRule | null => {
   return r?.kind === 'use' ? r.use : null;
 };
 
+/** All it does is hold its target. */
+export const onlyHolds = (use: UseRule): boolean => use.steps.every((st) => st[0] === 'freeze');
+
 /** Ids of foes, tile indices, or the hero's own id. */
 export function findTargets(s: GameState, h: HeroState, id: FindId): string[] {
   const use = useRule(id);
   if (!use) return [];
   if (use.aim === 'self') return [h.id];
   const range = use.range ?? 6;
-  if (use.aim === 'foe') return foesNear(s, h.x, h.y, range).map((m) => m.id);
+  if (use.aim === 'foe') {
+    // one that only holds does nothing to a boss that shakes holds off
+    return foesNear(s, h.x, h.y, range).filter((m) => !onlyHolds(use) || !steady(s, m)).map((m) => m.id);
+  }
   // a leap is no step: never onto a tile where a step would do something
   const leaps = use.steps.some((st) => st[0] === 'blink');
   return (leaps ? leapTiles(s, h, range) : tilesInSight(s, h, range)).map(String);
@@ -29,5 +35,6 @@ export function canUseFind(s: GameState, h: HeroState, id: FindId): string | nul
   if (!p || !useRule(id)) return 'err.noFind';
   if (!canTakeAction(s, h)) return 'err.acted';
   if ((p.ready ?? 0) > s.round) return 'err.findResting';
-  return findTargets(s, h, id).length ? null : 'err.noTarget';
+  if (findTargets(s, h, id).length) return null;
+  return onlyHolds(useRule(id)!) && steadyInSight(s) ? 'err.steady' : 'err.noTarget';
 }

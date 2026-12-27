@@ -176,7 +176,7 @@ const WOLVES: QuestDef = {
   start: [[2, 18], [3, 18], [1, 19], [2, 19]],
   doors: [],
   monsters: [
-    { id: 'greymuzzle', type: 'gravemane', name: 'boss.greymuzzle', boss: true, x: 23, y: 4, body: 4, atk: 3, def: 1 },
+    { id: 'greymuzzle', type: 'gravemane', name: 'boss.greymuzzle', boss: true, x: 23, y: 4, body: 4, atk: 3, def: 1, phase2At: 2 },
     { type: 'dusk_jackal', x: 10, y: 13, fixed: true },
     { type: 'dusk_jackal', x: 10, y: 14, fixed: true },
     { type: 'dusk_jackal', x: 16, y: 12, fixed: true },
@@ -241,7 +241,7 @@ const BURNERS: QuestDef = {
   doors: [],
   monsters: [
     // Corwen Oilcoat, who finds people for Dorgan of the old mine (cartographer.ts)
-    { id: 'slaver', type: 'oilcoat_bountyhunter', boss: true, x: 21, y: 13, body: 4 },
+    { id: 'slaver', type: 'oilcoat_bountyhunter', name: 'boss.corwen', boss: true, x: 21, y: 13, body: 4, phase2At: 2 },
     { type: 'goblin', x: 8, y: 8, band: 'a' },
     { type: 'goblin', x: 9, y: 7, band: 'a' },
     { type: 'goblin', x: 7, y: 11, band: 'a' },
@@ -394,7 +394,7 @@ const PASS: QuestDef = {
   exit: [27, 4],
   doors: [],
   monsters: [
-    { id: 'tollkeeper', type: 'trunkbearer_ogre', name: 'boss.tollkeeper', boss: true, x: 25, y: 5 },
+    { id: 'tollkeeper', type: 'trunkbearer_ogre', name: 'boss.tollkeeper', boss: true, x: 25, y: 5, body: 4, phase2At: 2 },
     { type: 'slatefeather_harpy', x: 8, y: 9, fixed: true },
     { type: 'slatefeather_harpy', x: 7, y: 7, fixed: true },
     { type: 'orc', x: 13, y: 7, band: 'a' },
@@ -564,7 +564,7 @@ const BARROW: QuestDef = {
     { type: 'cultist', x: 17, y: 1 },
     { type: 'ghoul', x: 2, y: 7 },
     { type: 'skeleton', x: 3, y: 8 },
-    { id: 'thane', type: 'barrowguard_wight', name: 'boss.thane', boss: true, x: 18, y: 7, body: 5, atk: 3, def: 3 },
+    { id: 'thane', type: 'barrowguard_wight', name: 'boss.thane', boss: true, x: 18, y: 7, body: 5, atk: 3, def: 3, phase2At: 3 },
   ],
   chests: [
     { id: 'thane_chest', x: 20, y: 7, gold: 90, relic: 'thane_torc' },

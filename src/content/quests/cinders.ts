@@ -67,7 +67,7 @@ export const CINDERS: QuestDef = {
     { type: 'scorchsilk_battlewitch', x: 21, y: 8, fixed: true, body: 2 },
     { type: 'skeleton', x: 7, y: 14 },
     { type: 'skeleton', x: 10, y: 15 },
-    { id: 'warden', type: 'furnacegate_sentinel', x: 19, y: 15, name: 'boss.warden', boss: true, body: 4, atk: 3, def: 3 },
+    { id: 'warden', type: 'furnacegate_sentinel', x: 19, y: 15, name: 'boss.warden', boss: true, body: 4, atk: 3, def: 3, phase2At: 2 },
     { type: 'orc', x: 17, y: 14 },
     { type: 'cultist', x: 20, y: 13 },
     { type: 'cultist', x: 17, y: 6 },

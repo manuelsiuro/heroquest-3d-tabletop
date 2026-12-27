@@ -892,6 +892,13 @@ What one company did, promised and was told of, over the camp, the map or a ques
 - **The company walks together** (`engine/travel.ts`) when no foe is in sight and the place is far.
 - **The way out is never blocked by a friend** (`wayOut`, `engine/queries.ts`): the hero who may end the quest
   steps onto the exit even when an ally or the captive stands there.
+- **Bosses fight in two acts** (`content/bosses.ts`): `MOVES` is the library of their great moves, `BOSS_ACTS` gives each named
+  boss one for each act (a `move` / `move2` on its placement comes first: the level editor offers them), `LORD_SECOND` those of the
+  Deep Vaults' lords. No blow carries a boss past `phase2At`. A move with a `mark` is announced at the end of the boss's turn
+  (`engine/traits/omens.ts`: who and which tiles, how many wounds break it, when it falls) and hatched on the board
+  (`render/scene/omenMarks.ts`); one without comes at once. A hold never costs a boss its turn (`engine/hold.ts`, the one door for
+  every hold): it takes the announced move, or its walk, and then nothing holds it for `BOSS.steadyRounds` rounds. A new move
+  needs its `sig.<id>` name and a different answer from the others; a named boss, its `<name>.phase` line.
 - **Foes show their plans** (`setPlans` in `render/scene/world.ts`) and **heroes speak** at the big
   moments (`ui/barks.ts`, `bark.*` texts); each has a switch in the settings.
 

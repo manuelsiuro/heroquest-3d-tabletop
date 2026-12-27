@@ -1,6 +1,7 @@
 // The models' entry point. Character miniatures: heroes, monsters, the companion, the captive and the traders; every
 // figure is a Blender model (public/models/<id>.glb, built by the scripts in blender/). Also the
 // switches shared by every model module: reduced motion and the teardown of their caches.
+import { moveOf } from '../../content/bosses';
 import { MONSTERS, figureKind, isCreature } from '../../content/monsters';
 import { modelPath } from '../../content/catalogue';
 import { folkFigure, type FolkId } from '../../content/world/folk';
@@ -77,6 +78,7 @@ export function gameFigures(s: GameState): string[] {
   for (const m of s.monsters) {
     add(m.type);
     m.phase2Summon?.forEach(add);
+    for (const phase of [1, 2] as const) for (const st of moveOf({ ...m, phase })?.steps ?? []) if (st[0] === 'call') add(st[1] as MonsterType);
   }
   quest.triggers?.forEach((tr) => tr.spawn.forEach((x) => add(x.type)));
   // the wanderer, and what dungeon events bring in any quest (engine/tide.ts)

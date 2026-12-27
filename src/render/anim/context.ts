@@ -35,7 +35,8 @@ export interface AnimHooks {
   sound(name: string): void;
   /** Rolls the 3D dice; resolves when they settle. `highlight` marks counted dice. */
   dice(req: DiceRequest, highlight?: DiceHighlight): Promise<void>;
-  banner(text: string, tone: 'info' | 'danger' | 'victory'): Promise<void>;
+  /** `title`: a name over the words (a boss's), which then stay long enough to read. */
+  banner(text: string, tone: 'info' | 'danger' | 'victory', title?: string): Promise<void>;
   /** Called as each event starts playing (chronicle, coach). */
   event?(e: GameEvent): void;
 }

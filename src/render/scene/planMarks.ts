@@ -10,7 +10,7 @@ import type { HeroClass } from '../../engine/types';
 import { getPortrait } from '../portraits';
 import type { Figure } from './figures';
 
-type Sign = Exclude<FoePlan['kind'], 'approach'>;
+type Sign = Exclude<FoePlan['kind'], 'approach' | 'omen'>;
 
 const SIZE = 128;
 const SIGN_COLOR: Record<Sign, string> = { strike: '#ff6a4a', shoot: '#ffc05a', power: '#ff9ad8', ritual: '#ff4a2a', held: '#9fe0ff' };
@@ -111,7 +111,8 @@ export class PlanMarks {
   set(plans: readonly FoePlan[]) {
     const keep = new Set<string>();
     for (const p of plans) {
-      if (p.kind === 'approach') continue;
+      // (an announced move has marks of its own: omenMarks.ts)
+      if (p.kind === 'approach' || p.kind === 'omen') continue;
       keep.add(p.id);
       const key = `${p.kind}|${p.hero ?? ''}`;
       const m = this.marks.get(p.id);

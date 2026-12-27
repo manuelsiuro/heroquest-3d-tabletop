@@ -164,6 +164,8 @@ function monsterState(mp: MonsterPlacement, i: number, lurking: boolean): Monste
     phase: 1,
     phase2At: mp.phase2At,
     phase2Summon: mp.phase2Summon?.slice(),
+    ...(mp.move ? { move: mp.move } : {}),
+    ...(mp.move2 ? { move2: mp.move2 } : {}),
     ...(lurking ? { lurking: true } : {}),
     ...(mp.key ? { key: mp.key } : {}),
   };

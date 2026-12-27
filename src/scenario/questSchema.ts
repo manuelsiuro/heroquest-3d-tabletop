@@ -3,6 +3,7 @@
 // lacks to be playable (an exit, a reachable chest) is validateQuest's to say.
 
 import { HABITATS } from '../content/bestiary/habitats';
+import { MOVES } from '../content/bosses';
 import { MAX_DEPTH } from '../content/depth';
 import { FINDS, type FindId } from '../content/finds/finds';
 import { ITEMS } from '../content/items';
@@ -220,6 +221,8 @@ function questError(q: Raw, strays: Stray[]): string | null {
       def: optional(whole(0, 99)),
       phase2At: optional(whole(0)),
       phase2Summon: optional(list(monsterKind)),
+      move: optional(keyOf(MOVES)),
+      move2: optional(keyOf(MOVES)),
       key: optional(among(KEY_COLORS)),
       fixed: optional(onlyTrue),
       awake: optional(onlyTrue),

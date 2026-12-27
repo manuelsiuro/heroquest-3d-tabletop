@@ -18,6 +18,9 @@ export function mark(m: MonsterState, key: string, n: number) {
   (m.did ??= {})[key] = n;
 }
 
+/** The Body no single blow takes a boss below in its first act: the second one always comes. */
+export const actFloor = (m: MonsterState): number => (m.boss && m.phase === 1 && m.phase2At !== undefined ? Math.min(m.body, m.phase2At) : 0);
+
 /** The best aura of a kind another living foe casts over m. */
 function aura(s: GameState, m: MonsterState, kind: 'rally' | 'bulwark'): number {
   let best = 0;

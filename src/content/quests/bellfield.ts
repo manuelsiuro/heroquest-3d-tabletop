@@ -53,7 +53,7 @@ export const BELLFIELD: QuestDef = {
     { type: 'dapplehide_faun', x: 22, y: 12 },
     // the sexton, Old Wendle of the Scythe
     { type: 'scythe_wizard', x: 20, y: 11, fixed: true },
-    { id: 'bellringer', type: 'barrowguard_wight', name: 'boss.bellringer', boss: true, x: 19, y: 2, body: 3, atk: 2, def: 1 },
+    { id: 'bellringer', type: 'barrowguard_wight', name: 'boss.bellringer', boss: true, x: 19, y: 2, body: 4, atk: 2, def: 1, phase2At: 2 },
     { type: 'linen_walker', x: 21, y: 4 },
     { type: 'ghoul', x: 16, y: 1 },
     { type: 'skeleton', x: 8, y: 7 },

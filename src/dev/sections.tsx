@@ -3,6 +3,7 @@
 import { maxMana } from '../engine/mana';
 import type { Dispatch, SetStateAction } from 'react';
 import { BOND_RANKS } from '../content/bonds';
+import { moveOf } from '../content/bosses';
 import { DREAD } from '../content/dread';
 import { EVENT_CARDS } from '../content/events';
 import { CONSUMABLES } from '../content/items';
@@ -11,7 +12,7 @@ import { QUESTS, questById } from '../content/quests';
 import { PASTS } from '../content/world/echoes';
 import type { Campaign } from '../engine/campaign';
 import * as dev from '../engine/devOps';
-import { dreadLevel, onBoard, terrainAt } from '../engine/queries';
+import { dreadLevel, onBoard, steady, terrainAt } from '../engine/queries';
 import type { Ctx } from '../engine/ctx';
 import { consumableCount } from '../engine/party';
 import { ELITE_TRAITS, EliteTrait, GameState, HeroClass, HeroState, Terrain, TERRAINS } from '../engine/types';
@@ -76,6 +77,9 @@ export function MapSection({ d, reveal: [reveal, setReveal], xray: [xray, setXra
               {m.ritual !== undefined && ' · ritual'}
               {m.risen && ' · risen'}
               {m.frozen && ' · frozen'}
+              {m.phase === 2 && ' · act 2'}
+              {m.omen && ` · ${moveOf(m)?.name.en} (round ${m.omen.due}, ${m.omen.left} to break)`}
+              {steady(s, m) && ' · resists holds'}
               {!m.alive && (s.bones.some((bn) => bn.id === m.id) ? ' · bones' : ' · dead')}
             </span>
             {m.alive && (
