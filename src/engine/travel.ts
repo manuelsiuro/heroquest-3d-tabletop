@@ -8,7 +8,8 @@ import type { Board } from './board';
 import type { Ctx } from './ctx';
 import { stuckInWeb } from './foeWays';
 import { cheapest, costed, stepsTo } from './path';
-import { boardOfState, companionAt, foesInSight, hazardous, heroAt, heroById, heroSpeed, isFree, monsterAt, moveCost, onBoard, questOf, standable, touching, wayOut } from './queries';
+import { boardOfState, companionAt, foesInSight, hazardous, heroAt, heroById, isFree, monsterAt, moveCost, onBoard, questOf, standable, touching, wayOut } from './queries';
+import { heroSpeed } from './stats';
 import type { GameEvent, GameState, HeroClass, HeroState } from './types';
 import { walk } from './walk';
 

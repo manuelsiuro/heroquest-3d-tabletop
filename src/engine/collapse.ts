@@ -1,17 +1,16 @@
-// New kinds of place (0.9): the water that rises in a drowned quarter, and the collapse that
+// Places that change under the company: the water that rises in a drowned quarter, and the collapse that
 // follows the fall of a `slayEscape` quest's target (it starts in outcome.ts). Called by the
 // reducer; pure like it.
 
 import { COLLAPSE } from '../content/collapse';
-import { questById } from '../content/quests';
 import { Board, EDGE_OPEN, EDGE_WALL } from './board';
 import { passable } from './los';
-import { isFree, onBoard, standable, terrainOf } from './queries';
+import { isFree, onBoard, questOf, standable, terrainOf } from './queries';
 import { damageHero, finalDeath, slay } from './combat';
 import type { Ctx } from './ctx';
 import { shuffle } from './rng';
 import { DX, DY, GameState, HeroState } from './types';
-import { setTerrainTiles, stepsOver } from './world';
+import { setTerrainTiles, shoreTiles, stepsOver } from './world';
 
 // ---------------------------------------------------------------- rising water
 
@@ -23,21 +22,12 @@ import { setTerrainTiles, stepsOver } from './world';
 export function floodRise(ctx: Ctx, spread: number, chill = 0) {
   const { s, b, q } = ctx;
   const starts = new Set(q.start.map(([x, y]) => y * b.w + x));
-  const exit = q.exit ? q.exit[1] * b.w + q.exit[0] : -1;
   const pieceOn = (i: number) => s.pieces.some((p) => !p.gone && (p.y * b.w + p.x === i || Boolean(p.tiles?.includes(i))));
-  const wet = (i: number) => terrainOf(s, i) === 'water';
-  const cand: number[] = [];
-  for (let i = 0; i < b.w * b.h; i++) {
-    if (!standable(s, b, i) || terrainOf(s, i) !== null || starts.has(i) || i === exit || pieceOn(i)) continue;
-    const x = i % b.w;
-    const y = (i - x) / b.w;
-    if ([0, 1, 2, 3].some((d) => passable(b, s.doors, x, y, d) && wet((y + DY[d]) * b.w + x + DX[d]))) cand.push(i);
-  }
-  const picked = shuffle(s, cand)
+  const picked = shuffle(s, shoreTiles(ctx).filter((i) => !starts.has(i) && !pieceOn(i)))
     .slice(0, Math.max(0, spread))
     .sort((a, c) => a - c);
   setTerrainTiles(ctx, picked, 'water');
-  if (chill > 0) for (const h of s.heroes.filter(onBoard)) if (wet(h.y * b.w + h.x)) damageHero(ctx, h, chill, 'hazard');
+  if (chill > 0) for (const h of s.heroes.filter(onBoard)) if (terrainOf(s, h.y * b.w + h.x) === 'water') damageHero(ctx, h, chill, 'hazard');
 }
 
 // ---------------------------------------------------------------- the collapse
@@ -47,7 +37,7 @@ export function floodRise(ctx: Ctx, spread: number, chill = 0) {
  * found secret doors and portcullises count as ways through (-1: not reached, or no exit).
  */
 export function exitSteps(s: GameState, b: Board): Int16Array {
-  const q = questById(s.questId);
+  const q = questOf(s);
   const sources = q.exit ? [q.exit[1] * b.w + q.exit[0]] : [];
   return stepsOver(s, b, sources, (x, y, d) => {
     const e = b.edge[(y * b.w + x) * 4 + d];

@@ -49,7 +49,8 @@ export interface CastReport {
   models: { min: number; mean: number; max: number; limit: number; over: number[] };
 }
 
-export function castReport(q: QuestDef, games = 50, startSeed = 1): CastReport | null {
+/** What the games of the first seeds meet, seed 1 on; null when the map is too broken to draw from. */
+export function castReport(q: QuestDef, games = 50): CastReport | null {
   const tallies = { foes: new Map<MonsterType, number>(), finds: new Map<FindId, number>(), prizes: new Map<FindId, number>(), wanderers: new Map<MonsterType, number>(), stock: new Map<FindId, number>() };
   const count = <T>(into: Map<T, number>, ids: Iterable<T>) => {
     for (const id of new Set(ids)) into.set(id, (into.get(id) ?? 0) + 1);
@@ -57,7 +58,7 @@ export function castReport(q: QuestDef, games = 50, startSeed = 1): CastReport |
   const models: number[] = [];
   let lying = 0;
   for (let i = 0; i < games; i++) {
-    const cast = castOf(q, startSeed + i);
+    const cast = castOf(q, i + 1);
     if (!cast) return null;
     const inChests = cast.chests.flatMap((c) => c.finds ?? []);
     lying += inChests.length;
@@ -82,7 +83,7 @@ export function castReport(q: QuestDef, games = 50, startSeed = 1): CastReport |
       mean: models.reduce((a, b) => a + b, 0) / games,
       max: Math.max(...models),
       limit: HAUNT.figures,
-      over: models.flatMap((n, i) => (n > HAUNT.figures ? [startSeed + i] : [])),
+      over: models.flatMap((n, i) => (n > HAUNT.figures ? [i + 1] : [])),
     },
   };
 }

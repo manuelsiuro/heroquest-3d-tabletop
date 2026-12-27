@@ -4,7 +4,6 @@ import { panel, query, readout } from './kit/page';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { SPELLS } from '../src/content/spells';
-import type { SpellId } from '../src/engine/types';
 import { createFx } from '../src/render/fx/fx';
 import { floorMaterial, paintMaterial } from '../src/render/materials';
 import { createPost, FpsGovernor, gpuName, pickQuality } from '../src/render/post';
@@ -75,6 +74,10 @@ for (const [p, c] of [[caster, '#3a5f8a'], [target, '#7a3a2a']] as const) {
   scene.add(base);
 }
 
+/** Where traps and bursts go off. */
+const TRAP_AT = new THREE.Vector3(0, 0.5, 1.5);
+const BURST_AT = new THREE.Vector3(0, 0.5, -1);
+
 const fx = createFx(scene, quality);
 const post = createPost(renderer, scene, camera, quality);
 post.setSize(innerWidth, innerHeight);
@@ -96,6 +99,7 @@ const fire = (sec: ReturnType<typeof ui.section>, label: string, run: () => numb
 const spells = Object.keys(SPELL_FX) as SpellVisual[];
 // spells on an ally or oneself play on the caster
 const self = new Set<SpellVisual>(spells.filter((s) => SPELLS[s].target === 'ally' || SPELLS[s].target === 'self'));
+const castSpell = (s: SpellVisual) => fx.spell(s, caster, self.has(s) ? caster : target);
 
 const render = ui.section('Render');
 qualitySelect(render, quality, (q) => {
@@ -109,11 +113,11 @@ render.switch('Reduced motion', query.flag('rm'), (on) => {
   fx.setReducedMotion(on);
 });
 fire(render, 'All spells in turn', () => {
-  spells.forEach((s, i) => setTimeout(() => fx.spell(s, caster, self.has(s) ? caster : target), i * 250));
+  spells.forEach((s, i) => setTimeout(() => castSpell(s), i * 250));
   return spells.length * 0.25;
 });
 const spellSec = ui.section('Spells');
-for (const s of spells) fire(spellSec, s, () => fx.spell(s, caster, self.has(s) ? caster : target));
+for (const s of spells) fire(spellSec, s, () => castSpell(s));
 
 // every usable item: its model held or thrown, then the effect of each of its steps, as in the game
 const models = new FindModels();
@@ -182,9 +186,33 @@ fire(strikes, 'block', () => fx.impact(target, false));
 fire(strikes, 'drain', () => fx.drain(target, caster));
 fire(strikes, 'elite flare', () => fx.eliteFlare(target, '#ff4020'));
 const traps = ui.section('Traps');
-for (const k of Object.keys(TRAP_FX) as Array<keyof typeof TRAP_FX>) fire(traps, k, () => fx.trap(k, new THREE.Vector3(0, 0.5, 1.5)));
+for (const k of Object.keys(TRAP_FX) as Array<keyof typeof TRAP_FX>) fire(traps, k, () => fx.trap(k, TRAP_AT));
 const bursts = ui.section('Bursts');
-for (const k of Object.keys(BURSTS) as BurstKind[]) fire(bursts, k, () => fx.burst(k, new THREE.Vector3(0, 0.5, -1)));
+for (const k of Object.keys(BURSTS) as BurstKind[]) fire(bursts, k, () => fx.burst(k, BURST_AT));
+
+/** Fires one effect of a kind by its id, where the buttons do (the console and the captures). */
+function fireOne(kind: string, id: string): number {
+  switch (kind) {
+    case 'spell':
+      return castSpell(id as SpellVisual);
+    case 'bolt':
+      return fx.bolt(id as keyof typeof BOLTS, caster, target);
+    case 'trap':
+      return fx.trap(id as keyof typeof TRAP_FX, TRAP_AT);
+    case 'burst':
+      return fx.burst(id as BurstKind, BURST_AT);
+    case 'item':
+      return playFx(id as ItemFx, tint);
+    case 'impact':
+      return fx.impact(target, id === 'hit');
+    case 'drain':
+      return fx.drain(target, caster);
+    case 'elite':
+      return fx.eliteFlare(target, '#ff4020');
+    default:
+      return 0;
+  }
+}
 
 // count the whole frame (every post pass), not only the last one
 renderer.info.autoReset = false;
@@ -215,13 +243,7 @@ const fxDebug = {
   },
   shoot(kind: string, id: string, at: number) {
     paused = true;
-    const f = fx as unknown as Record<string, (...a: unknown[]) => number>;
-    let d = 0;
-    if (kind === 'spell') d = fx.spell(id as SpellId, caster, self.has(id as SpellId) ? caster : target);
-    else if (kind === 'trap') d = f.trap.call(fx, id, new THREE.Vector3(0, 0.5, 1.5));
-    else if (kind === 'burst') d = f.burst.call(fx, id, new THREE.Vector3(0, 0.5, -1));
-    else if (kind === 'bolt') d = f.bolt.call(fx, id, caster, target);
-    else if (kind === 'impact') d = fx.impact(target, id === 'hit');
+    const d = fireOne(kind, id);
     const step = 1 / 60;
     for (let t = 0; t < at; t += step) {
       simT += step;
@@ -261,20 +283,12 @@ const fxDebug = {
     cp.setSize(innerWidth, innerHeight);
     const step = 1 / 60;
     let T = 0;
-    const f = fx as unknown as Record<string, (...a: unknown[]) => number>;
     try {
       for (const [kind, id] of list) {
         for (const at of times) {
           seeded(`${q}:${kind}:${id}:${at}`);
           for (let i = 0; i < 600; i++) fx.update(step, (T += step));
-          const p = new THREE.Vector3(0, 0.5, kind === 'trap' ? 1.5 : -1);
-          if (kind === 'spell') fx.spell(id as SpellVisual, caster, self.has(id as SpellVisual) ? caster : target);
-          else if (kind === 'trap' || kind === 'burst') f[kind].call(fx, id, p);
-          else if (kind === 'bolt') f.bolt.call(fx, id, caster, target);
-          else if (kind === 'impact') fx.impact(target, id === 'hit');
-          else if (kind === 'item') playFx(id as ItemFx, tint);
-          else if (kind === 'drain') fx.drain(target, caster);
-          else if (kind === 'elite') fx.eliteFlare(target, '#ff4020');
+          fireOne(kind, id);
           for (let t = 0; t < at; t += step) {
             fx.update(step, (T += step));
             cp.render(step);

@@ -1,13 +1,14 @@
 // The Scenario tab: the pack, its chapters, and the texts of the chapter in both languages.
 
 import { useState } from 'react';
-import { BLANK, gameText } from '../../core/talks';
+import { gameText } from '../../core/gameText';
+import { BLANK } from '../../core/talks';
 import { hasBoss, usedKeys } from '../../core/textTable';
 import type { StoryPlace } from '../../core/types';
-import type { LocaleText, PartyPreset, ScenarioChapter, ScenarioPack } from '../../../src/scenario/pack';
-import { EdIcon } from '../icons';
+import type { LocaleText, ScenarioChapter, ScenarioPack } from '../../../src/scenario/pack';
+import { EdIcon, type EdIconName } from '../icons';
 import { LocalePair } from '../story/LocalePair';
-import { TextField } from './fields';
+import { SelectField, TextField } from './fields';
 
 export interface ChapterActions {
   onSelect(idx: number): void;
@@ -76,122 +77,143 @@ const KEY_SECTIONS = [
   ['champions', 'champion', 'Champion ID', 'red_captain', 'champion.'],
 ] as const;
 
-export function ScenarioTab({ pack, chapterIndex, editPack, editChapter, chapters, onStory }: ScenarioTabProps) {
-  const chapter = pack.chapters[chapterIndex];
-  const { i18n } = chapter;
-  const used = usedKeys(chapter.quest);
-  const editTexts = (change: (i: ScenarioChapter['i18n']) => ScenarioChapter['i18n'], key?: string) => editChapter((c) => ({ ...c, i18n: change(c.i18n) }), key && `i18n:${key}`);
+function PackCard({ pack, editPack }: Pick<ScenarioTabProps, 'pack' | 'editPack'>) {
   return (
-    <>
-      <div className="ed-card">
-        <div className="ed-card-title">Scenario Pack</div>
-        <TextField label="Pack ID" value={pack.id} onChange={(id) => editPack((p) => ({ ...p, id: id.replace(/[^a-zA-Z0-9_-]/g, '_') }), 'pack:id')} />
-        <LocalePair label="Pack Title" value={pack.title} onChange={(title) => editPack((p) => ({ ...p, title }), 'pack:title')} />
-        <LocalePair label="Description" multiline value={pack.description} onChange={(description) => editPack((p) => ({ ...p, description }), 'pack:desc')} />
-        <div className="ed-field-row">
-          <label className="ed-field">
-            <span className="ed-label">Author</span>
-            <input className="ed-input" value={pack.author} placeholder="Your name" onChange={(e) => editPack((p) => ({ ...p, author: e.target.value }), 'pack:author')} />
-          </label>
-          <label className="ed-field">
-            <span className="ed-label">Default Party</span>
-            <select className="ed-select" value={pack.partyPreset} onChange={(e) => editPack((p) => ({ ...p, partyPreset: e.target.value as PartyPreset }))}>
-              <option value="fresh">Fresh (Level 0)</option>
-              <option value="chapter">By Chapter</option>
-              <option value="mid">Mid-Campaign</option>
-              <option value="veteran">Veteran</option>
-            </select>
-          </label>
-        </div>
-      </div>
-
-      <div className="ed-card">
-        <div className="ed-card-head">
-          <span className="ed-card-title">Chapters ({pack.chapters.length})</span>
-          <button type="button" className="ed-btn ed-btn-sm" onClick={chapters.onAdd}>
-            <EdIcon name="plus" size={12} /> Add
-          </button>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          {pack.chapters.map((ch, idx) => (
-            <div
-              key={idx}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 4,
-                padding: '0.25rem 0.375rem',
-                borderRadius: 6,
-                border: `1px solid ${idx === chapterIndex ? 'var(--ed-accent)' : 'var(--ed-line)'}`,
-                background: idx === chapterIndex ? 'var(--ed-accent-soft)' : '#12100e',
-              }}
-            >
-              <button
-                type="button"
-                className="ed-btn ed-btn-ghost ed-btn-sm"
-                style={{ flex: 1, minWidth: 0, justifyContent: 'flex-start', padding: '2px 0.25rem', gap: 6 }}
-                onClick={() => chapters.onSelect(idx)}
-              >
-                <span className="ed-mono" style={{ color: 'var(--ed-brass)', fontSize: '0.65625rem' }}>#{idx + 1}</span>
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '0.71875rem' }}>
-                  {ch.i18n.title.en || ch.quest.id}
-                </span>
-              </button>
-              <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm ed-btn-icon" aria-label="Move chapter up" title="Move chapter up" disabled={idx === 0} onClick={() => chapters.onMoveTo(idx, idx - 1)}>
-                <EdIcon name="up" size={11} />
-              </button>
-              <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm ed-btn-icon" aria-label="Move chapter down" title="Move chapter down" disabled={idx === pack.chapters.length - 1} onClick={() => chapters.onMoveTo(idx, idx + 1)}>
-                <EdIcon name="down" size={11} />
-              </button>
-              <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm ed-btn-icon" aria-label="Duplicate chapter" title="Duplicate chapter" onClick={() => chapters.onDuplicate(idx)}>
-                <EdIcon name="copy" size={11} />
-              </button>
-              <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm ed-btn-icon" aria-label="Delete chapter" title="Delete chapter" disabled={pack.chapters.length <= 1} onClick={() => chapters.onDelete(idx)}>
-                <EdIcon name="trash" size={11} />
-              </button>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="ed-card">
-        <div className="ed-card-title">Chapter Story (EN / FR)</div>
-        <LocalePair label="Title" value={i18n.title} onChange={(title) => editTexts((i) => ({ ...i, title }), 'title')} />
-        <LocalePair label="Briefing" multiline value={i18n.brief} onChange={(brief) => editTexts((i) => ({ ...i, brief }), 'brief')} />
-        <LocalePair label="Objective Goal" value={i18n.goal} onChange={(goal) => editTexts((i) => ({ ...i, goal }), 'goal')} />
-        <LocalePair label="Boss’s Line" multiline value={i18n.line ?? BLANK} onChange={(line) => editTexts((i) => ({ ...i, line }), 'line')} />
-        <div className="ed-hint">{hasBoss(chapter.quest) ? 'Said once, when the company first sees the boss.' : 'Only said when a monster is marked as a boss (Inspect tab): this chapter has none.'}</div>
-        <LocalePair label="Words of Victory" multiline value={i18n.spoken ?? BLANK} onChange={(spoken) => editTexts((i) => ({ ...i, spoken }), 'spoken')} />
-        <div className="ed-hint">Told on the results screen when the quest is won.</div>
-        <div className="ed-field-row">
-          <button type="button" className="ed-btn" onClick={() => onStory({ tab: 'talks' })}>
-            <EdIcon name="speech" size={13} /> Conversations
-          </button>
-          <button type="button" className="ed-btn" onClick={() => onStory({ tab: 'texts' })}>
-            <EdIcon name="layers" size={13} /> All texts
-          </button>
-        </div>
+    <div className="ed-card">
+      <div className="ed-card-title">Scenario Pack</div>
+      <TextField label="Pack ID" value={pack.id} onChange={(id) => editPack((p) => ({ ...p, id: id.replace(/[^a-zA-Z0-9_-]/g, '_') }), 'pack:id')} />
+      <LocalePair label="Pack Title" value={pack.title} onChange={(title) => editPack((p) => ({ ...p, title }), 'pack:title')} />
+      <LocalePair label="Description" multiline value={pack.description} onChange={(description) => editPack((p) => ({ ...p, description }), 'pack:desc')} />
+      <div className="ed-field-row">
         <label className="ed-field">
-          <span className="ed-label">Author Notes</span>
-          <textarea className="ed-textarea" placeholder="Design notes, pacing reminders…" value={chapter.notes ?? ''} onChange={(e) => editChapter((c) => ({ ...c, notes: e.target.value }), 'notes')} />
+          <span className="ed-label">Author</span>
+          <input className="ed-input" value={pack.author} placeholder="Your name" onChange={(e) => editPack((p) => ({ ...p, author: e.target.value }), 'pack:author')} />
         </label>
+        <SelectField
+          label="Default Party"
+          value={pack.partyPreset}
+          options={[['fresh', 'Fresh (Level 0)'], ['chapter', 'By Chapter'], ['mid', 'Mid-Campaign'], ['veteran', 'Veteran']]}
+          onChange={(partyPreset) => editPack((p) => ({ ...p, partyPreset }))}
+        />
       </div>
+    </div>
+  );
+}
 
-      <div className="ed-card">
-        <div className="ed-card-title">Localization Keys (EN / FR)</div>
-        <div className="ed-hint">What the quest names is listed here by itself; empty, the game’s own text is shown, if it has one.</div>
-        {KEY_SECTIONS.map(([kind, uses, title, placeholder, prefix]) => (
-          <KeySection
-            key={kind}
-            title={title}
-            placeholder={placeholder}
-            prefix={prefix}
-            used={used[uses]}
-            records={i18n[kind]}
-            onChange={(change, key) => editTexts((i) => ({ ...i, [kind]: change(i[kind] ?? {}) }), key && `${kind}:${key}`)}
-          />
+const RowButton = ({ label, icon, disabled, onClick }: { label: string; icon: EdIconName; disabled?: boolean; onClick(): void }) => (
+  <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm ed-btn-icon" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+    <EdIcon name={icon} size={11} />
+  </button>
+);
+
+function ChapterList({ pack, chapterIndex, chapters }: Pick<ScenarioTabProps, 'pack' | 'chapterIndex' | 'chapters'>) {
+  return (
+    <div className="ed-card">
+      <div className="ed-card-head">
+        <span className="ed-card-title">Chapters ({pack.chapters.length})</span>
+        <button type="button" className="ed-btn ed-btn-sm" onClick={chapters.onAdd}>
+          <EdIcon name="plus" size={12} /> Add
+        </button>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        {pack.chapters.map((ch, idx) => (
+          <div
+            key={idx}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+              padding: '0.25rem 0.375rem',
+              borderRadius: 6,
+              border: `1px solid ${idx === chapterIndex ? 'var(--ed-accent)' : 'var(--ed-line)'}`,
+              background: idx === chapterIndex ? 'var(--ed-accent-soft)' : '#12100e',
+            }}
+          >
+            <button
+              type="button"
+              className="ed-btn ed-btn-ghost ed-btn-sm"
+              style={{ flex: 1, minWidth: 0, justifyContent: 'flex-start', padding: '2px 0.25rem', gap: 6 }}
+              onClick={() => chapters.onSelect(idx)}
+            >
+              <span className="ed-mono" style={{ color: 'var(--ed-brass)', fontSize: '0.65625rem' }}>#{idx + 1}</span>
+              <span className="ed-ellipsis" style={{ fontSize: '0.71875rem' }}>
+                {ch.i18n.title.en || ch.quest.id}
+              </span>
+            </button>
+            <RowButton label="Move chapter up" icon="up" disabled={idx === 0} onClick={() => chapters.onMoveTo(idx, idx - 1)} />
+            <RowButton label="Move chapter down" icon="down" disabled={idx === pack.chapters.length - 1} onClick={() => chapters.onMoveTo(idx, idx + 1)} />
+            <RowButton label="Duplicate chapter" icon="copy" onClick={() => chapters.onDuplicate(idx)} />
+            <RowButton label="Delete chapter" icon="trash" disabled={pack.chapters.length <= 1} onClick={() => chapters.onDelete(idx)} />
+          </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+interface ChapterTextsProps extends Pick<ScenarioTabProps, 'editChapter'> {
+  chapter: ScenarioChapter;
+  editTexts(change: (i: ScenarioChapter['i18n']) => ScenarioChapter['i18n'], key?: string): void;
+}
+
+function StoryCard({ chapter, editTexts, editChapter, onStory }: ChapterTextsProps & Pick<ScenarioTabProps, 'onStory'>) {
+  const { i18n } = chapter;
+  return (
+    <div className="ed-card">
+      <div className="ed-card-title">Chapter Story (EN / FR)</div>
+      <LocalePair label="Title" value={i18n.title} onChange={(title) => editTexts((i) => ({ ...i, title }), 'title')} />
+      <LocalePair label="Briefing" multiline value={i18n.brief} onChange={(brief) => editTexts((i) => ({ ...i, brief }), 'brief')} />
+      <LocalePair label="Objective Goal" value={i18n.goal} onChange={(goal) => editTexts((i) => ({ ...i, goal }), 'goal')} />
+      <LocalePair label="Boss’s Line" multiline value={i18n.line ?? BLANK} onChange={(line) => editTexts((i) => ({ ...i, line }), 'line')} />
+      <div className="ed-hint">{hasBoss(chapter.quest) ? 'Said once, when the company first sees the boss.' : 'Only said when a monster is marked as a boss (Inspect tab): this chapter has none.'}</div>
+      <LocalePair label="Words of Victory" multiline value={i18n.spoken ?? BLANK} onChange={(spoken) => editTexts((i) => ({ ...i, spoken }), 'spoken')} />
+      <div className="ed-hint">Told on the results screen when the quest is won.</div>
+      <div className="ed-field-row">
+        <button type="button" className="ed-btn" onClick={() => onStory({ tab: 'talks' })}>
+          <EdIcon name="speech" size={13} /> Conversations
+        </button>
+        <button type="button" className="ed-btn" onClick={() => onStory({ tab: 'texts' })}>
+          <EdIcon name="layers" size={13} /> All texts
+        </button>
+      </div>
+      <label className="ed-field">
+        <span className="ed-label">Author Notes</span>
+        <textarea className="ed-textarea" placeholder="Design notes, pacing reminders…" value={chapter.notes ?? ''} onChange={(e) => editChapter((c) => ({ ...c, notes: e.target.value }), 'notes')} />
+      </label>
+    </div>
+  );
+}
+
+function KeysCard({ chapter, editTexts }: Omit<ChapterTextsProps, 'editChapter'>) {
+  const used = usedKeys(chapter.quest);
+  return (
+    <div className="ed-card">
+      <div className="ed-card-title">Localization Keys (EN / FR)</div>
+      <div className="ed-hint">What the quest names is listed here by itself; empty, the game’s own text is shown, if it has one.</div>
+      {KEY_SECTIONS.map(([kind, uses, title, placeholder, prefix]) => (
+        <KeySection
+          key={kind}
+          title={title}
+          placeholder={placeholder}
+          prefix={prefix}
+          used={used[uses]}
+          records={chapter.i18n[kind]}
+          onChange={(change, key) => editTexts((i) => ({ ...i, [kind]: change(i[kind] ?? {}) }), key && `${kind}:${key}`)}
+        />
+      ))}
+    </div>
+  );
+}
+
+export function ScenarioTab({ pack, chapterIndex, editPack, editChapter, chapters, onStory }: ScenarioTabProps) {
+  const chapter = pack.chapters[chapterIndex];
+  const editTexts: ChapterTextsProps['editTexts'] = (change, key) => editChapter((c) => ({ ...c, i18n: change(c.i18n) }), key && `i18n:${key}`);
+  return (
+    <>
+      <PackCard pack={pack} editPack={editPack} />
+      <ChapterList pack={pack} chapterIndex={chapterIndex} chapters={chapters} />
+      <StoryCard chapter={chapter} editTexts={editTexts} editChapter={editChapter} onStory={onStory} />
+      <KeysCard chapter={chapter} editTexts={editTexts} />
     </>
   );
 }

@@ -113,15 +113,15 @@ export function holdingWin(ctx: Ctx, fn: () => void) {
 
 /** The target fell: the collapse begins (the first cracks show at the next round start). Heroes on the exit leave at once. */
 export function startCollapse(ctx: Ctx) {
-  const { s, q } = ctx;
+  const { s } = ctx;
   if (s.collapse) return;
   s.collapse = { from: s.round };
   s.cracks = [];
   ctx.ev.push({ t: 'collapse' });
   for (const h of s.heroes) {
-    if (!onBoard(h) || !q.exit || h.x !== q.exit[0] || h.y !== q.exit[1]) continue;
+    if (!onBoard(h) || !atExit(ctx, h)) continue;
     h.escaped = true;
-    ctx.ev.push({ t: 'escape', who: { kind: 'hero', id: h.id } });
+    ctx.ev.push({ t: 'escape', who: heroActor(h.id) });
   }
   if (!s.heroes.some(onBoard) && s.heroes.some((h) => h.alive)) win(ctx);
 }

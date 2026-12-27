@@ -10,8 +10,8 @@ import { HABITATS, HABITAT_IDS, NAMED, type Habitat, type HabitatId } from './ha
 import { threatOf } from './threat';
 import { MONSTERS } from '../monsters';
 import type { VaultBiome, MonsterPlacement, MonsterType } from '../../engine/types';
-import { pick, type Rand } from '../delve/grid';
 import { floorRand, STREAM, type DelveSpec } from '../delve/spec';
+import { pick, type Rand } from '../../lib/draw';
 
 export const HAUNT = {
   /** The share of a floor's bands handed to its habitats. */

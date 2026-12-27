@@ -13,6 +13,7 @@ import { isDelve } from '../content/delve/spec';
 import type { FindId } from '../content/finds/finds';
 import { DELVE_ANSWER, findsBorne, hardenFloor, hardenQuest } from '../content/elites';
 import { isCreature } from '../content/monsters';
+import type { Rand } from '../lib/draw';
 import { hashStr, rng } from '../lib/math';
 import { boardOf, furnitureTiles } from './board';
 import { isRune, ownsFind } from './finds/carry';
@@ -36,7 +37,7 @@ export interface Cast {
 const CASTING = { share: 0.85, room: [1.2, 1.8, 2.5], corridor: 1.4, wanderer: 1.1 };
 
 /** A monster every game of the quest has. */
-const story = (m: MonsterPlacement) => Boolean(m.fixed || m.boss || m.key || m.id || m.name);
+export const isStoryFoe = (m: MonsterPlacement) => Boolean(m.fixed || m.boss || m.key || m.id || m.name);
 
 /** The room, or on open ground the band, whose foes are drawn together with this one; '.' for one that stands alone in a corridor or on a path. */
 export function bandOf(q: QuestDef, m: MonsterPlacement): string {
@@ -61,12 +62,12 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
   const monsters = q.monsters.map((m) => ({ ...m }));
   let habitats = q.habitats ?? [];
   if (written && habitats.length) {
-    const room = (m: MonsterPlacement) => (story(m) ? '.' : bandOf(q, m));
+    const room = (m: MonsterPlacement) => (isStoryFoe(m) ? '.' : bandOf(q, m));
     const later = [q.wanderer, ...(q.triggers ?? []).flatMap((t) => t.spawn.map((x) => x.type))];
     habitats = hauntRooms(monsters, { r, depth, homes: habitats, share: CASTING.share, named: 0, room: CASTING.room[depth], later, roomOf: room });
     // the corridors are walked by the kinds the rooms hold
     for (const m of monsters) {
-      if (room(m) !== '.' || story(m) || r() >= CASTING.share) continue;
+      if (room(m) !== '.' || isStoryFoe(m) || r() >= CASTING.share) continue;
       const type = localOf(m.type, CASTING.corridor, monsters, r);
       if (type === m.type) continue;
       m.type = type;
@@ -77,7 +78,7 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
   }
 
   // (a quest without habitats stays as its author wrote it)
-  if (written && q.habitats?.length) hardenQuest(monsters.filter((m) => !story(m)), q.order, r, monsters.filter((m) => m.boss));
+  if (written && q.habitats?.length) hardenQuest(monsters.filter((m) => !isStoryFoe(m)), q.order, r, monsters.filter((m) => m.boss));
   // a place of the vale is played at any time: all its foes answer how far the company has come
   if (q.world && !q.habitats?.length) hardenQuest(monsters.filter((m) => !m.boss), q.order, r, monsters.filter((m) => m.boss));
   if (!written) {
@@ -99,7 +100,7 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
 }
 
 /** Some foes of a delve floor's rooms (`share` of them) are joined by another of their kind, on a free tile next to them. */
-function reinforce(q: QuestDef, monsters: MonsterPlacement[], share: number, r: () => number) {
+function reinforce(q: QuestDef, monsters: MonsterPlacement[], share: number, r: Rand) {
   const b = boardOf(q);
   const taken = new Set([...monsters, ...q.chests, ...q.traps, ...(q.props ?? []), ...(q.pieces ?? []), ...(q.keys ?? []), ...(q.companion ? [q.companion] : [])].map((o) => o.y * b.w + o.x));
   if (q.exit) taken.add(q.exit[1] * b.w + q.exit[0]);
@@ -107,7 +108,7 @@ function reinforce(q: QuestDef, monsters: MonsterPlacement[], share: number, r: 
   // never over a chasm nor on embers, which foes keep off
   for (const t of q.terrain ?? []) if (t.type === 'chasm' || t.type === 'embers') for (const [x, y] of furnitureTiles(t)) taken.add(y * b.w + x);
   for (const m of monsters.slice()) {
-    if (story(m) || r() >= share) continue;
+    if (isStoryFoe(m) || r() >= share) continue;
     const at = m.y * b.w + m.x;
     const free = NEAR.map(([dx, dy]) => at + dy * b.w + dx).filter((i) => b.region[i] > 0 && b.region[i] === b.region[at] && !b.solid[i] && !taken.has(i));
     if (!free.length) continue;
@@ -119,14 +120,13 @@ function reinforce(q: QuestDef, monsters: MonsterPlacement[], share: number, r: 
 const NEAR = [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => [dx, dy] as const));
 
 /** One of the habitats' kinds met in the rooms, to stand in for a lone `type`: `type` itself when none is weak enough. */
-function localOf(type: MonsterType, harder: number, monsters: readonly MonsterPlacement[], r: () => number): MonsterType {
+function localOf(type: MonsterType, harder: number, monsters: readonly MonsterPlacement[], r: Rand): MonsterType {
   const most = threatOf([{ type }]) * harder;
-  const kinds = [...new Set(monsters.filter((m) => !story(m) && isCreature(m.type)).map((m) => m.type as CreatureId))].filter((k) => threatOf([{ type: k }]) <= most);
+  const kinds = [...new Set(monsters.filter((m) => !isStoryFoe(m) && isCreature(m.type)).map((m) => m.type as CreatureId))].filter((k) => threatOf([{ type: k }]) <= most);
   return kinds.length ? kinds[Math.floor(r() * kinds.length)] : type;
 }
 
-const tradersOf = (q: QuestDef, depth: number, r: () => number): TraderState[] =>
+const tradersOf = (q: QuestDef, depth: number, r: Rand): TraderState[] =>
   (q.traders ?? []).map((t, i) => ({ ...t, id: `v${i + 1}`, stock: traderStock(t.trader, depth, r) }));
 
 // the editor marks them, and shows them apart from what is drawn
-export { story as isStoryFoe };

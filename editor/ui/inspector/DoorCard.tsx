@@ -3,7 +3,7 @@
 import { MONSTER_CATALOG, PIECE_CATALOG } from '../../core/catalog';
 import { moveDoor, updateDoor } from '../../core/ops';
 import type { DoorSide } from '../../core/types';
-import { type CardProps, CheckField, CoordRow, KeySelect, ObjectHead, OptionalNumberField } from './fields';
+import { type CardProps, CheckField, CoordRow, KeySelect, ObjectHead, OptionalNumberField, OptionalSelectField, SelectField } from './fields';
 
 export function DoorCard({ q, index, edit, tools }: CardProps) {
   const d = q.doors[index];
@@ -23,35 +23,16 @@ export function DoorCard({ q, index, edit, tools }: CardProps) {
     <div className="ed-card">
       <ObjectHead title={`Door ${doorId}`} onDelete={tools.onDelete} />
       <CoordRow q={q} x={d.x} y={d.y} onMove={(x, y) => edit((q) => moveDoor(q, index, x, y, d.d))} />
-      <label className="ed-field">
-        <span className="ed-label">Side of the tile</span>
-        <select className="ed-select" value={d.d} onChange={(e) => edit((q) => moveDoor(q, index, d.x, d.y, e.target.value as DoorSide))}>
-          <option value="N">North</option>
-          <option value="E">East</option>
-          <option value="S">South</option>
-          <option value="W">West</option>
-        </select>
-      </label>
+      <SelectField<DoorSide> label="Side of the tile" value={d.d} options={[['N', 'North'], ['E', 'East'], ['S', 'South'], ['W', 'West']]} onChange={(side) => edit((q) => moveDoor(q, index, d.x, d.y, side))} />
       <CheckField label="Secret door" checked={Boolean(d.secret)} onChange={(on) => edit((q) => updateDoor(q, index, { secret: on || undefined }))} />
       <CheckField label="Illusory wall" checked={Boolean(d.illusory)} onChange={(on) => edit((q) => updateDoor(q, index, { illusory: on, ...(on ? { secret: true } : {}) }))} />
       <CheckField label="Portcullis (lever-driven)" checked={Boolean(d.portcullis)} onChange={(on) => edit((q) => updateDoor(q, index, { portcullis: on || undefined }))} />
       <CheckField label="Stuck (bash to open)" checked={Boolean(d.stuck)} onChange={(on) => edit((q) => updateDoor(q, index, { stuck: on || undefined }))} />
       <CheckField label="Rune-sealed (switch)" checked={Boolean(d.rune)} onChange={(on) => edit((q) => updateDoor(q, index, { rune: on || undefined }))} />
-      <KeySelect label="Lock Key Color" none="unlocked" value={d.lock} onChange={(lock) => edit((q) => updateDoor(q, index, { lock }))} />
+      <KeySelect label="Lock Key Color" none="(unlocked)" value={d.lock} onChange={(lock) => edit((q) => updateDoor(q, index, { lock }))} />
       <div className="ed-field-row">
         <OptionalNumberField label="Toughness" min={1} placeholder="default" value={d.toughness} onChange={(n) => edit((q) => updateDoor(q, index, { toughness: n }), `door:${index}:tough`)} />
-        <label className="ed-field">
-          <span className="ed-label">Secret Hint</span>
-          <select
-            className="ed-select"
-            value={d.hint ?? ''}
-            onChange={(e) => edit((q) => updateDoor(q, index, { hint: e.target.value ? (e.target.value as 'draught' | 'cracks') : undefined }))}
-          >
-            <option value="">(none)</option>
-            <option value="draught">Draught</option>
-            <option value="cracks">Cracks</option>
-          </select>
-        </label>
+        <OptionalSelectField label="Secret Hint" none="(none)" value={d.hint} options={[['draught', 'Draught'], ['cracks', 'Cracks']]} onChange={(hint) => edit((q) => updateDoor(q, index, { hint }))} />
       </div>
       {(linkedPieces.length > 0 || keyHolders.length > 0) && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, borderTop: '1px solid var(--ed-line)', paddingTop: 6 }}>

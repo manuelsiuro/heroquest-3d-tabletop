@@ -1,7 +1,7 @@
 // One text in both languages.
 
 import type { LocaleText } from '../../../src/scenario/pack';
-import { frenchFixed, hasFrenchTypographyIssue } from '../../core/validate';
+import { frenchFixed, hasFrenchTypographyIssue } from '../../core/french';
 import { EdIcon } from '../icons';
 
 interface LocalePairProps {

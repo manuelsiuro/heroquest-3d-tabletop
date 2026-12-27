@@ -4,19 +4,20 @@
 // through, the keys (told apart by colour and the shape of their bow), the rune stone and the
 // hidden sconce that open sealed ways, and the faint signs of a secret door (cracks, a draught).
 // The doors are built on the ordinary door (createDoor), so its frame and leaf stay as they are.
-// Same conventions as setpieces.ts: one tile = 1, origin on the floor, update(dt, t) every frame.
+// Same conventions as in pieceKit.ts: one tile = 1, origin on the floor, update(dt, t) every frame.
 
 import * as THREE from 'three';
 import type { DoorState, GameState, KeyColor } from '../../engine/types';
 import type { DoorProp, Quality } from '../types';
 import { WALL_HEIGHT, WALL_THICKNESS } from '../types';
 import { smooth01 } from '../../lib/math';
-import { archPath, box, cached, chipBlock, cyl, extrude, instance, Kit, rbox, rock, sphere, T, torus, wallUV } from './kit';
+import { box, cached, chipBlock, cyl, extrude, instance, Kit, rbox, rock, sphere, T, torus } from './kit';
 import { cachedGeo } from './kitCache';
+import { archPath } from './doorFrame';
 import { mat } from './kitMaterials';
-import { modelsReducedMotion } from './motion';
-import { base, disposeBase, fxDust, glowSprite, poolOf, tickBase, type SetPiece } from './pieceKit';
-import { createDoor, type SecretDoorWalls } from './props';
+import { modelsReducedMotion, towards } from './motion';
+import { base, disposeBase, fxDust, glowSprite, poolOf, tickBase, type Base, type SetPiece } from './pieceKit';
+import { createDoor, secretLeafGeo, type SecretDoorWalls } from './props';
 
 // ---------------------------------------------------------------- colours
 
@@ -104,10 +105,11 @@ function plainSecret(door: DoorProp): WorkedDoor {
 
 /**
  * What a wooden door that can be broken down shares: the shudder, the fall, the broken state.
- * Broken, the hinge stops (target closed): the leaf lies flat whether or not an open was asked
- * for first (the scene opens a door before it syncs its state), and the hinge never turns it.
+ * `extra` is what hangs on it or lies at its foot, gone with the leaf. Broken, the hinge stops
+ * (target closed): the leaf lies flat whether or not an open was asked for first (the scene opens
+ * a door before it syncs its state), and the hinge never turns it.
  */
-function breakable(door: DoorProp, b: ReturnType<typeof base>, extra: THREE.Object3D[]) {
+function breakable(door: DoorProp, b: Base, extra: THREE.Object3D[]): { door: Omit<WorkedDoor, 'sync'>; setBroken(): void } {
   const leaf = leafOf(door);
   let broken = false;
   const breakOff = () => {
@@ -122,26 +124,37 @@ function breakable(door: DoorProp, b: ReturnType<typeof base>, extra: THREE.Obje
     leaf.position.y = e * 0.03;
   };
   return {
-    bash() {
-      if (broken) return Promise.resolve();
-      const calm = modelsReducedMotion() ? 0.3 : 1;
-      const z0 = leaf.rotation.z;
-      return b.tasks.play(0.35, (k) => {
-        leaf.rotation.z = z0 + Math.sin(k * Math.PI * 6) * 0.03 * (1 - k) * calm;
-        leaf.rotation.x = -Math.sin(k * Math.PI) * 0.06 * calm;
-      });
-    },
-    smash() {
-      if (broken) return Promise.resolve();
-      breakOff();
-      return b.tasks.play(0.5, (k) => lie(k * k));
+    door: {
+      root: door.root,
+      setOpen(open) {
+        if (!broken) door.setOpen(open);
+      },
+      bash() {
+        if (broken) return Promise.resolve();
+        const calm = modelsReducedMotion() ? 0.3 : 1;
+        const z0 = leaf.rotation.z;
+        return b.tasks.play(0.35, (k) => {
+          leaf.rotation.z = z0 + Math.sin(k * Math.PI * 6) * 0.03 * (1 - k) * calm;
+          leaf.rotation.x = -Math.sin(k * Math.PI) * 0.06 * calm;
+        });
+      },
+      smash() {
+        if (broken) return Promise.resolve();
+        breakOff();
+        return b.tasks.play(0.5, (k) => lie(k * k));
+      },
+      update(dt, t) {
+        door.update?.(dt, t);
+        tickBase(b, dt, t);
+      },
+      dispose() {
+        disposeBase(b);
+        door.dispose();
+      },
     },
     setBroken() {
       breakOff();
       lie(1);
-    },
-    get broken() {
-      return broken;
     },
   };
 }
@@ -174,10 +187,7 @@ function createLockedDoor(color: KeyColor, q: Quality): WorkedDoor {
   const brk = breakable(door, b, [lock]);
   let unlocked = false;
   return {
-    root: door.root,
-    setOpen: (open) => {
-      if (!brk.broken) door.setOpen(open);
-    },
+    ...brk.door,
     sync(d) {
       if (d.broken) brk.setBroken();
       else if (d.open) {
@@ -196,16 +206,6 @@ function createLockedDoor(color: KeyColor, q: Quality): WorkedDoor {
         lock.rotation.z = k * 0.6;
         if (k >= 1) lock.visible = false;
       });
-    },
-    bash: () => brk.bash(),
-    smash: () => brk.smash(),
-    update(dt, t) {
-      door.update?.(dt, t);
-      tickBase(b, dt, t);
-    },
-    dispose() {
-      disposeBase(b);
-      door.dispose();
     },
   };
 }
@@ -246,22 +246,9 @@ function createStuckDoor(q: Quality): WorkedDoor {
   door.root.add(grit);
   const brk = breakable(door, b, [planks, grit]);
   return {
-    root: door.root,
-    setOpen: (open) => {
-      if (!brk.broken) door.setOpen(open);
-    },
+    ...brk.door,
     sync(d) {
       if (d.open) brk.setBroken();
-    },
-    bash: () => brk.bash(),
-    smash: () => brk.smash(),
-    update(dt, t) {
-      door.update?.(dt, t);
-      tickBase(b, dt, t);
-    },
-    dispose() {
-      disposeBase(b);
-      door.dispose();
     },
   };
 }
@@ -368,19 +355,16 @@ function createRuneDoor(q: Quality): WorkedDoor {
 function createIllusoryWall(walls?: SecretDoorWalls): WorkedDoor {
   const root = new THREE.Group();
   root.name = 'illusory_wall';
-  const half = WALL_THICKNESS / 2 + 0.002;
   const owned: THREE.Material[] = [];
   const leaves: THREE.MeshStandardMaterial[] = [];
   const meshes: THREE.Mesh[] = [];
   for (const side of [1, -1]) {
-    // faced like a secret door's leaf (props.ts createDoor): the wall's own brick scale
-    const g = cachedGeo(`dw:illusion_leaf:${side}`, () => wallUV(box(1.0, WALL_HEIGHT, half).translate(0, WALL_HEIGHT / 2, (side * half) / 2)));
     const src = ((side > 0 ? walls?.front : walls?.back) ?? mat('wall')) as THREE.MeshStandardMaterial;
     const m = src.clone();
     m.transparent = true;
     owned.push(m);
     leaves.push(m);
-    const leaf = new THREE.Mesh(g, m);
+    const leaf = new THREE.Mesh(secretLeafGeo(side), m);
     leaf.castShadow = leaf.receiveShadow = true;
     root.add(leaf);
     meshes.push(leaf);
@@ -406,7 +390,7 @@ function createIllusoryWall(walls?: SecretDoorWalls): WorkedDoor {
       if (d.open) seen = target = 1;
     },
     update(dt, t) {
-      if (seen !== target) seen = target > seen ? Math.min(target, seen + dt / 0.8) : Math.max(target, seen - dt / 0.8);
+      if (seen !== target) seen = towards(seen, target, dt / 0.8);
       if (seen > 0) apply(t);
     },
     dispose() {

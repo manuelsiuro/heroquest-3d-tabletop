@@ -6,20 +6,14 @@
 import { FOLK_IDS, type Condition, type FolkId } from '../../src/content/world/folk';
 import type { Reply, TalkNode } from '../../src/content/world/talks';
 import { talksOf } from '../../src/engine/talk';
-import { en } from '../../src/i18n/en';
-import { fr } from '../../src/i18n/fr';
 import { isBlank } from '../../src/scenario/chapterTexts';
 import { inTime, knownFacts } from './facts';
+import { EN, gameText } from './gameText';
 import { tidyCondition } from './places';
 import type { StoryPlace } from './types';
 import type { LocaleText, ScenarioChapter, ScenarioPack } from '../../src/scenario/pack';
 
-const EN = en as Record<string, string>;
-const FR = fr as Record<string, string>;
 export const BLANK: LocaleText = { en: '', fr: '' };
-
-/** The game's own text of a key. */
-export const gameText = (key: string): LocaleText | undefined => (Object.hasOwn(EN, key) ? { en: EN[key], fr: FR[key] ?? '' } : undefined);
 
 export const nodesOf = (c: ScenarioChapter, folk: FolkId): readonly TalkNode[] => c.quest.talks?.[folk] ?? [];
 export const saidKey = (folk: FolkId, node: string) => `talk.${folk}.${node}`;

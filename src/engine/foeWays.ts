@@ -36,9 +36,9 @@ export function castWeb(ctx: Ctx, m: MonsterState): boolean {
   if (!h) return false;
   m.webAt = s.round;
   if (mindResist(ctx, h, 'web')) return true;
-  // the enemies act at the end of a round: the web holds through the next one
   // some finds slip every bond
   if (findHas(h, 'free')) return true;
+  // the enemies act at the end of a round: the web holds through the next one
   h.webbed = s.round + 1;
   ctx.ev.push({ t: 'web', id: m.id, hero: h.id });
   return true;
@@ -80,7 +80,7 @@ export function afterBlow(ctx: Ctx, m: MonsterState, h: HeroState, before: numbe
 
 /**
  * Whether stepping onto (x, y) would do something besides moving the hero there (see knockBack).
- * The same list as what a step does in reducer.ts doMove: a new on-step effect goes in both.
+ * The same list as what a step does in walk.ts: a new on-step effect goes in both.
  */
 export function eventful(ctx: Ctx, x: number, y: number): boolean {
   const { s, b, q } = ctx;
@@ -93,7 +93,7 @@ export function eventful(ctx: Ctx, x: number, y: number): boolean {
     s.dropped.some(at) ||
     Boolean(q.exit && q.exit[0] === x && q.exit[1] === y) ||
     (room > 0 && !s.entered.includes(room)) ||
-    // a lurking ghoul next to it would burst out (reducer.ts burstLurkers)
+    // a lurking ghoul next to it would burst out (walk.ts burstLurkers)
     s.monsters.some((m) => m.alive && m.lurking && cheb(m.x, m.y, x, y) <= 1)
   );
 }

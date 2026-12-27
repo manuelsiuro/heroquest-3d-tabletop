@@ -7,12 +7,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CATALOGUE, CATALOGUE_BUDGET, modelPath, type CatalogueEntry } from '../src/content/catalogue';
-import { createGltfRig, preloadFigures } from '../src/render/models/gltfRig';
+import { freeModel, preloadFigures } from '../src/render/models/figureAssets';
+import { createGltfRig } from '../src/render/models/gltfRig';
 import { CLIPS } from '../src/render/models/figureList';
-import type { Quality, Rig, RigAnim } from '../src/render/types';
+import type { Rig, RigAnim } from '../src/render/types';
 import { ENTRY_OF, PROMPTS, type Prompt } from './catalogueSource';
+import { kept } from './kit/browser';
 import { h } from './kit/dom';
-import { addBoardSlab, addPreviewLights, createStage, qualitySelect, stagePost, startQuality } from './stage';
+import { addBoardSlab, addPreviewLights, createStage, drawStats, qualitySelect, stagePost, startQuality } from './stage';
 
 interface Row extends Prompt {
   entry: CatalogueEntry | null;
@@ -24,7 +26,7 @@ const rows: Row[] = PROMPTS.map((p) => ({ ...p, entry: byId.get(ENTRY_OF[p.id]) 
 
 type Mark = { verdict?: 'good' | 'redo'; note?: string };
 const MARKS = 'ashen-catalogue-marks';
-const marks: Record<string, Mark> = JSON.parse(localStorage.getItem(MARKS) ?? '{}');
+const marks = kept<Mark>(MARKS);
 function setMark(id: string, m: Mark) {
   marks[id] = { ...marks[id], ...m };
   if (!marks[id].verdict && !marks[id].note) delete marks[id];
@@ -39,7 +41,7 @@ function marksText() {
 
 // ---------------------------------------------------------------- the stage
 
-let quality = startQuality('high');
+const quality = startQuality('high');
 const { renderer, scene, camera, controls } = createStage(32);
 const post = stagePost(renderer, scene, camera, quality);
 addBoardSlab(scene, 6, 6);
@@ -88,14 +90,7 @@ async function make(e: CatalogueEntry): Promise<Shown> {
     height,
     dispose() {
       root.removeFromParent();
-      model.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (!m.isMesh) return;
-        m.geometry.dispose();
-        const mat = m.material as THREE.MeshStandardMaterial;
-        for (const t of [mat.map, mat.normalMap, mat.aoMap, mat.emissiveMap]) t?.dispose();
-        mat.dispose();
-      });
+      freeModel(model);
     },
   };
 }
@@ -225,10 +220,8 @@ nav.button('Previous', () => step(-1), { title: 'Left arrow' });
 nav.button('Next', () => step(1), { title: 'Right arrow' });
 nav.button('Turn', (on) => (turning = on), { toggle: true, on: turning });
 nav.button('Beside a hero', (on) => void showHero(on), { toggle: true });
-qualitySelect(nav, quality, (q: Quality) => {
-  quality = q;
-  location.reload();
-});
+// (the models are built at a quality: a change reloads the page)
+qualitySelect(nav, quality, () => location.reload());
 const anim = ui.section('Animation');
 const clips = anim.el.parentElement!;
 for (const a of CLIPS.filter((c): c is RigAnim => c !== 'idle' && c !== 'walk'))
@@ -403,16 +396,15 @@ if (first) await show(first);
 
 let paused = false;
 let simT = 0;
-const handles = window as unknown as Record<string, unknown>;
-handles.__show = show;
 /** Play a clip and freeze `t` seconds into it (for screenshots); no clip resumes. */
-handles.__scrub = (a: RigAnim | null, t = 0, yaw = 0) => {
+const scrub = (a: RigAnim | null, t = 0, yaw = 0) => {
   paused = a !== null;
   if (!a || !shown?.rig) return;
   shown.root.rotation.y = yaw;
   shown.rig.play(a);
   for (let k = 0; k < t / 0.02; k++) shown.rig.update(0.02, (simT += 0.02));
 };
+Object.assign(window, { __show: show, __scrub: scrub });
 const info = readout();
 const clock = new THREE.Timer();
 let frames = 0;
@@ -431,6 +423,6 @@ function loop() {
   controls.update();
   renderer.info.reset();
   post.render(dt);
-  if (frames++ % 30 === 0) info(`quality ${quality} · ${renderer.info.render.calls} draw calls · ${renderer.info.render.triangles} triangles`);
+  if (frames++ % 30 === 0) info(`quality ${quality} · ${drawStats(renderer)}`);
 }
 loop();

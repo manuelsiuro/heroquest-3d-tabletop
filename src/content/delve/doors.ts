@@ -7,10 +7,11 @@
 // or without it.
 
 import { buildBoard, EDGE_OPEN, EDGE_WALL, type Board } from '../../engine/board';
-import { progressReach, questGround } from '../../engine/validate';
-import { DX, DY, KEY_COLORS, type ChestDef, type ConsumableId, type DoorDef, type KeyColor, type KeyDef, type PieceDef, type QuestDef, type Theme } from '../../engine/types';
-import { doorTiles, occupancy, roomStaysOpen, shuffle, SIDE, stepsFrom, type Occupancy, type Rand } from './grid';
+import { progressReach, questGround } from '../../engine/reach';
+import { DX, DY, KEY_COLORS, type ChestDef, type ConsumableId, type DoorDef, type KeyColor, type KeyDef, type QuestDef, type Theme } from '../../engine/types';
+import { doorTiles, isClear, occupancy, roomStaysOpen, SIDE, stepsFrom, type Occupancy } from './grid';
 import { depthOf, floorRand, isLastFloor, STREAM, type DelveSize, type DelveSpec } from './spec';
+import { shuffle, type Rand } from '../../lib/draw';
 
 /** How many of each a floor tries for, by size. */
 const DOOR_WORKS: Record<DelveSize, { secretRooms: number; locks: number; seals: number; stuck: number }> = {
@@ -28,8 +29,25 @@ const CHANCE = { illusory: 0.3, passage: 0.3, hint: 0.5, loopIllusory: 0.35, key
 /** Secret room themes. */
 const CACHE_THEMES: Theme[] = ['crypt', 'cell', 'library', 'shrine'];
 const CACHE_ITEMS: ConsumableId[] = ['draught', 'holy_water', 'fire_flask', 'smoke_bomb', 'ember_scroll', 'lantern_oil'];
+/** The floor sizes with a portcullis worked by a lever. */
+const LEVERED: ReadonlySet<DelveSize> = new Set(['long', 'vast', 'huge']);
 /** Ordinary doors looked at for locks, seals or swelling. */
 const TRIES = 40;
+
+/** What the steps below share: the floor under change and what they ask of it again and again. */
+interface Works {
+  q: QuestDef;
+  b: Board;
+  occ: Occupancy;
+  r: Rand;
+  keys: KeyDef[];
+  start: number;
+  startRoom: number;
+  /** The tile the floor's goal stands on. */
+  goal: number;
+  /** The last floor: the way to its master stays clear, the fight there is enough. */
+  last: boolean;
+}
 
 /**
  * One floor's doors and secrets, laid over the floor `q` (which it leaves alone). `vaults`: the
@@ -38,7 +56,6 @@ const TRIES = 40;
 export function withDoorWorks(q: QuestDef, spec: DelveSpec, attempt: number, vaults: string[] = []): QuestDef {
   const r = floorRand(spec, attempt, STREAM.doors);
   const want = DOOR_WORKS[spec.size];
-  const depth = depthOf(spec);
   const out: QuestDef = {
     ...q,
     map: q.map.slice(),
@@ -49,13 +66,9 @@ export function withDoorWorks(q: QuestDef, spec: DelveSpec, attempt: number, vau
     monsters: q.monsters.map((m) => ({ ...m })),
     pieces: (q.pieces ?? []).map((p) => ({ ...p })),
   };
-  const keys: KeyDef[] = [];
   const W = q.map[0].length;
-  const H = q.map.length;
-  const occ = occupancy(out, W, H);
-
-  addSecretRooms(out, r, want.secretRooms, depth, occ);
-  const b = buildBoard(out);
+  const occ = occupancy(out, W, q.map.length);
+  addSecretRooms(out, r, want.secretRooms, depthOf(spec), occ);
 
   // the loops' secret doors: some are illusory walls; some secret doors show a sign
   for (const d of out.doors) {
@@ -64,127 +77,114 @@ export function withDoorWorks(q: QuestDef, spec: DelveSpec, attempt: number, vau
     if (r() < CHANCE.hint) d.hint = r() < 0.5 ? 'draught' : 'cracks';
   }
 
-  const goal = goalTile(out, W);
-  // a lock or a seal across the way on (or, now and then, guarding a side passage); on the last
-  // floor the way to the warden stays clear, the fight there is enough
-  const last = isLastFloor(spec);
-  const across = (reach: Uint8Array, side: number) => (last ? reach[goal] === 1 && r() < 0.5 : !reach[goal] || r() < side);
-  // a vault's door is locked whatever the dice, but on the last floor never across the way to the warden
-  const vaultLock = (i: number, reach: Uint8Array) => vaultDoor(i) && (!last || reach[goal] === 1);
-  // ordinary doors in a random order (a few dozen looked at, at most: each look is a walk over the floor)
-  const plain = () =>
-    shuffle(
-      r,
-      out.doors.map((_, i) => i).filter((i) => isPlain(out.doors[i])),
-    ).slice(0, TRIES);
-  const reachNow = () => progressReach({ ...out, keys }, b, questGround(out, b), false, true);
-  const startRoom = b.region[out.start[0][1] * W + out.start[0][0]];
-
-  // a treasure vault's door (either of its tiles in a vault room): locked whenever its key can lie outside
-  const vaultDoor = (i: number) => doorTiles(out.doors[i], W).some((t) => vaults.includes(q.map[Math.floor(t / W)]?.[t % W] ?? '#'));
-  const vaultFirst = out.doors.map((_, i) => i).filter((i) => isPlain(out.doors[i]) && vaultDoor(i));
-
-  // locked doors, one key colour each; the key on the side the company comes from
-  let locks = 0;
-  for (const i of [...vaultFirst, ...plain().filter((j) => !vaultFirst.includes(j))]) {
-    if (locks >= Math.min(want.locks, KEY_COLORS.length)) break;
-    const d = out.doors[i];
-    const color = KEY_COLORS[locks];
-    d.lock = color;
-    const reach = reachNow().reach;
-    const side = sideReached(d, reach, W);
-    if (side !== 1 || !(vaultLock(i, reach) || across(reach, 0.3)) || !placeKey(out, keys, color, reach, b, occ, r, startRoom, nearSide(d, reach, W))) {
-      delete d.lock;
-      continue;
-    }
-    const after = reachNow();
-    if (!after.reach[goal] || !after.keys.has(color)) {
-      delete d.lock;
-      takeKeyBack(out, keys, color);
-      continue;
-    }
-    locks++;
-  }
-
-  // rune seals, each with its rune stone somewhere the company reaches first
-  let seals = 0;
-  for (const i of plain()) {
-    if (seals >= want.seals) break;
-    const d = out.doors[i];
-    d.rune = true;
-    const reach = reachNow().reach;
-    const spot =
-      sideReached(d, reach, W) === 1 && across(reach, 0.4) ? runestoneSpot(b, reach, occ, r, startRoom, out.start[0][1] * W + out.start[0][0], nearSide(d, reach, W)) : -1;
-    if (spot < 0) {
-      delete d.rune;
-      continue;
-    }
-    const stone: PieceDef = { type: 'runestone', x: spot % W, y: Math.floor(spot / W), door: `d${i + 1}` };
-    out.pieces!.push(stone);
-    if (!reachNow().reach[goal]) {
-      out.pieces!.pop();
-      delete d.rune;
-      continue;
-    }
-    occ.taken[spot] = 1;
-    occ.solid[spot] = 1;
-    seals++;
-  }
-
-  // swollen doors to break down
-  let stuck = 0;
-  for (const i of plain()) {
-    if (stuck >= want.stuck) break;
-    out.doors[i].stuck = true;
-    stuck++;
-  }
-
-  // one lever + portcullis pair on a loop door (both sides stay reachable even while shut)
-  if (spec.size === 'long' || spec.size === 'vast' || spec.size === 'huge') {
-    for (const i of plain()) {
-      const d = out.doors[i];
-      d.portcullis = true;
-      const reach = reachNow().reach;
-      const goalOk = sideReached(d, reach, W) === 2 && reach[goal] === 1 && objectiveTilesOk(out, reach, W, b);
-      if (!goalOk) {
-        delete d.portcullis;
-        continue;
-      }
-      const near = nearSide(d, reach, W);
-      const dist = stepsIn(b, reach, near);
-      const cands: number[] = [];
-      for (let t = 0; t < reach.length; t++) {
-        if (!reach[t] || dist[t] < 2 || dist[t] > 5 || b.region[t] <= 0) continue;
-        if (occ.taken[t] || occ.solid[t] || occ.doorway[t]) continue;
-        if (out.monsters.some((m) => m.y * W + m.x === t)) continue;
-        if (keys.some((kk) => kk.y * W + kk.x === t)) continue;
-        if (!roomStaysOpen(b.roomTiles[b.region[t]], W, occ.solid, [t])) continue;
-        cands.push(t);
-      }
-      if (!cands.length) {
-        delete d.portcullis;
-        continue;
-      }
-      const spot = cands[Math.floor(r() * cands.length)];
-      out.pieces!.push({ type: 'lever', x: spot % W, y: Math.floor(spot / W), door: `d${i + 1}` });
-      occ.taken[spot] = 1;
-      occ.solid[spot] = 1;
-      break;
-    }
-  }
-
-  if (keys.length) out.keys = keys;
+  const b = buildBoard(out);
+  const start = out.start[0][1] * W + out.start[0][0];
+  const w: Works = { q: out, b, occ, r, keys: [], start, startRoom: b.region[start], goal: goalTile(out, W), last: isLastFloor(spec) };
+  lockDoors(w, want.locks, vaults);
+  sealDoors(w, want.seals);
+  for (const i of plainDoors(w).slice(0, want.stuck)) out.doors[i].stuck = true;
+  if (LEVERED.has(spec.size)) dropPortcullis(w);
+  if (w.keys.length) out.keys = w.keys;
   return out;
-}
-
-// ---------------------------------------------------------------- what stands where
-
-function markDoorway(o: Occupancy, d: DoorDef, W: number) {
-  for (const i of doorTiles(d, W)) o.doorway[i] = 1;
 }
 
 /** An ordinary door: not secret, not a portcullis, nothing of this module's yet. */
 const isPlain = (d: DoorDef) => !d.secret && !d.portcullis && d.lock === undefined && !d.stuck && !d.rune;
+
+/** Ordinary doors in a random order (a few dozen, at most: each look at one is a walk over the floor). */
+const plainDoors = ({ q, r }: Works) =>
+  shuffle(
+    r,
+    q.doors.map((_, i) => i).filter((i) => isPlain(q.doors[i])),
+  ).slice(0, TRIES);
+
+/** What the company reaches as the doors are now. */
+const reachNow = ({ q, b, keys }: Works) => progressReach({ ...q, keys }, b, questGround(q, b), false, true);
+
+/**
+ * Whether to bar a door that leaves the company `reach`: one across the way on, or now and then (`side`)
+ * one of a side passage; on the last floor only the latter, half the time.
+ */
+const worthBarring = ({ last, goal, r }: Works, reach: Uint8Array, side: number) => (last ? reach[goal] === 1 && r() < 0.5 : !reach[goal] || r() < side);
+
+/** Locks up to `want` doors, one key colour each, the key on the side the company comes from. */
+function lockDoors(w: Works, want: number, vaults: readonly string[]) {
+  const { q, keys } = w;
+  const W = w.b.w;
+  // a treasure vault's door (either of its tiles in a vault room) is locked whatever the dice, whenever its key can lie
+  // outside; on the last floor never across the way to the master
+  const isVault = (i: number) => doorTiles(q.doors[i], W).some((t) => vaults.includes(q.map[Math.floor(t / W)]?.[t % W] ?? '#'));
+  const vaultFirst = q.doors.map((_, i) => i).filter((i) => isPlain(q.doors[i]) && isVault(i));
+  let locks = 0;
+  for (const i of [...vaultFirst, ...plainDoors(w).filter((j) => !vaultFirst.includes(j))]) {
+    if (locks >= Math.min(want, KEY_COLORS.length)) break;
+    const d = q.doors[i];
+    const color = KEY_COLORS[locks];
+    d.lock = color;
+    const { reach } = reachNow(w);
+    const wanted = () => (isVault(i) && (!w.last || reach[w.goal] === 1)) || worthBarring(w, reach, 0.3);
+    if (sideReached(d, reach, W) !== 1 || !wanted() || !placeKey(w, color, reach, nearSide(d, reach, W))) {
+      delete d.lock;
+      continue;
+    }
+    const after = reachNow(w);
+    if (!after.reach[w.goal] || !after.keys.has(color)) {
+      delete d.lock;
+      takeKeyBack(q, keys, color);
+      continue;
+    }
+    locks++;
+  }
+}
+
+/** Seals up to `want` doors with a rune, each with its rune stone somewhere the company reaches first. */
+function sealDoors(w: Works, want: number) {
+  const { q, b, occ } = w;
+  let seals = 0;
+  for (const i of plainDoors(w)) {
+    if (seals >= want) break;
+    const d = q.doors[i];
+    d.rune = true;
+    const { reach } = reachNow(w);
+    const spot = sideReached(d, reach, b.w) === 1 && worthBarring(w, reach, 0.4) ? runestoneSpot(w, reach, nearSide(d, reach, b.w)) : -1;
+    if (spot < 0) {
+      delete d.rune;
+      continue;
+    }
+    q.pieces!.push({ type: 'runestone', x: spot % b.w, y: Math.floor(spot / b.w), door: `d${i + 1}` });
+    if (!reachNow(w).reach[w.goal]) {
+      q.pieces!.pop();
+      delete d.rune;
+      continue;
+    }
+    occ.taken[spot] = occ.solid[spot] = 1;
+    seals++;
+  }
+}
+
+/** Makes a loop's door a portcullis with its lever a few steps off: both sides stay reachable even while it is shut. */
+function dropPortcullis(w: Works) {
+  const { q, b, occ } = w;
+  for (const i of plainDoors(w)) {
+    const d = q.doors[i];
+    d.portcullis = true;
+    const { reach } = reachNow(w);
+    const spots: number[] = [];
+    if (sideReached(d, reach, b.w) === 2 && reach[w.goal] === 1 && objectiveTilesOk(q, reach, b.w, b)) {
+      const steps = stepsIn(b, reach, nearSide(d, reach, b.w));
+      for (let t = 0; t < reach.length; t++) if (steps[t] >= 2 && steps[t] <= 5 && b.region[t] > 0 && isClear(occ, t) && roomStaysOpen(b.roomTiles[b.region[t]], b.w, occ.solid, [t])) spots.push(t);
+    }
+    if (!spots.length) {
+      delete d.portcullis;
+      continue;
+    }
+    const spot = spots[Math.floor(w.r() * spots.length)];
+    q.pieces!.push({ type: 'lever', x: spot % b.w, y: Math.floor(spot / b.w), door: `d${i + 1}` });
+    return;
+  }
+}
+
+// ---------------------------------------------------------------- what the company reaches
 
 /** The tile the floor's goal stands on: the stair down, the warden, or the first ward altar. */
 function goalTile(q: QuestDef, W: number): number {
@@ -234,48 +234,54 @@ function detourOf(b: Board, reach: Uint8Array, start: number, near: number): (i:
  * Room tiles in `reach`, out of the start room, free for something to lie on, a side trip off the
  * way from the start to the door (`near`: its reached tile): a detour, not a trek back.
  */
-function spotTiles(b: Board, reach: Uint8Array, occ: Occupancy, startRoom: number, detour: (i: number) => number, ok: (i: number) => boolean): number[] {
+function spotTiles({ b, occ, start, startRoom }: Works, reach: Uint8Array, near: number, ok: (i: number) => boolean = () => true): number[] {
+  const detour = detourOf(b, reach, start, near);
   const tiles: number[] = [];
-  for (let i = 0; i < reach.length; i++) {
-    if (!reach[i] || b.region[i] <= 0 || b.region[i] === startRoom || occ.taken[i] || occ.solid[i] || occ.doorway[i] || detour(i) < 0 || !ok(i)) continue;
-    tiles.push(i);
-  }
+  for (let i = 0; i < reach.length; i++) if (reach[i] && b.region[i] > 0 && b.region[i] !== startRoom && isClear(occ, i) && detour(i) >= 0 && ok(i)) tiles.push(i);
   const fair = tiles.filter((i) => detour(i) >= DETOUR[0] && detour(i) <= DETOUR[1]);
   if (fair.length) return fair;
   tiles.sort((a, c) => detour(a) - detour(c));
   return tiles.slice(0, Math.ceil(tiles.length / 3));
 }
 
+/** A tile for a rune stone: in a reached room, against nothing in the way, leaving the room in one piece. */
+function runestoneSpot(w: Works, reach: Uint8Array, near: number): number {
+  const { b, occ, r } = w;
+  const tiles = spotTiles(w, reach, near, (i) => roomStaysOpen(b.roomTiles[b.region[i]], b.w, occ.solid, [i]));
+  return tiles.length ? tiles[Math.floor(r() * tiles.length)] : -1;
+}
+
 // ---------------------------------------------------------------- keys
 
 /** Puts the key of `color` where `reach` (what the company reaches with the door locked) holds it. */
-function placeKey(q: QuestDef, keys: KeyDef[], color: KeyColor, reach: Uint8Array, b: Board, occ: Occupancy, r: Rand, startRoom: number, near: number): boolean {
+function placeKey(w: Works, color: KeyColor, reach: Uint8Array, near: number): boolean {
+  const { q, b, r } = w;
   const W = b.w;
-  const start = q.start[0][1] * W + q.start[0][0];
   const roll = r();
-  const detour = detourOf(b, reach, start, near);
+  const detour = detourOf(b, reach, w.start, near);
   const aside = (i: number) => detour(i) >= 0 && detour(i) <= DETOUR[1];
+  const inOtherRoom = (i: number) => b.region[i] > 0 && b.region[i] !== w.startRoom;
   // a chest is opened from a reached tile next to it
-  const touches = (i: number) => [0, 1, 2, 3].some((d) => b.edge[i * 4 + d] === EDGE_OPEN && aside(i + DY[d] * W + DX[d]));
+  const touched = (i: number) => [0, 1, 2, 3].some((d) => b.edge[i * 4 + d] === EDGE_OPEN && aside(i + DY[d] * W + DX[d]));
   if (roll >= CHANCE.keyOnFloor && roll < CHANCE.keyOnFloor + CHANCE.keyInChest) {
-    const chests = q.chests.filter((c) => !c.key && !c.relic && b.region[c.y * W + c.x] > 0 && b.region[c.y * W + c.x] !== startRoom && touches(c.y * W + c.x));
+    const chests = q.chests.filter((c) => !c.key && !c.relic && inOtherRoom(c.y * W + c.x) && touched(c.y * W + c.x));
     if (chests.length) {
       chests[Math.floor(r() * chests.length)].key = color;
       return true;
     }
   }
   if (roll >= CHANCE.keyOnFloor + CHANCE.keyInChest) {
-    const holders = q.monsters.filter((m) => !m.key && !m.boss && aside(m.y * W + m.x) && b.region[m.y * W + m.x] > 0 && b.region[m.y * W + m.x] !== startRoom);
+    const holders = q.monsters.filter((m) => !m.key && !m.boss && inOtherRoom(m.y * W + m.x) && aside(m.y * W + m.x));
     if (holders.length) {
       holders[Math.floor(r() * holders.length)].key = color;
       return true;
     }
   }
-  const spots = spotTiles(b, reach, occ, startRoom, detour, () => true);
+  const spots = spotTiles(w, reach, near);
   if (!spots.length) return false;
   const i = spots[Math.floor(r() * spots.length)];
-  keys.push({ key: color, x: i % W, y: Math.floor(i / W) });
-  occ.taken[i] = 1;
+  w.keys.push({ key: color, x: i % W, y: Math.floor(i / W) });
+  w.occ.taken[i] = 1;
   return true;
 }
 
@@ -284,14 +290,6 @@ function takeKeyBack(q: QuestDef, keys: KeyDef[], color: KeyColor) {
   if (k >= 0) keys.splice(k, 1);
   for (const c of q.chests) if (c.key === color) delete c.key;
   for (const m of q.monsters) if (m.key === color) delete m.key;
-}
-
-// ---------------------------------------------------------------- rune stones
-
-/** A tile for a rune stone: in a reached room, against nothing in the way, leaving the room in one piece. */
-function runestoneSpot(b: Board, reach: Uint8Array, occ: Occupancy, r: Rand, startRoom: number, start: number, near: number): number {
-  const tiles = spotTiles(b, reach, occ, startRoom, detourOf(b, reach, start, near), (i) => roomStaysOpen(b.roomTiles[b.region[i]], b.w, occ.solid, [i]));
-  return tiles.length ? tiles[Math.floor(r() * tiles.length)] : -1;
 }
 
 // ---------------------------------------------------------------- secret rooms
@@ -334,7 +332,7 @@ function addSecretRooms(q: QuestDef, r: Rand, want: number, depth: number, occ: 
     const d = Math.floor(r() * 4);
     const nx = tx + DX[d];
     const ny = ty + DY[d];
-    if (!rock(nx, ny) || occ.solid[t] || occ.taken[t] || occ.doorway[t]) continue;
+    if (!rock(nx, ny) || !isClear(occ, t)) continue;
     const w = 2 + Math.floor(r() * 2);
     const h = 2 + Math.floor(r() * 2);
     // the new room's rectangle, the tile behind the wall on its near side
@@ -367,7 +365,7 @@ function addSecretRooms(q: QuestDef, r: Rand, want: number, depth: number, occ: 
     }
     if (!door.rune && r() < CHANCE.hint) door.hint = r() < 0.5 ? 'draught' : 'cracks';
     q.doors.push(door);
-    markDoorway(occ, door, W);
+    for (const i of doorTiles(door, W)) occ.doorway[i] = 1;
     // the cache, on the tile farthest from the way in
     let far = -1;
     let farD = -1;
@@ -383,8 +381,7 @@ function addSecretRooms(q: QuestDef, r: Rand, want: number, depth: number, occ: 
     const chest: ChestDef = { x: far % W, y: Math.floor(far / W), gold: 50 + depth * 20 + Math.floor(r() * 40), kind: 'ornate' };
     if (r() < 0.6) chest.items = [CACHE_ITEMS[Math.floor(r() * CACHE_ITEMS.length)]];
     q.chests.push(chest);
-    occ.taken[far] = 1;
-    occ.solid[far] = 1;
+    occ.taken[far] = occ.solid[far] = 1;
     q.map = rows.map((row) => row.join(''));
     b = buildBoard(q);
     made++;
@@ -393,6 +390,6 @@ function addSecretRooms(q: QuestDef, r: Rand, want: number, depth: number, occ: 
 
 /** A wall tile of `room` (not the secret door's) for a sconce to hang over, free of anything else. */
 function sconceSpot(b: Board, room: number, not: number, occ: Occupancy, r: Rand): number {
-  const tiles = b.roomTiles[room].filter((i) => i !== not && !occ.taken[i] && !occ.solid[i] && !occ.doorway[i] && [0, 1, 2, 3].some((d) => b.edge[i * 4 + d] === EDGE_WALL));
+  const tiles = b.roomTiles[room].filter((i) => i !== not && isClear(occ, i) && [0, 1, 2, 3].some((d) => b.edge[i * 4 + d] === EDGE_WALL));
   return tiles.length ? tiles[Math.floor(r() * tiles.length)] : -1;
 }

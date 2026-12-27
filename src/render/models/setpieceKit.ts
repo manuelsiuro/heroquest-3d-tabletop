@@ -1,9 +1,11 @@
 // The set-piece textures more than one group of set pieces draws: a soft ring (the ritual
 // circle's glow, elite auras) and jagged glowing cracks (vents, the ritual circle's break).
-// Cached by key in kitCache, like the kit's own canvas textures.
+// Cached by key in kitCache, like the kit's own canvas textures. And the additive card their light
+// columns, bands and streaks are drawn on.
 
 import * as THREE from 'three';
 import { rng } from '../../lib/math';
+import { OUTPUT_GLSL } from '../glsl';
 import { ownTex } from './kitCache';
 
 // ================================================================ shared textures and shaders
@@ -68,5 +70,27 @@ export function crackTex(seed: number): THREE.Texture {
     g.addColorStop(1, 'rgba(255,255,255,0)');
     c.fillStyle = g;
     c.fillRect(0, 0, s, s);
+  });
+}
+
+/**
+ * An additive, two-sided shader card (own material). `declare` names its uniforms, `body` works out
+ * `a`, the glow's strength at `vUv`; it shines in `uColor`.
+ */
+export function glowCard(uniforms: Record<string, THREE.IUniform>, declare: string, body: string): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `${declare} varying vec2 vUv;
+void main(){
+${body}
+  if (a < 0.003) discard;
+  gl_FragColor = vec4(uColor * a, a);
+${OUTPUT_GLSL}
+}`,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
   });
 }

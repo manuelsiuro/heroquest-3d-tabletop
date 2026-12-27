@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ToolId, ToolOptions } from '../../editor/core/types';
 import {
-  hasModelPreview,
-  MODEL_PREVIEW_TOOLS,
   previewSpecKey,
   resolvePreviewSpec,
   resolveSelectionPreviewSpec,
@@ -47,6 +45,11 @@ const BASE_OPTS: ToolOptions = {
   activeTriggerId: null,
 };
 
+const MODEL_TOOLS: ToolId[] = [
+  'paint', 'rect', 'shape', 'fill', 'door', 'monster', 'chest', 'trader', 'folk', 'scenery',
+  'furniture', 'trap', 'prop', 'terrain', 'piece', 'key', 'start', 'exit', 'companion', 'triggerSpawn',
+];
+
 const NON_3D_TOOLS: ToolId[] = [
   'select',
   'erase',
@@ -54,10 +57,8 @@ const NON_3D_TOOLS: ToolId[] = [
 ];
 
 describe('editor/runtime/previewCatalog', () => {
-  it('identifies all 20 3D-model tools (including triggerSpawn) and excludes 3 non-3D tools', () => {
-    expect(MODEL_PREVIEW_TOOLS).toHaveLength(20);
-    for (const t of MODEL_PREVIEW_TOOLS) {
-      expect(hasModelPreview(t)).toBe(true);
+  it('has a named model for each tool that makes something, and none for the others', () => {
+    for (const t of MODEL_TOOLS) {
       const spec = resolvePreviewSpec(t, BASE_OPTS, 'catacomb');
       expect(spec).not.toBeNull();
       expect(spec!.title.length).toBeGreaterThan(0);
@@ -65,7 +66,6 @@ describe('editor/runtime/previewCatalog', () => {
       expect(previewSpecKey(spec!).length).toBeGreaterThan(0);
     }
     for (const t of NON_3D_TOOLS) {
-      expect(hasModelPreview(t)).toBe(false);
       expect(resolvePreviewSpec(t, BASE_OPTS, 'catacomb')).toBeNull();
     }
   });

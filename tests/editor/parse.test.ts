@@ -4,15 +4,8 @@ import { WORLD_QUESTS } from '../../src/content/world/quests';
 import { rng } from '../../src/lib/math';
 import { getBundledScenarios } from '../../src/scenario/bundled';
 import { castOf } from '../../editor/core/cast';
-import {
-  exportAsciiOverview,
-  exportI18nSnippets,
-  exportQuestTs,
-  importCampaignQuest,
-  importGeneratedDelve,
-  parseScenario,
-  parseScenarioObject,
-} from '../../editor/core/codec';
+import { exportAsciiOverview, exportI18nSnippets, exportQuestTs, importCampaignQuest, importGeneratedDelve } from '../../editor/core/codec';
+import { parseScenario, parseScenarioObject } from '../../src/scenario/parseScenario';
 import { createBlankChapter, createBlankQuest } from '../../editor/core/grid';
 import { addSidequest, addTrigger, placeChest, placeMonster, placePiece, placeTrader, updateDoor } from '../../editor/core/ops';
 import { PLACE_TEMPLATES } from '../../editor/core/placeTemplates';

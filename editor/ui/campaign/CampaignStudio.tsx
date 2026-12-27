@@ -6,6 +6,7 @@ import type { ScenarioChapter, ScenarioPack } from '../../../src/scenario/pack';
 import { diagnoseChapter } from '../../core/validate';
 import { EdIcon, type EdIconName } from '../icons';
 import type { ChapterActions } from '../inspector/ScenarioTab';
+import { useWorkspaceKeys } from '../useWorkspaceKeys';
 import { BoardTab } from './BoardTab';
 import './campaign.css';
 import { CurvesTab } from './CurvesTab';
@@ -49,22 +50,7 @@ export function CampaignStudio(props: StudioProps) {
   const broken = useMemo(() => (tab === 'simulation' ? pack.chapters.flatMap((c, i) => (diagnoseChapter(c, pack).some((x) => x.severity === 'error') ? [i] : [])) : []), [pack, tab]);
 
   useEffect(() => headRef.current?.focus(), []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const field = (e.target as HTMLElement).closest?.<HTMLElement>('input, textarea, select');
-      // out of the field first, then out of the studio
-      if (e.key === 'Escape') return field ? field.blur() : onClose();
-      // a field undoes its own typing
-      if (!(e.metaKey || e.ctrlKey) || field) return;
-      const redo = e.code === 'KeyY' || (e.code === 'KeyZ' && e.shiftKey);
-      if (!redo && e.code !== 'KeyZ') return;
-      e.preventDefault();
-      if (redo) history.redo();
-      else history.undo();
-    };
-    addEventListener('keydown', onKey);
-    return () => removeEventListener('keydown', onKey);
-  }, [history, onClose]);
+  useWorkspaceKeys({ onClose, onUndo: history.undo, onRedo: history.redo });
 
   return (
     <div className="ed-studio" role="dialog" aria-modal="true" aria-label="Campaign">

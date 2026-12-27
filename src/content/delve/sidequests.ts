@@ -12,8 +12,9 @@ import { SIDEQUEST_KINDS, type ChestDef, type MonsterPlacement, type QuestDef, t
 import { hashStr } from '../../lib/math';
 import { MONSTERS } from '../monsters';
 import { CAPTIVES, CHAMPION_TRAITS, CHAMPIONS, championTypes, guardType, SIDE_RELICS, SIDEQUEST, SIDEQUEST_REWARD, SIDEQUEST_SIZE_BONUS, SIDEQUEST_WEIGHT } from '../sidequests';
-import { doorTiles, occupancy, pick, roomStaysOpen, stepsFrom, type Rand } from './grid';
+import { doorTiles, occupancy, roomStaysOpen, stepsFrom } from './grid';
 import { DELVE_SIZES, delveId, depthOf, floorRand, STREAM, type DelveSpec } from './spec';
+import { pick, type Rand } from '../../lib/draw';
 
 /** Side quests the developer tool asks for on a floor not made yet (its id), in place of the random draw. */
 const FORCED = new Map<string, SidequestKind[]>();
@@ -177,7 +178,8 @@ const PLACE: Record<SidequestKind, (site: Site, id: string) => SidequestDef | nu
   // a prisoner in a far room (a cell if there is one), against a wall, with a guard
   rescue: (site, id) => {
     if (site.q.companion) return null;
-    const list = freeRooms(site).slice(0, Math.max(1, Math.ceil(freeRooms(site).length / 2)));
+    const rooms = freeRooms(site);
+    const list = rooms.slice(0, Math.max(1, Math.ceil(rooms.length / 2)));
     const cells = list.filter((m) => site.q.themes[site.b.letters[m.region]] === 'cell');
     const first = farRoom(site, cells.length ? cells : list, cells.length ? 1 : 0.6);
     if (!first) return null;

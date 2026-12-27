@@ -46,7 +46,7 @@ import { d6, next } from './rng';
 import { prisonerPeril } from './sidequest';
 import { spawnNear } from './spawn';
 import { eruptVents, fallMasonry } from './tide';
-import { DoorState, GameState, HeroClass, HeroState, MonsterState } from './types';
+import { DoorState, GameState, HeroClass, HeroState, MonsterState, MonsterType } from './types';
 import { changeDread } from './world';
 
 export function runEnemyPhase(ctx: Ctx) {
@@ -131,13 +131,15 @@ const exposed = (ctx: Ctx, h: HeroState) => onBoard(h) && !inSmoke(ctx.s, h);
 const walkable = (ctx: Ctx, i: number) => standable(ctx.s, ctx.b, i) && !terrainRule(ctx.s, i).burns;
 
 /** Intelligent monsters that open unlocked regular doors on their route. */
-const SMART_DOOR_TYPES = new Set(['orc', 'orc_crusher', 'cultist', 'goblin_hexer', 'sentinel']);
+const SMART_DOOR_TYPES = new Set<MonsterType>(['orc', 'orc_crusher', 'cultist', 'goblin_hexer', 'sentinel']);
 const opensDoors = (m: MonsterState) => m.boss || SMART_DOOR_TYPES.has(m.type);
+/** A shut door that such a monster opens. */
+const canPush = (d: DoorState) => !d.open && !d.lock && !d.portcullis && !d.rune && !d.stuck && !d.secret;
 const monsterDoors = (s: GameState, m: MonsterState): DoorState[] =>
   MONSTERS[m.type].phases
     ? ghostDoors(s)
     : opensDoors(m)
-      ? s.doors.map((d) => (!d.open && !d.lock && !d.portcullis && !d.rune && !d.stuck && !d.secret ? { ...d, open: true } : d))
+      ? s.doors.map((d) => (canPush(d) ? { ...d, open: true } : d))
       : s.doors;
 
 /** True when standing on tile `i` exposes a monster to a telegraphed hazard or barrel blast. */
@@ -338,13 +340,10 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
       const y = (i - x) / b.w;
       if (canOpen) {
         const dir = x > px ? 1 : x < px ? 3 : y > py ? 2 : 0;
-        const di = b.edge[(py * b.w + px) * 4 + dir];
-        if (di >= 0) {
-          const door = s.doors[di];
-          if (door && !door.open && !door.lock && !door.portcullis && !door.rune && !door.stuck && !door.secret) {
-            door.open = true;
-            ctx.ev.push({ t: 'gate', id: door.id, open: true });
-          }
+        const door = s.doors[b.edge[(py * b.w + px) * 4 + dir]];
+        if (door && canPush(door)) {
+          door.open = true;
+          ctx.ev.push({ t: 'gate', id: door.id, open: true });
         }
       }
       ctx.ev.push({ t: 'step', who: { kind: 'monster', id: m.id }, x, y });

@@ -1,5 +1,5 @@
 import { BLESSING, type BlessingId } from '../content/blessings';
-import { DIFFICULTY_DEFS, difficultyOf, hasMutator, MUTATOR_DEFS } from '../content/difficulty';
+import { DIFFICULTY_DEFS, type DifficultyDef, difficultyOf, hasMutator, MUTATOR_DEFS } from '../content/difficulty';
 import { eliteChance } from '../content/elites';
 import { deckFor } from '../content/events';
 import { HEROES } from '../content/heroes';
@@ -9,12 +9,12 @@ import { CARDS } from '../content/treasure';
 import { DOORS } from '../content/doors';
 import { noFinds } from '../content/finds/sum';
 import { castQuest } from './casting';
-import { Board, boardFor, DIR_OF, EDGE_OPEN } from './board';
+import { Board, boardFor, DIR_OF, EDGE_OPEN, pieceTiles } from './board';
 import { startGrowth } from './growth';
 import { hash, int, next, shuffle } from './rng';
 import { initSidequests } from './sidequest';
 import { applyElite } from './spawn';
-import { ChestDef, ChestState, DelveMutator, Difficulty, DX, DY, DoorState, ELITE_TRAITS, GameState, HERO_ORDER, HeroState, MonsterPlacement, PartyHero, PieceState, QuestDef } from './types';
+import { ChestDef, ChestState, DelveMutator, Difficulty, DX, DY, DoorState, ELITE_TRAITS, GameState, HERO_ORDER, HeroState, HeroTurn, MonsterPlacement, MonsterState, PartyHero, PieceState, QuestDef } from './types';
 import { questTerrain, updateVision } from './world';
 
 export function freshParty(): PartyHero[] {
@@ -32,38 +32,16 @@ export function freshParty(): PartyHero[] {
   }));
 }
 
+/** A hero's turn as a round starts. */
+export const freshTurn = (): HeroTurn => ({ rolled: null, moveLeft: 0, moveBonus: 0, acted: false, done: false, cleave: 0, kills: 0 });
+
 /** A new game of `quest` for `party`, fully determined by `seed`. */
 export function createGame(quest: QuestDef, party: PartyHero[], seed: number, opts?: { difficulty?: Difficulty; mutators?: DelveMutator[]; blessing?: BlessingId; facts?: readonly string[]; hour?: number }): GameState {
   const diff = difficultyOf(opts?.difficulty);
   const diffDef = DIFFICULTY_DEFS[diff];
   const muts = opts?.mutators?.length ? [...new Set(opts.mutators)] : undefined;
   const b = boardFor(quest, opts?.facts);
-  const heroes: HeroState[] = HERO_ORDER.map((cls, i) => {
-    const p = party.find((ph) => ph.cls === cls) ?? freshParty()[i];
-    const def = HEROES[cls];
-    const [x, y] = quest.start[i];
-    const wounds = p.wounds ?? 0;
-    const maxBody = Math.max(2, def.body + diffDef.heroBodyBonus - wounds + (opts?.blessing === 'vigour' ? BLESSING.body : 0));
-    return {
-      ...structuredClone(p),
-      id: cls,
-      x,
-      y,
-      body: maxBody,
-      maxBody,
-      mind: def.mind,
-      draughts: diffDef.freeDraught && p.draughts === 0 ? 1 : p.draughts,
-      usedSpells: [],
-      usedSkill: false,
-      turn: { rolled: null, moveLeft: 0, moveBonus: 0, acted: false, done: false, cleave: 0, kills: 0 },
-      kindled: false,
-      ward: 0,
-      veil: false,
-      alive: true,
-      escaped: false,
-      sigilUsed: false,
-    };
-  });
+  const heroes = HERO_ORDER.map((cls, i) => heroState(party.find((p) => p.cls === cls) ?? freshParty()[i], quest.start[i], diffDef, opts?.blessing));
   // a delve floor: the run's experience, levels and gains (any other quest: none)
   startGrowth(heroes, quest.id);
   startFinds(heroes);
@@ -77,45 +55,10 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number, op
     rng: hash(`${quest.id}:${seed}`),
     active: heroes[0].id,
     heroes,
-    monsters: cast.monsters.map((mp, i) => {
-      const def = MONSTERS[mp.type];
-      const body = mp.body ?? def.body;
-      return {
-        id: mp.id ?? `m${i + 1}`,
-        type: mp.type,
-        name: mp.name,
-        x: mp.x,
-        y: mp.y,
-        body,
-        maxBody: body,
-        atk: mp.atk ?? def.atk,
-        def: mp.def ?? def.def,
-        mind: def.mind,
-        aware: Boolean(mp.awake),
-        frozen: false,
-        alive: true,
-        boss: Boolean(mp.boss),
-        phase: 1,
-        phase2At: mp.phase2At,
-        phase2Summon: mp.phase2Summon?.slice(),
-        ...(lurks(quest, b, mp) ? { lurking: true } : {}),
-        ...(mp.key ? { key: mp.key } : {}),
-      };
-    }),
+    monsters: cast.monsters.map((mp, i) => monsterState(mp, i, lurks(quest, b, mp))),
     doors: quest.doors.map(doorState),
     traps: quest.traps.map((t, i) => ({ id: `t${i + 1}`, ...t, found: false, spent: false })),
-    chests: cast.chests.map((c, i) => ({
-      id: c.id ?? `c${i + 1}`,
-      x: c.x,
-      y: c.y,
-      gold: c.gold,
-      items: (c.items ?? []).slice(),
-      relic: c.relic,
-      trap: c.trap ?? 0,
-      opened: false,
-      ...(c.key ? { key: c.key } : {}),
-      ...chestExtras(c),
-    })),
+    chests: cast.chests.map(chestState),
     props: (quest.props ?? []).map((p) => ({ ...p, sealed: false })),
     companion: quest.companion
       ? { x: quest.companion.x, y: quest.companion.y, freed: false, leader: null, escaped: false }
@@ -157,34 +100,74 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number, op
   };
   s.deck = treasureDeck(s);
   s.events = shuffledEvents(s, quest);
-  // some of the quest's monsters are elites (never in the tutorial, never a boss)
-  const elitePatrols = hasMutator(muts, 'elite_patrols');
-  if (!quest.tutorial && !quest.peaceful) {
-    let chance = eliteChance(quest.order) * diffDef.eliteMult;
-    if (elitePatrols) chance = Math.min(0.75, Math.max(MUTATOR_DEFS.elite_patrols.minEliteChance ?? 0.35, chance * 2));
-    if (chance > 0) {
-      for (const m of s.monsters) if (!m.boss && next(s) < chance) applyElite(m, ELITE_TRAITS[int(s, ELITE_TRAITS.length)]);
-    }
-    if (elitePatrols) {
-      const minElites = MUTATOR_DEFS.elite_patrols.minElites ?? 2;
-      let count = s.monsters.filter((m) => !m.boss && m.elite).length;
-      if (count < minElites) {
-        const pool = shuffle(
-          s,
-          s.monsters.filter((m) => !m.boss && !m.elite)
-        );
-        for (const m of pool) {
-          if (count >= minElites) break;
-          applyElite(m, ELITE_TRAITS[int(s, ELITE_TRAITS.length)]);
-          count++;
-        }
-      }
-    }
-  }
+  // (never in the tutorial)
+  if (!quest.tutorial && !quest.peaceful) crownElites(s, eliteChance(quest.order) * diffDef.eliteMult);
   // a delve floor's side quests (engine/sidequest.ts)
   initSidequests(s, quest);
   updateVision({ s, b, q: quest, ev: [] });
   return s;
+}
+
+function heroState(p: PartyHero, [x, y]: [number, number], diff: DifficultyDef, blessing?: BlessingId): HeroState {
+  const def = HEROES[p.cls];
+  const maxBody = Math.max(2, def.body + diff.heroBodyBonus - (p.wounds ?? 0) + (blessing === 'vigour' ? BLESSING.body : 0));
+  return {
+    ...structuredClone(p),
+    id: p.cls,
+    x,
+    y,
+    body: maxBody,
+    maxBody,
+    mind: def.mind,
+    draughts: diff.freeDraught && p.draughts === 0 ? 1 : p.draughts,
+    usedSpells: [],
+    usedSkill: false,
+    turn: freshTurn(),
+    kindled: false,
+    ward: 0,
+    veil: false,
+    alive: true,
+    escaped: false,
+    sigilUsed: false,
+  };
+}
+
+function monsterState(mp: MonsterPlacement, i: number, lurking: boolean): MonsterState {
+  const def = MONSTERS[mp.type];
+  const body = mp.body ?? def.body;
+  return {
+    id: mp.id ?? `m${i + 1}`,
+    type: mp.type,
+    name: mp.name,
+    x: mp.x,
+    y: mp.y,
+    body,
+    maxBody: body,
+    atk: mp.atk ?? def.atk,
+    def: mp.def ?? def.def,
+    mind: def.mind,
+    aware: Boolean(mp.awake),
+    frozen: false,
+    alive: true,
+    boss: Boolean(mp.boss),
+    phase: 1,
+    phase2At: mp.phase2At,
+    phase2Summon: mp.phase2Summon?.slice(),
+    ...(lurking ? { lurking: true } : {}),
+    ...(mp.key ? { key: mp.key } : {}),
+  };
+}
+
+/** Makes elites of some of the quest's monsters, never of a boss; the Elite Patrols double the chance, and see to it that there are a few. */
+function crownElites(s: GameState, usual: number) {
+  const patrols = hasMutator(s.mutators, 'elite_patrols');
+  const { minEliteChance, minElites } = MUTATOR_DEFS.elite_patrols;
+  const chance = patrols ? Math.min(0.75, Math.max(minEliteChance, usual * 2)) : usual;
+  const crown = (m: MonsterState) => applyElite(m, ELITE_TRAITS[int(s, ELITE_TRAITS.length)]);
+  if (chance > 0) for (const m of s.monsters) if (!m.boss && next(s) < chance) crown(m);
+  if (!patrols) return;
+  const few = minElites - s.monsters.filter((m) => !m.boss && m.elite).length;
+  if (few > 0) shuffle(s, s.monsters.filter((m) => !m.boss && !m.elite)).slice(0, few).forEach(crown);
 }
 
 /** The treasure deck, shuffled (indices into CARDS). */
@@ -220,7 +203,7 @@ const doorState = (d: QuestDef['doors'][number], i: number): DoorState => ({
 function questPieces(q: QuestDef, b: Board): PieceState[] {
   return (q.pieces ?? []).map((p, i) => {
     const out: PieceState = { id: `s${i + 1}`, type: p.type, x: p.x, y: p.y };
-    if (p.type === 'bridge') out.tiles = (p.tiles ?? [[p.x, p.y]]).map(([x, y]) => y * b.w + x);
+    if (p.type === 'bridge') out.tiles = pieceTiles(p).map(([x, y]) => y * b.w + x);
     if (p.type === 'lever' || p.type === 'runestone' || p.type === 'sconce') {
       out.door = p.door;
       out.on = false;
@@ -245,9 +228,18 @@ function lurks(q: QuestDef, b: Board, mp: MonsterPlacement): boolean {
   return false;
 }
 
-/** What only some chests have. */
-function chestExtras(c: ChestDef): Partial<ChestState> {
+function chestState(c: ChestDef, i: number): ChestState {
   return {
+    id: c.id ?? `c${i + 1}`,
+    x: c.x,
+    y: c.y,
+    gold: c.gold,
+    items: (c.items ?? []).slice(),
+    relic: c.relic,
+    trap: c.trap ?? 0,
+    opened: false,
+    // what only some chests have
+    ...(c.key ? { key: c.key } : {}),
     ...(c.kind ? { kind: c.kind } : {}),
     ...(c.valuables?.length ? { valuables: c.valuables.slice() } : {}),
     ...(c.locked ? { locked: true } : {}),

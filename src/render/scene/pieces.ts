@@ -7,7 +7,13 @@
 import * as THREE from 'three';
 import type { Board } from '../../engine/board';
 import type { GameState, PieceState, PieceType } from '../../engine/types';
-import { createBarrel, createBonePile, createBridge, createChandelier, createLever, createRitualCircle, createStatue, type BarrelProp, type BonePileProp, type BridgeProp, type ChandelierProp, type LeverProp, type RitualCircleProp, type StatueProp } from '../models/setpieces';
+import { createBarrel, type BarrelProp } from '../models/barrel';
+import { createBonePile, type BonePileProp } from '../models/bonePile';
+import { createBridge, type BridgeProp } from '../models/bridge';
+import { createChandelier, type ChandelierProp } from '../models/chandelier';
+import { createLever, type LeverProp } from '../models/lever';
+import { createRitualCircle, type RitualCircleProp } from '../models/ritualCircle';
+import { createStatue, type StatueProp } from '../models/statue';
 import type { Quality, SceneHost } from '../types';
 import { Tasks } from '../tasks';
 import { tileToWorld, tileYaw } from './tiles';
