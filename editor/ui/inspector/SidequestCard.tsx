@@ -1,6 +1,5 @@
 // The card for a side quest, in the Inspect tab and in the Events tab.
 
-
 import { ELITE_TRAITS } from '../../../src/engine/types';
 import { CAPTIVES, SIDE_RELICS } from '../../../src/content/sidequests';
 import { moveSidequest, removeSidequest, updateSidequest } from '../../core/ops';

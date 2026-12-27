@@ -16,10 +16,10 @@ import type { ActId } from '../../hud/heroButtons';
 import { bashChoices, doorChoices, interactChoices, type DisambigOption } from './disambiguate';
 import { leftUndone } from './leftUndone';
 import type { Mode } from './modes';
-import type { Table } from './useQuestPlay';
+import type { QuestTable } from './useQuestPlay';
 
 export function useOrders(
-  table: Table,
+  table: QuestTable,
   o: {
     setMode: Dispatch<SetStateAction<Mode>>;
     setChoices(c: DisambigOption[]): void;

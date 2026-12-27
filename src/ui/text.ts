@@ -18,6 +18,9 @@ export function tr(r: TextRef): string {
   return t(r.k, p);
 }
 
+/** What a quest of the campaign is called by its place in it. */
+export const chapterName = (order: number): string => (order ? t('campaign.chapter', { n: order }) : t('campaign.prologue'));
+
 export const heroName = (id: string): TextRef => ref(`hero.${id}.name`);
 
 /** An ambush has the words of its kind, told for the land it happens on; one to break through, the land's own. */

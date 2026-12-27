@@ -13,13 +13,13 @@ import { TradePanel } from '../../hud/TradePanel';
 import { TrinketOffer } from '../../hud/TrinketOffer';
 import type { useOrders } from './useOrders';
 import type { Panels } from './usePanels';
-import type { Table } from './useQuestPlay';
+import type { QuestTable } from './useQuestPlay';
 
 export function GamePanels({ s, h, busy, table, panels, orders, world, onHelp, onSettings, onExit }: {
   s: GameState;
   h: HeroState | null;
   busy: boolean;
-  table: Table;
+  table: QuestTable;
   panels: Panels;
   orders: ReturnType<typeof useOrders>;
   world: RefObject<World | null>;

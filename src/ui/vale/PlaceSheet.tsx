@@ -8,9 +8,9 @@ import type { QuestDef } from '../../engine/types';
 import { daysToReturn, deedOpen, type Trip } from '../../engine/vale';
 import { t } from '../../i18n';
 import { Icon } from '../forge/icons';
-import { questT } from '../text';
+import { chapterName, questT } from '../text';
 import { DEED_ICON, deedNote, Doing, type DoingProps } from './Doing';
-import { chapterName, Errands } from './Errands';
+import { Errands } from './Errands';
 import { TripCost } from './TripCost';
 
 export function PlaceSheet({ campaign: c, sel, here, walking, short, quest, again, words, trip, doings, button, onPick }: {

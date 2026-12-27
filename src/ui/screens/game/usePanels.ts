@@ -8,12 +8,12 @@ import { folkNear } from '../../../engine/talk';
 import { tradersNear } from '../../../engine/trade';
 import type { GameState, HeroClass, HeroState } from '../../../engine/types';
 import type { Met } from './pick';
-import type { Table } from './useQuestPlay';
+import type { QuestTable } from './useQuestPlay';
 
 export type Panels = ReturnType<typeof usePanels>;
 
 /** `h`: the hero whose turn it is (null on the foes'). */
-export function usePanels(table: Table, s: GameState, h: HeroState | null, startsWithIntro: boolean) {
+export function usePanels(table: QuestTable, s: GameState, h: HeroState | null, startsWithIntro: boolean) {
   const [intro, setIntro] = useState(startsWithIntro);
   const [menu, setMenu] = useState(false);
   /** The hero whose inventory is open (any hero can be looked at; only the active one uses items). */

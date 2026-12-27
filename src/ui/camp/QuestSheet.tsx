@@ -7,7 +7,7 @@ import type { QuestDef } from '../../engine/types';
 import { t } from '../../i18n';
 import type { QuestMark } from '../../render/title';
 import { Icon } from '../forge/icons';
-import { chapterName } from '../vale/Errands';
+import { chapterName } from '../text';
 import { QuestStatus } from './QuestPicker';
 
 /** The chosen chapter: its briefing, goal and reward, and how to set out. */

@@ -14,7 +14,7 @@ import { captiveName, tr } from '../../text';
 import { interactChoices, type DisambigOption } from './disambiguate';
 import type { Mode } from './modes';
 import { pickOutcome, whyNothing, type Met } from './pick';
-import type { Table } from './useQuestPlay';
+import type { QuestTable } from './useQuestPlay';
 
 /** Hover or touch tap inspector: tile, screen coords, and whether it was opened by touch. */
 export interface GroundTipAt {
@@ -39,7 +39,7 @@ const exitWord = (s: GameState, key: string) => {
 };
 
 export function usePicking(
-  table: Table,
+  table: QuestTable,
   o: {
     root: RefObject<HTMLElement | null>;
     settings: RefObject<Settings>;

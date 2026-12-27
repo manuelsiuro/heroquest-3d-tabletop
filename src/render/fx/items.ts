@@ -284,7 +284,7 @@ export const ITEM_FX: Record<ItemFx, ItemEffect> = {
     }),
   },
   thrown: {
-    // the item itself flies (scene/finds.ts): only what it breaks loose as it lands
+    // the item itself flies (scene/findModels.ts): only what it breaks loose as it lands
     play: (s) => {
       const at = s.k.front(s.to, s.from, 0.22);
       spray(s, at, 18);

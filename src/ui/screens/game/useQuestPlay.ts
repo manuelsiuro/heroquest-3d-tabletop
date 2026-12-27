@@ -36,7 +36,7 @@ const mayUndo = (s: GameState) => DIFFICULTY_DEFS[difficultyOf(s.difficulty)].al
 const isOver = (s: GameState) => s.phase === 'won' || s.phase === 'lost';
 
 /** What the taps, the bars and the keys play with: the same functions at every render. */
-export type Table = ReturnType<typeof useQuestPlay>['table'];
+export type QuestTable = ReturnType<typeof useQuestPlay>['table'];
 
 export function useQuestPlay(o: {
   start: GameState;

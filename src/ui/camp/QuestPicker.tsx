@@ -4,7 +4,7 @@ import { QUESTS } from '../../content/quests';
 import { t } from '../../i18n';
 import type { QuestMark } from '../../render/title';
 import { Icon } from '../forge/icons';
-import { chapterName } from '../vale/Errands';
+import { chapterName } from '../text';
 
 /** Won, next, or still locked. */
 export function QuestStatus({ mark: m }: { mark: QuestMark }) {

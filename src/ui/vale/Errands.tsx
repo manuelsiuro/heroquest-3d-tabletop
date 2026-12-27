@@ -6,15 +6,13 @@ import { placeOf, type Errand } from '../../engine/journey';
 import { t } from '../../i18n';
 import { Icon, type IconName } from '../forge/icons';
 import { TraderPortrait } from '../market/Trader';
-import { questT } from '../text';
+import { chapterName, questT } from '../text';
 
 export const ERRAND_LOOK: Record<Errand['kind'], { icon: IconName; tint: string }> = {
   story: { icon: 'flame', tint: 'text-[#ff9a4a]' },
   promise: { icon: 'forward', tint: 'text-[#ffcf7a]' },
   thanks: { icon: 'coin', tint: 'text-[#ffcf7a]' },
 };
-
-export const chapterName = (order: number) => (order ? t('campaign.chapter', { n: order }) : t('campaign.prologue'));
 
 function words(e: Errand): string {
   const place = t(`place.${e.at}.name`);
