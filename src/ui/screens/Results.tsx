@@ -20,7 +20,7 @@ import { TrinketBadge } from '../forge/trinket';
 import { TrinketOffer } from '../hud/TrinketOffer';
 import { SidequestChips, SidequestList } from '../hud/Sidequests';
 import { menuStage, useMenuStage, useShort } from '../stage/menuStage';
-import type { QuestEnd } from './Game';
+import type { QuestEnd } from './game/useQuestPlay';
 
 /**
  * Back in the vault with the company: they cheer a victory; a defeat is met in silence. A trinket

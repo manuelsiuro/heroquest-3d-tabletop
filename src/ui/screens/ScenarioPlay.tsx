@@ -23,7 +23,8 @@ import { Waiting } from '../camp/Waiting';
 import { said } from '../scenario/words';
 import { questT } from '../text';
 import { CustomScenariosScreen } from './CustomScenarios';
-import { Game, type QuestEnd } from './Game';
+import type { QuestEnd } from './game/useQuestPlay';
+import { Game } from './Game';
 import { Results } from './Results';
 
 type At =

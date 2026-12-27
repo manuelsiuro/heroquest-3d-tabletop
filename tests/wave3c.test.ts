@@ -5,7 +5,7 @@ import { createGame } from '../src/engine/state';
 import { MusicTracks } from '../src/game/music';
 import { DEFAULTS, mergeSettings } from '../src/game/settings';
 import { ensureLang, t } from '../src/i18n';
-import { bashChoices, doorChoices, useChoices } from '../src/ui/screens/game/disambiguate';
+import { bashChoices, doorChoices, interactChoices } from '../src/ui/screens/game/disambiguate';
 import { memoryStorage } from './helpers';
 import { saveModules } from './saveModules';
 
@@ -140,7 +140,7 @@ describe('Wave 3C: disambiguation, settings & lazy i18n', () => {
     s.doors[1].stuck = true;
     expect(bashChoices(s, h).length).toBeGreaterThanOrEqual(2);
 
-    // Place hero next to two chests so useChoices lists both
+    // Place hero next to two chests so interactChoices lists both
     s.chests[0].x = h.x + 1;
     s.chests[0].y = h.y;
     s.chests[0].opened = false;
@@ -148,7 +148,7 @@ describe('Wave 3C: disambiguation, settings & lazy i18n', () => {
     s.chests[1].y = h.y;
     s.chests[1].opened = false;
     // Ensure walls don't block touch by reusing open floor positions via a room-adjacent test
-    const uses = useChoices(s, h);
+    const uses = interactChoices(s, h);
     expect(Array.isArray(uses)).toBe(true);
     // Clear doors test passed; explicitly check both chests when touching is open
     const qOpen = questById('bellfield');
@@ -163,7 +163,7 @@ describe('Wave 3C: disambiguation, settings & lazy i18n', () => {
     s2.chests[1].x = 4;
     s2.chests[1].y = 11;
     s2.chests[1].opened = false;
-    expect(useChoices(s2, h2).length).toBeGreaterThanOrEqual(2);
+    expect(interactChoices(s2, h2).length).toBeGreaterThanOrEqual(2);
   });
 
   it('defaults tapToConfirm to false and persists it via mergeSettings', () => {

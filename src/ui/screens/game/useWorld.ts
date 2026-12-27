@@ -13,7 +13,7 @@ export function useWorld(o: {
   canvas: RefObject<HTMLCanvasElement | null>;
   tray: RefObject<HTMLDivElement | null>;
   /** The state the table is built from. */
-  state: RefObject<GameState>;
+  start: GameState;
   settings: Settings;
   weather?: Weather;
   onPick(p: PickResult, kind: 'hover' | 'click'): void;
@@ -40,7 +40,7 @@ export function useWorld(o: {
         onPick: (p, k) => onPick.current(p, k),
         onContextLost: (lost) => onContextLost.current?.(lost),
       });
-      w.load(o.state.current, visibleOf(o.state.current));
+      w.load(o.start, visibleOf(o.start));
     } catch (e) {
       console.error(e);
       w?.dispose();
