@@ -7,7 +7,7 @@
 // or without it.
 
 import { buildBoard, EDGE_OPEN, EDGE_WALL, type Board } from '../../engine/board';
-import { progressReach, questGround } from '../../engine/validate';
+import { progressReach, questGround } from '../../engine/reach';
 import { DX, DY, KEY_COLORS, type ChestDef, type ConsumableId, type DoorDef, type KeyColor, type KeyDef, type PieceDef, type QuestDef, type Theme } from '../../engine/types';
 import { doorTiles, occupancy, roomStaysOpen, shuffle, SIDE, stepsFrom, type Occupancy, type Rand } from './grid';
 import { depthOf, floorRand, isLastFloor, STREAM, type DelveSize, type DelveSpec } from './spec';

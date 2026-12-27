@@ -3,7 +3,7 @@
 
 import { SOLID_PIECE } from '../pieces';
 import { DX, DY, type DoorDef, type QuestDef } from '../../engine/types';
-import { DIR_OF, furnitureTiles } from '../../engine/board';
+import { DIR_OF, furnitureTiles, pieceTiles } from '../../engine/board';
 
 /** A random stream of numbers in [0, 1) (lib/math.ts rng). */
 export type Rand = () => number;
@@ -103,7 +103,7 @@ export function occupancy(q: QuestDef, W: number, H: number): Occupancy {
   for (const m of q.monsters) put(m.x, m.y);
   for (const t of q.traps) put(t.x, t.y);
   for (const t of q.terrain ?? []) for (const [x, y] of furnitureTiles(t)) put(x, y, t.type === 'chasm');
-  for (const p of q.pieces ?? []) for (const [x, y] of p.type === 'bridge' ? (p.tiles ?? [[p.x, p.y]]) : [[p.x, p.y]]) put(x, y, SOLID_PIECE[p.type] || p.type === 'bridge');
+  for (const p of q.pieces ?? []) for (const [x, y] of pieceTiles(p)) put(x, y, SOLID_PIECE[p.type] || p.type === 'bridge');
   if (q.companion) put(q.companion.x, q.companion.y);
   for (const d of q.doors) for (const i of doorTiles(d, W)) o.doorway[i] = 1;
   return o;

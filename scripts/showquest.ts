@@ -2,7 +2,7 @@
 // Usage: npx tsx scripts/showquest.ts [questId] (a delve floor's id too, e.g. delve-shapes-1-0-1)
 import { isDelve } from '../src/content/delve/spec';
 import { QUESTS, questById } from '../src/content/quests';
-import { buildBoard, DIR_OF, furnitureTiles } from '../src/engine/board';
+import { buildBoard, DIR_OF, furnitureTiles, pieceTiles } from '../src/engine/board';
 import type { MonsterType, PieceType, Terrain } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
 
@@ -25,7 +25,7 @@ for (const q of process.argv[2] && isDelve(process.argv[2]) ? [questById(process
     grid[Math.floor(i / b.w)][i % b.w] = b.letters[r];
   }
   for (const t of q.terrain ?? []) for (const [x, y] of furnitureTiles(t)) grid[y][x] = GROUND[t.type];
-  for (const p of q.pieces ?? []) for (const [x, y] of p.type === 'bridge' ? (p.tiles ?? [[p.x, p.y]]) : [[p.x, p.y]]) grid[y][x] = PIECE[p.type];
+  for (const p of q.pieces ?? []) for (const [x, y] of pieceTiles(p)) grid[y][x] = PIECE[p.type];
   for (const f of q.furniture) for (const [x, y] of furnitureTiles(f)) grid[y][x] = '▒';
   for (const t of q.traps) grid[t.y][t.x] = '^';
   for (const c of q.chests) grid[c.y][c.x] = c.relic ? '$' : '¢';
