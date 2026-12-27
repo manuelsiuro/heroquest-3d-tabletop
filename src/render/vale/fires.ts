@@ -20,8 +20,8 @@ export interface Halo {
 }
 const TONGUES = 6;
 
-export function createFires(scene: THREE.Scene, fires: readonly Fire[], halos: readonly Halo[], u: Skylight, own: Own): (burns: (i: number) => boolean, shines: (i: number) => boolean) => void {
-  // ---- flames: tongues round each fire's middle, licking up and down
+/** Flames: tongues round each fire's middle, licking up and down. Tells them which fires burn. */
+function createFlames(scene: THREE.Scene, fires: readonly Fire[], u: Skylight, own: Own): (burns: (i: number) => boolean) => void {
   const cone = new THREE.ConeGeometry(0.06, 0.36, 7, 3, true).translate(0, 0.15, 0);
   const flames = own(new THREE.InstancedBufferGeometry());
   flames.index = cone.index;
@@ -69,8 +69,14 @@ ${OUTPUT_GLSL}
   );
   fire.frustumCulled = false;
   scene.add(fire);
+  return (burns) => {
+    for (let i = 0; i < count; i++) lit.array[i] = burns(Math.floor(i / TONGUES)) ? 1 : 0;
+    lit.needsUpdate = true;
+  };
+}
 
-  // ---- halos
+/** The glow round fires, lamps and windows. Tells them which shine. */
+function createHalos(scene: THREE.Scene, halos: readonly Halo[], u: Skylight, own: Own): (shines: (i: number) => boolean) => void {
   const card = own(new THREE.InstancedBufferGeometry());
   card.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
   card.setIndex([0, 1, 2, 0, 2, 3]);
@@ -128,11 +134,17 @@ void main() {
   // under the clouds: what they cover does not shine through
   glow.renderOrder = 3;
   scene.add(glow);
-
-  return (burns, shines) => {
-    for (let i = 0; i < count; i++) lit.array[i] = burns(Math.floor(i / TONGUES)) ? 1 : 0;
-    lit.needsUpdate = true;
+  return (shines) => {
     for (let i = 0; i < halos.length; i++) way[i * 3] = shines(i) ? 1 : 0;
     ways.needsUpdate = true;
+  };
+}
+
+export function createFires(scene: THREE.Scene, fires: readonly Fire[], halos: readonly Halo[], u: Skylight, own: Own): (burns: (i: number) => boolean, shines: (i: number) => boolean) => void {
+  const flames = createFlames(scene, fires, u, own);
+  const glow = createHalos(scene, halos, u, own);
+  return (burns, shines) => {
+    flames(burns);
+    glow(shines);
   };
 }
