@@ -1,6 +1,6 @@
 // The keys and gestures, written from the table that drives them.
 
-import { Dialog } from './Modals';
+import { Dialog } from './Dialog';
 import { COMMAND_IDS, COMMANDS, GESTURES, keyLabel, type CommandMeta } from './shortcuts';
 
 const GROUPS: ReadonlyArray<CommandMeta['group']> = ['Tools', 'Selection', 'Edit', 'View', 'Scenario'];

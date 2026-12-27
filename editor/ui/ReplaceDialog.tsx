@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import type { MonsterType, QuestDef } from '../../src/engine/types';
 import { choicesFor, presentIn, REPLACE_LABELS, REPLACEABLE, type Replaceable } from '../core/replace';
 import type { Selection } from '../core/types';
-import { Dialog } from './Modals';
+import { Dialog } from './Dialog';
 import { MonsterPicker } from './Pickers';
 
 export function ReplaceDialog({ q, selection, onReplace, onClose }: {

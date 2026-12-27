@@ -33,8 +33,7 @@ import {
   type TrapType,
 } from '../../src/engine/types';
 import { BIOME_DEFS } from '../../src/render/biomes';
-import { en } from '../../src/i18n/en';
-import { fr } from '../../src/i18n/fr';
+import { EN, FR } from './gameText';
 import type { DoorPreset } from './types';
 import type { LocaleText } from '../../src/scenario/pack';
 
@@ -126,8 +125,6 @@ const foldText = (s: string): string =>
     .replace(/’/g, "'")
     .toLowerCase();
 
-const EN = en as unknown as Record<string, string>;
-const FR = fr as unknown as Record<string, string>;
 const NAMES = new Map(CATALOGUE.map((e) => [e.id, { en: e.name.en.replace(/'/g, '’'), fr: e.name.fr.replace(/'/g, '’') }]));
 const nameOf = (id: string, key: string): LocaleText => NAMES.get(id) ?? { en: EN[key] ?? id, fr: FR[key] ?? id };
 

@@ -6,7 +6,7 @@ import { mapSize } from '../core/grid';
 import { allPrefabs, deletePrefab, exportPrefabs, importPrefabs, ownPrefabs, renamePrefab, savePrefab, type Prefab } from '../core/prefabs';
 import { pieceSummary } from '../core/fragment';
 import { EdIcon } from './icons';
-import { Dialog } from './Modals';
+import { Dialog } from './Dialog';
 import { drawPlan } from './plan';
 import { downloadText } from './download';
 

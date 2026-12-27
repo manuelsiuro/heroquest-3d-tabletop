@@ -1,15 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { QUESTS } from '../../src/content/quests';
 import { validateQuest } from '../../src/engine/validate';
-import {
-  exportAsciiOverview,
-  exportI18nSnippets,
-  exportQuestTs,
-  importCampaignQuest,
-  importGeneratedDelve,
-  parseScenario,
-  serializeScenario,
-} from '../../editor/core/codec';
+import { exportAsciiOverview, exportI18nSnippets, exportQuestTs, importCampaignQuest, importGeneratedDelve, serializeScenario } from '../../editor/core/codec';
+import { parseScenario } from '../../src/scenario/parseScenario';
 import { createBlankScenario } from '../../editor/core/grid';
 
 describe('editor/core/codec', () => {

@@ -9,7 +9,7 @@ import type { PartyPreset, ScenarioPack } from '../../src/scenario/pack';
 import { AnswersField } from './campaign/AnswersField';
 import { PRESET_LABELS } from './campaign/presets';
 import { EdIcon } from './icons';
-import { Dialog } from './Modals';
+import { Dialog } from './Dialog';
 
 /** Tries the bot has at each chapter on the way: it must come through. */
 const TRIES = 12;

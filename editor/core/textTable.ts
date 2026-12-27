@@ -5,7 +5,8 @@
 import { FOLK_IDS } from '../../src/content/world/folk';
 import type { QuestDef } from '../../src/engine/types';
 import { isBlank, talkKeys } from '../../src/scenario/chapterTexts';
-import { BLANK, gameText, setTalkText } from './talks';
+import { gameText } from './gameText';
+import { BLANK, setTalkText } from './talks';
 import type { LocaleText, QuestLocalization, ScenarioChapter, ScenarioPack } from '../../src/scenario/pack';
 import { frenchFixed, hasFrenchTypographyIssue } from './french';
 

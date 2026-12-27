@@ -1,7 +1,8 @@
 // The Scenario tab: the pack, its chapters, and the texts of the chapter in both languages.
 
 import { useState } from 'react';
-import { BLANK, gameText } from '../../core/talks';
+import { gameText } from '../../core/gameText';
+import { BLANK } from '../../core/talks';
 import { hasBoss, usedKeys } from '../../core/textTable';
 import type { StoryPlace } from '../../core/types';
 import type { LocaleText, ScenarioChapter, ScenarioPack } from '../../../src/scenario/pack';

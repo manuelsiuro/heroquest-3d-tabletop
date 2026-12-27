@@ -8,7 +8,7 @@ import type { Selection } from '../core/types';
 import type { ScenarioPack } from '../../src/scenario/pack';
 import type { MonsterType } from '../../src/engine/types';
 import { EdIcon, type EdIconName } from './icons';
-import { Dialog } from './Modals';
+import { Dialog } from './Dialog';
 import { COMMAND_IDS, COMMANDS, keyOf, type CommandId } from './shortcuts';
 
 interface Entry {
