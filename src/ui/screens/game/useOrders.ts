@@ -7,7 +7,7 @@ import { SKILLS } from '../../../content/skills';
 import { canUseFind, findTargets, useRule } from '../../../engine/finds/targets';
 import { activeHero, attackTargets, beltTargets, canAct, canUse, holyWaterTargets, pieceById, pieceTargets } from '../../../engine/queries';
 import { skillTargets } from '../../../engine/skills';
-import type { BeltItem, SpellId } from '../../../engine/types';
+import type { Action, BeltItem, SpellId } from '../../../engine/types';
 import { audio } from '../../../game/audio';
 import { t } from '../../../i18n';
 import { BELT_UI, beltError } from '../../contentText';
@@ -27,10 +27,12 @@ export function useOrders(
     setEndConfirm(key: string | null): void;
     openTrade(): void;
     openTalk(): void;
+    /** Strikes a foe (a finger sees the odds first). */
+    strike(a: Extract<Action, { a: 'attack' }>): void;
   }
 ) {
   const { dispatch, showToast } = table;
-  const { setMode, setChoices, endConfirm, setEndConfirm, openTrade, openTalk } = o;
+  const { setMode, setChoices, endConfirm, setEndConfirm, openTrade, openTalk, strike } = o;
 
   /** An order that cannot be carried out: why (in words), and the error's sound. */
   const refused = useCallback(
@@ -64,7 +66,7 @@ export function useOrders(
           const tg = [...attackTargets(s, h).map((m) => m.id), ...pieceTargets(s, h)];
           if (!canAct(s, h)) refuse('err.acted');
           else if (!tg.length) refuse('err.noTarget');
-          else if (tg.length === 1 && !pieceById(s, tg[0])) void dispatch({ a: 'attack', target: tg[0] });
+          else if (tg.length === 1 && !pieceById(s, tg[0])) strike({ a: 'attack', target: tg[0] });
           else setMode((m) => (m?.kind === 'attack' ? null : { kind: 'attack' }));
           break;
         }
@@ -123,7 +125,7 @@ export function useOrders(
         }
       }
     },
-    [dispatch, endConfirm, openTalk, openTrade, refused, setChoices, setEndConfirm, setMode, table]
+    [dispatch, endConfirm, openTalk, openTrade, refused, setChoices, setEndConfirm, setMode, strike, table]
   );
 
   /** A spell picked in the book: always shown first (its effect, its price, its targets), cast by a second tap. */

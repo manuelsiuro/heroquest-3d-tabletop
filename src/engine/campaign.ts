@@ -18,7 +18,7 @@ import { hash, int } from './rng';
 import { freshParty } from './state';
 import { afterChapter, newWorld, worldAfter, type World } from './vale';
 import { canForge, forgeCost, forged, type ForgeKind } from './gear';
-import { Difficulty, GameState, HeroClass, PartyHero, RiseStat, School, SpellId, TalentId, TrinketId, TrinketOffer } from './types';
+import { DIFFICULTIES, type Difficulty, GameState, HeroClass, PartyHero, RiseStat, School, SpellId, TalentId, TrinketId, TrinketOffer } from './types';
 
 export interface Campaign {
   v: 2;
@@ -32,6 +32,8 @@ export interface Campaign {
   market: { visit: number; sold: string[] };
   /** Difficulty mode (omitted for 'standard'). */
   difficulty?: Difficulty;
+  /** The easiest difficulty a quest was won on, once it is not simply `difficulty` (see easiestOf). */
+  easiest?: Difficulty;
   /** Boss trinket offer waiting on Results so a reload never drops it. */
   pendingTrinket?: TrinketOffer;
   /** What rests on the company until its next victory (content/blessings.ts). */
@@ -56,6 +58,19 @@ export function newCampaign(schools?: Partial<Record<HeroClass, School[]>>, diff
   for (const p of party) if (schools?.[p.cls]) p.schools = schools[p.cls]!.slice();
   return { v: 2, party, completed: [], started: Date.now(), market: { visit: 0, sold: [] }, log: { lines: [], read: 0 }, ...(difficulty !== 'standard' ? { difficulty } : {}) };
 }
+
+const easier = (a: Difficulty, b: Difficulty): Difficulty => (DIFFICULTIES.indexOf(a) < DIFFICULTIES.indexOf(b) ? a : b);
+
+/** The easiest difficulty the company has won a quest on; null before its first victory. */
+export const easiestOf = (c: Campaign): Difficulty | null => (c.completed.length || c.market.visit ? (c.easiest ?? difficultyOf(c.difficulty)) : null);
+
+/** With a difficulty and what was won on the easiest; each is written only where it says something new, so an old save already reads right. */
+function withDifficulty({ difficulty: _d, easiest: _e, ...c }: Campaign, now: Difficulty, easiest: Difficulty | null): Campaign {
+  return { ...c, ...(now !== 'standard' ? { difficulty: now } : {}), ...(easiest && easiest !== now ? { easiest } : {}) };
+}
+
+/** Another difficulty from the next quest on (one under way keeps its own); what was won before is not forgotten. */
+export const setDifficulty = (c: Campaign, d: Difficulty): Campaign => withDifficulty(c, d, easiestOf(c));
 
 /**
  * Quest ids the player may start, in campaign order: every completed quest and the first one not
@@ -99,7 +114,8 @@ export function finishQuest(c: Campaign, end: GameState, reward: number, pick?: 
   if (end.phase !== 'won') return c;
   const offer = pendingOffer(end);
   const chosen = offer && pick && offer.options.includes(pick) ? pick : null;
-  const effDiff = difficultyOf(end.difficulty ?? c.difficulty);
+  // (the quest's own: the camp's may have been changed since)
+  const effDiff = difficultyOf(end.difficulty);
   const diffDef = DIFFICULTY_DEFS[effDiff];
   const survivors = end.heroes.filter((h) => h.alive);
   const share = survivors.length ? Math.floor(paidReward(reward, effDiff, end.mutators) / survivors.length) : 0;
@@ -126,6 +142,8 @@ export function finishQuest(c: Campaign, end: GameState, reward: number, pick?: 
       ...withGrowth(end.questId, h),
     };
   });
+  // a walk through a village is no victory
+  if (!(isWorld(end.questId) && questById(end.questId).peaceful)) c = withDifficulty(c, difficultyOf(c.difficulty), easier(easiestOf(c) ?? effDiff, effDiff));
   if (isWorld(end.questId)) return risen(homeFromVale(c, end, party));
   // a delve floor is not a campaign quest: its gold and finds stay, the campaign's chapters do not move
   const completed = isDelve(end.questId) || c.completed.includes(end.questId) ? c.completed : [...c.completed, end.questId];

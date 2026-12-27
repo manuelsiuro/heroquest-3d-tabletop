@@ -112,6 +112,7 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | Experience, a level or a talent | every number in `content/growth.ts` (`XP`, `XP_FOR_LEVEL`, `CAMPAIGN`, `TALENT_PATHS`, `TALENT`, `FOE_MATCH`); a new reason in `XpReason` (`engine/types.ts`) and a `gainXp` call where it happens | `talent.<id>.*` and `path.<id>.*` texts, `TALENT_ICON` (`ui/camp/Talents.tsx`), `ui/camp/LevelUp.tsx`, `ui/hud/Growth.tsx`; the bot's taste in `BUILDS` (`bot/botCamp.ts`) |
 | A quest | `content/quests/<id>.ts`, listed in `QUESTS` (`content/quests/index.ts`). `habitats`: whose creatures its rooms draw each game; `fixed: true` on a monster keeps it. `prize`: a find, a rune or `'random'`. `traders`: who stands on the map, and where. `depth` only if its order does not give the right one (`content/depth.ts`). `npx tsx scripts/showquest.ts <id>` checks it | a spot on the war table (`SITES` in `render/menuStages.ts`, tested), `quest.<id>.*` texts, `result.<id>.spoken` (what the victory leads to, on the results screen) and, if its boss speaks, `foe.<id>.line`; its place in the story: `docs/story.md` |
 | A place in Harrow Vale | `PLACE_IDS`, `PLACES` (`story` for a chapter of the campaign), what it offers once won (`deed`, `again`), its roads in `TRACKS`, every number in `VALE` (`content/world/places.ts`); its quest in `content/world/quests.ts`, listed in `WORLD_QUESTS` | its small model on the map (`placeThings` in `render/vale/things.ts`), `place.<id>.*` and `quest.vale.<id>.*` texts |
+| A card or a line of the epilogue | `EPILOGUE` (`content/ending.ts`): its place and hour, whose face, and its lines with the facts they need (the first match is told; the last of a card's first list needs none) | `epilogue.<card>` and `epilogue.<card>.<line>` texts |
 | A kind of ambush, or a ground for one | `WILD_KINDS` (`content/world/ids.ts`: a new one changes what every seed asks), its entry in `STAGE` and its numbers (`content/world/wild.ts`); a ground in `LAYOUTS` (`content/world/wildGround.ts`) | `quest.wild.<kind>.*` texts (`writtenText`, `ui/text.ts`) |
 | An objective | `Objective`, `OBJECTIVE_NEEDS_EXIT` (`engine/types.ts`), how it is won (`engine/outcome.ts`), who may leave by the exit (`mayLeave`, `engine/queries.ts`), its checks (`engine/validate.ts`), the bot's way (`mainGoal`, `bot/goals.ts`), the editor's `OBJECTIVES` (`questSchema.ts`) and `OBJECTIVE_CATALOG` (`catalog.ts`) | `objectiveProgress` (`ui/objective.ts`), `objective.<kind>` texts |
 | A villager, or something they say | `FOLK_IDS` (`content/world/folk.ts`), `TALKS` (`content/world/talks.ts`: lines, answers, and the facts they need and give), or a quest's own `talks`, which stand in for them there (`talksOf`, `engine/talk.ts`), where they stand in the quest's `folk` (with `when`, only once those quests are won; in a scenario, any fact of the chapters before), their village in `FOLK_HOME`; an errand of words alone, its steps in `ERRANDS` | a figure (`blender/figures/villagers.py`, `LIGHT_FIGURES`; or one already met, `folkFigure`) and its portrait in `public/traders`, `folk.<id>.*` and `talk.<id>.*` texts (an answer given in many places: `talk.any.*`), `errand.<id>`; `tests/story.test.ts` plays the whole story |
@@ -214,7 +215,7 @@ The fog of war paints it over hidden tiles and a backdrop fills the rest of the 
 unexplored land lies under haze instead.
 
 Walls between the camera and the party sink to a knee-high stub (the cutaway shader in
-`src/render/scene/cutaway.ts`; `cutFactor()` there gives the same factor on the CPU); a Deep Vaults carved
+`src/render/scene/cutaway.ts`; `cutFactor()` there gives the same factor on the CPU), and as far back as the acting hero stands (`behindTarget`), so a corridor's near wall never hides them; a Deep Vaults carved
 column in that band fades to see-through instead of sinking (`columnFade` in
 `src/render/scene/cutaway.ts`, see below). What stands in or on
 a wall follows it in `Furnishings.updateWallHung()` (`scene/furnish.ts`, called each frame by World): torches and wall decor shrink away, and doors
@@ -258,11 +259,15 @@ bar says so. A question over the bar (`ConfirmBar.tsx`, marked `data-ask`) leave
 keys: Enter takes the answer in focus, Escape says no. The chronicle is as tall as what it holds.
 It starts open only from 1536px wide: on narrower windows it would cover the board. A tap the board
 has no answer for says why (`whyNothing` in `screens/game/pick.ts`: no foe in reach, too far). A
+found trap between the hero and the tile tapped is named, with who can disarm it (`trapInWay`, `engine/travel.ts`). A
 dialog opened by a key closes on the same key (`closeKey` of `Modal`: M the map, I the bag).
 
 A tap on the exit (`exitPick`, same file) sends out the hero whose leaving ends the quest: the one who carries the
 relic or leads the captive, whoever has the turn. With foes in sight only the acting hero can go. When nobody
 can end the quest there, a message says what is missing (`hud.exit.*`).
+
+A finger has no hover, so its first tap on a foe opens the odds with a Strike button, and a second tap strikes
+(`strike` in `screens/game/usePicking.ts`, switch `strikeConfirm`). A mouse strikes at once; spells keep their own two steps.
 
 A tip opened by a finger stands beside what it tells of, clear of the panels (`placeTip.ts`), and says why
 the tap did nothing; on a phone on its side the tutorial tip makes room for it.
@@ -273,9 +278,13 @@ the view there. `nextSpot` in `screens/game/goal.ts` chooses it, only from what 
 the goal once seen, else the nearest closed door, else the edge of the explored ground. There is none in
 a fight, in a village or during a question.
 
+In a village every person has a name plate (`src/ui/hud/FolkNames.tsx`), with a mark (shape and colour) while they hold
+something not yet heard: a reward, work or news (`unheardFrom`, `engine/talk.ts`). The level map shows the same names and marks.
+
 The root font size grows with the window from about 1536×864, up to 26px (`src/index.css`), and the
 whole interface with it. So sizes in `src/ui` are in rem: `rem(px)` in `src/ui/forge/rem.ts` for a
-size drawn at 16px, `uiScale()` where code measures in pixels.
+size drawn at 16px, `uiScale()` where code measures in pixels. The Text size setting multiplies it (`--text-scale`).
+A framed box under about 40px takes `is-small` (a picture's socket, `frameOf`): the usual frame would cover what it holds.
 
 Stats have one engraved glyph and one colour each (`src/ui/forge/stats.tsx`: Body a heart,
 Mind a rune, Attack crossed swords, Defence a shield, Speed boots, Ranged a bow, Gold a
@@ -374,7 +383,8 @@ Between quests the company is at its camp (`ui/screens/Campaign.tsx`); **the tra
 | Scribe | staves, wands, scrolls, evokers | forges the arcanist's focus (twice), changes schools of magic |
 | Peddler | a little of everything | the one met at a Deep Vaults stair |
 
-They restock after each quest won, deeper as the campaign goes on (`campDepth`). A trader on a quest's
+They restock after each quest won, deeper as the campaign goes on (`campDepth`). After the first victory the apothecary has
+one bargain within reach of a first purse (`BARGAIN`, `content/traders.ts`). A trader on a quest's
 map trades with a hero standing beside them, without using an action (`engine/trade.ts`). One
 inventory serves the campaign and the Deep Vaults: a fallen hero keeps gear and finds, and loses the
 gold and valuables carried. Gems and runes are worn in slots of their own; a rune is learned by the
@@ -546,6 +556,14 @@ the company stands there; a scenario's may name any fact not given on the same b
 ask for, and `ERRANDS` gives the steps of those that need only words. Four choices are remembered by
 others: the shrine's stone (`stone:`), what Wendle is told (`wendle:`), Pell's book (`book:`) and what
 the reeve learns of her brother (`aldith:`).
+
+**The end.** Once the throne is won, the campaign asks one last thing: what becomes of the king's ledger
+(`ledger:burned`, `read` or `kept`, `engine/ending.ts`), once for a campaign, with a deed for each way.
+The villagers have their `word` about it. Then the epilogue, nine cards told over the vale's own map:
+`EPILOGUE` (`content/ending.ts`) says which line each card takes for which facts, and has one for a
+company that never went there. The closing page gives the campaign's figures; foes and falls come from the
+company's book, for all campaigns together, as a campaign does not count them. The camp shows it all again,
+and offers the last choice to campaigns won before it existed. A new campaign opens on three pages (`OPENING`).
 
 ## The Deep Vaults (generated floors) and big boards
 
@@ -848,6 +866,8 @@ What one company did, promised and was told of, over the camp, the map or a ques
 - **Down, not dead** (`engine/downed.ts`, numbers in `content/downed.ts`, and `downRounds` in
   `content/difficulty.ts`): a hero at 0 Body can be helped
   up by an ally beside them for a few rounds, fewer after each fall.
+- **Difficulty can change at the camp** (`setDifficulty`, `engine/campaign.ts`), from the next quest on. The campaign remembers
+  the easiest one it won on (`easiest`): the Grimdark deed asks for every quest on Grimdark.
 - **The company walks together** (`engine/travel.ts`) when no foe is in sight and the place is far.
 - **The way out is never blocked by a friend** (`wayOut`, `engine/queries.ts`): the hero who may end the quest
   steps onto the exit even when an ally or the captive stands there.
@@ -1031,6 +1051,7 @@ step by step among it.
   - what an item card says of a find (grade, comparison, who gains more, new marks): `findCards`;
   - what each game draws and the traders: `casting`, `habitats`, `trade`, `market`, `keptGoods`;
   - the balance: the bot plays every quest over many seeds (`balance`), the Deep Vaults' floors and their side quests too (`delve`; the side quests' own rules in `sidequests`);
+  - the end of the campaign: `ending` (every combination of facts gives a whole epilogue, no line is out of reach);
   - Harrow Vale and its people: `vale`, `travel`, `ambush`, `meetings`, and `story` (every line can be reached, every promise kept, every choice remembered);
   - walking and leaving: `walkEnds` (nobody ends where nobody can stand) and `exit` (in every campaign quest that brings something or someone out, a friend on the stairs blocks nobody);
   - the editor: `tests/editor` (map work and ready pieces, open-air places, conversations and texts, the campaign's tools, quick fixes, hostile files, storage, the bundled scenarios);

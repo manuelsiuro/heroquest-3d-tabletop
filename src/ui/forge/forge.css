@@ -78,6 +78,10 @@
     --frame: var(--frame-button);
     filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6));
   }
+  /* a badge hardly wider than two frames: at full width their corners would meet over what it says */
+  .f-plate.is-small {
+    --fw: 6px;
+  }
 
   /* parchment inset for long text, inked dark */
   .f-sheet {

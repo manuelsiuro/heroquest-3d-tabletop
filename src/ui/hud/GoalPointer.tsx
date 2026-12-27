@@ -7,12 +7,12 @@ import { Icon } from '../forge/icons';
 import { uiScale } from '../forge/rem';
 import { edgePoint, type Box, type NextSpot } from '../screens/game/goal';
 
-/** What the bars leave free of the game screen, in its own pixels. */
-function freeBox(el: HTMLElement): Box {
+/** What the bars leave free of the game screen, in its own pixels, `pad` (at the usual size) clear of them. */
+export function freeBox(el: HTMLElement, clear = 30): Box {
   const root = el.offsetParent as HTMLElement;
   const o = root.getBoundingClientRect();
   const rect = (q: string) => root.querySelector(q)?.getBoundingClientRect();
-  const pad = 30 * uiScale();
+  const pad = clear * uiScale();
   const box = { left: pad, top: pad, right: o.width - pad, bottom: o.height - pad };
   const cards = rect('.hero-cards');
   // the hero cards stand in a row on a narrow screen, else in a column

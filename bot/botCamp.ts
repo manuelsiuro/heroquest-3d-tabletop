@@ -14,7 +14,7 @@ import { cannotChoose, chooseRoad } from '../src/engine/road';
 import { isRune, wearable } from '../src/engine/finds/carry';
 import { wearGain, wearing, worth } from '../src/engine/finds/worth';
 import { canForge, forgeCost, forged, unequip, wearFree, type ForgeKind, type GearSlot } from '../src/engine/gear';
-import { campBuy, campSell, campStock, offerCost, sellable, sellPrice, type CampOffer } from '../src/engine/market';
+import { bargainOf, campBuy, campSell, campStock, offerCost, sellable, sellPrice, type CampOffer } from '../src/engine/market';
 import type { Goods, HeroClass, PartyHero, RiseStat, TalentId } from '../src/engine/types';
 
 /** The traders who stay at the camp. */
@@ -159,6 +159,13 @@ export function campTurn(c: Campaign, log: CampLog = noLog(), stop: Stop = { tra
   }
   const seller = stop.traders.find((t) => TRADERS[t].items.includes('draught'))!;
   const draught = campStock(c, seller, stop.depth).find((o) => 'item' in o.goods && o.goods.item === 'draught')!;
+  // the first victory's bargain, for whoever has the fewest
+  const cheap = campStock(c, seller, stop.depth).find((o) => bargainOf(o) > 0);
+  if (cheap && gold(c) >= cheap.price) {
+    const { cls } = c.party.reduce((a, h) => (h.draughts < a.draughts ? h : a));
+    c = campBuy(lend(c, cls, cheap.price), cls, cheap);
+    log.supplies += cheap.price;
+  }
   for (let k = 1; k <= draughtsFor(c.completed.length); k++)
     for (const { cls } of c.party) {
       if (heroOf(c, cls).draughts >= k || gold(c) < draught.price) continue;

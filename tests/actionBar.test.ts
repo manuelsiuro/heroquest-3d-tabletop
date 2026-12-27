@@ -2,16 +2,19 @@
 // Roll's place, and the foes' turn is said on the bar.
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeAll, describe, expect, it } from 'vitest';
-import { hasKey, LANGS, setLang } from '../src/i18n';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { hasKey, LANGS, setLang, t } from '../src/i18n';
 import { activeHero } from '../src/engine/queries';
 import { createGame, freshParty } from '../src/engine/state';
 import type { GameState } from '../src/engine/types';
 import { ActionBar } from '../src/ui/hud/ActionBar';
 import { ConfirmBar } from '../src/ui/hud/ConfirmBar';
 import { advanceCoach, coachDone, coachTip, type CoachState } from '../src/ui/hud/Coach';
-import { whyNothing } from '../src/ui/screens/game/pick';
+import { GroundTip } from '../src/ui/hud/GroundTip';
+import { trapInWay } from '../src/engine/travel';
+import { pickOutcome, whyNothing } from '../src/ui/screens/game/pick';
 import { ASHGATE } from './fixtures/quests';
+import { calm, revive, tile, W } from './helpers';
 
 const no = () => {};
 const row = (s: GameState, o: { busy?: boolean; foes?: boolean; canUndo?: boolean } = {}) => {
@@ -93,4 +96,89 @@ it('the tutorial shows how to look around on a touch screen, then how to walk, t
   c = advanceCoach(c, { t: 'trap', hero: 'sellsword', trap: 'spear', damage: 1 });
   expect(seen(c, true)).toBe('stair');
   expect(seen(advanceCoach(c, { t: 'phase', phase: 'enemies', round: 3 }), true)).toBeNull();
+});
+
+describe('a found trap in the way', () => {
+  /** Quest 1 walked up to its first trap in a corridor, with ground beyond it. */
+  const before = () => {
+    const s = calm();
+    const w = W(s);
+    const h = activeHero(s)!;
+    // a trap no road goes round
+    const trap = s.traps.find((x) => {
+      s.traps.forEach((o) => (o.found = o === x));
+      return s.explored.some((_, i) => trapInWay(s, h, i) === x && i !== x.y * w + x.x);
+    })!;
+    s.traps.forEach((x) => (x.found = x === trap));
+    const beyond = s.explored.findIndex((_, i) => trapInWay(s, h, i) === trap && i !== trap.y * w + trap.x);
+    return { s, h, trap, beyond };
+  };
+
+  it('is what the board tells of, before and after the roll, and who can disarm it', () => {
+    const { s, h, trap, beyond } = before();
+    for (const rolled of [undefined, 4]) {
+      if (rolled) Object.assign(h.turn, { rolled, moveLeft: 1 });
+      expect(pickOutcome(s, null, [], { tile: beyond } as never)).toBeNull();
+      expect(whyNothing(s, null, { tile: beyond } as never)).toBe('err.trapWay.craft');
+    }
+    const smith = s.heroes.find((x) => x.cls === 'runesmith')!;
+    smith.downed = 3;
+    s.heroes.forEach((x) => (x.trapKits = 0));
+    expect(whyNothing(s, null, { tile: beyond } as never)).toBe('err.trapWay.none');
+    s.heroes[0].trapKits = 1;
+    expect(whyNothing(s, null, { tile: beyond } as never)).toBe('err.trapWay.kit');
+    trap.spent = true;
+    expect(trapInWay(s, h, beyond)).toBeNull();
+    expect(whyNothing(s, null, { tile: beyond } as never)).not.toMatch(/trapWay/);
+  });
+
+  it('is what the tutorial speaks of once one is found, until it is dealt with', () => {
+    const { s, trap } = before();
+    s.round = 5;
+    const c: CoachState = { done: ['roll', 'move', 'attack', 'spell', 'end', 'tide', 'treasure', 'traps'], hidden: false };
+    expect(coachTip(s, c)).toBe('disarm');
+    s.heroes.forEach((x) => (x.trapKits = 0));
+    s.heroes.find((x) => x.cls === 'runesmith')!.escaped = true;
+    expect(coachTip(s, c)).toBe('disarmNone');
+    expect(coachTip(s, advanceCoach(c, { t: 'disarm', hero: 'runesmith', trap: trap.id, kit: false }))).not.toMatch(/disarm/);
+    trap.spent = true;
+    expect(coachTip(s, c)).not.toMatch(/disarm/);
+  });
+
+  it('is told in both languages, with its name', () => {
+    for (const lang of ['en', 'fr'] as const) {
+      setLang(lang);
+      for (const k of ['craft', 'kit', 'none']) expect(t(`err.trapWay.${k}`, { trap: 'X', hero: 'Y' })).toMatch(k === 'none' ? /X/ : /X.*Y/);
+      for (const k of ['pit', 'spear', 'glyph']) expect(hasKey(`trap.${k}`)).toBe(true);
+    }
+    setLang('en');
+  });
+});
+
+describe('a blow on a touch screen', () => {
+  const s = calm();
+  const h = activeHero(s)!;
+  const foe = revive(s, s.monsters[0].id, h.x + 1, h.y);
+  const html = (strike: boolean, touch = true) =>
+    renderToStaticMarkup(createElement(GroundTip, { state: s, plans: [], onStrike: no, onDismiss: no, tip: { tile: tile(s, foe.x, foe.y), x: 0, y: 0, touch, ...(strike ? { strike: { a: 'attack' as const, target: foe.id } } : {}) } }));
+
+  beforeAll(() => {
+    setLang('en');
+    vi.stubGlobal('window', { innerWidth: 360, innerHeight: 780 });
+    vi.stubGlobal('document', {});
+    vi.stubGlobal('getComputedStyle', () => ({ fontSize: '16px' }));
+  });
+  afterAll(() => void vi.unstubAllGlobals());
+
+  it('shows the odds and a button before it is struck, and leaves the board its keys', () => {
+    expect(html(true)).toContain('data-ask');
+    expect(html(true)).toContain(t('hud.strike'));
+    expect(html(true)).toMatch(/Kill \d+%/);
+    expect(html(false)).not.toContain(t('hud.strike'));
+  });
+
+  it('offers no blow the hero cannot strike any more', () => {
+    h.turn.acted = true;
+    expect(html(true)).not.toContain(t('hud.strike'));
+  });
 });

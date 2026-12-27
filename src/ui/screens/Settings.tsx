@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { LANG_SETTINGS, QUALITY_SETTINGS, QualitySetting, Settings, reloadSettings, resetSettings, updateSettings, useSettings } from '../../game/settings';
+import { LANG_SETTINGS, QUALITY_SETTINGS, TEXT_SIZES, QualitySetting, Settings, reloadSettings, resetSettings, updateSettings, useSettings } from '../../game/settings';
 import { resetProgress } from '../../game/saves';
 import { exportSaveData, importSaveData } from '../../game/transfer';
 import { t, useLang } from '../../i18n';
@@ -135,6 +135,9 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
           set={(v) => set({ lang: v })}
         />
       </Row>
+      <Row label={t('settings.textSize')} id="set-text">
+        <Segmented id="set-text" value={s.textSize} options={TEXT_SIZES.map((v) => [v, t(`settings.textSize.${v}`)])} set={(v) => set({ textSize: v })} />
+      </Row>
       <Row label={t('settings.quality')} id="set-q">
         <Segmented<QualitySetting>
           id="set-q"
@@ -188,6 +191,9 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
       </Row>
       <Row label={t('settings.tapToConfirm')} id="set-tap-confirm">
         <Toggle id="set-tap-confirm" on={s.tapToConfirm} set={(v) => set({ tapToConfirm: v })} />
+      </Row>
+      <Row label={t('settings.strikeConfirm')} id="set-strike-confirm">
+        <Toggle id="set-strike-confirm" on={s.strikeConfirm} set={(v) => set({ strikeConfirm: v })} />
       </Row>
       <div className="mt-3 border-t border-[rgba(200,160,110,0.14)] pt-3">
         <p className="f-kicker mb-2 !text-[0.66rem]">{t('settings.offline')}</p>

@@ -21,6 +21,18 @@ export function createCutawayUniforms(): CutawayUniforms {
   };
 }
 
+/** A hero further than this beyond what the view looks at has left the view: the walls stand. */
+const HERO_REACH = 6;
+
+/** How far beyond the point the view looks at the acting hero stands (0: nearer, or out of the view): the walls in front of them give way from there. */
+export function behindTarget(camera: THREE.Vector3, target: THREE.Vector3, hero: THREE.Vector3): number {
+  const dx = target.x - camera.x;
+  const dz = target.z - camera.z;
+  const len = Math.hypot(dx, dz) || 1;
+  const beyond = ((hero.x - target.x) * dx + (hero.z - target.z) * dz) / len;
+  return beyond > 0 && beyond < HERO_REACH ? beyond : 0;
+}
+
 /** Per frame: the walls between the camera and its target give way. */
 export function aimCutaway(u: CutawayUniforms, camera: THREE.Camera, target: THREE.Vector3, enabled: boolean) {
   const dx = camera.position.x - target.x;

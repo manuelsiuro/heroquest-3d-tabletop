@@ -63,11 +63,11 @@ export function BookGains({ written, onFoes }: { written: Written; onFoes(): voi
 export function CompanyFeats({ end, party, ownGold, tall, sideways }: { end: QuestEnd; party: PartyHero[]; ownGold: boolean; tall: boolean; sideways: boolean }) {
   const moments = bestMoments(end.tally);
   return (
-    <ul className={`flex ${sideways ? 'gap-1' : 'gap-2 sm:gap-3'}`}>
+    <ul className={`flex max-w-full ${sideways ? 'gap-1' : 'gap-2 sm:gap-3'}`}>
       {party.map((p) => {
         const h = end.state.heroes.find((hh) => hh.id === p.cls)!;
         return (
-          <li key={p.cls} className={`flex w-[4.75rem] flex-col items-center gap-0.5 ${sideways ? '' : 'sm:w-[6.5rem]'}`}>
+          <li key={p.cls} className={`flex w-[4.75rem] min-w-0 flex-col items-center gap-0.5 ${sideways ? '' : 'sm:w-[6.5rem]'}`}>
             <span className="relative flex">
               <FramedPortrait cls={p.cls} size={tall || sideways ? 46 : 54} dim={!h.alive} hot={end.won && h.alive} />
               {p.trinket && <TrinketBadge id={p.trinket} size={tall ? 22 : 24} />}

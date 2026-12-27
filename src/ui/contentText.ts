@@ -15,8 +15,9 @@ import { PIECE } from '../content/pieces';
 import { COLLAPSE } from '../content/collapse';
 import { QUESTS } from '../content/quests';
 import { EVENT_CARDS, EVENTS, ROOM, ROOM_WEIGHTS, type EventCardId } from '../content/events';
+import { DIFFICULTY_DEFS } from '../content/difficulty';
 import { TERRAIN } from '../content/terrain';
-import { TALENTS, type BeltItem, type Biome, type EliteTrait, type Gain, type HeroClass, type HeroSkillId, type ItemId, type MonsterType, type PieceType, type RiseStat, type RoomKind, type SpellId, type TalentId, type Terrain, type TrinketId } from '../engine/types';
+import { TALENTS, type BeltItem, type Biome, type Difficulty, type EliteTrait, type Gain, type HeroClass, type HeroSkillId, type ItemId, type MonsterType, type PieceType, type RiseStat, type RoomKind, type SpellId, type TalentId, type Terrain, type TrinketId } from '../engine/types';
 import { getLang, hasKey, t, type Lang } from '../i18n';
 import type { FolkId } from '../content/world/folk';
 import type { Tone } from './chronicle';
@@ -37,6 +38,13 @@ const SPELL_N: Partial<Record<SpellId, number>> = {
 export function spellDesc(id: SpellId): string {
   const s = SPELLS[id];
   return t(`spell.${id}.desc`, { dice: s.dice ?? 0, n: SPELL_N[id] ?? s.heal ?? s.hurt ?? s.rend ?? s.leap ?? s.radius ?? 0, reach: s.radius ?? 0 });
+}
+
+/** What a difficulty changes, in plain words. */
+export function difficultyDesc(d: Difficulty): string {
+  const r = DIFFICULTY_DEFS[d];
+  const pay = Math.round((r.rewardMult - 1) * 100);
+  return t(`difficulty.${d}.desc`, { body: r.heroBodyBonus, down: r.downRounds, dread: r.startDread, less: -pay, more: pay });
 }
 
 export function itemDesc(id: ItemId): string {
