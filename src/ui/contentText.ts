@@ -20,7 +20,7 @@ import { TALENTS, type BeltItem, type Biome, type EliteTrait, type Gain, type He
 import { getLang, hasKey, t, type Lang } from '../i18n';
 import type { FolkId } from '../content/world/folk';
 import type { Tone } from './chronicle';
-import type { UseKind } from './hud/ActionBar';
+import type { UseKind } from './hud/heroButtons';
 
 /** The number a spell's text quotes, when it is neither its dice nor what it heals. */
 const SPELL_N: Partial<Record<SpellId, number>> = {

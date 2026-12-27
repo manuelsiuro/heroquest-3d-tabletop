@@ -59,10 +59,6 @@ export function getLang(): Lang {
   return lang;
 }
 
-export function isLangLoaded(l: Lang): boolean {
-  return Boolean(TABLES[l]);
-}
-
 export function ensureLang(l: Lang = lang): Promise<void> {
   if (TABLES[l]) return Promise.resolve();
   const loader = LOADERS[l];

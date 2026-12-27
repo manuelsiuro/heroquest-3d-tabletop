@@ -8,7 +8,17 @@ import { t } from '../../i18n';
 import { blessingRule } from '../camp/Road';
 import { Icon, type IconName } from '../forge/icons';
 
-export function Doing(props: { icon: IconName; label: string; note?: string; cost?: number; main?: boolean; disabled?: boolean; onClick(): void; button?: Ref<HTMLButtonElement> }) {
+export interface DoingProps {
+  icon: IconName;
+  label: string;
+  note?: string;
+  cost?: number;
+  disabled?: boolean;
+  onClick(): void;
+}
+
+/** `main`: the thing to do first. */
+export function Doing(props: DoingProps & { main?: boolean; button?: Ref<HTMLButtonElement> }) {
   return (
     <button
       ref={props.button}

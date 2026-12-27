@@ -6,8 +6,9 @@ import { createGame, freshParty } from '../src/engine/state';
 import { newTally } from '../src/engine/tally';
 import type { GameState } from '../src/engine/types';
 import { memoryStorage } from './helpers';
+import { saveModules, type SaveModules } from './saveModules';
 
-type Tab = typeof import('../src/game/storage');
+type Tab = SaveModules;
 let mem: Map<string, string>;
 /** What hears a change of the storage: the listeners each tab's window has. */
 let windows: Map<string, (e: unknown) => void>[];
@@ -18,7 +19,7 @@ async function tab(): Promise<Tab> {
   const mine = new Map<string, (e: unknown) => void>();
   windows.push(mine);
   vi.stubGlobal('window', { addEventListener: (t: string, f: (e: unknown) => void) => mine.set(t, f), removeEventListener: (t: string) => mine.delete(t) });
-  const st = await import('../src/game/storage');
+  const st = await saveModules();
   st.onOtherTab(() => void told.set(st, (told.get(st) ?? 0) + 1));
   st.loadCampaign();
   st.loadQuest();

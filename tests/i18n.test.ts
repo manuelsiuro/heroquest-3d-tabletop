@@ -33,7 +33,8 @@ describe('i18n', () => {
     const FAMILIES: Array<[readonly string[], (id: string) => string[]]> = [
       [QUESTS.map((q) => q.id), (id) => [`quest.${id}.title`, `quest.${id}.brief`, `quest.${id}.goal`]],
       [Object.keys(SPELLS), (id) => [`spell.${id}.name`, `spell.${id}.desc`]],
-      [[...Object.keys(ITEMS), ...TRINKETS], (id) => [`item.${id}.name`, `item.${id}.desc`]],
+      [Object.keys(ITEMS), (id) => [`item.${id}.name`, `item.${id}.desc`]],
+      [TRINKETS, (id) => [`item.${id}.name`, `tip.trinket.${id}`]],
       [MONSTER_TYPES, (id) => [`monster.${id}`, `monster.${id}.lore`]],
       [CARDS.filter((c) => !c.empty).map((c) => c.id), (id) => [`card.${id}`]],
       [HERO_ORDER, (id) => [`hero.${id}.name`, `hero.${id}.class`, `hero.${id}.ability`]],

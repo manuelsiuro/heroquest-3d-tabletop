@@ -21,6 +21,10 @@ export const EFFECT_ICON: Record<RoadEffect[0], IconName> = { gold: 'coin', item
 export const effectText = (c: Campaign, e: RoadEffect): string =>
   e[0] === 'gold' ? t('road.gain.gold', { n: roadGold(c, e[1]) }) : e[0] === 'item' ? t('road.gain.item', { n: e[2], item: t(`item.${e[1]}.name`) }) : e[0] === 'blessing' ? t(`blessing.${e[1]}`) : t(`road.gain.${e[0]}`);
 
+/** The sound of what a choice brought. */
+export const gainSound = ({ ok, gains }: { ok: boolean; gains: readonly { t: string }[] }): string =>
+  !ok ? 'trap_pit' : gains.some((g) => g.t === 'gold') ? 'coins' : gains.some((g) => g.t === 'blessing') ? 'ward' : 'chest';
+
 function Chance({ c, label, effects, bad }: { c: Campaign; label?: string; effects: readonly RoadEffect[]; bad?: boolean }) {
   return (
     <span className={`flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[0.78rem] ${bad ? 'text-[#ff9c86]' : 'text-[#e8c27a]'}`}>
@@ -72,7 +76,7 @@ export function RoadScene({ campaign, onChange, onDone }: { campaign: Campaign; 
       onDone();
       return;
     }
-    audio.play(!r.ok ? 'trap_pit' : r.gains.some((g) => g.t === 'gold') ? 'coins' : r.gains.some((g) => g.t === 'blessing') ? 'ward' : 'chest');
+    audio.play(gainSound(r));
     setDone({ choice, ok: r.ok, gains: r.gains });
   };
   return (

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { COMBAT_LEVEL, MusicTracks, TRACK_LEVEL } from '../src/game/music';
-import { AMBIENCES } from '../src/game/soundscape';
+import { AMBIENCES } from '../src/game/ambience/presets';
 
 
 // A stand-in for the bits of Web Audio MusicTracks uses: it records what was asked of it.

@@ -9,7 +9,7 @@ import { createGame, freshParty } from '../src/engine/state';
 import { ELITE_TRAITS, PIECE_TYPES, TRINKETS } from '../src/engine/types';
 import { hasKey, LANGS, setLang } from '../src/i18n';
 import { eliteRule, foeBehaviour, percent, pieceRule, trinketRule } from '../src/ui/contentText';
-import { interactKind } from '../src/ui/hud/ActionBar';
+import { interactKind } from '../src/ui/hud/heroButtons';
 
 const s = createGame(ASHGATE, freshParty(), 1);
 

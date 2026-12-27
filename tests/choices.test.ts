@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { heroById } from '../src/engine/queries';
 import type { DoorState } from '../src/engine/types';
 import { t } from '../src/i18n';
-import { bashChoices, doorChoices, useChoices } from '../src/ui/screens/game/disambiguate';
+import { bashChoices, doorChoices, interactChoices } from '../src/ui/screens/game/disambiguate';
 import { BELLFIELD } from './fixtures/quests';
 import { sandbox } from './helpers';
 
@@ -37,7 +37,7 @@ describe('which of two', () => {
     // the middle of room A: open floor on both sides
     [h.x, h.y] = [3, 11];
     for (const [k, x] of [2, 4].entries()) Object.assign(s.chests[k], { x, y: 11, opened: false });
-    const uses = useChoices(s, h);
+    const uses = interactChoices(s, h);
     expect(uses.map((c) => c.action)).toEqual([0, 1].map((k) => ({ a: 'interact', id: s.chests[k].id })));
     expect(uses.map((c) => c.dir)).toEqual([t('hud.dir.W'), t('hud.dir.E')]);
   });
