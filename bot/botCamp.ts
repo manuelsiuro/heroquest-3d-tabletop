@@ -292,6 +292,38 @@ export function betweenQuests(c: Campaign, log: CampLog = noLog(), depth = campD
   return !canBless(c, 'vigour') && gold(c) >= BLESSING_PURSE ? bless(c, 'vigour') : c;
 }
 
+/**
+ * The camp of a player who makes little of it: no choice of a level, no find bought, changed or made to
+ * order, no forge. They sell their valuables, buy plain gear better than what they have, and draughts.
+ */
+export function plainCamp(c: Campaign, log: CampLog = noLog()): Campaign {
+  const depth = campDepth(c);
+  if (c.road) c = chooseRoad(c, null).campaign;
+  for (const { cls } of c.party) {
+    const before = gold(c);
+    for (const { goods, n } of sellable(heroOf(c, cls))) if ('valuable' in goods) for (let k = 0; k < n; k++) c = campSell(c, cls, 'jeweller', goods);
+    log.sold += gold(c) - before;
+    const gear = campStock(c, 'smith', depth).filter((o) => 'item' in o.goods);
+    for (let k = 0; k < 4; k++) {
+      const h = heroOf(c, cls);
+      const [best] = gear.filter((o) => offerGain(h, o.goods) > 0.3 && offerCost(h, o) <= h.gold).sort((a, b) => offerGain(h, b.goods) - offerGain(h, a.goods));
+      if (!best) break;
+      const purse = gold(c);
+      c = campBuy(c, cls, best);
+      log.gear += purse - gold(c);
+    }
+    while (heroOf(c, cls).draughts < draughtsFor(c)) {
+      const purse = gold(c);
+      const offer = campStock(c, 'apothecary', depth).find((o) => 'item' in o.goods && o.goods.item === 'draught');
+      if (offer) c = campBuy(c, cls, offer);
+      if (gold(c) === purse) break;
+      log.supplies += purse - gold(c);
+    }
+    while (heroOf(c, cls).wounds && heroOf(c, cls).gold >= WOUND_HEAL_COST) c = healWound(c, cls);
+  }
+  return c;
+}
+
 /** Every find the company has, worn or carried (a rune once), and how many it wears. */
 export function findsOf(party: readonly PartyHero[]): { all: FindId[]; worn: FindId[] } {
   const all: FindId[] = [];

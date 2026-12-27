@@ -1,23 +1,30 @@
 // The bot plays the whole campaign in order with one kept party, as a player would (bot/bot.ts,
 // bot/botCamp.ts): lost quests are tried again, and between two quests it dresses, sells and buys.
-// Prints, for each quest, how it went and what the company held as it set out.
-// Usage: npx tsx scripts/campaignRun.ts [campaigns=20] [--kits] [--cycles=1] [--oaths=lamp,cup]
+// Prints, for each quest, how it went, the foes it met and what the company held as it set out.
+// Usage: npx tsx scripts/campaignRun.ts [campaigns=20] [--jobs=4] [--plain] [--difficulty=story|grimdark]
+//        [--cycles=1] [--oaths=lamp,cup] [--kits]
+// --jobs: processes that share the campaigns between them.
+// --plain: a player who makes little of what they have (plainCamp).
 // --cycles: how many Reckonings each company plays, one after the other (a table for each).
 // --oaths: what it swears before each but the first.
 // --kits: writes what the first campaigns' companies held into bot/kits.json, the kits quests are measured with,
 // and the first one's into src/content/companies.json, those a scenario's own company sets out with.
+import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { tierOf } from '../src/content/bestiary/haunting';
+import { MONSTERS } from '../src/content/monsters';
 import { QUESTS } from '../src/content/quests';
 import { OATH_IDS } from '../src/content/reckoning';
 import { finishQuest, newCampaign, pendingOffer, type Campaign } from '../src/engine/campaign';
+import { castQuest } from '../src/engine/casting';
 import { questBonds } from '../src/engine/bonds';
 import { settleLedger } from '../src/engine/ending';
 import { beginAgain } from '../src/engine/reckoning';
 import { huntOf, pouchOf } from '../src/engine/orders';
 import { PART_IDS, type Parts } from '../src/content/trophies';
-import type { PartyHero } from '../src/engine/types';
-import { betweenQuests, findsOf, noLog } from '../bot/botCamp';
+import type { OrderId } from '../src/content/orders';
+import { DIFFICULTIES, type MonsterPlacement, type PartyHero } from '../src/engine/types';
+import { betweenQuests, findsOf, noLog, plainCamp, type CampLog } from '../bot/botCamp';
 import { playQuest, type Past } from '../bot/bot';
 
 /** Tries at one quest before a campaign is given up. */
@@ -27,110 +34,182 @@ const KITS = 6;
 
 const n = Number(process.argv[2] ?? 20);
 const option = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split('=')[1];
+const flag = (name: string) => process.argv.includes(`--${name}`);
+const jobs = Number(option('jobs') ?? 1);
 const cycles = Number(option('cycles') ?? 1);
+const difficulty = DIFFICULTIES.find((d) => d === option('difficulty')) ?? 'standard';
+const plain = flag('plain');
 const sworn = (option('oaths') ?? '').split(',');
 const oaths = OATH_IDS.filter((id) => sworn.includes(id));
-const parties: PartyHero[][][] = [];
-const noHolding = () => ({ purse: 0, all: 0, worn: 0, tiers: [0, 0, 0, 0, 0, 0], n: 0 });
-const noRows = () => QUESTS.map(() => ({ played: 0, first: 0, tries: 0, deaths: 0, chests: 0, chestsOf: 0, found: 0, earned: 0, sold: 0, gear: 0, finds: 0, supplies: 0 }));
-/** What happened in each Reckoning; `holdings`: what the company holds, in the row of the quest it sets out for; `trophies`: what each quest brought; `filled` and `over`: the orders made by its end, and what was left over. */
-const tables = Array.from({ length: cycles }, () => ({ rows: noRows(), holdings: QUESTS.map(noHolding), last: noHolding(), lost: 0, trophies: QUESTS.map((): Parts => ({})), over: {} as Parts, filled: new Map<string, number>() }));
-const count = (into: Parts, from: Parts) => {
-  for (const id of PART_IDS) if (from[id]) into[id] = (into[id] ?? 0) + from[id];
-};
+
+/** One quest of one campaign. What is counted of the fight is its first try's. */
+interface Played extends CampLog {
+  cycle: number;
+  quest: number;
+  won: boolean;
+  tries: number;
+  rounds: number;
+  deaths: number;
+  chests: number;
+  chestsOf: number;
+  casts: number;
+  /** The mean ordinary foe, and the boss (none: 0). */
+  foe: { n: number; body: number; atk: number };
+  boss: { body: number; atk: number };
+  holding: Holding;
+  found: number;
+  earned: number;
+  trophies: Parts;
+}
+/** What a company has. */
+interface Holding {
+  purse: number;
+  all: number;
+  worn: number;
+  tiers: number[];
+}
+/** The end of one Reckoning: `given`: the company never won one of its quests. */
+interface Ended {
+  cycle: number;
+  given: boolean;
+  holding: Holding;
+  over: Parts;
+  filled: OrderId[];
+}
+interface Report {
+  played: Played[];
+  ended: Ended[];
+  kits: PartyHero[][][];
+}
+
 const purse = (p: readonly PartyHero[]) => p.reduce((t, h) => t + h.gold, 0);
+const mean = (list: readonly number[]) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0);
 
-/** (the kits are measured without bonds: a company that begins again has kept its own) */
-const past = ({ cycle, oaths: kept, bonds }: Campaign): Past => ({ cycle, oaths: kept, ...(cycles > 1 ? { bonds: questBonds(bonds) } : {}) });
-
-type Table = (typeof tables)[number];
-const hold = (row: Table['last'], party: PartyHero[]) => {
+function holdingOf(party: PartyHero[]): Holding {
   const { all, worn } = findsOf(party);
-  row.n++;
-  row.purse += purse(party);
-  row.all += all.length;
-  row.worn += worn.length;
-  for (const id of all) row.tiers[tierOf(id)]++;
-};
+  return { purse: purse(party), all: all.length, worn: worn.length, tiers: [1, 2, 3, 4, 5].map((t) => all.filter((id) => tierOf(id) === t).length) };
+}
+
+const past = (c: Campaign, id: string): Past => ({ cycle: c.cycle, oaths: c.oaths, bonds: questBonds(c.bonds), hunt: huntOf(c, id), difficulty, plain });
 
 /** One company plays the whole story once: null if it had to give up. */
-function play(c: Campaign, k: number, { rows, holdings, last, trophies }: Table): { campaign: Campaign; kits: PartyHero[][] } | null {
+function play(c: Campaign, k: number, cycle: number, into: Played[]): { campaign: Campaign; kits: PartyHero[][] } | null {
   const kits: PartyHero[][] = [];
-  const won = QUESTS.every((q, i) => {
-    const row = rows[i];
-    row.played++;
+  const won = QUESTS.every((q, quest) => {
     kits.push(c.party);
-    hold(holdings[i], c.party);
+    const { monsters } = castQuest(q, c.party, k * 100 + 1, c);
+    const numbers = (of: (m: MonsterPlacement) => boolean) => {
+      const foes = monsters.filter(of);
+      return { n: foes.length, body: mean(foes.map((m) => m.body ?? MONSTERS[m.type].body)), atk: mean(foes.map((m) => m.atk ?? MONSTERS[m.type].atk)) };
+    };
+    const log = noLog();
+    const row: Played = { cycle, quest, won: false, tries: 0, rounds: 0, deaths: 0, chests: 0, chestsOf: 0, casts: 0, foe: numbers((m) => !m.boss), boss: numbers((m) => Boolean(m.boss)), holding: holdingOf(c.party), found: 0, earned: 0, trophies: {}, ...log };
+    into.push(row);
     for (let attempt = 1; attempt <= TRIES; attempt++) {
-      const end = playQuest(q.id, c.party, k * 100 + attempt, 60, c.blessing, { ...past(c), hunt: huntOf(c, q.id) }).state;
+      const { state: end, actions } = playQuest(q.id, c.party, k * 100 + attempt, 60, c.blessing, past(c, q.id));
       row.tries++;
       if (attempt === 1) {
-        row.deaths += end.heroes.filter((h) => !h.alive).length;
-        row.chests += end.chests.filter((x) => x.opened && !x.relic).length;
-        row.chestsOf += end.chests.filter((x) => !x.relic).length;
+        const chests = end.chests.filter((x) => !x.relic);
+        Object.assign(row, { won: end.phase === 'won', rounds: end.round, deaths: end.heroes.filter((h) => !h.alive).length, chests: chests.filter((x) => x.opened).length, chestsOf: chests.length, casts: actions.filter((a) => a.a === 'cast').length });
       }
       if (end.phase !== 'won') continue;
-      if (attempt === 1) row.first++;
-      count(trophies[i], end.hunt?.got ?? {});
-      const before = findsOf(c.party).all.length;
-      const gold = purse(c.party);
+      row.trophies = end.hunt?.got ?? {};
+      const before = holdingOf(c.party);
       c = finishQuest(c, end, q.reward, pendingOffer(end)?.options[0]);
-      row.found += findsOf(c.party).all.length - before;
-      row.earned += purse(c.party) - gold;
-      const log = noLog();
-      c = betweenQuests(c, log);
-      for (const key of ['sold', 'gear', 'finds', 'supplies'] as const) row[key] += log[key];
+      row.found = holdingOf(c.party).all - before.all;
+      row.earned = purse(c.party) - before.purse;
+      c = plain ? plainCamp(c, log) : betweenQuests(c, log);
+      Object.assign(row, log);
       return true;
     }
     return false;
   });
   if (!won) return null;
   kits.push(c.party);
-  hold(last, c.party);
   return { campaign: c, kits };
 }
 
-for (let k = 1; k <= n; k++) {
-  let c: Campaign = { ...newCampaign(), started: k * 1000 };
-  for (const [i, table] of tables.entries()) {
-    const done = play(c, k, table);
-    if (!done) {
-      table.lost++;
-      break;
+/** Campaigns `from` to `to`. */
+function run(from: number, to: number): Report {
+  const report: Report = { played: [], ended: [], kits: [] };
+  for (let k = from; k <= to; k++) {
+    let c: Campaign = { ...newCampaign(undefined, difficulty), started: k * 1000 };
+    for (let cycle = 1; cycle <= cycles; cycle++) {
+      const done = play(c, k, cycle, report.played);
+      if (!done) {
+        report.ended.push({ cycle, given: true, holding: holdingOf([]), over: {}, filled: [] });
+        break;
+      }
+      const { held, filled } = pouchOf(done.campaign);
+      report.ended.push({ cycle, given: false, holding: holdingOf(done.campaign.party), over: held, filled });
+      if (cycle === 1 && k <= KITS) report.kits.push(done.kits);
+      c = beginAgain(settleLedger(done.campaign, 'kept'), oaths, k * 1000 + cycle);
     }
-    const { held, filled } = pouchOf(done.campaign);
-    for (const id of filled) table.filled.set(id, (table.filled.get(id) ?? 0) + 1);
-    count(table.over, held);
-    if (!i) parties.push(done.kits);
-    c = beginAgain(settleLedger(done.campaign, 'kept'), oaths, k * 1000 + i + 1);
   }
+  return report;
 }
 
-const f = (x: number, of: number, digits = 0, width = 5) => (of ? (x / of).toFixed(digits) : '-').padStart(width);
-const held = (h: Table['last']) => `${f(h.purse, h.n, 0, 6)} ${f(h.all, h.n, 1)} ${f(h.worn, h.n, 1)}  ${h.tiers.slice(1).map((t) => f(t, h.n, 1, 4)).join('/')}`;
-const parts = (p: Parts, of: number) => PART_IDS.map((id) => `${id} ${f(p[id] ?? 0, of, 1, 1)}`).join('  ');
-tables.forEach(({ rows, holdings, last, lost, trophies, over, filled }, cycle) => {
-  if (cycles > 1) console.log(`${cycle ? '\n' : ''}Reckoning ${cycle + 1}${cycle && oaths.length ? `, sworn: ${oaths.join(', ')}` : ''}`);
-  console.log('quest         first  tries deaths chests | sets out with: purse finds worn  tiers 1/2/3/4/5        | brings: gold finds | camp: sold  gear finds supplies');
-  QUESTS.forEach((q, i) => {
-    const r = rows[i];
-    const p = r.played;
-    console.log(
-      `${q.id.padEnd(13)} ${f(100 * r.first, p, 0, 4)}% ${f(r.tries, p, 2)} ${f(r.deaths, p, 2, 6)} ${f(r.chests, p, 1, 3)}/${(r.chestsOf / p).toFixed(0)} | ${' '.repeat(13)}${held(holdings[i])} | ${f(r.earned, p, 0, 11)} ${f(r.found, p, 1)} | ${f(r.sold, p, 0, 10)} ${f(r.gear, p)} ${f(r.finds, p)} ${f(r.supplies, p, 0, 8)}`,
-    );
-  });
-  console.log(`${'(after)'.padEnd(40)}| ${' '.repeat(13)}${held(last)}`);
-  if (lost) console.log(`${lost} campaigns given up after ${TRIES} tries at a quest`);
-  console.log(`\ntrophies a campaign brings, and leaves over\n${QUESTS.map((q, i) => `${q.id.padEnd(13)} ${parts(trophies[i], rows[i].played)}`).join('\n')}\n${'(left over)'.padEnd(13)} ${parts(over, last.n)}`);
-  console.log(`orders made: ${f([...filled].reduce((t, [, k]) => t + k, 0), last.n, 1, 1)} (${[...filled].sort((a, b) => b[1] - a[1]).map(([id, k]) => `${id} ${f(100 * k, last.n, 0, 1)}%`).join(', ')})`);
-});
+/** The same, in `jobs` processes. */
+async function share(): Promise<Report> {
+  const each = Math.ceil(n / jobs);
+  const parts = Array.from({ length: jobs }, (_, j) => [j * each + 1, Math.min(n, (j + 1) * each)] as const).filter(([from, to]) => from <= to);
+  const reports = await Promise.all(
+    parts.map(
+      ([from, to]) =>
+        new Promise<Report>((done, fail) => {
+          const child = spawn(process.execPath, [...process.execArgv, process.argv[1], ...process.argv.slice(2), `--part=${from}-${to}`], { stdio: ['ignore', 'pipe', 'inherit'] });
+          const out: Buffer[] = [];
+          child.stdout.on('data', (d: Buffer) => out.push(d));
+          child.on('close', (code) => (code ? fail(new Error(`campaigns ${from} to ${to}: exit ${code}`)) : done(JSON.parse(Buffer.concat(out).toString()) as Report)));
+        }),
+    ),
+  );
+  return { played: reports.flatMap((r) => r.played), ended: reports.flatMap((r) => r.ended), kits: reports.flatMap((r) => r.kits) };
+}
 
-if (process.argv.includes('--kits')) {
-  // by quest order (one more: the campaign won), then by campaign
-  // (what nobody has looked at yet is no part of a kit)
-  const plain = (party: PartyHero[]) => party.map(({ finds: { fresh: _, ...finds }, ...h }) => ({ ...h, finds }));
-  const kits = [...QUESTS, null].map((_, i) => parties.slice(0, KITS).map((c) => plain(c[i])));
-  const written = (list: unknown[], pad: string) => list.map((x) => `${pad}${JSON.stringify(x)}`).join(',\n');
-  writeFileSync(new URL('../bot/kits.json', import.meta.url), `[\n${kits.map((k) => ` [\n${written(k, '  ')}\n ]`).join(',\n')}\n]\n`);
-  writeFileSync(new URL('../src/content/companies.json', import.meta.url), `[\n${written(kits.map((k) => k[0]), ' ')}\n]\n`);
+function print({ played, ended }: Report, cycle: number) {
+  const f = (list: readonly number[], digits = 0, width = 5) => (list.length ? mean(list).toFixed(digits) : '-').padStart(width);
+  const median = (list: number[]) => list.sort((a, b) => a - b)[Math.floor(list.length / 2)] ?? 0;
+  const held = (h: Holding[]) => `${f(h.map((x) => x.purse), 0, 6)} ${f(h.map((x) => x.all), 1)} ${f(h.map((x) => x.worn), 1)}  ${[0, 1, 2, 3, 4].map((t) => f(h.map((x) => x.tiers[t]), 1, 4)).join('/')}`;
+  const parts = (p: Parts[]) => PART_IDS.map((id) => `${id} ${f(p.map((x) => x[id] ?? 0), 1, 1)}`).join('  ');
+  const rows = QUESTS.map((q, i) => ({ id: q.id.padEnd(13), all: played.filter((r) => r.cycle === cycle && r.quest === i) }));
+  const ends = ended.filter((e) => e.cycle === cycle && !e.given);
+
+  if (cycles > 1) console.log(`${cycle > 1 ? '\n' : ''}Reckoning ${cycle}${cycle > 1 && oaths.length ? `, sworn: ${oaths.join(', ')}` : ''}`);
+  console.log('quest         first (error) tries rounds deaths casts | foes: Body  dice   boss: Body dice');
+  for (const { id, all } of rows) {
+    const won = all.filter((r) => r.won);
+    const share = won.length / all.length;
+    const error = 100 * Math.sqrt((share * (1 - share)) / all.length);
+    const boss = all.filter((r) => r.boss.body);
+    console.log(`${id} ${(100 * share).toFixed(0).padStart(4)}% ±${error.toFixed(1).padStart(4)}  ${f(all.map((r) => r.tries), 2)} ${String(median(won.map((r) => r.rounds))).padStart(6)} ${f(all.map((r) => r.deaths), 2, 6)} ${f(all.map((r) => r.casts), 1)} | ${f(all.map((r) => r.foe.n), 0, 4)} ${f(all.map((r) => r.foe.body), 1)} ${f(all.map((r) => r.foe.atk), 1)} ${f(boss.map((r) => r.boss.body), 1, 12)} ${f(boss.map((r) => r.boss.atk), 1, 4)}`);
+  }
+  console.log('\nquest         sets out with: purse finds worn  tiers 1/2/3/4/5        | brings: gold finds chests | camp: sold  gear finds supplies');
+  for (const { id, all } of rows)
+    console.log(`${id} ${' '.repeat(14)}${held(all.map((r) => r.holding))} | ${f(all.map((r) => r.earned), 0, 11)} ${f(all.map((r) => r.found), 1)} ${f(all.map((r) => r.chests), 1, 4)}/${f(all.map((r) => r.chestsOf), 0, 1)} | ${f(all.map((r) => r.sold), 0, 10)} ${f(all.map((r) => r.gear))} ${f(all.map((r) => r.finds))} ${f(all.map((r) => r.supplies), 0, 8)}`);
+  console.log(`${'(after)'.padEnd(27)} ${held(ends.map((e) => e.holding))}`);
+  const given = ended.filter((e) => e.cycle === cycle && e.given).length;
+  if (given) console.log(`${given} campaigns given up after ${TRIES} tries at a quest`);
+
+  console.log(`\ntrophies a campaign brings, and leaves over\n${rows.map(({ id, all }) => `${id} ${parts(all.map((r) => r.trophies))}`).join('\n')}\n${'(left over)'.padEnd(13)} ${parts(ends.map((e) => e.over))}`);
+  const filled = new Map<OrderId, number>();
+  for (const id of ends.flatMap((e) => e.filled)) filled.set(id, (filled.get(id) ?? 0) + 1);
+  console.log(`orders made: ${f(ends.map((e) => e.filled.length), 1, 1)} (${[...filled].sort((a, b) => b[1] - a[1]).map(([id, k]) => `${id} ${((100 * k) / ends.length).toFixed(0)}%`).join(', ')})`);
+}
+
+const part = option('part')?.split('-').map(Number);
+if (part) process.stdout.write(JSON.stringify(run(part[0], part[1])));
+else {
+  const report = jobs > 1 ? await share() : run(1, n);
+  for (let cycle = 1; cycle <= cycles; cycle++) print(report, cycle);
+
+  if (flag('kits')) {
+    // by quest order (one more: the campaign won), then by campaign
+    // (what nobody has looked at yet is no part of a kit)
+    const bare = (party: PartyHero[]) => party.map(({ finds: { fresh: _, ...finds }, ...h }) => ({ ...h, finds }));
+    const kits = [...QUESTS, null].map((_, i) => report.kits.map((c) => bare(c[i])));
+    const written = (list: unknown[], pad: string) => list.map((x) => `${pad}${JSON.stringify(x)}`).join(',\n');
+    writeFileSync(new URL('../bot/kits.json', import.meta.url), `[\n${kits.map((k) => ` [\n${written(k, '  ')}\n ]`).join(',\n')}\n]\n`);
+    writeFileSync(new URL('../src/content/companies.json', import.meta.url), `[\n${written(kits.map((k) => k[0]), ' ')}\n]\n`);
+  }
 }

@@ -5,6 +5,8 @@ import { step } from '../src/engine/reducer';
 import type { Action, GameEvent, GameState } from '../src/engine/types';
 
 export interface BotRun {
+  /** The player who makes little of what they have (`Past.plain`, ./bot.ts). */
+  plain?: boolean;
   /** The finds carried and not worn when the company last dressed: nothing to try on until they change. */
   bags?: string;
   /** Tiles a blocked hero needs: whoever stands there steps aside. */

@@ -14,7 +14,7 @@ import { activeHero, adjacentDoors, attackTargets, boardOfState, canDrink, inter
 import { createGame } from '../src/engine/state';
 import { heroAtk } from '../src/engine/stats';
 import { tradersNear } from '../src/engine/trade';
-import { type Gain, type GameState, GROWTH_STATS, type GrowthStat, type HeroClass, type HeroState, type PartyHero, type QuestDef } from '../src/engine/types';
+import { type Difficulty, type Gain, type GameState, GROWTH_STATS, type GrowthStat, type HeroClass, type HeroState, type PartyHero, type QuestDef } from '../src/engine/types';
 import { drinkMana, standGuard, tryAction } from './actions';
 import { bestWear, MOST_CHANGES, offerGain, useless, worthIt } from './botCamp';
 import { unblockPrisoner, wayTo } from './doors';
@@ -97,6 +97,7 @@ function toBones(run: BotRun): boolean {
 
 /** Everybody wears what suits them best of all the company carries (changing costs no action). */
 function dressUp(run: BotRun) {
+  if (run.plain) return;
   const bags = run.state.heroes.map((h) => (h.alive ? h.finds.spare.join() : '')).join('|');
   if (bags === run.bags) return;
   for (let k = 0; k < MOST_CHANGES; k++) {
@@ -114,8 +115,8 @@ function trade(run: BotRun, who: HeroClass) {
   for (const { id } of tradersNear(run.state, boardOfState(run.state), me())) {
     const t = () => run.state.traders.find((x) => x.id === id)!;
     // a jeweller waits at the camp for the valuables a trader here pays less for
-    for (const goods of useless(me(), run.state.heroes)) if (TRADERS[t().trader].trades.includes(tradeOf(goods))) act(run, { a: 'sell', hero: who, trader: id, goods });
-    for (;;) {
+    for (const goods of run.plain ? [] : useless(me(), run.state.heroes)) if (TRADERS[t().trader].trades.includes(tradeOf(goods))) act(run, { a: 'sell', hero: who, trader: id, goods });
+    while (!run.plain) {
       const h = me();
       const best = t()
         .stock.map((o, offer) => ({ offer, gain: offerGain(h, o.goods), cost: offerCost(h, o) }))
@@ -251,7 +252,7 @@ export function heroTurn(run: BotRun) {
   if (run.state.phase === 'heroes' && onBoard(activeHero(run.state)) && !activeHero(run.state).turn.acted) {
     tryAction(run);
   }
-  if (standGuard(run)) return;
+  if (!run.plain && standGuard(run)) return;
   takeOffer(run);
   // free strikes (or a shot), as long as there are any
   while (run.state.phase === 'heroes' && activeHero(run.state).turn.cleave === 1) {
@@ -269,11 +270,14 @@ export interface Past extends Again {
   bonds?: QuestBonds;
   /** The most trophies the quest may give (engine/orders.ts). */
   hunt?: number;
+  difficulty?: Difficulty;
+  /** Played by somebody who makes little of what they have: finds stay where they were first put on, nobody stands guard (and see plainCamp, ./botCamp.ts). */
+  plain?: boolean;
 }
 
-export function playQuest(questId: string, party: PartyHero[], seed: number, maxRounds = 60, blessing?: BlessingId, past: Past = {}): BotRun {
+export function playQuest(questId: string, party: PartyHero[], seed: number, maxRounds = 60, blessing?: BlessingId, { plain, ...past }: Past = {}): BotRun {
   const q = questById(questId);
-  const run: BotRun = { state: createGame(q, party, seed, { blessing, ...past }), events: [], actions: [] };
+  const run: BotRun = { plain, state: createGame(q, party, seed, { blessing, ...past }), events: [], actions: [] };
   let guard = 0;
   while (run.state.phase === 'heroes' && run.state.round <= maxRounds && guard++ < 5000) heroTurn(run);
   return run;
