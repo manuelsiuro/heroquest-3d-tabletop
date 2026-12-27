@@ -7,18 +7,8 @@ import math
 from lib import kit
 from lib.anatomy import biped, boot, fist, head, mannequin, plinth, robe_weights
 from lib.figure import Figure
-from lib.kit import add, ball, box, lathe, limb, mul, ring, sheet, smoothstep, tube
+from lib.kit import add, ball, box, curve, lathe, limb, mul, ring, sheet, smoothstep, tube
 from lib.mats import paint
-
-
-def interp(pts, x):
-    """Piecewise-linear y(x) through pts = [(x, y), ...] sorted by x."""
-    if x <= pts[0][0]:
-        return pts[0][1]
-    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-        if x <= x1:
-            return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
-    return pts[-1][1]
 
 
 def band(a, b, t, r, w=0.006):
@@ -70,7 +60,7 @@ def build():
     # waistcoat buttons and a belt
     for i in range(4):
         y = 0.4 + i * 0.034
-        fig.add(ball((0, y, interp(spine, y) + 0.066 + i * 0.003), 0.0065, sub=2), brass, 'torso')
+        fig.add(ball((0, y, curve(spine, y) + 0.066 + i * 0.003), 0.0065, sub=2), brass, 'torso')
 
     # ---- the long coat: open down the front, lapels apart at the chest, folds below the waist
     prof = [(0.12, 0.14), (0.3, 0.122), (0.43, 0.099), (0.5, 0.103), (0.555, 0.1), (0.578, 0.07)]
@@ -80,14 +70,14 @@ def build():
         y = top - v * (top - bottom)
         gap = 0.3 + 0.38 * smoothstep(0.47, 0.58, y) + 0.16 * smoothstep(0.4, 0.12, y)
         phi = gap + u * (2 * math.pi - 2 * gap)
-        r = interp(prof, y)
+        r = curve(prof, y)
         t = smoothstep(0.44, 0.2, y)
         r *= 1 + math.sin(phi * 7) * 0.06 * t
         # the front edges fall a little outwards
         edge = smoothstep(0.22, 0.0, min(u, 1 - u))
         r *= 1 + 0.05 * edge * t
         y += math.sin(phi * 4) * 0.01 * smoothstep(0.26, 0.12, y)
-        return (math.sin(phi) * r, y, math.cos(phi) * r * 0.86 + interp(spine, y))
+        return (math.sin(phi) * r, y, math.cos(phi) * r * 0.86 + curve(spine, y))
 
     fig.add(sheet(coat_fn, nu=52, nv=26, thick=0.008), coat, weights=robe_weights(J, 0.4), detail=1.2, name='coat')
 

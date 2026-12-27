@@ -13,11 +13,13 @@ import type { GameState } from '../src/engine/types';
 import { kindsIn, loadBook, slainIn } from '../src/game/book';
 import { mendCampaign, soundGame } from '../src/game/saveCheck';
 import { mergeSettings } from '../src/game/settings';
-import * as st from '../src/game/storage';
 import { rng } from '../src/lib/math';
 import { kitFor } from '../bot/bot';
 import { memoryStorage } from './helpers';
 import { randomAction } from '../bot/fuzz';
+import { saveModules } from './saveModules';
+
+const st = await saveModules();
 
 let mem: Map<string, string>;
 beforeEach(() => {
@@ -144,6 +146,13 @@ describe('a damaged save', () => {
 
   it('a volume stays between silence and full', () => {
     expect(mergeSettings({ music: 40, sfx: -3 })).toMatchObject({ music: 1, sfx: 0 });
+  });
+
+  it('a chronicle keeps only the lines that can be read', () => {
+    const good = { id: 1, round: 1, text: { k: 'log.round', p: { n: 1 } }, tone: 'info' };
+    const log = [good, { ...good, id: 2, text: null }, { ...good, id: 3, text: { p: {} } }, null];
+    mem.set(st.KEYS.quest, JSON.stringify({ state: game('ashgate'), savedAt: 1, log }));
+    expect(st.loadQuest()!.log).toEqual([good]);
   });
 });
 

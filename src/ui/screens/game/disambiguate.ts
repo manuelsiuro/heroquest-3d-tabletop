@@ -54,45 +54,24 @@ function interactLabel(kind: InteractKind, id: string): string {
   }
 }
 
-export function doorChoices(s: GameState, h: HeroState): DisambigOption[] {
+/** The doors with these ids, each with what its label adds in brackets. */
+function doorOptions(s: GameState, h: HeroState, ids: string[], a: 'door' | 'bash', detail: (d: DoorState) => string): DisambigOption[] {
   const w = boardOfState(s).w;
-  return adjacentDoors(s, h)
+  return ids
     .map((id) => s.doors.find((d) => d.id === id))
     .filter((d): d is DoorState => Boolean(d))
     .map((d) => {
       const p = doorTile(d, h, w);
-      const dir = compassDir(h.x, h.y, p.x, p.y);
-      const detail = d.lock ? ` (${t(`key.${d.lock}`)})` : '';
-      return {
-        id: d.id,
-        label: `${t('hud.doorLabel')}${detail}`,
-        dir,
-        tile: p.tile,
-        action: { a: 'door', id: d.id },
-      };
+      return { id: d.id, label: `${t('hud.doorLabel')}${detail(d)}`, dir: compassDir(h.x, h.y, p.x, p.y), tile: p.tile, action: { a, id: d.id } };
     });
 }
 
-export function bashChoices(s: GameState, h: HeroState): DisambigOption[] {
-  const w = boardOfState(s).w;
-  return bashTargets(s, h)
-    .map((id) => s.doors.find((d) => d.id === id))
-    .filter((d): d is DoorState => Boolean(d))
-    .map((d) => {
-      const p = doorTile(d, h, w);
-      const dir = compassDir(h.x, h.y, p.x, p.y);
-      const left = d.toughness ?? 2;
-      return {
-        id: d.id,
-        label: `${t('hud.doorLabel')} (${left})`,
-        dir,
-        tile: p.tile,
-        action: { a: 'bash', id: d.id },
-      };
-    });
-}
+export const doorChoices = (s: GameState, h: HeroState) => doorOptions(s, h, adjacentDoors(s, h), 'door', (d) => (d.lock ? ` (${t(`key.${d.lock}`)})` : ''));
+/** The brackets say how many blows the door still stands. */
+export const bashChoices = (s: GameState, h: HeroState) => doorOptions(s, h, bashTargets(s, h), 'bash', (d) => ` (${d.toughness ?? 2})`);
 
-export function useChoices(s: GameState, h: HeroState): DisambigOption[] {
+/** Everything beside the hero to use or to disarm. */
+export function interactChoices(s: GameState, h: HeroState): DisambigOption[] {
   const w = boardOfState(s).w;
   const out: DisambigOption[] = [];
   for (const tgt of interactTargets(s, h)) {

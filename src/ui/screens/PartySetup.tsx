@@ -112,61 +112,11 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
         {/* phones: the choice to make comes before the words, or it would be out of sight */}
         <p className="text-[0.98rem] leading-snug text-[#e3d3b4] max-sm:order-2">{heroAbility(focus)}</p>
         {h.schools > 0 && (
-          <fieldset>
-            <legend className="f-kicker mb-2">{t(h.schools === 1 ? 'party.pickOne' : 'party.pickTwo')}</legend>
-            <div className="grid grid-cols-2 gap-2">
-              {SCHOOLS.map((s) => {
-                const on = schools[focus].includes(s);
-                return (
-                  <button
-                    key={s}
-                    className="f-choice flex min-h-[4rem] flex-col items-start gap-0.5 px-3 py-2"
-                    style={{ '--c': schoolColor(s) } as CSSProperties}
-                    aria-pressed={on}
-                    onClick={() => toggle(focus, s)}
-                    title={spellsOfSchool(s)
-                      .map((sp) => `${t(`spell.${sp.id}.name`)}: ${spellDesc(sp.id)}`)
-                      .join('\n')}
-                  >
-                    <span className="flex items-center gap-1.5 font-display text-[0.92rem] font-bold tracking-wide">
-                      <SchoolIcon school={s} size={16} /> {t(`school.${s}`)}
-                      {on && <Icon name="check" size={14} className="text-[#ffcf8a]" />}
-                    </span>
-                    <span className="text-[0.8rem] leading-tight opacity-80">{t(`school.${s}.desc`)}</span>
-                    <span className="mt-1 flex items-center gap-0.5" aria-hidden="true">
-                      {spellsOfSchool(s).map((sp) => (
-                        <SpellArt key={sp.id} id={sp.id} size={22} />
-                      ))}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
+          <SchoolChoice cls={focus} chosen={schools[focus]} onToggle={(school) => toggle(focus, school)} />
         )}
       </div>
       <div className={`flex flex-col gap-2 ${short ? 'w-[38%] shrink-0 justify-between py-4 pr-5' : 'px-5 pt-1.5 pb-5 sm:px-6'}`}>
-        <fieldset>
-          <legend className="f-kicker mb-1.5 !text-[0.66rem]">{t('difficulty.label')}</legend>
-          <div className={`grid gap-1.5 ${short ? 'grid-cols-1' : 'grid-cols-3'}`} role="radiogroup" aria-label={t('difficulty.label')}>
-            {DIFFICULTIES.map((d) => (
-              <button
-                key={d}
-                type="button"
-                role="radio"
-                aria-checked={difficulty === d}
-                className={`f-choice min-h-11 px-1 text-center font-display text-[0.8rem] font-bold tracking-wide ${difficulty === d ? 'is-on' : ''}`}
-                onClick={() => {
-                  audio.play('click');
-                  setDifficulty(d);
-                }}
-              >
-                {t(`difficulty.${d}`)}
-              </button>
-            ))}
-          </div>
-          <p className="mt-1 text-[0.82rem] leading-tight text-[#cdbb98] italic">{t(`difficulty.${difficulty}.desc`)}</p>
-        </fieldset>
+        <DifficultyChoice value={difficulty} onChange={setDifficulty} column={short} />
         {begin}
       </div>
     </section>
@@ -201,5 +151,67 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
         {sheet}
       </div>
     </div>
+  );
+}
+
+function SchoolChoice({ cls, chosen, onToggle }: { cls: HeroClass; chosen: School[]; onToggle(s: School): void }) {
+  return (
+    <fieldset>
+      <legend className="f-kicker mb-2">{t(HEROES[cls].schools === 1 ? 'party.pickOne' : 'party.pickTwo')}</legend>
+      <div className="grid grid-cols-2 gap-2">
+        {SCHOOLS.map((s) => {
+          const on = chosen.includes(s);
+          return (
+            <button
+              key={s}
+              className="f-choice flex min-h-[4rem] flex-col items-start gap-0.5 px-3 py-2"
+              style={{ '--c': schoolColor(s) } as CSSProperties}
+              aria-pressed={on}
+              onClick={() => onToggle(s)}
+              title={spellsOfSchool(s)
+                .map((sp) => `${t(`spell.${sp.id}.name`)}: ${spellDesc(sp.id)}`)
+                .join('\n')}
+            >
+              <span className="flex items-center gap-1.5 font-display text-[0.92rem] font-bold tracking-wide">
+                <SchoolIcon school={s} size={16} /> {t(`school.${s}`)}
+                {on && <Icon name="check" size={14} className="text-[#ffcf8a]" />}
+              </span>
+              <span className="text-[0.8rem] leading-tight opacity-80">{t(`school.${s}.desc`)}</span>
+              <span className="mt-1 flex items-center gap-0.5" aria-hidden="true">
+                {spellsOfSchool(s).map((sp) => (
+                  <SpellArt key={sp.id} id={sp.id} size={22} />
+                ))}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+function DifficultyChoice({ value, onChange, column }: { value: Difficulty; onChange(d: Difficulty): void; column: boolean }) {
+  return (
+    <fieldset>
+      <legend className="f-kicker mb-1.5 !text-[0.66rem]">{t('difficulty.label')}</legend>
+      <div className={`grid gap-1.5 ${column ? 'grid-cols-1' : 'grid-cols-3'}`} role="radiogroup" aria-label={t('difficulty.label')}>
+        {DIFFICULTIES.map((d) => (
+          <button
+            key={d}
+            type="button"
+            role="radio"
+            aria-checked={value === d}
+            className={`f-choice min-h-11 px-1 text-center font-display text-[0.8rem] font-bold tracking-wide ${value === d ? 'is-on' : ''}`}
+            onClick={() => {
+              audio.play('click');
+              onChange(d);
+            }}
+          >
+            {t(`difficulty.${d}`)}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1 text-[0.82rem] leading-tight text-[#cdbb98] italic">{t(`difficulty.${value}.desc`)}</p>
+    </fieldset>
   );
 }

@@ -14,10 +14,9 @@ import { GameState, QuestDef } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
 import { kitFor, playQuest } from '../bot/bot';
 
-import { sandbox as board, endRound, hero, of, ok, place, revive, run, tile } from './helpers';
+import { calm, endRound, hero, of, ok, place, revive, run, tile } from './helpers';
 
 /** Everything explored, ordinary doors open, every monster gone, a quiet event pile. */
-const sandbox = (q: QuestDef, seed = 1) => board(q, seed, { quietEvents: true });
 const wet = (s: GameState) => s.terrain.map((_, i) => i).filter((i) => terrainOf(s, i) === 'water');
 
 // ---------------------------------------------------------------- the ledges
@@ -28,8 +27,8 @@ describe('the galleries', () => {
     q.pieces = q.pieces!.filter((p) => p.type !== 'bridge');
     q.terrain!.push({ type: 'chasm', x: 10, y: 4, w: 2 });
     expect(validateQuest(q)).toEqual([]);
-    const s = sandbox(GALLERIES);
-    const cut = sandbox(GALLERIES);
+    const s = calm(GALLERIES);
+    const cut = calm(GALLERIES);
     for (const i of [tile(cut, 10, 4), tile(cut, 11, 4)]) cut.terrain[i] = 3;
     const from = (st: GameState) => exitSteps(st, boardOfState(st))[tile(st, 3, 3)];
     expect(from(cut)).toBeGreaterThan(from(s) + 4);
@@ -50,7 +49,7 @@ describe('repeating triggers and rising water', () => {
   });
 
   it('the water rises in the sunken quarter again and again, and is never marked as fired', () => {
-    let s = sandbox(SUNKEN);
+    let s = calm(SUNKEN);
     const tr = SUNKEN.triggers!.find((t) => t.flood)!;
     const rounds: number[] = [];
     const flooded: number[] = [];
@@ -73,7 +72,7 @@ describe('repeating triggers and rising water', () => {
   });
 
   it('floods only plain floor next to water, never a start, the exit, furniture, a piece or a chest', () => {
-    const s = sandbox(SUNKEN);
+    const s = calm(SUNKEN);
     const b = boardOfState(s);
     const was = new Set(wet(s));
     const r = run(s, (ctx) => floodRise(ctx, 999));
@@ -101,7 +100,7 @@ describe('repeating triggers and rising water', () => {
   });
 
   it('chills every hero standing in water, and only them', () => {
-    const s = sandbox(SUNKEN);
+    const s = calm(SUNKEN);
     place(s, 'sellsword', 12, 3);
     place(s, 'ranger', 2, 2);
     const r = run(s, (ctx) => floodRise(ctx, 1, 2));
@@ -132,7 +131,7 @@ describe('repeating triggers and rising water', () => {
 describe('slay, then escape the collapse', () => {
   /** The hall with only the seneschal, the grille open, the company near the apse. */
   function hall() {
-    const s = sandbox(FALLINGHALL);
+    const s = calm(FALLINGHALL);
     for (const d of s.doors) d.open = true;
     revive(s, 'seneschal');
     place(s, 'sellsword', 18, 5);
@@ -296,7 +295,7 @@ describe('the new places’ event cards', () => {
   });
 
   it('grave mist darkens, restless graves raise two skeletons out of sight', () => {
-    const s = sandbox(BELLFIELD);
+    const s = calm(BELLFIELD);
     let r = dev.devStep(s, dev.drawEvent('grave_mist'));
     const dark = of(r.events, 'terrain')[0];
     expect(dark.terrain).toBe('dark');
@@ -310,18 +309,18 @@ describe('the new places’ event cards', () => {
   });
 
   it('a rockfall and a quake leave rubble, echoes raise the tide', () => {
-    const s = sandbox(GALLERIES);
+    const s = calm(GALLERIES);
     let r = dev.devStep(s, dev.drawEvent('rockfall'));
     expect(of(r.events, 'terrain')[0]).toMatchObject({ terrain: 'rubble' });
     expect(of(r.events, 'terrain')[0].tiles.length).toBe(EVENTS.rockfall);
-    r = dev.devStep(sandbox(FALLINGHALL), dev.drawEvent('quake'));
+    r = dev.devStep(calm(FALLINGHALL), dev.drawEvent('quake'));
     expect(of(r.events, 'terrain')[0].tiles.length).toBe(EVENTS.quake);
     r = dev.devStep(s, dev.drawEvent('echoes'));
     expect(r.state.dread).toBe(EVENTS.echoes);
   });
 
   it('a swell floods next to the water, an undertow slows heroes standing in it', () => {
-    const s = sandbox(SUNKEN);
+    const s = calm(SUNKEN);
     let r = dev.devStep(s, dev.drawEvent('swell'));
     const t = of(r.events, 'terrain')[0];
     expect(t.terrain).toBe('water');
@@ -337,7 +336,7 @@ describe('the new places’ event cards', () => {
   });
 
   it('falling masonry marks tiles, then the stones fall when the monsters act and leave rubble', () => {
-    const s = sandbox(FALLINGHALL);
+    const s = calm(FALLINGHALL);
     place(s, 'sellsword', 8, 8);
     let r = dev.devStep(s, dev.drawEvent('falling_masonry'));
     const marked = r.state.masonry.slice();
@@ -376,18 +375,18 @@ describe('determinism', () => {
 
 describe('developer cheats', () => {
   it('begin the collapse, raise the water', () => {
-    const s = sandbox(FALLINGHALL);
+    const s = calm(FALLINGHALL);
     const r = dev.devStep(s, dev.beginCollapse());
     expect(r.state.collapse).toEqual({ from: s.round });
     expect(dev.devStep(r.state, dev.beginCollapse()).error).toBe('already collapsing');
-    expect(dev.devStep(sandbox(SUNKEN), dev.beginCollapse()).error).toBe('no collapse in this quest');
-    const w = dev.devStep(sandbox(SUNKEN), dev.raiseWater(3));
+    expect(dev.devStep(calm(SUNKEN), dev.beginCollapse()).error).toBe('no collapse in this quest');
+    const w = dev.devStep(calm(SUNKEN), dev.raiseWater(3));
     expect(of(w.events, 'terrain')[0].tiles.length).toBe(3);
-    expect(dev.devStep(sandbox(SUNKEN), dev.raiseWater(0)).error).toBe('not a number');
+    expect(dev.devStep(calm(SUNKEN), dev.raiseWater(0)).error).toBe('not a number');
   });
 
   it('the ground next to the grille’s lever never cracks', () => {
-    let s = dev.devStep(sandbox(FALLINGHALL), dev.beginCollapse()).state;
+    let s = dev.devStep(calm(FALLINGHALL), dev.beginCollapse()).state;
     const b = boardOfState(s);
     const lever = s.pieces.find((p) => p.type === 'lever')!;
     const near = [tile(s, lever.x + 1, lever.y), tile(s, lever.x, lever.y + 1), tile(s, lever.x - 1, lever.y)].filter((i) => b.region[i] >= 0);

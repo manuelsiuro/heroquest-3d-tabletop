@@ -9,7 +9,7 @@ from families.shapes import coil, crystal, spike
 from families.weapons import steel, sword
 from lib import kit
 from lib.kit import tube
-from lib.mats import paint
+from lib.mats import metal, paint
 from lib.prop import Prop
 from recipes import TILT, item, recipe
 
@@ -54,10 +54,6 @@ def chevron_shield():
     it = Prop('chevron_shield', size=0.48, turn=(0.05, 0, 0.4))
     it.extend(weapons.kite())
     it.finish()
-
-
-def metal(color, rough=0.32, **kw):
-    return paint(color, 'metal', rough=rough, **kw)
 
 
 def traced(parts, lines, color, emit=0.0, r=0.0018):
@@ -269,7 +265,7 @@ def ringsewn_coat():
 @recipe('carpscale_coat')
 def carpscale_coat():
     it = Prop('carpscale_coat', size=0.44, tex=480, turn=BODY)
-    shell = armour.scale_cuirass(it, ['#a4aab2', '#8d939b'], rim='#3a2a20', size=0.034, jag=0.3, kind='metal', rough=0.3, edge=0.6, vary=0.05, rim_kind='leather', pauldrons=False)
+    armour.scale_cuirass(it, ['#a4aab2', '#8d939b'], rim='#3a2a20', size=0.034, jag=0.3, kind='metal', rough=0.3, edge=0.6, vary=0.05, rim_kind='leather', pauldrons=False)
     m = paint('#3a2a20', 'leather')
     armour.sleeves(it, m)
     armour.pauldrons(it, paint('#9aa0a8', 'metal', rough=0.32), paint('#6d727a', 'metal'), r=0.074, lames=3)

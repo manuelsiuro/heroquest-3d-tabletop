@@ -1,7 +1,6 @@
 """Snakes, and people whose lower half is one."""
 
 import math
-import random
 
 from lib import kit, surface
 from lib.kit import add, ball, limb, mul, tube
@@ -52,10 +51,9 @@ def snake_head(fig, at, r, mat, belly, eye, fang=True, bone='head', jaw_bone='ja
     return P
 
 
-def scale_texture(o, path, radius, spacing, size, mat_groups, seed=1, lift=0.1, span=2.1, pattern=None):
+def scale_texture(o, path, radius, spacing, size, mat_groups, lift=0.1, span=2.1, pattern=None):
     """Overlapping scales over the back of a tube body (baked): [(object, paint), ...]. pattern(row, a) -> which paint,
     a being the angle from the spine; by default a dark zigzag with pale edging."""
-    rnd = random.Random(seed)
     tree = surface.bvh(o)
     groups = [[] for _ in mat_groups]
     dist, row = 0.0, 0
@@ -74,11 +72,11 @@ def scale_texture(o, path, radius, spacing, size, mat_groups, seed=1, lift=0.1, 
             a = ((j + 0.5 * (row % 2)) / n - 0.5) * 2 * span
             n_ = add(mul(up, math.cos(a)), mul(side, math.sin(a)))
             p, nn = surface.nearest(tree, add(path[i], mul(n_, r)))
-            groups[pattern(row, a) if pattern else mat_groups_pick(rnd, row, a, len(mat_groups))].append(surface.scale_plate(p, nn, d, size, size * 1.35, lift))
+            groups[pattern(row, a) if pattern else mat_groups_pick(row, a, len(mat_groups))].append(surface.scale_plate(p, nn, d, size, size * 1.35, lift))
     return [(kit.join(g, 'scales'), m) for g, m in zip(groups, mat_groups) if g]
 
 
-def mat_groups_pick(rnd, row, a, n):
+def mat_groups_pick(row, a, n):
     """0: ground colour; 1: the dark zigzag along the back; 2: pale edging."""
     if n == 1:
         return 0

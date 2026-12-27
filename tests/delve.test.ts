@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { generateFloor } from '../src/content/delve/generate';
 import { forceSidequests } from '../src/content/delve/sidequests';
-import { DELVE_SIZES, delveId, isDelve, parseDelveId, type DelveSpec } from '../src/content/delve/spec';
+import { DELVE_BOSSES, DELVE_SIZES, delveId, delveObjective, type DelveSpec, isDelve, parseDelveId } from '../src/content/delve/spec';
 import { questById } from '../src/content/quests';
+import { MONSTERS } from '../src/content/monsters';
 import { finishQuest, newCampaign } from '../src/engine/campaign';
 import { validateQuest } from '../src/engine/validate';
 import { boardOf, EDGE_WALL, type Board } from '../src/engine/board';
@@ -138,4 +139,64 @@ describe('delve floors (the Deep Vaults)', () => {
     });
     // 40 floors played: more than the default 5 s on a busy machine
   }, 60_000);
+});
+
+describe('what a delve varies', () => {
+  it('has graveyard, sunken and ruin floors among the first seeds', () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const q = questById(delveId({ size: 'long', floors: 3, floor: 0, seed }));
+      seen.add(q.biome);
+      expect(validateQuest(q), q.id).toEqual([]);
+    }
+    expect(seen.has('graveyard')).toBe(true);
+    expect(seen.has('sunken')).toBe(true);
+    expect(seen.has('ruin')).toBe(true);
+  });
+
+  it('rotates Delve final-floor bosses while keeping id deep_warden', () => {
+    const bossNames = new Set<string>();
+    // one seed after the other walks the whole list
+    for (let seed = 1; seed <= DELVE_BOSSES.length; seed++) {
+      const q = questById(delveId({ size: 'long', floors: 2, floor: 1, seed }));
+      const boss = q.monsters.find((m) => m.boss)!;
+      expect(boss.id).toBe('deep_warden');
+      expect(boss.name).toBeDefined();
+      bossNames.add(boss.name!);
+      expect(validateQuest(q), q.id).toEqual([]);
+    }
+    expect(bossNames.size).toBe(DELVE_BOSSES.length);
+  });
+
+  it('rotates valid objectives on middle Delve floors (seal, retrieve, rescue, escape)', () => {
+    const kinds = new Set<string>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const spec = { size: 'long' as const, floors: 3, floor: 1, seed };
+      const q = questById(delveId(spec));
+      expect(validateQuest(q), q.id).toEqual([]);
+      kinds.add(q.objective.kind);
+      expect(['seal', 'retrieve', 'rescue', 'escape']).toContain(delveObjective(spec));
+    }
+    expect(kinds.has('seal')).toBe(true);
+    expect(kinds.has('retrieve')).toBe(true);
+    expect(kinds.has('rescue')).toBe(true);
+    expect(kinds.has('escape')).toBe(true);
+  });
+
+  it('scales enemy stats on deeper floors and validates lever/portcullis & chasm/bridge setpieces', () => {
+    let scaled = 0;
+    let levers = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const q = questById(delveId({ size: 'vast', floors: 4, floor: 3, seed }));
+      expect(validateQuest(q), q.id).toEqual([]);
+      for (const m of q.monsters) {
+        if (m.boss) continue;
+        const base = MONSTERS[m.type];
+        if ((m.body ?? base.body) > base.body || (m.atk ?? base.atk) > base.atk || (m.def ?? base.def) > base.def) scaled++;
+      }
+      if ((q.pieces ?? []).some((p) => p.type === 'lever')) levers++;
+    }
+    expect(scaled).toBeGreaterThan(0);
+    expect(levers).toBeGreaterThan(0);
+  });
 });

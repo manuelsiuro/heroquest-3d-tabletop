@@ -63,20 +63,21 @@ def groove(o, path, r, depth):
     kit.set_coords(o, a - n * (x * depth)[:, None])
 
 
-def lay(tree, pts, step=0.01):
-    """The polyline pressed onto the surface: [(point, normal), ...]."""
+def lay(tree, pts, step=0.01, ray=None):
+    """The polyline pressed onto the surface (along `ray`, or to the nearest point): [(point, normal), ...]."""
     dense = []
     for a, b in zip(pts, pts[1:]):
         n = max(1, int(kit.dist(a, b) / step))
         dense += [lerp(a, b, i / n) for i in range(n)]
     dense.append(pts[-1])
-    return [nearest(tree, p) for p in dense]
+    return [ray and cast(tree, p, ray) or nearest(tree, p) for p in dense]
 
 
-def veins(o, lines, r=0.003, depth=0.0035, sink=0.4, wide=3.0, cut=True):
-    """Cuts the lines into `o`; returns thin tubes (one joined object) lying in the cuts, for a glow material."""
-    tree = bvh(o)
-    laid = [lay(tree, pts) for pts in lines]
+def inlay(o, lines, r=0.003, depth=0.0035, ray=None, tree=None, sink=0.4, wide=3.0, cut=True):
+    """Cuts the lines into `o`; returns thin tubes lying in the cuts, for a glow material. tree: the surface as it was
+    before other cuts, if there were any."""
+    tree = tree or bvh(o)
+    laid = [lay(tree, pts, ray=ray) for pts in lines]
     if cut:
         for L in laid:
             groove(o, [p for p, _ in L], r * wide, depth)
@@ -85,10 +86,15 @@ def veins(o, lines, r=0.003, depth=0.0035, sink=0.4, wide=3.0, cut=True):
         path = [add(p, kit.mul(n, -depth * sink if cut else r * 0.3)) for p, n in L]
         if len(path) > 1:
             out.append(tube(path, [r * 0.45] + [r] * max(1, len(path) - 2) + [r * 0.3], seg=4, samples=1, name='vein'))
-    return kit.join(out, 'veins')
+    return out
 
 
-def scales(o, rows, size, mat_fn=None, lift=0.4, aspect=1.25, rnd=None):
+def veins(o, lines, r=0.003, depth=0.0035, **kw):
+    """inlay() as one joined object."""
+    return kit.join(inlay(o, lines, r, depth, **kw), 'veins')
+
+
+def scales(o, rows, size, lift=0.4, aspect=1.25, rnd=None):
     """Overlapping scale plates laid on `o`. rows: [[(point, down-direction), ...], ...], each pressed onto the
     surface. Returns the joined object."""
     import random

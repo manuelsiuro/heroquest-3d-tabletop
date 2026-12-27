@@ -49,6 +49,9 @@ function Ring({ value }: { value: number }) {
   );
 }
 
+/** Each level's sign, beside its name. */
+const TIDE_MARK = ['○', '◔', '◑', '▲'] as const;
+
 /**
  * The Ash Tide meter for the top bar: a forged ring with the level in its centre (and, on desktops,
  * the level's name). Tap or hover for what the level does and what pushes the tide back.
@@ -102,8 +105,6 @@ export function TideGauge({ value, onOpen }: { value: number; onOpen?(): void })
       window.removeEventListener('keydown', key);
     };
   }, [open]);
-
-const TIDE_MARK = ['○', '◔', '◑', '▲'] as const;
 
   const name = t(`dread.level${level}`);
   const label = t('hud.tide', { value, max: DREAD.max, level: name });

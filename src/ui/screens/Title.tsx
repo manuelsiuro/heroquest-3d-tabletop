@@ -3,7 +3,7 @@ import { questT } from '../text';
 import { QUESTS } from '../../content/quests';
 import type { Campaign } from '../../engine/campaign';
 import { audio } from '../../game/audio';
-import { listSaveSlots, loadQuest } from '../../game/storage';
+import { listSaveSlots, loadQuest } from '../../game/saves';
 import { dayOf } from '../../engine/daily';
 import { loadBook } from '../../game/book';
 import { t, useLang } from '../../i18n';
@@ -21,6 +21,66 @@ function menuKeys(e: React.KeyboardEvent<HTMLElement>) {
   e.preventDefault();
   next?.focus();
   audio.play('click');
+}
+
+/** The three saved companies. */
+function SaveSlots({ slots, active: current, onSelect, onDelete }: { slots: ReturnType<typeof listSaveSlots>; active: number; onSelect(slot: number): void; onDelete(slot: number): void }) {
+  return (
+    <div className="anim-rise max-w-[23.75rem]" style={{ animationDelay: '0.06s' }} role="group" aria-label={t('slots.title')}>
+      <p className="f-kicker mb-1.5 !text-[0.66rem]">{t('slots.title')}</p>
+      <div className="grid grid-cols-3 gap-1.5">
+        {slots.map((sl) => {
+          const active = sl.slot === current;
+          const occupied = Boolean(sl.campaign || sl.quest);
+          return (
+            <div
+              key={sl.slot}
+              className={`f-choice relative flex min-h-12 flex-col items-start justify-center px-2.5 py-1.5 text-left ${active ? 'is-on' : ''}`}
+            >
+              <button
+                type="button"
+                className="flex w-full flex-col items-start text-left before:absolute before:inset-0"
+                aria-pressed={active}
+                onClick={() => onSelect(sl.slot)}
+              >
+                <span className="font-display text-[0.72rem] font-bold tracking-wide text-[#f0dcb4]">
+                  {t('slots.slot', { n: sl.slot + 1 })}
+                </span>
+                <span className="f-num text-[0.7rem] text-[#b8a582]">
+                  {sl.campaign
+                    ? t('slots.progress', { done: sl.campaign.completed.length, total: QUESTS.length })
+                    : t('slots.empty')}
+                </span>
+              </button>
+              {occupied && (
+                <button
+                  type="button"
+                  className="absolute top-0 right-0 flex size-11 items-start justify-end rounded-sm p-1.5 text-[#a89270] hover:bg-[rgba(255,90,70,0.2)] hover:text-[#ffb4a4]"
+                  aria-label={t('slots.delete', { n: sl.slot + 1 })}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDelete(sl.slot);
+                  }}
+                >
+                  <Icon name="close" size={13} />
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** A menu entry with a line under its name. */
+function Entry({ title, sub, onClick }: { title: string; sub: string; onClick(): void }) {
+  return (
+    <button className="f-menu-item flex-col !items-start !gap-0" onClick={onClick}>
+      <span>{title}</span>
+      <small className="truncate [@media(max-height:900px)]:hidden">{sub}</small>
+    </button>
+  );
 }
 
 export function Title(props: {
@@ -91,51 +151,15 @@ export function Title(props: {
 
         {/* a first visit has nothing to choose from: the slots come with the first campaign */}
         {slots.some((sl) => sl.campaign || sl.quest) && (
-        <div className="anim-rise max-w-[23.75rem]" style={{ animationDelay: '0.06s' }} role="group" aria-label={t('slots.title')}>
-          <p className="f-kicker mb-1.5 !text-[0.66rem]">{t('slots.title')}</p>
-          <div className="grid grid-cols-3 gap-1.5">
-            {slots.map((sl) => {
-              const active = sl.slot === props.slot;
-              const occupied = Boolean(sl.campaign || sl.quest);
-              return (
-                <div
-                  key={sl.slot}
-                  className={`f-choice relative flex min-h-12 flex-col items-start justify-center px-2.5 py-1.5 text-left ${active ? 'is-on' : ''}`}
-                >
-                  <button
-                    type="button"
-                    className="flex w-full flex-col items-start text-left before:absolute before:inset-0"
-                    aria-pressed={active}
-                    onClick={click(() => props.onSelectSlot(sl.slot))}
-                  >
-                    <span className="font-display text-[0.72rem] font-bold tracking-wide text-[#f0dcb4]">
-                      {t('slots.slot', { n: sl.slot + 1 })}
-                    </span>
-                    <span className="f-num text-[0.7rem] text-[#b8a582]">
-                      {sl.campaign
-                        ? t('slots.progress', { done: sl.campaign.completed.length, total: QUESTS.length })
-                        : t('slots.empty')}
-                    </span>
-                  </button>
-                  {occupied && (
-                    <button
-                      type="button"
-                      className="absolute top-0 right-0 flex size-11 items-start justify-end rounded-sm p-1.5 text-[#a89270] hover:bg-[rgba(255,90,70,0.2)] hover:text-[#ffb4a4]"
-                      aria-label={t('slots.delete', { n: sl.slot + 1 })}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        audio.play('click');
-                        setConfirmDelSlot(sl.slot);
-                      }}
-                    >
-                      <Icon name="close" size={13} />
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
+          <SaveSlots
+            slots={slots}
+            active={props.slot}
+            onSelect={(slot) => click(() => props.onSelectSlot(slot))()}
+            onDelete={(slot) => {
+              audio.play('click');
+              setConfirmDelSlot(slot);
+            }}
+          />
         )}
 
         <nav className="anim-rise flex max-w-[23.75rem] flex-col gap-0.5" style={{ animationDelay: '0.12s' }} aria-label={t('menu.title')} onKeyDown={menuKeys}>
@@ -150,24 +174,9 @@ export function Title(props: {
               {t('menu.campaign')}
             </button>
           )}
-          {props.campaign && (
-            <button className="f-menu-item flex-col !items-start !gap-0" onClick={click(props.onVale)}>
-              <span>{t('vale.title')}</span>
-              <small className="truncate [@media(max-height:900px)]:hidden">{t('vale.menuSub')}</small>
-            </button>
-          )}
-          {props.campaign && (
-            <button className="f-menu-item flex-col !items-start !gap-0" onClick={click(props.onDelve)}>
-              <span>{t('delve.title')}</span>
-              <small className="truncate [@media(max-height:900px)]:hidden">{t('delve.menuSub')}</small>
-            </button>
-          )}
-          {props.campaign && (
-            <button className="f-menu-item flex-col !items-start !gap-0" onClick={click(props.onDaily)}>
-              <span>{t('daily.title')}</span>
-              <small className="truncate [@media(max-height:900px)]:hidden">{today ? t('daily.menuBest', { n: today.best }) : t('daily.menuSub')}</small>
-            </button>
-          )}
+          {props.campaign && <Entry title={t('vale.title')} sub={t('vale.menuSub')} onClick={click(props.onVale)} />}
+          {props.campaign && <Entry title={t('delve.title')} sub={t('delve.menuSub')} onClick={click(props.onDelve)} />}
+          {props.campaign && <Entry title={t('daily.title')} sub={today ? t('daily.menuBest', { n: today.best }) : t('daily.menuSub')} onClick={click(props.onDaily)} />}
           {!props.campaign && (
             <button className="f-menu-item is-main" onClick={click(props.onNew)}>
               {t('menu.pressStart')}

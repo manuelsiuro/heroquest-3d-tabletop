@@ -5,20 +5,12 @@ behind the ribs of its chest, and a broken chain round its waist."""
 
 import math
 
-from mathutils import Vector
 
 from lib import kit
 from lib.anatomy import biped, mannequin, open_hand, plinth, robe_weights
 from lib.figure import Figure
-from lib.kit import add, ball, dist, lathe, lerp, limb, mul, norm, ring, smoothstep, sub, tube
+from lib.kit import add, ball, dist, lathe, lerp, limb, norm, ring, smoothstep, sub, tube
 from lib.mats import paint
-
-
-def aim(o, d, at):
-    """Turns a shape built along +y at the origin so that +y points along d, then moves it to `at`."""
-    q = Vector((0, 1, 0)).rotation_difference(Vector(norm(d)))
-    A = Vector(at)
-    return kit.deform(o, lambda p: tuple(q @ Vector(p) + A))
 
 
 def torn_sleeve(el, ha, seed):
@@ -37,7 +29,7 @@ def torn_sleeve(el, ha, seed):
 
     kit.deform(o, rip)
     kit.solidify(o, 0.005)
-    return aim(o, d, lerp(el, ha, 0.05))
+    return kit.aim(o, d, lerp(el, ha, 0.05))
 
 
 def build():

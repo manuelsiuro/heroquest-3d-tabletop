@@ -3,7 +3,7 @@ import type { RefObject } from 'react';
 import { HERO_ORDER, type HeroClass } from '../../../engine/types';
 import type { World } from '../../../render/scene/world';
 import { useWindowKeys } from '../../components/hooks';
-import type { ActId, Menu } from '../../hud/ActionBar';
+import type { ActId, Menu } from '../../hud/heroButtons';
 import { KEYS } from '../../hud/keys';
 
 export function useGameKeys(o: {

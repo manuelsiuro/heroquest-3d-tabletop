@@ -188,7 +188,7 @@ def sleeve(fig, J, side, cloth, r0=0.036, r1=0.062, hang=0.05, to=0.92, tatter=0
     return fn
 
 
-def tabard(fig, J, cloth, z=0.1, w=0.05, top=None, bottom=0.05, trim=None, weights=None, sw=1.0, base_fn=None):
+def tabard(fig, J, cloth, w=0.05, trim=None, weights=None, base_fn=None):
     """A strip of cloth hanging down the front of a robe, following its surface."""
     fn = lambda u, v: add(base_fn(0.5 + (u - 0.5) * w * (1 + 0.4 * v), 0.1 + 0.86 * v), (0, 0, 0.01))
     fig.add(sheet(fn, 8, 24, 0.005, 'tabard'), cloth, weights=weights or robe_weights(J), detail=1.0)

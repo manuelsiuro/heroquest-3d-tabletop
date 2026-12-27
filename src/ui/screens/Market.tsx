@@ -13,9 +13,11 @@ import { menuStage, useMenuStage, useShort } from '../stage/menuStage';
 /** The traders who stay at the camp (the peddler waits at the delves' stairs). */
 const CAMP: TraderId[] = TRADER_IDS.filter((id) => id !== 'peddler');
 
-/** The camp's market: the company in the vault, the hero who buys in the light; the traders and their goods on an iron board. */
-/** `away`: the company is on a suspended quest with all it owns, so nothing can be traded or changed here. */
-/** `depth`: how deep the traders are stocked, if not as the campaign has it. */
+/**
+ * The camp's market: the company in the vault, the hero who buys in the light; the traders and their goods on an iron board.
+ * `away`: the company is on a suspended quest with all it owns, so nothing can be traded or changed here.
+ * `depth`: how deep the traders are stocked, if not as the campaign has it.
+ */
 export function Market({ campaign, away, depth = campDepth(campaign), onChange, onDone }: { campaign: Campaign; away: boolean; depth?: number; onChange(c: Campaign): void; onDone(): void }) {
   useLang();
   const [who, setWho] = useState<HeroClass>('sellsword');

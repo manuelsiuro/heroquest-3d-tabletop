@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { DEFAULTS, mergeSettings } from '../src/game/settings';
+import { newCampaign } from '../src/engine/campaign';
 import { memoryStorage } from './helpers';
+import { saveModules } from './saveModules';
 
 describe('storage', () => {
   beforeEach(() => {
@@ -7,7 +10,7 @@ describe('storage', () => {
   });
 
   it('round-trips a campaign and a quest save, and resets only progress', async () => {
-    const st = await import('../src/game/storage');
+    const st = await saveModules();
     const { newCampaign } = await import('../src/engine/campaign');
     const { createGame, freshParty } = await import('../src/engine/state');
     const { QUESTS } = await import('../src/content/quests');
@@ -24,7 +27,7 @@ describe('storage', () => {
   });
 
   it('never throws on garbage and falls back to the right shape', async () => {
-    const st = await import('../src/game/storage');
+    const st = await saveModules();
     localStorage.setItem(st.KEYS.campaign, '{not json');
     expect(st.loadCampaign()).toBeNull();
   });
@@ -37,7 +40,7 @@ describe('storage', () => {
   });
 
   it('drops the progress another version saved, in every slot, and keeps the settings', async () => {
-    const st = await import('../src/game/storage');
+    const st = await saveModules();
     const { newCampaign } = await import('../src/engine/campaign');
     const fill = () => {
       for (const slot of [0, 1, 2]) st.saveCampaign(newCampaign(), slot);
@@ -60,7 +63,7 @@ describe('storage', () => {
   });
 
   it('an exported save comes back whole; one from another version, or broken, changes nothing', async () => {
-    const st = await import('../src/game/storage');
+    const st = await saveModules();
     const { newCampaign } = await import('../src/engine/campaign');
     const { createGame, freshParty } = await import('../src/engine/state');
     const { questById } = await import('../src/content/quests');
@@ -96,7 +99,7 @@ describe('storage', () => {
   });
 
   it('keeps the real save untouched while the developer sandbox is on', async () => {
-    const st = await import('../src/game/storage');
+    const st = await saveModules();
     const { newCampaign } = await import('../src/engine/campaign');
     const real = newCampaign();
     st.saveCampaign(real);
@@ -113,7 +116,7 @@ describe('storage', () => {
   });
 
   it("drops a delve save made by another floor generator (its map would not be the save's)", async () => {
-    const st = await import('../src/game/storage');
+    const st = await saveModules();
     const { createGame, freshParty } = await import('../src/engine/state');
     const { questById } = await import('../src/content/quests');
     const { DELVE_GEN } = await import('../src/content/delve/spec');
@@ -136,5 +139,58 @@ describe('storage', () => {
     st.saveQuest({ state: createGame(questById('ashgate'), freshParty(), 1), log: [], savedAt: 1 });
     expect(JSON.parse(localStorage.getItem(st.KEYS.quest)!).delveGen).toBeUndefined();
     expect(st.loadQuest()?.state.questId).toBe('ashgate');
+  });
+
+  it('keeps slot 0 on legacy keys, isolates slots 1-2, lists and deletes cleanly', async () => {
+    const st = await saveModules();
+    const c0 = { ...newCampaign(), completed: ['ashgate'] };
+    const c1 = { ...newCampaign(), completed: ['ashgate', 'lanterns'] };
+
+    st.saveCampaign(c0);
+    expect(localStorage.getItem(st.KEYS.campaign)).not.toBeNull();
+    expect(st.getActiveSlot()).toBe(0);
+
+    st.setActiveSlot(1);
+    expect(st.getActiveSlot()).toBe(1);
+    expect(st.loadCampaign()).toBeNull();
+    st.saveCampaign(c1);
+    expect(st.loadCampaign(0)?.completed).toEqual(['ashgate']);
+    expect(st.loadCampaign(1)?.completed).toEqual(['ashgate', 'lanterns']);
+    expect(st.loadCampaign(2)).toBeNull();
+
+    const list = st.listSaveSlots();
+    expect(list.length).toBe(st.SAVE_SLOTS);
+    expect(list[0].campaign?.completed).toEqual(['ashgate']);
+    expect(list[1].campaign?.completed).toEqual(['ashgate', 'lanterns']);
+    expect(list[2].campaign).toBeNull();
+
+    st.deleteSaveSlot(1);
+    expect(st.loadCampaign(1)).toBeNull();
+    expect(st.loadCampaign(0)?.completed).toEqual(['ashgate']);
+  });
+
+  it('sandbox mode protects all save slots and activeSlot', async () => {
+    const st = await saveModules();
+    const real = newCampaign();
+    st.saveCampaign(real, 0);
+    st.saveCampaign(real, 2);
+    st.setActiveSlot(0);
+    st.setSandbox(true);
+    try {
+      st.setActiveSlot(2);
+      st.deleteSaveSlot(0);
+      st.saveCampaign({ ...real, completed: ['ashgate'] }, 2);
+    } finally {
+      st.setSandbox(false);
+    }
+    expect(st.getActiveSlot()).toBe(0);
+    expect(st.loadCampaign(0)).toEqual(real);
+    expect(st.loadCampaign(2)).toEqual(real);
+  });
+
+  it('defaults tapToConfirm to false and persists it via mergeSettings', () => {
+    expect(DEFAULTS.tapToConfirm).toBe(false);
+    expect(mergeSettings({ tapToConfirm: true }).tapToConfirm).toBe(true);
+    expect(mergeSettings({ tapToConfirm: 'yes' as unknown as boolean }).tapToConfirm).toBe(false);
   });
 });

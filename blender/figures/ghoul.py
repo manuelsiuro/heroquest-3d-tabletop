@@ -6,16 +6,8 @@ import math
 from lib import kit
 from lib.anatomy import biped, head, mannequin, plinth, skirt_weights
 from lib.figure import Figure
-from lib.kit import add, ball, lathe, lerp, limb, mul, norm, ring, sub, tube
+from lib.kit import add, ball, cross, dot, lathe, lerp, limb, mul, norm, ring, sub, tube
 from lib.mats import paint
-
-
-def cross(a, b):
-    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
-
-
-def dot(a, b):
-    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
 
 def build():

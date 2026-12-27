@@ -22,7 +22,7 @@ sys.path.insert(0, HERE)
 
 from lib import kit, mats  # noqa: E402
 from lib.bake import cycles_scene  # noqa: E402
-from lib.kit import add, ball, blade, box, lathe, limb, mul, plate, ring, sheet, tube  # noqa: E402
+from lib.kit import add, ball, blade, box, lathe, limb, plate, ring, sheet, tube  # noqa: E402
 from lib.mats import paint  # noqa: E402
 
 ROOT = os.path.dirname(HERE)

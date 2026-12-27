@@ -5,25 +5,20 @@ import { parseWorldId } from '../src/content/world/ids';
 import { BEDS, PLACE_IDS, PLACES, VALE, WORKS, type PlaceId } from '../src/content/world/places';
 import { WORLD_QUESTS } from '../src/content/world/quests';
 import { questById, QUESTS } from '../src/content/quests';
-import { companyGets, finishQuest, newCampaign, type Campaign } from '../src/engine/campaign';
+import { companyGets, finishQuest, type Campaign } from '../src/engine/campaign';
 import { bedOf, boardId, build, buyFood, canBuyFood, cannotDo, canSleep, deedDone, doDeed, errands, explained, nextErrand, placeOf, questHere, returnBoard, runeFor, sleepAtInn, villageSeed, walkTo, workHere, worldOf } from '../src/engine/journey';
 import { forgedRunes } from '../src/engine/gear';
 import { createGame } from '../src/engine/state';
-import { daysToReturn, deedOpen, deedReady, newWorld, tripOf, walkRoad, wayTo, type World } from '../src/engine/vale';
+import { daysToReturn, deedOpen, deedReady, tripOf, walkRoad, wayTo, type World } from '../src/engine/vale';
 import { validateQuest } from '../src/engine/validate';
 import { LANGS, t } from '../src/i18n';
 import { layNames, NAME_H, placeToward } from '../src/ui/vale/names';
+import { company, purse } from './helpers';
 
 const ALL = [...PLACE_IDS];
-const won = (n: number) => QUESTS.slice(0, n).map((q) => q.id);
 const VALE_WON = PLACE_IDS.flatMap((p) => (PLACES[p].quest ? [`won:${PLACES[p].quest}`] : []));
-const company = (w: Partial<World> = {}, chapters = 0, gold = 60): Campaign => {
-  const c = newCampaign();
-  return { ...c, started: 7, completed: won(chapters), party: c.party.map((h) => ({ ...h, gold })), world: { ...newWorld(), day: 10, food: 4, ...w } };
-};
 /** At a place, with everything won and gold to spend. */
 const at = (p: PlaceId, w: Partial<World> = {}) => company({ at: p, seen: ALL, facts: VALE_WON, ...w }, QUESTS.length);
-const gold = (c: Campaign) => c.party.reduce((n, h) => n + h.gold, 0);
 const DEEDS = PLACE_IDS.filter((p) => PLACES[p].deed);
 
 describe('the deeds of the places', () => {
@@ -113,7 +108,7 @@ describe('the deeds of the places', () => {
 
   it('brings a blessing, gold, something for the belt, or a find', () => {
     expect(['bellfield', 'sisters', 'throne', 'shrine'].map((p) => doDeed(at(p as PlaceId)).blessing)).toEqual(['mercy', 'fortune', 'vigour', 'calm']);
-    expect(gold(doDeed(at('pass')))).toBe(270);
+    expect(purse(doDeed(at('pass')))).toBe(270);
     const gains = (p: PlaceId) => deedDone(at(p))!.gains;
     expect(gains('galleries')).toMatchObject([{ t: 'item', id: 'poultice', n: 1 }]);
     expect(gains('cartographer')).toMatchObject([{ t: 'find' }]);
@@ -132,7 +127,7 @@ describe('the deeds of the places', () => {
     const armed: Campaign = { ...c, party: c.party.map((h) => (h.cls === 'sellsword' ? { ...h, equipment: { ...h.equipment, weapon: 'broadsword' } } : h)) };
     expect(runeFor(armed)).toBe('sellsword');
     const after = doDeed(armed);
-    expect(gold(after)).toBe(240 - PLACES.cinders.deed!.cost!);
+    expect(purse(after)).toBe(240 - PLACES.cinders.deed!.cost!);
     expect(after.party.map((h) => forgedRunes(h, 'weaponRune')).reduce((a, b) => a + b)).toBe(1);
     expect(cannotDo({ ...armed, party: armed.party.map((h) => ({ ...h, gold: 1 })) })).toBe('shop.tooPoor');
   });
@@ -188,9 +183,9 @@ describe('the villages', () => {
       if (!village) continue;
       const c = { ...at(p, { watch: 2 }), blessing: 'omen' as const };
       const slept = sleepAtInn(c);
-      expect([worldOf(slept).day, worldOf(slept).watch, worldOf(slept).food, gold(slept)], p).toEqual([11, 0, 4, 240 - BEDS[village.bed].cost]);
+      expect([worldOf(slept).day, worldOf(slept).watch, worldOf(slept).food, purse(slept)], p).toEqual([11, 0, 4, 240 - BEDS[village.bed].cost]);
       expect(slept.blessing, p).toBe(BEDS[village.bed].liftsOmen ? undefined : 'omen');
-      expect(gold(buyFood(c)), p).toBe(240 - village.meal);
+      expect(purse(buyFood(c)), p).toBe(240 - village.meal);
       const poor = company({ at: p }, 0, 0);
       expect([canSleep(poor), canBuyFood(poor)], p).toEqual(['shop.tooPoor', 'shop.tooPoor']);
       expect(WORLD_QUESTS.get(`vale.${p}`)?.peaceful, p).toBe(true);
@@ -206,9 +201,9 @@ describe('the villages', () => {
         expect(workHere(c)?.id).toBe(work.id);
         const poor = { ...c, party: company({}, 0, work.cost / 4 - 1).party };
         expect(build(poor)).toBe(poor);
-        const before = gold(c);
+        const before = purse(c);
         c = build(c);
-        expect([gold(c), worldOf(c).facts.includes(`built:${work.id}`)]).toEqual([before - work.cost, true]);
+        expect([purse(c), worldOf(c).facts.includes(`built:${work.id}`)]).toEqual([before - work.cost, true]);
       }
       expect(workHere(c)).toBeNull();
       expect(build(c)).toBe(c);

@@ -84,11 +84,6 @@ class _Tree:
         n.outputs[0].default_value = v
         return n.outputs[0]
 
-    def rgb(self, c):
-        n = self.node('ShaderNodeRGB')
-        n.outputs[0].default_value = c
-        return n.outputs[0]
-
     def math(self, op, a, b=None, clamp=False):
         n = self.node('ShaderNodeMath', operation=op)
         n.use_clamp = clamp
@@ -287,6 +282,14 @@ def paint(color, kind='cloth', wash=None, edge=None, rough=None, metal=None, gra
     mat['kind'] = kind
     _cache[key] = mat
     return mat
+
+
+def metal(color, rough=0.32, **kw):
+    return paint(color, 'metal', rough=rough, **kw)
+
+
+def glow(color, emit=2.0):
+    return paint(color, 'glow', emit=emit)
 
 
 def principled(mat):

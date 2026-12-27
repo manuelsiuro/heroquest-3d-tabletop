@@ -45,7 +45,7 @@ npm run delve:wins # the bot's win rates on generated floors
 | `src/scenario` | Scenarios, what the level editor writes and the game plays: `pack.ts` (the shape of a pack), `parseScenario` and `questSchema` (the checks on a file), `library` (the packs kept in the browser), `bundled` (the ten that come with the game), `chapterTexts`, `nextChapter`, `customScenarios` (registers a pack's quests and texts while it is played), `run` (its campaign: company, camp, facts). |
 | `src/lib` | `math.ts`: small pure helpers shared by every layer (clamp, easing, seeded random, hashes, value noise). |
 | `src/i18n` | `en.ts` defines every key; `fr.ts` must cover all of them (tested). `t()`, plurals, keyboard labels. |
-| `src/game` | Storage (versioned, never throws), settings, audio (`audio.ts` for effects, `soundscape.ts` for the synth background, `music.ts` for the generated music loops, `voice.ts` for the texts read aloud). |
+| `src/game` | Storage (versioned, never throws: `storage.ts` reads and writes, `saves.ts` the slots, quests, daily vault and scenarios, `tabs.ts` two tabs at once, `transfer.ts` export and import), settings, audio (`audio.ts` plays the effects of `sounds.ts`, `soundscape.ts` with `ambience/` the synth background, `music.ts` for the generated music loops, `voice.ts` for the texts read aloud). |
 | `src/render` | The 3D table: `scene/` (`world.ts` ties together `board`, `tiles`, `cutaway`, `lights`, `veil`, `camera`, `overlay`, `furnish` (furniture, doors, chests), `figures`, `pieces`, `terrain`, `hazards`, `loot`, environment textures, air, fog of war; on big boards `boardChunks` and `chunks` (the board built per chunk), `stream` (far things parked), `batch` (props instanced); the Deep Vaults' `delveDecor`, `keys`, `webs`), `biomes.ts` (the ten quest settings, the four open-air ones and the room themes), `models/` (figures: `figureAssets.ts` loads and frees them, `gltfRig.ts` plays them, with `rigParts` and `rigShader`; `kit*.ts` and `pieceKit.ts` are the shared parts, materials and cache; `furniture` (with `furnitureMore`), `props` (doors, chests, traps, altars, stairs, torches; `propShell` what both share), `decor` (with `decorMore`), the room pieces, a file each (`barrel`, `chandelier`, `lever`, `statue`, `bridge`, `bonePile`, `ritualCircle`), `furnishPieces` (shrine, portcullis), `terrainPieces` (mine cart, rails, vents), `terrainTiles` the things built from them (`setpieceKit` the textures the set pieces share); `eliteAura` (the elite figures' auras); the Deep Vaults' `doorworks`, `column`, `variants` (monster variants' looks), `captive`), `fx/` (particles and the effect tables), `anim/` (one handler per engine event, `animator.ts` plays them; `mirror.ts` what each event changes in the copy of the state they draw the fog from), `post.ts` (quality tiers), `tasks.ts` (timed per-frame jobs), `canvas.ts`, `geometry.ts`, `glsl.ts` (shared canvas, mesh and shader helpers), `dice3d.ts`, `title.ts` (the menus' backdrop: `titleKit` its layout and shared pieces, `titleAtmosphere` its god-rays, embers and fog). |
 | `blender` | The figure pipeline: `lib/` (helpers), `figures/<id>.py` (one script per figure), `src/*.blend` (editable scenes), `previews/*.jpg`. See `blender/README.md`. |
 | `public/models` | The packed figures the game loads (`<id>.glb`). |
@@ -56,7 +56,7 @@ npm run delve:wins # the bot's win rates on generated floors
 | `public/music` | The loops the game plays (`<setting>.ogg`) and `loops.json` (loop points, take, prompt). |
 | `voice` | The voices' pipeline (see Voices): `voices.json` (each voice in words, and who speaks with which), `lines.ts` (which texts are read), `generate.py` and `speech.py` (speak them and check them), `pack.ts` (ships them). |
 | `public/voice` | The spoken lines (`<language>/<text key>.ogg`) and `manifest.json`, which names them. |
-| `src/ui` | React screens and HUD (see Interface); the chronicle stores translatable references, not strings. `screens/game/` holds the game screen's hooks and pure helpers (picking, target modes), `market/` the camp's stalls, `hud/keys.ts` the one key table, `contentText.ts` every rule text built from content numbers. |
+| `src/ui` | React screens and HUD (see Interface); the chronicle stores translatable references, not strings. `app/` holds what `App.tsx` keeps for the whole session, `screens/game/` the game screen's hooks and pure helpers (play, orders, picking, target modes), `market/` the camp's stalls, `hud/keys.ts` the one key table, `contentText.ts` every rule text built from content numbers. |
 | `src/dev` | The developer drawer (see Developer tool). Dev server only: the production build drops it. |
 | `editor` | The level editor (see Level editor and `editor/README.md`). Not part of the build: what it shares with the game is in `src/scenario`. |
 | `bot` | The scripted players of the tests, the balance scripts and the editor's simulator: `bot.ts` plays a quest (`goals.ts` where to go, `actions.ts` what to do there, `doors.ts`, `sidequests.ts`), `botCamp.ts` trades and dresses between two, `fuzz.ts` takes any legal action; `kits.json` what companies hold as a campaign goes on. |
@@ -75,7 +75,7 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | A belt item | `ITEMS`, `BELT_NUMBERS` (`content/items.ts`), `BELT_EFFECTS` (`engine/effects.ts`) | `BELT_UI` (`ui/contentText.ts`), `ITEM_MODELS` (`render/scene/loot.ts`), texts |
 | A monster | `MONSTER_TYPES` (`engine/types.ts`), `MONSTERS` (`content/monsters.ts`); a way of its own is a flag there (`rises`, `lurks`, `pack`, `ritual`) read by the engine (`ai.ts`, `combat.ts`, `state.ts`), its numbers in `BEHAVIOUR` (`content/monsters.ts`) | a figure (see Figures), `monster.<id>.*` texts, a `MONSTER_SHOT` row (`render/anim/combat.ts`) if it shoots (else ash darts); Help shows the flags' rules |
 | A dungeon event card | `EVENT_CARDS` (at the end: saves index it), its numbers in `EVENTS`, its play in `PLAY` (`engine/tide.ts`) | `event.<id>` and `.desc` texts with `{n}` placeholders, filled from `EVENT_NUMBERS` (`ui/contentText.ts`; a test fails on a missing one) |
-| A usable find's look | `LOOKS` (`render/fx/findLooks.ts`: its tint, any step that shows something else) | a new kind of step: `STEP_LOOKS`, same file; a new effect: `ItemFx` (`render/types.ts`) and `ITEM_FX` (`render/fx/items.ts`), a new sound in `game/audio.ts`; try it on `/dev/fx.html` (Items) |
+| A usable find's look | `LOOKS` (`render/fx/findLooks.ts`: its tint, any step that shows something else) | a new kind of step: `STEP_LOOKS`, same file; a new effect: `ItemFx` (`render/types.ts`) and `ITEM_FX` (`render/fx/items.ts`), a new sound in `game/sounds.ts`; try it on `/dev/fx.html` (Items) |
 | A trap | `TRAPS` (`content/traps.ts`) | `TRAP_FX` (`render/fx/traps.ts`), its model in `createTrap` (`render/models/props.ts`), texts |
 | A terrain | `TERRAINS` (`engine/types.ts`), `TERRAIN_RULES` (`content/terrain.ts`) | `TERRAIN_LOOKS` (`render/scene/terrain.ts`) and `LAYERS` (`render/models/terrainTiles.ts`), texts |
 | A room piece (barrel, lever…) | `PIECE_TYPES`, `content/pieces.ts`, its use in `INTERACT` (`engine/interact.ts`) and `interactTargets` (`engine/queries.ts`, which gives its kind and tiles) | `PIECES` (`render/scene/pieces.ts`), its button in `USE_OF` and `USE_ICON` (`ui/hud/ActionBar.tsx`), `act.<kind>` texts |
@@ -366,7 +366,7 @@ plays them: it cross-fades between settings, loops only the seamless inner part 
 and brings the war drums in when foes are in sight and out slowly after the fight. A loop is
 kept on the device once it has played, or all of them with the offline download in Settings.
 
-`src/game/soundscape.ts` builds a synth background from oscillators and noise: a low drone, an
+`src/game/soundscape.ts` (its layers and each place's settings in `ambience/`) builds a synth background from oscillators and noise: a low drone, an
 ambience per biome, a sparse low motif, and drums and a heartbeat in combat. Under the music it
 plays quietly (its motif and drums give way to the loops); if a setting has no loop, or the file
 cannot be loaded or decoded, it plays at full level instead. A second drone swells with each level
@@ -803,7 +803,7 @@ In a dev build the game screen exposes `window.__world`, `window.__state()` and 
 
 ## Saves
 
-All storage goes through `src/game/storage.ts`, which never throws. Progress is
+All storage goes through `src/game/storage.ts`, which never throws (what is kept: `saves.ts`). Progress is
 saved in three slots, a campaign and a quest under way in each; the book, today's vault and the scenarios'
 progress are shared by all three (*Reset progress* erases the scenarios' for every slot). When a saved shape changes, bump
 `SAVE_VERSION`: progress saved by another version is dropped at the start (`dropOldSaves`), settings
@@ -969,7 +969,7 @@ step by step among it.
   while `npm run dev` runs. `chrome://inspect` on the computer shows its console.
   Audio only starts after a tap, as browsers require.
 - What the suites guard (`tests/`, `npm test`):
-  - the rules: `engine`, `rules-regressions` and `engineReview` (each case a bug once reproduced), and one suite per part (`loot`, `tide`, `places`, `chests`, `finds`, `bestiary`…);
+  - the rules: `engine`, `combat`, `foes`, `skills`, `downed`, `difficulty`, `rules-regressions` (each case a bug once reproduced), and one suite per part (`loot`, `tide`, `trinketsElitesPieces`, `places`, `chests`, `finds`, `bestiary`…);
   - what each game draws and the traders: `casting`, `habitats`, `trade`, `market`, `keptGoods`;
   - the balance: the bot plays every quest over many seeds (`balance`), the Deep Vaults' floors and their side quests too (`delve`; the side quests' own rules in `sidequests`);
   - Harrow Vale and its people: `vale`, `travel`, `ambush`, `meetings`, and `story` (every line can be reached, every promise kept, every choice remembered);
@@ -978,7 +978,7 @@ step by step among it.
   - scenarios in the game: `customScenarios`, `scenarioCampaign` (company, camp, conditions, saves, import) and `scenarioTalks`;
   - the generator: `delveGen` and `roomShapes` (its floors pass `validateQuest`; past bugs stay fixed);
   - the animator: `animMirror` replays quests and floors and checks the animator's copy of the state against the rules after every step;
-  - content and texts: `content`, `i18n` (French covers every key), `ui08` (texts quote the content's numbers);
+  - content and texts: `content`, `i18n` (French covers every key), `ruleTexts` (texts quote the content's numbers);
   - saves (`storage`, with `DELVE_GEN`), the dev cheats (`devOps`), the figure models (`models`), and the production build holding no dev code (`prodBuild`).
   Two fingerprints prove a clean-up changed nothing: `npm run rules:hash` (the rules, and the generated floors) and
   the scene fingerprint (`/dev/sceneHash.html`, every quest's world and the title scene); the dashboard's Checks page runs both.

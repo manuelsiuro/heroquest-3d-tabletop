@@ -79,7 +79,7 @@ def bastion_keybearer():
     f.body(arm=1.05, leg=1.0, hands=('fist', 'fist'), feet='none')
     f.trousers('#2a3040', 'mail')
     m, gold = f.plate('#9aa2ae', 'gold', w=1.06, shoulders=0.092)
-    J, sw = f.J, f.sw
+    J = f.J
     for s, q in (('L', 1), ('R', -1)):  # wings of gilt steel rise from the shoulders
         sh = J['shoulder' + s]
         for i in range(6):
@@ -195,7 +195,7 @@ def coilshoulder_stormbrute():
     f.trousers('#2e3036', 'mail', w=1.05)
     m = paint('#454a52', 'metal', rough=0.45, edge=0.85, vary=0.1)
     f.plate(m, 'iron', w=1.06, arms=False)
-    J, sw, rnd = f.J, f.sw, f.rnd
+    J, rnd = f.J, f.rnd
     brass, cy = paint('#c8923a', 'metal', rough=0.28, edge=0.8), paint('#5af0ff', 'glow', emit=2.6)
     for s, q in (('L', 1), ('R', -1)):
         c = add(J['shoulder' + s], (q * 0.02, 0.04, 0))
@@ -238,7 +238,7 @@ class Taur(Folk):
         self.fig.socket('itemR' if pose == 'bow' else 'itemL', self.J['handL'])
 
 
-def yak(name, coat, dark, skin, hoof='#241c18', k=1.06, horn_tip=None, **o):
+def yak(name, coat, dark, skin, hoof='#241c18', k=1.06, **o):
     """A shaggy ox from the ribs down; b.S scales a point of the barrel."""
     wool = paint(coat, 'fur', edge=0.6, grain=0.7, vary=0.12)
     f = Taur(name, k, skin, wool, paint(dark, 'fur', edge=0.6, grain=0.7), paint(hoof, 'bone', edge=0.6), **o)
@@ -296,7 +296,7 @@ def brasshorn_captain():
     hu.plate_torso(f.fig, f.J, m, paint('bronze', 'metal', rough=0.36), w=1.08)
     for s in 'LR':
         f.pauldron(s, m, 'bronze', r=0.078, lames=3, spikes=2)
-    J, sw, rnd = f.J, f.sw, f.rnd
+    J, sw = f.J, f.sw
     f.fig.add(kit.join([tube([(x, J['chest'][1] + y, J['chest'][2] + sw * 1.0 - abs(x) * 0.4), (x + dx, J['chest'][1] + y - 0.06, J['chest'][2] + sw * 0.97 - abs(x + dx) * 0.4)], [0.001, 0.005], seg=5) for x, y, dx in ((-0.05, 0.05, 0.04), (0.03, 0.03, 0.045), (0.06, -0.01, -0.03))], 'scars'), paint('#a8adb4', 'metal', rough=0.25), 'torso', detail=0)
     f.bracers(m, trim='bronze')
     S = lambda *p: tuple(x * 1.1 for x in p)
@@ -324,7 +324,7 @@ def brasshorn_captain():
 # ---------------------------------------------------------------- crow people
 
 
-def tengu(name, size, quill, covert, down, pose='staff', wing='folded', wk=0.8, **kw):
+def tengu(name, size, quill, covert, down, pose='staff', **kw):
     f = Folk(name, size, 0.33, quill, 'cloth', pose=pose, broad=0.9, legs=1.05, tall=kw.pop('tall', size * 1.16), skin_kw=dict(edge=0.7), **kw)
     f.claw = '#d8a83a'
     f.mats = [paint(c, 'cloth', edge=0.75, rough=0.35) for c in (quill, covert, down)]
@@ -353,7 +353,7 @@ def crow_head(f, beak='#e0a82a', eye='#ffd03a', crest=1.0):
     """A crow's head, its feathers laid back in rows."""
     f.r = r = 0.06 * f.k ** 0.75
     f.P, f.hb = hu.on_head(f.J, r), 'head'
-    P, (quill, covert, down) = f.P, f.mats
+    P, (quill, covert, _) = f.P, f.mats
     f.fig.bone('jaw', 'head', P(0, -0.2, 0.4), P(0, -0.3, 1.4))
     f.fig.add(kit.fuse([ball(P(0, 0.05, 0), r * 1.02, sq=(0.92, 1, 1.12)), limb(add(f.J['neck'], (0, -0.04, -0.005)), P(0, -0.1, -0.1), 0.046 * f.k, 0.05 * f.k)], 0.004, 2), covert, 'head', detail=0.9)
     heads.beak(f.fig, P, r, paint(beak, 'bone', rough=0.25, edge=0.4), long=1.35, hook=0.42, thick=0.4, open_=0.22, jaw='jaw')
@@ -449,7 +449,7 @@ def stormspear_titan():
     f = Folk('stormspear_titan', 1.16, 0.45, '#d8bfa6', pose='staff', broad=1.55, legs=1.0, stance=0.04, headY=1.075, neckY=0.985, tall=1.25, tris=12000, boss=True, upper=0.2, fore=0.19, flare='#8ae8ff', motion=dict(attack='thrust', heavy=0.6, cadence=1.3), skin_kw=dict(wash=0.75, edge=0.45, rough=0.4))
     f.body(arm=1.35, leg=1.25, muscle=1.45, neck=1.4, belly=0.78, hands=('fist', 'open'), feet='bare')
     bronze, azure = paint('bronze', 'metal', rough=0.3, edge=0.85), paint('#1f6ad0', 'cloth', edge=0.6)
-    J, sw, k = f.J, f.sw, f.k
+    J, sw = f.J, f.sw
     f.loincloth(azure, 'cloth', long=0.27, tatter=0.0, belt=None)
     y = J['hip'][1] + 0.035
     for row, (n, L, m) in enumerate(((15, 0.2, bronze), (13, 0.13, paint('#2f80e0', 'gem', rough=0.2)))):  # plated straps of a war skirt
@@ -469,7 +469,7 @@ def stormspear_titan():
     f.beard('#e4eaf0', 1.6)
     f.circlet('gold', points=5, rise=0.35)
     # the spear is a thunderbolt
-    H, hot = J['handR'], paint('#aef6ff', 'glow', emit=2.6)
+    hot = paint('#aef6ff', 'glow', emit=2.6)
     L = 1.15
     g = f.grip_at(L)
     pts, y0 = [], -g * L
@@ -518,7 +518,7 @@ def ramhorn_custodian():
 @recipe('arcgap_golem')
 def arcgap_golem():
     f = Folk('arcgap_golem', 1.08, 0.4, '#8a6238', 'metal', pose='claws', broad=1.35, legs=1.02, stance=0.035, headY=1.0, neckY=0.935, tall=1.14, upper=0.19, fore=0.19, flare='#4af0ff', motion=dict(attack='slam', heavy=0.45, lean=0.0))
-    J, k, sw, fig, rnd = f.J, f.k, f.sw, f.fig, f.rnd
+    J, sw, fig, rnd = f.J, f.sw, f.fig, f.rnd
     bronze, cobalt, cy = paint('#a8743a', 'metal', rough=0.32, edge=0.8), paint('#1f3f9a', 'metal', rough=0.28, edge=0.8), paint('#6af4ff', 'glow', emit=2.8)
     ch, wa, hp = J['chest'], J['waist'], J['hip']
     # shells that never touch: the current holds them
@@ -570,7 +570,7 @@ def bloodnose_harlequin():
         for i, m in enumerate((gold, purple)):
             f.fig.add(kit.join(cut[i::2], 'diamonds'), m, 'root', detail=0)
     f.body(arm=0.95, leg=1.0, belly=0.75, hands=('fist', 'claw'), feet='none', dress=dress)
-    J, k, sw = f.J, f.k, f.sw
+    J, k = f.J, f.k
     for c, R, m, n in ((J['neck'], 0.115, white, 12), (add(J['neck'], (0, 0.012, 0)), 0.085, gold, 10)):  # ruffs
         f.fig.add(sheet(lambda u, v, c=c, R=R, n=n: add(c, (math.sin(u * 6.283) * (0.035 + R * v), 0.004 - 0.02 * v + 0.017 * v * math.sin(u * 6.283 * n), math.cos(u * 6.283) * (0.035 + R * 0.88 * v))), 96, 5, 0.006), m, 'torso', detail=1.1)
     for s, q in (('L', 1), ('R', -1)):

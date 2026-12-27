@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { uiScale } from '../forge/rem';
 import { placeTip } from '../screens/game/placeTip';
 import { COLLAPSE } from '../../content/collapse';
@@ -52,6 +52,16 @@ export function groundTipAt(s: GameState, i: number) {
     folk: folkOf(s).find((x) => x.y * w + x.x === i),
   };
   return Object.values(tip).some(Boolean) ? tip : null;
+}
+
+/** One thing on the tile: its name and what it does. */
+function Entry({ title, tint = '', children }: { title: string; tint?: string; children: ReactNode }) {
+  return (
+    <span className="mb-1 block">
+      <span className={`f-title block text-[0.82rem] ${tint}`}>{title}</span>
+      {children}
+    </span>
+  );
 }
 
 /**
@@ -175,36 +185,31 @@ export function GroundTip({
         </span>
       )}
       {piece && !foe && (
-        <span className="mb-1 block">
-          <span className="f-title block text-[0.82rem]">{t(`piece.${piece.type}`)}</span>
+        <Entry title={t(`piece.${piece.type}`)}>
           <span className="block">{pieceRule(piece.type)}</span>
           {piece.type === 'lever' && <span className="block text-[#d6c6a8] italic">{t(piece.on ? 'hud.lever.on' : 'hud.lever.off')}</span>}
-        </span>
+        </Entry>
       )}
       {trader && (
-        <span className="mb-1 block">
-          <span className="f-title block text-[0.82rem]">{t(`trader.${trader.trader}.name`)}</span>
+        <Entry title={t(`trader.${trader.trader}.name`)}>
           <span className="block">{t('tip.trader', { title: t(`trader.${trader.trader}.title`) })}</span>
-        </span>
+        </Entry>
       )}
       {folk && (
-        <span className="mb-1 block">
-          <span className="f-title block text-[0.82rem]">{tr(folkName(s.questId, folk.id))}</span>
+        <Entry title={tr(folkName(s.questId, folk.id))}>
           <span className="block">{folkWho ? t('tip.folk', { title: tr(folkWho) }) : t('tip.folkPlain')}</span>
-        </span>
+        </Entry>
       )}
       {/* a trapped chest looks like a plain one: it has no name of its own */}
       {chest && (
-        <span className="mb-1 block">
-          <span className="f-title block text-[0.82rem]">{t(hasKey(`chest.${chest.kind}`) ? `chest.${chest.kind}` : 'hud.obj.chest')}</span>
+        <Entry title={t(hasKey(`chest.${chest.kind}`) ? `chest.${chest.kind}` : 'hud.obj.chest')}>
           <span className="block">{t(chest.locked ? 'tip.chest.locked' : 'tip.chest')}</span>
-        </span>
+        </Entry>
       )}
       {loot && !foe && (
-        <span className="mb-1 block">
-          <span className="f-title block text-[0.82rem]">{t('tip.loot')}</span>
+        <Entry title={t('tip.loot')}>
           <span className="block">{cap(loot)}</span>
-        </span>
+        </Entry>
       )}
       {vent && (
         <>
@@ -213,16 +218,14 @@ export function GroundTip({
         </>
       )}
       {cracked && (
-        <span className="mb-1 block">
-          <span className="f-title block text-[0.82rem] text-[#ff7a5a]">{t('tip.cracked')}</span>
+        <Entry title={t('tip.cracked')} tint="text-[#ff7a5a]">
           <span className="block">{t('tip.cracked.desc', { n: COLLAPSE.tumbleDamage })}</span>
-        </span>
+        </Entry>
       )}
       {masonry && (
-        <span className="mb-1 block">
-          <span className="f-title block text-[0.82rem] text-[#ff9a6a]">{t('tip.masonry')}</span>
+        <Entry title={t('tip.masonry')} tint="text-[#ff9a6a]">
           <span className="block">{t('tip.masonry.desc', { n: EVENTS.masonryDamage })}</span>
-        </span>
+        </Entry>
       )}
       {terrain && piece?.type !== 'bridge' && (
         <>

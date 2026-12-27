@@ -6,7 +6,7 @@ All sizes are in game units; a human hero is about 0.8 tall with feet at y = 0.
 import math
 
 from . import kit
-from .kit import add, ball, limb, lathe, tube, ring, lerp, mul, smoothstep
+from .kit import add, ball, limb, lathe, tube, lerp, mul, smoothstep
 from .mats import paint
 
 
@@ -198,7 +198,6 @@ def head(fig, J, mat, o=None, bone='head'):
     o = {**dict(r=0.07, jaw=1.0, chin=1.0, nose=1.0, nose_w=1.0, brow=1.0, cheek=1.0, ears='round', ear=1.0, mouth=0.6, snout=0.0, eyes='#16110d', eye_glow=0.0, eye_r=1.0, brows=None, age=0.5, voxel=None, skull=(0.9, 1.0, 0.98)), **(o or {})}
     r = o['r']
     c = J['head']
-    sn = o['snout'] * r
 
     def P(x, y, z):
         return (c[0] + x * r, c[1] + y * r, c[2] + z * r)

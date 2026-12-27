@@ -21,6 +21,10 @@ function targetTiles(s: GameState, targets: string[]): number[] {
     .filter((x): x is number => x != null);
 }
 
+/** The figures of a list of targets, as the board names them (barrels are not figures: they show as target tiles only). */
+const figureTargets = (s: GameState, targets: string[]): string[] =>
+  targets.filter((id) => !isTileTarget(id) && !s.pieces?.some((p) => p.id === id)).map((id) => (HERO_ORDER.includes(id as HeroClass) ? `hero:${id}` : `monster:${id}`));
+
 export function useBoardHighlights(
   world: RefObject<World | null>,
   o: { s: GameState; h: HeroState | null; reach: Map<number, number[]> | null; mode: Mode; targets: string[]; hover: number | null; busy: boolean }
@@ -35,14 +39,12 @@ export function useBoardHighlights(
       return;
     }
     const b = boardOfState(s);
-    // barrels are not figures: they show as target tiles only
-    const figure = (id: string) => !isTileTarget(id) && !s.pieces?.some((pp) => pp.id === id);
+    const xy = (tile: number): [number, number] => [tile % b.w, Math.floor(tile / b.w)];
     if (mode) {
       const tt = targetTiles(s, targets);
       // a fire flask over a tile it can reach: the square it would burn, and the foes in it
       if (mode.kind === 'belt' && mode.item === 'fire_flask' && hover != null && targets.includes(String(hover))) {
-        const x = hover % b.w;
-        const y = Math.floor(hover / b.w);
+        const [x, y] = xy(hover);
         const burnt = flaskVictims(s, x, y);
         w.setHighlights({ tiles: tt, aoe: flaskArea(s, x, y), targets: burnt.map((m) => m.y * b.w + m.x), hover });
         w.setTargets(burnt.map((m) => `monster:${m.id}`));
@@ -50,10 +52,7 @@ export function useBoardHighlights(
       }
       // AoE spell (e.g. ember_burst) over a tile it can reach: show the blast area and foes inside
       if (mode.kind === 'spell' && modePicksTile(mode) && hover != null && targets.includes(String(hover))) {
-        const x = hover % b.w;
-        const y = Math.floor(hover / b.w);
-        const def = SPELLS[mode.spell];
-        const aoe = blastTiles(s, x, y, def.radius ?? 1);
+        const aoe = blastTiles(s, ...xy(hover), SPELLS[mode.spell].radius ?? 1);
         const aoeSet = new Set(aoe);
         const foes = s.monsters.filter((m) => m.alive && aoeSet.has(m.y * b.w + m.x));
         w.setHighlights({ tiles: tt, aoe, targets: foes.map((m) => m.y * b.w + m.x), hover });
@@ -66,12 +65,12 @@ export function useBoardHighlights(
         if (barrel && targets.includes(barrel.id)) {
           const blast = barrelBlast(s, barrel.id);
           w.setHighlights({ targets: tt, aoe: blastTiles(s, barrel.x, barrel.y, 1), path: blast.monsters.map((m) => m.y * b.w + m.x), hover });
-          w.setTargets(targets.filter(figure).map((x) => (HERO_ORDER.includes(x as HeroClass) ? `hero:${x}` : `monster:${x}`)));
+          w.setTargets(figureTargets(s, targets));
           return;
         }
       }
       w.setHighlights(modePicksTile(mode) ? { tiles: tt, hover } : { targets: tt, hover });
-      w.setTargets(targets.filter(figure).map((x) => (HERO_ORDER.includes(x as HeroClass) ? `hero:${x}` : `monster:${x}`)));
+      w.setTargets(figureTargets(s, targets));
       return;
     }
     w.setTargets(canAct(s, h) ? attackTargets(s, h).map((m) => `monster:${m.id}`) : []);

@@ -284,7 +284,7 @@ def dunesash_prince():
     f.bracers(gold)
     f.loincloth('#b89a5a', 'cloth', long=0.26, tatter=1.0, belt='#3a9a96')
     f.fig.add(sheet(lambda u, v: (-sw * 0.55 + (u - 0.5) * 0.06 - 0.03 * v, J['hip'][1] + 0.02 - 0.34 * v - 0.02 * abs(math.sin(u * 9)) * v, sw * 0.7 + 0.03 * math.sin(v * 3)), 6, 14, 0.007), turq, 'hips', detail=0.7)
-    br, edge = paint('#a8722c', 'metal', rough=0.34, edge=0.85, vary=0.2), []
+    br = paint('#a8722c', 'metal', rough=0.34, edge=0.85, vary=0.2)
     path = [(0, 0.04, 0), (0, 0.17, 0), (0.012, 0.22, 0), (0.065, 0.27, 0), (0.09, 0.35, 0), (0.075, 0.44, 0), (0.03, 0.51, 0)]
     pts = [kit.F(p) for p in kit._spline([kit.V(p) for p in path], 7)]
     m = len(pts) - 1
@@ -319,7 +319,7 @@ def furshoulder_mercenary():
 def leatherapron_slaver():
     f = person('leatherapron_slaver', 0.92, '#b07a5a', pose='dual', broad=1.55, legs=0.9, tall=1.06, base=0.4, tris=8300, flare='#ffb07a', headY=0.83, motion=dict(attack='sweep', heavy=0.5))
     f.body(arm=1.45, leg=1.15, belly=1.2, gut=0.55, muscle=0.8, neck=1.8, hands=('fist', 'fist'), feet='none')
-    J, sw, k = f.J, f.sw, f.k
+    J, sw = f.J, f.sw
     f.trousers('#3a2e24', w=1.15)
     f.boots('#241812', high=0.7)
     f.vest(paint('#7a5a44', 'mail', edge=0.7, vary=0.25), long=0.45, w=1.1, tatter=0.04)
@@ -425,7 +425,7 @@ def waxmoustache_conjurer():
     f.trousers('#5a1420', w=0.9)
     f.boots('#2a1a14', high=0.9, fold='#6a4a2a')
     f.vest('#b01c2a', 'cloth', long=0.32, trim='gold', w=1.05)
-    J, sw, k = f.J, f.sw, f.k
+    J, k = f.J, f.k
     for s, q in (('L', 1), ('R', -1)):  # slashed, puffed sleeves and breeches
         a, b = J['shoulder' + s], J['elbow' + s]
         c = lerp(a, b, 0.42)
@@ -466,7 +466,7 @@ def redstripe_berserker():
     f.straps('#4a2e1c', studs='iron')
     J, sw = f.J, f.sw
     f.fig.add(sheet(lambda u, v: (math.sin((u - 0.5) * 1.9) * sw * 0.98, J['waist'][1] + 0.05 - 0.09 * v - 0.02 * abs(u - 0.5), J['waist'][2] + math.cos((u - 0.5) * 1.9) * sw * 0.98 + 0.012), 14, 7, 0.012), iron, 'torso', detail=0.9)
-    f.belt('#3a2416', 'iron', h=1.8, skull=True)
+    f.belt('#3a2416', 'iron', h=1.8)
     f.loincloth('#6a5a48', 'fur', long=0.2, tatter=0.8, belt=None)
     f.cape(paint('#6a645e', 'fur', grain=0.9, edge=0.5), long=0.8, tatter=0.7, w=1.1, clasp=None)
     f.mantle('#7a736c', r=0.16, drop=0.08, points=13, jag=0.04, fur='#8a837a', kind='fur')
@@ -487,7 +487,7 @@ def bonefetish_ogress():
     f.robe('#4a2468', under='#2c1a3e', open_front=0.55, cuff=0.09, hang=0.12, folds=9, tatter=0.8, hem=0.05, belt=None, width=1.05)
     f.mantle('#6a3a8a', r=0.17, drop=0.12, points=9, jag=0.05)
     f.mantle('#3a1c54', r=0.135, drop=0.07, points=9, jag=0.05, y=0.01)
-    f.belt('#5a3a24', 'bronze', h=1.8, skull=True)
+    f.belt('#5a3a24', 'bronze', h=1.8)
     bone, J, sw = paint('#e0d4b4', 'bone', edge=0.6), f.J, f.sw
     out = []
     for i in range(9):
@@ -544,7 +544,6 @@ def dentplate_grumbler():
     f.plate(a, b, w=1.08, shoulders=None)
     f.pauldron('R', c, b, r=0.1, lames=4)
     f.pauldron('L', b, a, r=0.085, lames=2, spikes=1)
-    J, sw = f.J, f.sw
     f.fig.add(kit.join([ball(front(f, x, y, 0.012), 0.03, sq=(1.1, 0.9, 0.3), sub=3) for x, y in ((0.4, 0.36), (-0.35, 0.3))], 'patches'), c, 'torso', detail=0.4)
     f.fig.add(rivets([add(front(f, x, y, 0.017), (math.sin(t) * 0.022, math.cos(t) * 0.018, 0.004)) for x, y in ((0.4, 0.36), (-0.35, 0.3)) for t in (0.8, 2.4, 3.9, 5.5)], 0.005), b, 'torso', detail=0.2)
     f.belt('#3a2416', 'iron', h=1.6)
@@ -565,7 +564,7 @@ def alabaster_oracle():
     pale = paint('#d0c4b0', 'stone', rough=0.45, wash=0.95, edge=0.6)
     f.hands('fist', 'open', r=1.05, neck=0.95)
     f.robe(pale, under=granite, open_front=0.4, cuff=0.075, hang=0.13, folds=13, flare=1.02, belt=None)
-    J, sw, k = f.J, f.sw, f.k
+    J, sw = f.J, f.sw
     folds = []
     for i in range(7):  # a carved shawl across the breast
         t = i / 6

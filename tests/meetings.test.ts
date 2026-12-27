@@ -6,7 +6,7 @@ import type { Condition } from '../src/content/world/folk';
 import { TALKS } from '../src/content/world/talks';
 import { ROAD_OPTIONS } from '../src/content/road';
 import { QUESTS } from '../src/content/quests';
-import { newCampaign, type Campaign } from '../src/engine/campaign';
+import type { Campaign } from '../src/engine/campaign';
 import { mendCampaign } from '../src/game/saveCheck';
 import { doDeed, makeCamp, walkTo, worldOf } from '../src/engine/journey';
 import { cannotSettle, settle } from '../src/engine/meeting';
@@ -15,15 +15,10 @@ import { newWorld, walkRoad, wayTo, worldAfter, type World } from '../src/engine
 import { createGame } from '../src/engine/state';
 import { questById } from '../src/content/quests';
 import { LANGS, t } from '../src/i18n';
+import { company, purse, won } from './helpers';
 
 const ALL = [...PLACE_IDS];
-const won = (n: number) => QUESTS.slice(0, n).map((q) => q.id);
-const company = (w: Partial<World> = {}, chapters = 0, gold = 60): Campaign => {
-  const c = newCampaign();
-  return { ...c, started: 7, completed: won(chapters), party: c.party.map((h) => ({ ...h, gold })), world: { ...newWorld(), day: 10, food: 4, ...w } };
-};
 const meeting = (id: MeetingId, to: PlaceId = 'mill', w: Partial<World> = {}, gold = 60) => company({ meeting: { id, to }, ...w }, 3, gold);
-const gold = (c: Campaign) => c.party.reduce((n, h) => n + h.gold, 0);
 const effects = (id: MeetingId): MeetEffect[] => ROAD_OPTIONS.flatMap((o) => [...MEETINGS[id][o].ok, ...(MEETINGS[id][o].bad ?? [])]);
 
 /** A company that walks the vale for a while, winning as it goes and answering by the dice. */
@@ -153,7 +148,7 @@ describe('what comes of them', () => {
     expect([worldOf(fed).food, worldOf(fed).facts.includes('road:family')]).toEqual([2, true]);
     const late = settle(meeting('axle', 'mill', { watch: 3 }), 'a').campaign;
     expect([worldOf(late).day, worldOf(late).watch, worldOf(late).food]).toEqual([11, 0, 3]);
-    expect(gold(settle(meeting('scholar'), 'a').campaign)).toBe(200);
+    expect(purse(settle(meeting('scholar'), 'a').campaign)).toBe(200);
   });
 
   it('lets the company walk on, but for those who will not', () => {
@@ -211,7 +206,7 @@ describe('the purse', () => {
     let sum = 0;
     for (let luck = 1; luck <= 60; luck++) {
       const { c } = wander(luck, 50);
-      const made = gold(c) - 240;
+      const made = purse(c) - 240;
       most = Math.max(most, made);
       sum += made;
       expect(worldOf(c).food).toBeLessThanOrEqual(VALE.maxFood);

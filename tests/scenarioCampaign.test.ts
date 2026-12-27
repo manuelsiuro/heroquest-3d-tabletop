@@ -13,10 +13,12 @@ import { learners, newCampaign } from '../src/engine/campaign';
 import { afterScenarioChapter, chapterOf, chapterPrint, hasCamp, newRun, onPack, packPrint, pastOf, type ScenarioRun } from '../src/scenario/run';
 import { createGame, freshParty } from '../src/engine/state';
 import type { FolkDef, GameState, PartyHero } from '../src/engine/types';
-import * as st from '../src/game/storage';
 import { t } from '../src/i18n';
 import { kitFor } from '../bot/bot';
 import { memoryStorage } from './helpers';
+import { saveModules } from './saveModules';
+
+const st = await saveModules();
 
 const FILE = readFileSync(new URL('./fixtures/three-mills.json', import.meta.url), 'utf8');
 const mills = (change?: (p: ScenarioPack) => void): ScenarioPack => {

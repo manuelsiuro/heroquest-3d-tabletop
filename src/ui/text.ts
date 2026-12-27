@@ -52,6 +52,9 @@ export function questText(id: string, part: 'title' | 'brief' | 'goal'): TextRef
   return ref(last ? 'delve.quest.briefLast' : 'delve.quest.brief', { size: ref(`delve.size.${d.size}`), seed: d.seed });
 }
 
+/** The same, translated now. */
+export const questT = (id: string, part: 'title' | 'brief' | 'goal') => tr(questText(id, part));
+
 /** What winning a written quest leads to, told on the results screen; none on a return visit to a place of the vale, nor for an ambush or a floor of the Deep Vaults. */
 export function aftermath(id: string): string | null {
   const place = parseWorldId(id);
@@ -66,8 +69,6 @@ export function masterLine(id: string): string | null {
   return hasKey(key) && !place?.again ? key : null;
 }
 
-/** The same, translated now. */
-export const questT = (id: string, part: 'title' | 'brief' | 'goal') => tr(questText(id, part));
 /**
  * A monster's name; an elite's carries its trait ("Burning Orc Brute", « Brute orque ardente »).
  * French adjectives agree with the name: `foe.feminine` lists the types whose French name is

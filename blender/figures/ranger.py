@@ -8,22 +8,8 @@ from mathutils import Matrix, Vector
 from lib import kit
 from lib.anatomy import biped, boot, cape_weights, fist, head, mannequin, plinth, skirt_weights
 from lib.figure import Figure
-from lib.kit import add, ball, box, lathe, limb, mul, ring, sheet, smoothstep, tube
+from lib.kit import add, ball, box, cross, lathe, limb, mul, profile, ring, sheet, smoothstep, tube
 from lib.mats import paint
-
-
-def interp(pts, y):
-    """Piecewise-linear value for a height, pts = [(value, height), ...] from the top down."""
-    if y >= pts[0][1]:
-        return pts[0][0]
-    for (r0, y0), (r1, y1) in zip(pts, pts[1:]):
-        if y >= y1:
-            return r0 + (r1 - r0) * (y0 - y) / (y0 - y1)
-    return pts[-1][0]
-
-
-def cross(a, b):
-    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
 
 
 # ---------------------------------------------------------------- pose maths for the draw
@@ -155,7 +141,7 @@ def build():
         back = 1.0 + 0.16 * smoothstep(0.0, -0.6, math.cos(phi))
         t = smoothstep(0.66, 0.6, y)
         k = 1 + math.sin(phi * 8 + 1.5) * 0.035 * t
-        return (math.sin(phi) * interp(cx, y) * k, y, math.cos(phi) * interp(cz, y) * k * back + 0.004)
+        return (math.sin(phi) * profile(cx, y) * k, y, math.cos(phi) * profile(cz, y) * k * back + 0.004)
 
     def cowl_w(p):
         a = smoothstep(0.07, 0.13, abs(p[0])) * smoothstep(0.675, 0.64, p[1]) * 0.75
@@ -173,7 +159,7 @@ def build():
         phi = math.pi + (u - 0.5) * 2 * a
         t = smoothstep(0.6, 0.15, y0)
         k = 1 + math.sin(phi * 8) * 0.075 * t
-        r = interp(cr, y0)
+        r = profile(cr, y0)
         y = y0 + math.sin(phi * 5 + 1) * 0.018 * v * v
         return (math.sin(phi) * r * k, y, math.cos(phi) * r * k * 0.85 - 0.012)
 

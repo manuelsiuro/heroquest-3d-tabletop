@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactElement } from 'react';
 import { BLESSING_IDS } from '../../content/blessings';
 import { CAMPAIGN_TALENTS, CLASS_TALENTS } from '../../content/growth';
 import { DOWNED } from '../../content/downed';
@@ -17,7 +17,7 @@ import { QUESTS } from '../../content/quests';
 import { EVENT_CARDS, EVENTS, ROOM, ROOM_WEIGHTS, type EventCardDef } from '../../content/events';
 import { TRINKET } from '../../content/trinkets';
 import { ELITE } from '../../content/elites';
-import { BELT_ITEMS, ELITE_TRAITS, HERO_ORDER, MonsterType, PIECE_TYPES, TERRAINS, TRINKETS, type Biome } from '../../engine/types';
+import { BELT_ITEMS, type BeltItem, type Biome, ELITE_TRAITS, HERO_ORDER, type MonsterType, PIECE_TYPES, TERRAINS, TRINKETS, type TrinketId } from '../../engine/types';
 import { useSettings } from '../../game/settings';
 import { keyLabel, t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
@@ -34,9 +34,6 @@ import { beltRule, eliteRule, eventDesc, eventIsGood, foeBehaviour, gainName, ga
 import { tr, questT } from '../text';
 import { KEYS, type KeyId } from '../hud/keys';
 import { TIDE_COLORS, TIDE_EFFECTS, TIDE_FALLS, tideRises } from '../tide';
-
-const TABS = ['basics', 'combat', 'heroes', 'company', 'magic', 'loot', 'finds', 'foes', 'dungeon', 'controls'] as const;
-type Tab = (typeof TABS)[number];
 
 /** One event card in a list: its name and copies (a boon's name in gold), then what it does. */
 function EventItem({ card, good = false }: { card: EventCardDef; good?: boolean }) {
@@ -61,11 +58,6 @@ function Section({ title, body }: { title: string; body: string }) {
 
 /** The kinds of place beyond the vaults (0.9), each with a rule of its own. */
 export const PLACES: Biome[] = ['graveyard', 'cavern', 'sunken', 'ruin'];
-
-const FOES: readonly MonsterType[] = MONSTER_TYPES;
-
-/** Things to use in a room (a new kind must be listed); a portcullis comes with its lever. */
-const PIECES = PIECE_TYPES;
 
 /** A table of foes: their dice, and how each fights. `lore`: a line on each (the catalogue's creatures have none). */
 function FoeTable({ types, lore }: { types: readonly MonsterType[]; lore?: boolean }) {
@@ -124,6 +116,390 @@ function FoeGroup({ title, types }: { title: string; types: readonly MonsterType
   );
 }
 
+/** Chances in the player's language. */
+function usePercent() {
+  const lang = useLang();
+  return (p: number) => percent(p, lang);
+}
+
+/** Each thing's name and its rule. */
+function Rules<K extends string>({ of, name, rule }: { of: readonly K[]; name(k: K): string; rule(k: K): string }) {
+  return (
+    <dl className="mb-5 grid gap-x-3 gap-y-1.5 text-[0.9rem] sm:grid-cols-[auto_1fr]">
+      {of.map((k) => (
+        <div key={k} className="contents">
+          <dt className="font-bold text-[#f0dcb4]">{name(k)}</dt>
+          <dd className="mb-1 text-[#cdbb98] sm:mb-0">{rule(k)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** The same with a picture of each. */
+function Goods<K extends BeltItem | TrinketId>({ of, rule }: { of: readonly K[]; rule(id: K): string }) {
+  return (
+    <ul className="mb-5 grid gap-2.5 sm:grid-cols-2">
+      {of.map((id) => (
+        <li key={id} className="flex items-start gap-2.5">
+          <ItemArt id={id} size={48} />
+          <p className="min-w-0 text-[0.88rem] leading-snug text-[#cdbb98]">
+            <span className="block font-bold text-[#f0dcb4]">{t(`item.${id}.name`)}</span>
+            {rule(id)}
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Basics() {
+  return (
+    <>
+      <Section title={t('help.turn.title')} body={t('help.turn.body')} />
+      <Section title={t('help.move.title')} body={t('help.move.body')} />
+      <Section title={t('help.travel.title')} body={t('help.travel.body')} />
+      <Section title={t('help.doors.title')} body={t('help.doors.body')} />
+      <Section title={t('help.search.title')} body={t('help.search.body')} />
+      <Section title={t('help.camp.title')} body={t('help.camp.body')} />
+    </>
+  );
+}
+
+function Combat() {
+  const { shapes } = useSettings();
+  return (
+    <>
+      <Section title={t('help.dice.title')} body={t('help.dice.body')} />
+      <div className="mb-4 flex flex-wrap gap-3">
+        {(['blade', 'sun', 'moon', 'star'] as const).map((f) => (
+          <figure key={f} className="f-socket flex items-center gap-2 px-3 py-2">
+            <RuneFace face={f} size={30} shapes={shapes} />
+            <figcaption className="text-[0.92rem] text-[#e3d3b4]">
+              {t(`face.${f}`)}
+              <span className="block text-[0.75rem] text-[#a8977a]">
+                {f === 'blade' ? '×3 · ' + t('dice.attack') : f === 'sun' ? t('help.face.hero') : f === 'moon' ? t('help.face.foe') : t('help.face.both')}
+              </span>
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+      <Section title={t('help.melee.title')} body={t('help.melee.body')} />
+      <Section title={t('help.plans.title')} body={t('help.plans.body')} />
+      <Section title={t('help.body.title')} body={t('help.body.body', { n: DOWNED.body })} />
+      <Section title={t('help.crit.title')} body={t('help.crit.body', { n: CRIT_BONUS })} />
+    </>
+  );
+}
+
+function Heroes() {
+  return (
+    <ul className="grid gap-3 sm:grid-cols-2">
+      {HERO_ORDER.map((cls) => {
+        const h = HEROES[cls];
+        return (
+          <li key={cls} className="f-socket flex gap-3 p-3">
+            <FramedPortrait cls={cls} size={56} />
+            <div className="min-w-0">
+              <p className="f-title text-[1rem]">
+                {t(`hero.${cls}.name`)} <span className="font-book text-[0.85rem] font-normal tracking-normal text-[#a8977a]">· {t(`hero.${cls}.class`)}</span>
+              </p>
+              <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 text-[0.8rem] text-[#cdbb98]">
+                {heroBaseStats(h).map(([k, v]) => (
+                  <span key={k} className="inline-flex items-center gap-1" title={t(`stat.${k}`)}>
+                    <StatIcon stat={k} size={14} label={t(`stat.${k}`)} />
+                    <span className="f-num">{k === 'speed' ? t('stat.speedValue', { n: v }) : v}</span>
+                  </span>
+                ))}
+              </p>
+              <p className="mt-1 text-[0.92rem] text-[#e3d3b4]">{heroAbility(cls)}</p>
+              <p className="mt-1 text-[0.84rem] text-[#ffd9a0]">
+                <span className="font-bold">{t(`skill.${h.skill}.name`)}:</span> {skillDesc(h.skill)}
+              </p>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function Company() {
+  return (
+    <>
+      <Section title={t('help.talents.title')} body={t('help.talents.body', { a: CAMPAIGN_TALENTS[0], b: CAMPAIGN_TALENTS[1], c: CAMPAIGN_TALENTS[2] })} />
+      <div className="mb-4 grid gap-2 sm:grid-cols-2">
+        {HERO_ORDER.map((cls) => (
+          <section key={cls} className="f-socket p-3">
+            <h4 className="f-title mb-1 text-[0.92rem]">{t(`hero.${cls}.name`)}</h4>
+            <ul className="flex flex-col gap-1.5">
+              {CLASS_TALENTS[cls].map((id) => (
+                <li key={id} className="flex gap-2 text-[0.84rem] leading-snug text-[#cdbb98]">
+                  <Icon name={TALENT_ICON[id]} size={14} className="mt-0.5 shrink-0 text-[#e8c27a]" />
+                  <span>
+                    <b className="text-[#f0dcb4]">{gainName(id)}</b> {gainRule(id)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+      <Section title={t('help.road.title')} body={t('help.road.body')} />
+      <Section title={t('help.blessings.title')} body={t('help.blessings.body')} />
+      <ul className="mb-4 grid gap-2 sm:grid-cols-2">
+        {BLESSING_IDS.map((id) => (
+          <li key={id} className="f-socket px-3 py-2 text-[0.86rem] leading-snug text-[#cdbb98]">
+            <b className={id === 'omen' ? 'text-[#ff9c86]' : 'text-[#ffd59a]'}>{t(`blessing.${id}`)}</b> {blessingRule(id)}
+          </li>
+        ))}
+      </ul>
+      <Section title={t('help.runes.title')} body={t('help.runes.body')} />
+      <Section title={t('journal.title')} body={t('help.journal.body')} />
+      <Section title={t('daily.title')} body={t('help.daily.body')} />
+    </>
+  );
+}
+
+function Magic() {
+  return (
+    <>
+      <p className="mb-3 text-[0.95rem] leading-relaxed text-[#e3d3b4]">{t('help.magic.body')}</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {SCHOOLS.map((sc) => (
+          <section key={sc} className="f-socket p-3">
+            <h3 className="f-title mb-1 flex items-center gap-2 text-[1rem]">
+              <SchoolIcon school={sc} /> {t(`school.${sc}`)}
+            </h3>
+            <ul className="flex flex-col gap-2">
+              {spellsOfSchool(sc).map((sp) => (
+                <li key={sp.id} className="flex items-center gap-2.5 text-[0.9rem]">
+                  <SpellArt id={sp.id} size={38} />
+                  <span className="min-w-0">
+                    <span className="font-bold text-[#f0dcb4]">{t(`spell.${sp.id}.name`)}</span> <span className="text-[#cdbb98]">{spellDesc(sp.id)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Loot() {
+  const pct = usePercent();
+  return (
+    <>
+      <Section
+        title={t('help.drops.title')}
+        body={t('help.drops.body', {
+          item: Math.round(LOOT.itemChance * 100),
+          per: LOOT.goldPerBody,
+          extra: LOOT.goldStep * LOOT.goldSteps,
+          pity: LOOT.pity,
+          boss: LOOT.bossGold,
+        })}
+      />
+      <h4 className="f-kicker mb-1.5">{t('help.drops.chance')}</h4>
+      <ul className="mb-5 flex flex-wrap gap-1.5">
+        {MONSTER_TYPES.map((m) => (
+          <li key={m} className="rounded-sm bg-black/35 px-2 py-1 text-[0.8rem] text-[#e3d3b4] shadow-[inset_0_1px_2px_#000]">
+            {t(`monster.${m}`)} <span className="f-num text-[#e8c27a]">{pct(dropChance(m, MONSTERS[m].body))}</span>
+          </li>
+        ))}
+      </ul>
+      <Section title={t('help.belt.title')} body={t('help.belt.body')} />
+      <Goods of={BELT_ITEMS} rule={beltRule} />
+      <Section title={t('help.trinkets.title')} body={t('help.trinkets.body', { n: TRINKET.offer })} />
+      <Goods of={TRINKETS} rule={trinketRule} />
+      <Section title={t('help.deck.title')} body={t('help.deck.body', { cards: CARDS.length, gold: CACHE_GOLD })} />
+    </>
+  );
+}
+
+function Finds() {
+  return (
+    <>
+      <Section title={t('help.finds.title')} body={t('help.finds.body', { n: FIND_IDS.length })} />
+      <Section title={t('help.wear.title')} body={t('help.wear.body')} />
+      <Section title={t('help.gems.title')} body={t('help.gems.body')} />
+      <Section title={t('help.traders.title')} body={t('help.traders.body')} />
+      <ul className="grid gap-2.5 sm:grid-cols-2">
+        {TRADER_IDS.map((id) => {
+          const trades = tradesOf(id);
+          return (
+            <li key={id} className="flex items-start gap-2.5">
+              <TraderPortrait id={id} size={48} />
+              <p className="min-w-0 text-[0.88rem] leading-snug text-[#cdbb98]">
+                <span className="block font-bold text-[#f0dcb4]">
+                  {t(`trader.${id}.title`)} <span className="font-normal text-[#a8977a]">· {t(`trader.${id}.name`)}</span>
+                </span>
+                {trades ? t('help.trader.deals', { trades }) : t('help.trader.all')}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
+function Foes() {
+  const pct = usePercent();
+  return (
+    <>
+      <p className="mb-3 text-[0.95rem] text-[#e3d3b4]">{t('help.foes.body')}</p>
+      <FoeTable types={MONSTER_TYPES} lore />
+      <h3 className="f-title mt-6 mb-2 text-[1.02rem]">{t('help.foes.habitats')}</h3>
+      {HABITAT_IDS.map((id) => (
+        <FoeGroup key={id} title={t(`habitat.${id}`)} types={HABITATS[id].kinds} />
+      ))}
+      <div className="mt-4">
+        <FoeGroup title={t('help.foes.named')} types={NAMED} />
+        <FoeGroup title={t('help.foes.lords')} types={LORD_IDS} />
+      </div>
+      <div className="mt-5">
+        <Section
+          title={t('help.elites.title')}
+          body={t('help.elites.body', { body: ELITE.body, tide: -ELITE.tide, max: pct(Math.max(...ELITE.chance)), wander: pct(ELITE.tideChance) })}
+        />
+      </div>
+      <ul className="mb-2 grid gap-1.5 sm:grid-cols-2">
+        {ELITE_TRAITS.map((k) => (
+          <li key={k} className="f-socket px-3 py-2 text-[0.86rem] leading-snug">
+            <span className="block font-bold text-[#ffd29a]">{t(`elite.${k}`)}</span>
+            <span className="text-[#cdbb98]">{eliteRule(k)}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function Dungeon() {
+  const pct = usePercent();
+  return (
+    <>
+      <Section title={t('help.terrain.title')} body={t('help.terrain.body')} />
+      <Rules of={TERRAINS} name={(k) => t(`terrain.${k}`)} rule={terrainRule} />
+
+      <Section title={t('help.pieces.title')} body={t('help.pieces.body')} />
+      <Rules of={PIECE_TYPES} name={(k) => t(`piece.${k}`)} rule={pieceRule} />
+
+      <Section title={t('help.tide.title')} body={t('help.tide.body', { max: DREAD.max })} />
+      <p className="mb-3 -mt-2 text-[0.92rem] text-[#cdbb98]">{tr(tideRises())}</p>
+      <h4 className="f-kicker mb-1.5">{t('help.tide.levels')}</h4>
+      <ul className="mb-3 flex flex-col gap-1 text-[0.9rem]">
+        {[0, ...DREAD.levels].map((from, level) => {
+          const effect = TIDE_EFFECTS.find((e) => e.level === level);
+          return (
+            <li key={level} className="flex flex-wrap items-baseline gap-x-2">
+              <span className="f-num w-5 text-right" style={{ color: TIDE_COLORS[level] }}>
+                {level}
+              </span>
+              <span className="font-bold" style={{ color: TIDE_COLORS[level] }}>
+                {t(`dread.level${level}`)}
+              </span>
+              <span className="text-[0.8rem] text-[#a8977a]">{t('help.tide.from', { n: from })}</span>
+              <span className="basis-full pl-7 text-[#cdbb98] sm:basis-auto sm:pl-0">{effect ? tr(effect.text) : t('help.tide.none')}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <h4 className="f-kicker mb-1.5">{t('hud.tide.falls')}</h4>
+      <ul className="mb-5 flex flex-wrap gap-1.5">
+        {TIDE_FALLS.map((f) => (
+          <li key={f.key} className="rounded-sm bg-black/35 px-2 py-1 text-[0.8rem] text-[#e3d3b4] shadow-[inset_0_1px_2px_#000]">
+            {t(f.key)} <span className="f-num text-[#9fd0ff]">−{f.n}</span>
+          </li>
+        ))}
+      </ul>
+
+      <Section title={t('help.light.title')} body={t('help.light.body', { kindle: -DREAD.kindle, r: DREAD.kindleLight, heal: ROOM.shrineHeal, shrine: -DREAD.shrine })} />
+
+      <Section title={t('help.events.title')} body={t('help.events.body', { from: EVENTS.fromRound, n: EVENT_CARDS.filter((c) => !c.biome).length })} />
+      <ul className="mb-5 grid gap-1.5 sm:grid-cols-2">
+        {EVENT_CARDS.filter((c) => !c.biome).map((c) => (
+          <EventItem key={c.id} card={c} good={eventIsGood(c.id)} />
+        ))}
+      </ul>
+
+      <Section title={t('help.vale.title')} body={t('help.vale.body', { watches: VALE.watches })} />
+      <Section title={t('help.places.title')} body={t('help.places.body')} />
+      <div className="mb-5 flex flex-col gap-4">
+        {PLACES.map((k) => {
+          const quest = QUESTS.find((q) => q.biome === k);
+          return (
+            <section key={k}>
+              <h4 className="flex flex-wrap items-baseline gap-x-2">
+                <span className="font-bold text-[#f0dcb4]">{t(`help.place.${k}`)}</span>
+                {quest && <span className="text-[0.8rem] text-[#a8977a] italic">{questT(quest.id, 'title')}</span>}
+              </h4>
+              <p className="mb-1.5 text-[0.9rem] leading-relaxed text-[#cdbb98]">{placeRule(k)}</p>
+              <ul className="grid gap-1.5 sm:grid-cols-2">
+                {EVENT_CARDS.filter((c) => c.biome === k).map((c) => (
+                  <EventItem key={c.id} card={c} />
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+
+      <Section title={t('help.rooms.title')} body={t('help.rooms.body')} />
+      <ul className="mb-2 flex flex-col gap-1 text-[0.9rem]">
+        {ROOM_WEIGHTS.map(([k, w]) => (
+          <li key={k}>
+            <span className="font-bold text-[#f0dcb4]">{t(`help.room.${k}`)}</span>{' '}
+            <span className="f-num text-[#e8c27a]">{pct(w / ROOM_WEIGHTS.reduce((a, [, x]) => a + x, 0))}</span>{' '}
+            <span className="text-[#cdbb98]">{roomRule(k)}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function Controls() {
+  return (
+    <>
+      <p className="mb-3 text-[0.95rem] leading-relaxed text-[#e3d3b4]">{t('help.controls.mouse')}</p>
+      <h3 className="f-title mb-2 text-[1.02rem]">{t('help.controls.keys')}</h3>
+      <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1.5 text-[0.92rem] text-[#e3d3b4]">
+        {(Object.entries(KEYS) as Array<[KeyId, readonly string[]]>).map(([id, codes]) => (
+          <div key={id} className="contents">
+            <dt className="flex gap-1">
+              {codes.map((c) => (
+                <span key={c} className="f-key !h-[1.9em] !min-w-[1.9em] !px-[0.45em] !text-[0.78rem]">
+                  {keyLabel(c)}
+                </span>
+              ))}
+            </dt>
+            <dd>{t(`help.key.${id}`)}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
+  );
+}
+
+const PAGES = {
+  basics: Basics,
+  combat: Combat,
+  heroes: Heroes,
+  company: Company,
+  magic: Magic,
+  loot: Loot,
+  finds: Finds,
+  foes: Foes,
+  dungeon: Dungeon,
+  controls: Controls,
+} satisfies Record<string, () => ReactElement>;
+type Tab = keyof typeof PAGES;
+const TAB_IDS = Object.keys(PAGES) as Tab[];
+
 /** The tab chosen comes into sight in the row (it slides sideways on phones). */
 const showTab = (el: HTMLElement | null) => {
   const row = el?.parentElement;
@@ -131,14 +507,13 @@ const showTab = (el: HTMLElement | null) => {
 };
 
 export function Help({ onClose }: { onClose(): void }) {
-  const lang = useLang();
-  const pct = (p: number) => percent(p, lang);
-  const { shapes } = useSettings();
+  useLang();
   const [tab, setTab] = useState<Tab>('basics');
+  const Page = PAGES[tab];
   return (
     <Modal title={t('help.title')} onClose={onClose} wide>
       <div role="tablist" aria-label={t('help.title')} className="scroll-x mb-4 flex gap-1.5 sm:flex-wrap [@media(max-height:520px)]:flex-nowrap">
-        {TABS.map((k) => (
+        {TAB_IDS.map((k) => (
           <button
             key={k}
             role="tab"
@@ -154,338 +529,7 @@ export function Help({ onClose }: { onClose(): void }) {
         ))}
       </div>
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-        {tab === 'basics' && (
-          <>
-            <Section title={t('help.turn.title')} body={t('help.turn.body')} />
-            <Section title={t('help.move.title')} body={t('help.move.body')} />
-            <Section title={t('help.travel.title')} body={t('help.travel.body')} />
-            <Section title={t('help.doors.title')} body={t('help.doors.body')} />
-            <Section title={t('help.search.title')} body={t('help.search.body')} />
-            <Section title={t('help.camp.title')} body={t('help.camp.body')} />
-          </>
-        )}
-        {tab === 'combat' && (
-          <>
-            <Section title={t('help.dice.title')} body={t('help.dice.body')} />
-            <div className="mb-4 flex flex-wrap gap-3">
-              {(['blade', 'sun', 'moon', 'star'] as const).map((f) => (
-                <figure key={f} className="f-socket flex items-center gap-2 px-3 py-2">
-                  <RuneFace face={f} size={30} shapes={shapes} />
-                  <figcaption className="text-[0.92rem] text-[#e3d3b4]">
-                    {t(`face.${f}`)}
-                    <span className="block text-[0.75rem] text-[#a8977a]">
-                      {f === 'blade' ? '×3 · ' + t('dice.attack') : f === 'sun' ? t('help.face.hero') : f === 'moon' ? t('help.face.foe') : t('help.face.both')}
-                    </span>
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
-            <Section title={t('help.melee.title')} body={t('help.melee.body')} />
-            <Section title={t('help.plans.title')} body={t('help.plans.body')} />
-            <Section title={t('help.body.title')} body={t('help.body.body', { n: DOWNED.body })} />
-            <Section title={t('help.crit.title')} body={t('help.crit.body', { n: CRIT_BONUS })} />
-          </>
-        )}
-        {tab === 'heroes' && (
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {HERO_ORDER.map((cls) => {
-              const h = HEROES[cls];
-              return (
-                <li key={cls} className="f-socket flex gap-3 p-3">
-                  <FramedPortrait cls={cls} size={56} />
-                  <div className="min-w-0">
-                    <p className="f-title text-[1rem]">
-                      {t(`hero.${cls}.name`)} <span className="font-book text-[0.85rem] font-normal tracking-normal text-[#a8977a]">· {t(`hero.${cls}.class`)}</span>
-                    </p>
-                    <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 text-[0.8rem] text-[#cdbb98]">
-                      {heroBaseStats(h).map(([k, v]) => (
-                        <span key={k} className="inline-flex items-center gap-1" title={t(`stat.${k}`)}>
-                          <StatIcon stat={k} size={14} label={t(`stat.${k}`)} />
-                          <span className="f-num">{k === 'speed' ? t('stat.speedValue', { n: v }) : v}</span>
-                        </span>
-                      ))}
-                    </p>
-                    <p className="mt-1 text-[0.92rem] text-[#e3d3b4]">{heroAbility(cls)}</p>
-                    <p className="mt-1 text-[0.84rem] text-[#ffd9a0]">
-                      <span className="font-bold">{t(`skill.${h.skill}.name`)}:</span> {skillDesc(h.skill)}
-                    </p>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {tab === 'company' && (
-          <>
-            <Section title={t('help.talents.title')} body={t('help.talents.body', { a: CAMPAIGN_TALENTS[0], b: CAMPAIGN_TALENTS[1], c: CAMPAIGN_TALENTS[2] })} />
-            <div className="mb-4 grid gap-2 sm:grid-cols-2">
-              {HERO_ORDER.map((cls) => (
-                <section key={cls} className="f-socket p-3">
-                  <h4 className="f-title mb-1 text-[0.92rem]">{t(`hero.${cls}.name`)}</h4>
-                  <ul className="flex flex-col gap-1.5">
-                    {CLASS_TALENTS[cls].map((id) => (
-                      <li key={id} className="flex gap-2 text-[0.84rem] leading-snug text-[#cdbb98]">
-                        <Icon name={TALENT_ICON[id]} size={14} className="mt-0.5 shrink-0 text-[#e8c27a]" />
-                        <span>
-                          <b className="text-[#f0dcb4]">{gainName(id)}</b> {gainRule(id)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
-            </div>
-            <Section title={t('help.road.title')} body={t('help.road.body')} />
-            <Section title={t('help.blessings.title')} body={t('help.blessings.body')} />
-            <ul className="mb-4 grid gap-2 sm:grid-cols-2">
-              {BLESSING_IDS.map((id) => (
-                <li key={id} className="f-socket px-3 py-2 text-[0.86rem] leading-snug text-[#cdbb98]">
-                  <b className={id === 'omen' ? 'text-[#ff9c86]' : 'text-[#ffd59a]'}>{t(`blessing.${id}`)}</b> {blessingRule(id)}
-                </li>
-              ))}
-            </ul>
-            <Section title={t('help.runes.title')} body={t('help.runes.body')} />
-            <Section title={t('journal.title')} body={t('help.journal.body')} />
-            <Section title={t('daily.title')} body={t('help.daily.body')} />
-          </>
-        )}
-        {tab === 'magic' && (
-          <>
-            <p className="mb-3 text-[0.95rem] leading-relaxed text-[#e3d3b4]">{t('help.magic.body')}</p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {SCHOOLS.map((sc) => (
-                <section key={sc} className="f-socket p-3">
-                  <h3 className="f-title mb-1 flex items-center gap-2 text-[1rem]">
-                    <SchoolIcon school={sc} /> {t(`school.${sc}`)}
-                  </h3>
-                  <ul className="flex flex-col gap-2">
-                    {spellsOfSchool(sc).map((sp) => (
-                      <li key={sp.id} className="flex items-center gap-2.5 text-[0.9rem]">
-                        <SpellArt id={sp.id} size={38} />
-                        <span className="min-w-0">
-                          <span className="font-bold text-[#f0dcb4]">{t(`spell.${sp.id}.name`)}</span> <span className="text-[#cdbb98]">{spellDesc(sp.id)}</span>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
-            </div>
-          </>
-        )}
-        {tab === 'loot' && (
-          <>
-            <Section
-              title={t('help.drops.title')}
-              body={t('help.drops.body', {
-                item: Math.round(LOOT.itemChance * 100),
-                per: LOOT.goldPerBody,
-                extra: LOOT.goldStep * LOOT.goldSteps,
-                pity: LOOT.pity,
-                boss: LOOT.bossGold,
-              })}
-            />
-            <h4 className="f-kicker mb-1.5">{t('help.drops.chance')}</h4>
-            <ul className="mb-5 flex flex-wrap gap-1.5">
-              {FOES.map((m) => (
-                <li key={m} className="rounded-sm bg-black/35 px-2 py-1 text-[0.8rem] text-[#e3d3b4] shadow-[inset_0_1px_2px_#000]">
-                  {t(`monster.${m}`)} <span className="f-num text-[#e8c27a]">{pct(dropChance(m, MONSTERS[m].body))}</span>
-                </li>
-              ))}
-            </ul>
-            <Section title={t('help.belt.title')} body={t('help.belt.body')} />
-            <ul className="mb-5 grid gap-2.5 sm:grid-cols-2">
-              {BELT_ITEMS.map((id) => (
-                <li key={id} className="flex items-start gap-2.5">
-                  <ItemArt id={id} size={48} />
-                  <p className="min-w-0 text-[0.88rem] leading-snug text-[#cdbb98]">
-                    <span className="block font-bold text-[#f0dcb4]">{t(`item.${id}.name`)}</span>
-                    {beltRule(id)}
-                  </p>
-                </li>
-              ))}
-            </ul>
-            <Section title={t('help.trinkets.title')} body={t('help.trinkets.body', { n: TRINKET.offer })} />
-            <ul className="mb-5 grid gap-2.5 sm:grid-cols-2">
-              {TRINKETS.map((id) => (
-                <li key={id} className="flex items-start gap-2.5">
-                  <ItemArt id={id} size={48} />
-                  <p className="min-w-0 text-[0.88rem] leading-snug text-[#cdbb98]">
-                    <span className="block font-bold text-[#f0dcb4]">{t(`item.${id}.name`)}</span>
-                    {trinketRule(id)}
-                  </p>
-                </li>
-              ))}
-            </ul>
-            <Section title={t('help.deck.title')} body={t('help.deck.body', { cards: CARDS.length, gold: CACHE_GOLD })} />
-          </>
-        )}
-        {tab === 'finds' && (
-          <>
-            <Section title={t('help.finds.title')} body={t('help.finds.body', { n: FIND_IDS.length })} />
-            <Section title={t('help.wear.title')} body={t('help.wear.body')} />
-            <Section title={t('help.gems.title')} body={t('help.gems.body')} />
-            <Section title={t('help.traders.title')} body={t('help.traders.body')} />
-            <ul className="grid gap-2.5 sm:grid-cols-2">
-              {TRADER_IDS.map((id) => {
-                const trades = tradesOf(id);
-                return (
-                  <li key={id} className="flex items-start gap-2.5">
-                    <TraderPortrait id={id} size={48} />
-                    <p className="min-w-0 text-[0.88rem] leading-snug text-[#cdbb98]">
-                      <span className="block font-bold text-[#f0dcb4]">
-                        {t(`trader.${id}.title`)} <span className="font-normal text-[#a8977a]">· {t(`trader.${id}.name`)}</span>
-                      </span>
-                      {trades ? t('help.trader.deals', { trades }) : t('help.trader.all')}
-                    </p>
-                  </li>
-                );
-              })}
-            </ul>
-          </>
-        )}
-        {tab === 'foes' && (
-          <>
-            <p className="mb-3 text-[0.95rem] text-[#e3d3b4]">{t('help.foes.body')}</p>
-            <FoeTable types={FOES} lore />
-            <h3 className="f-title mt-6 mb-2 text-[1.02rem]">{t('help.foes.habitats')}</h3>
-            {HABITAT_IDS.map((id) => (
-              <FoeGroup key={id} title={t(`habitat.${id}`)} types={HABITATS[id].kinds} />
-            ))}
-            <div className="mt-4">
-              <FoeGroup title={t('help.foes.named')} types={NAMED} />
-              <FoeGroup title={t('help.foes.lords')} types={LORD_IDS} />
-            </div>
-            <div className="mt-5">
-              <Section
-                title={t('help.elites.title')}
-                body={t('help.elites.body', { body: ELITE.body, tide: -ELITE.tide, max: pct(Math.max(...ELITE.chance)), wander: pct(ELITE.tideChance) })}
-              />
-            </div>
-            <ul className="mb-2 grid gap-1.5 sm:grid-cols-2">
-              {ELITE_TRAITS.map((k) => (
-                <li key={k} className="f-socket px-3 py-2 text-[0.86rem] leading-snug">
-                  <span className="block font-bold text-[#ffd29a]">{t(`elite.${k}`)}</span>
-                  <span className="text-[#cdbb98]">{eliteRule(k)}</span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-        {tab === 'dungeon' && (
-          <>
-            <Section title={t('help.terrain.title')} body={t('help.terrain.body')} />
-            <dl className="mb-5 grid gap-x-3 gap-y-1.5 text-[0.9rem] sm:grid-cols-[auto_1fr]">
-              {TERRAINS.map((k) => (
-                <div key={k} className="contents">
-                  <dt className="font-bold text-[#f0dcb4]">{t(`terrain.${k}`)}</dt>
-                  <dd className="mb-1 text-[#cdbb98] sm:mb-0">{terrainRule(k)}</dd>
-                </div>
-              ))}
-            </dl>
-
-            <Section title={t('help.pieces.title')} body={t('help.pieces.body')} />
-            <dl className="mb-5 grid gap-x-3 gap-y-1.5 text-[0.9rem] sm:grid-cols-[auto_1fr]">
-              {PIECES.map((k) => (
-                <div key={k} className="contents">
-                  <dt className="font-bold text-[#f0dcb4]">{t(`piece.${k}`)}</dt>
-                  <dd className="mb-1 text-[#cdbb98] sm:mb-0">{pieceRule(k)}</dd>
-                </div>
-              ))}
-            </dl>
-
-            <Section title={t('help.tide.title')} body={t('help.tide.body', { max: DREAD.max })} />
-            <p className="mb-3 -mt-2 text-[0.92rem] text-[#cdbb98]">{tr(tideRises())}</p>
-            <h4 className="f-kicker mb-1.5">{t('help.tide.levels')}</h4>
-            <ul className="mb-3 flex flex-col gap-1 text-[0.9rem]">
-              {[0, ...DREAD.levels].map((from, level) => {
-                const effect = TIDE_EFFECTS.find((e) => e.level === level);
-                return (
-                  <li key={level} className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="f-num w-5 text-right" style={{ color: TIDE_COLORS[level] }}>
-                      {level}
-                    </span>
-                    <span className="font-bold" style={{ color: TIDE_COLORS[level] }}>
-                      {t(`dread.level${level}`)}
-                    </span>
-                    <span className="text-[0.8rem] text-[#a8977a]">{t('help.tide.from', { n: from })}</span>
-                    <span className="basis-full pl-7 text-[#cdbb98] sm:basis-auto sm:pl-0">{effect ? tr(effect.text) : t('help.tide.none')}</span>
-                  </li>
-                );
-              })}
-            </ul>
-            <h4 className="f-kicker mb-1.5">{t('hud.tide.falls')}</h4>
-            <ul className="mb-5 flex flex-wrap gap-1.5">
-              {TIDE_FALLS.map((f) => (
-                <li key={f.key} className="rounded-sm bg-black/35 px-2 py-1 text-[0.8rem] text-[#e3d3b4] shadow-[inset_0_1px_2px_#000]">
-                  {t(f.key)} <span className="f-num text-[#9fd0ff]">−{f.n}</span>
-                </li>
-              ))}
-            </ul>
-
-            <Section title={t('help.light.title')} body={t('help.light.body', { kindle: -DREAD.kindle, r: DREAD.kindleLight, heal: ROOM.shrineHeal, shrine: -DREAD.shrine })} />
-
-            <Section title={t('help.events.title')} body={t('help.events.body', { from: EVENTS.fromRound, n: EVENT_CARDS.filter((c) => !c.biome).length })} />
-            <ul className="mb-5 grid gap-1.5 sm:grid-cols-2">
-              {EVENT_CARDS.filter((c) => !c.biome).map((c) => (
-                <EventItem key={c.id} card={c} good={eventIsGood(c.id)} />
-              ))}
-            </ul>
-
-            <Section title={t('help.vale.title')} body={t('help.vale.body', { watches: VALE.watches })} />
-            <Section title={t('help.places.title')} body={t('help.places.body')} />
-            <div className="mb-5 flex flex-col gap-4">
-              {PLACES.map((k) => {
-                const quest = QUESTS.find((q) => q.biome === k);
-                return (
-                  <section key={k}>
-                    <h4 className="flex flex-wrap items-baseline gap-x-2">
-                      <span className="font-bold text-[#f0dcb4]">{t(`help.place.${k}`)}</span>
-                      {quest && <span className="text-[0.8rem] text-[#a8977a] italic">{questT(quest.id, 'title')}</span>}
-                    </h4>
-                    <p className="mb-1.5 text-[0.9rem] leading-relaxed text-[#cdbb98]">{placeRule(k)}</p>
-                    <ul className="grid gap-1.5 sm:grid-cols-2">
-                      {EVENT_CARDS.filter((c) => c.biome === k).map((c) => (
-                        <EventItem key={c.id} card={c} />
-                      ))}
-                    </ul>
-                  </section>
-                );
-              })}
-            </div>
-
-            <Section title={t('help.rooms.title')} body={t('help.rooms.body')} />
-            <ul className="mb-2 flex flex-col gap-1 text-[0.9rem]">
-              {ROOM_WEIGHTS.map(([k, w]) => (
-                <li key={k}>
-                  <span className="font-bold text-[#f0dcb4]">{t(`help.room.${k}`)}</span>{' '}
-                  <span className="f-num text-[#e8c27a]">{pct(w / ROOM_WEIGHTS.reduce((a, [, x]) => a + x, 0))}</span>{' '}
-                  <span className="text-[#cdbb98]">{roomRule(k)}</span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-        {tab === 'controls' && (
-          <>
-            <p className="mb-3 text-[0.95rem] leading-relaxed text-[#e3d3b4]">{t('help.controls.mouse')}</p>
-            <h3 className="f-title mb-2 text-[1.02rem]">{t('help.controls.keys')}</h3>
-            <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1.5 text-[0.92rem] text-[#e3d3b4]">
-              {(Object.entries(KEYS) as Array<[KeyId, readonly string[]]>).map(([id, codes]) => (
-                <div key={id} className="contents">
-                  <dt className="flex gap-1">
-                    {codes.map((c) => (
-                      <span key={c} className="f-key !h-[1.9em] !min-w-[1.9em] !px-[0.45em] !text-[0.78rem]">
-                        {keyLabel(c)}
-                      </span>
-                    ))}
-                  </dt>
-                  <dd>{t(`help.key.${id}`)}</dd>
-                </div>
-              ))}
-            </dl>
-          </>
-        )}
+        <Page />
       </div>
     </Modal>
   );

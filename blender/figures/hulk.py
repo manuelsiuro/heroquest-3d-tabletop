@@ -5,25 +5,17 @@ to drag on the ground, a broken shackle on one wrist, and amber lichen glowing i
 import math
 import random
 
-from mathutils.bvhtree import BVHTree
 
-from lib import kit
+from lib import kit, surface
 from lib.anatomy import biped, fist, mannequin, plinth, skirt_weights
 from lib.figure import Figure
 from lib.kit import add, ball, limb, lerp, mul, ring, sheet, tube
 from lib.mats import paint
 
 
-def bvh(o):
-    me = o.data
-    return BVHTree.FromPolygons([v.co.copy() for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
-
-
 def on_surface(tree, origin, target):
     """Where the ray from `origin` towards `target` meets the surface: (point, normal), or None."""
-    d = kit.norm(kit.sub(target, origin))
-    hit = tree.ray_cast(kit.V(origin), kit.V(d))
-    return (kit.F(hit[0]), kit.F(hit[1])) if hit[0] is not None else None
+    return surface.cast(tree, origin, kit.norm(kit.sub(target, origin)))
 
 
 def build():
@@ -63,7 +55,7 @@ def build():
             body.add(ball((an[0] + (i - 1) * 0.03, 0.022, an[2] + 0.1 - abs(i - 1) * 0.012), 0.022, name='toe'), 'shin' + side)
 
     def carve(o):
-        tree = bvh(o)
+        tree = surface.bvh(o)
         # stone plates crusting the hump, the shoulders and the forearms, amber lichen in the cracks
         plates, glow = [], []
 

@@ -8,16 +8,18 @@ import { XP } from '../src/content/growth';
 import { MONSTERS } from '../src/content/monsters';
 import { questById } from '../src/content/quests';
 import { BOARDS } from './fixtures/quests';
-import { CAPTIVES, CHAMPIONS, SIDE_RELICS, SIDEQUEST, SIDEQUEST_REWARD, SIDEQUEST_XP } from '../src/content/sidequests';
+import { captiveKey, captiveOf, CAPTIVES, CHAMPION_TRAITS, CHAMPIONS, companionFigure, SIDE_RELICS, SIDEQUEST, SIDEQUEST_REWARD, SIDEQUEST_XP } from '../src/content/sidequests';
 import { boardOf } from '../src/engine/board';
-import { damageMonster } from '../src/engine/combat';
+import { damageMonster, strikeTiles } from '../src/engine/combat';
 import * as dev from '../src/engine/devOps';
-import { win } from '../src/engine/outcome';
+import { holdingWin, win } from '../src/engine/outcome';
 import { boardOfState, isFree, touching } from '../src/engine/queries';
 import { prisonerPeril } from '../src/engine/sidequest';
 import { createGame, freshParty } from '../src/engine/state';
 import { validateQuest } from '../src/engine/validate';
-import { DX, DY, GameState, SIDEQUEST_KINDS, type HeroClass, type SidequestDef, type SidequestKind } from '../src/engine/types';
+import { DX, DY, ELITE_TRAITS, GameState, type HeroClass, SIDEQUEST_KINDS, type SidequestDef, type SidequestKind } from '../src/engine/types';
+import { runEnemyPhase } from '../src/engine/ai';
+import { killAll } from '../src/engine/devOps';
 import { en } from '../src/i18n/en';
 import { fr } from '../src/i18n/fr';
 import { gameFigures } from '../src/render/models';
@@ -125,6 +127,10 @@ describe('side quests: the generator', () => {
       /no brazier|cannot be reached/,
     );
     expect(validateQuest({ ...q, companion: undefined }).join()).toMatch(/no prisoner/);
+  });
+
+  it('a champion may carry every elite trait, in the same order', () => {
+    expect([...CHAMPION_TRAITS]).toEqual([...ELITE_TRAITS]);
   });
 });
 
@@ -365,5 +371,98 @@ describe('side quests: texts', () => {
     const line = told.find((l) => l.text.k === 'log.side.done')!;
     expect(line.tone).toBe('victory');
     expect(tr(line.text)).not.toMatch(/side\.|champion\.|\{/);
+  });
+
+  it("a delve captive's figure and name key; a written quest's companion keeps its own", () => {
+    const delve = questById(floorWith(['rescue']));
+    expect(companionFigure(delve)).toBe('captive');
+    expect(captiveKey(delve)).toBe(`captive.${captiveOf(delve)}`);
+    const written = questById('throne');
+    expect(companionFigure(written)).toBe('companion');
+    // Odo Wren is one quest's prisoner: a scenario's is nameless
+    expect(captiveKey(questById('cartographer'))).toBe('companion.name');
+    expect(captiveKey({ sidequests: [] })).toBe('side.prisoner.name');
+  });
+});
+
+describe('the freed prisoner and a foe that thaws', () => {
+  it('a foe frozen next to the prisoner thaws and does not strike them that phase', () => {
+    const s = sandbox(questById(floorWith(['rescue'])), 1, { quietEvents: true });
+    const c = s.companion!;
+    c.freed = true;
+    c.leader = null;
+    s.heroes.forEach((h, i) => ([h.x, h.y] = questById(s.questId).start[i]));
+    const [mx, my] = besides(s, c.x, c.y);
+    revive(s, s.monsters[0].id, mx, my).frozen = true;
+    const r = run(s, (ctx) => runEnemyPhase(ctx));
+    expect(of(r.events, 'thaw').length).toBe(1);
+    expect(of(r.events, 'attack').filter((e) => e.to.kind === 'companion')).toEqual([]);
+    // still there, it would have struck had it not spent its turn thawing
+    const peril = run(r.state, (ctx) => prisonerPeril(ctx));
+    expect(of(peril.events, 'attack').filter((e) => e.to.kind === 'companion').length).toBe(1);
+  });
+});
+
+describe('the last floor won in the same blast that fells a champion', () => {
+  function lastFloor() {
+    const id = floorWith(['champion'], 2, 3);
+    const s = sandbox(questById(id));
+    const def = questById(id).sidequests!.find((d) => d.kind === 'champion')!;
+    const warden = s.monsters.find((m) => m.id === 'deep_warden')!;
+    revive(s, warden.id);
+    warden.body = 1;
+    const [cx, cy] = besides(s, warden.x, warden.y);
+    const champ = revive(s, def.target!, cx, cy);
+    champ.body = 1;
+    return { s, def, warden, champ };
+  }
+  const statusOf = (s: GameState, id: string) => s.sidequests!.find((x) => x.id === id)!.status;
+
+  it('a falling blow on both: the champion is slain first, then the floor is won', () => {
+    const { s, def, warden, champ } = lastFloor();
+    const b = boardOfState(s);
+    const r = run(s, (ctx) => strikeTiles(ctx, [warden.y * b.w + warden.x, champ.y * b.w + champ.x], 5, 'ranger'));
+    expect(r.state.phase).toBe('won');
+    expect(statusOf(r.state, def.id)).toBe('done');
+    const t = r.events.map((e) => e.t);
+    expect(t.indexOf('sidequest')).toBeLessThan(t.indexOf('won'));
+    expect(of(r.events, 'won').length).toBe(1);
+  });
+
+  it("the dev drawer's Kill all holds the win too: the champion counts", () => {
+    const { s, def } = lastFloor();
+    const r = run(s, killAll());
+    expect(r.state.phase).toBe('won');
+    expect(statusOf(r.state, def.id)).toBe('done');
+  });
+
+  it('a spell or a belt item holds the win the same way; a lone blow wins at once', () => {
+    const { s, def, warden, champ } = lastFloor();
+    const r = run(s, (ctx) =>
+      holdingWin(ctx, () => {
+        damageMonster(ctx, warden, 9, null, 'ranger');
+        expect(ctx.s.phase).toBe('heroes');
+        damageMonster(ctx, champ, 9, null, 'ranger');
+      }),
+    );
+    expect(r.state.phase).toBe('won');
+    expect(statusOf(r.state, def.id)).toBe('done');
+    const lone = lastFloor();
+    const r2 = run(lone.s, (ctx) => damageMonster(ctx, lone.warden, 9, null, 'ranger'));
+    expect(r2.state.phase).toBe('won');
+    expect(statusOf(r2.state, lone.def.id)).toBe('failed');
+  });
+
+  it('a written quest still wins the moment its target falls', () => {
+    const s = sandbox(questById('throne'));
+    const king = revive(s, 'king');
+    king.body = 1;
+    const other = s.monsters.find((m) => m.id !== 'king')!;
+    const [ox, oy] = besides(s, king.x, king.y);
+    revive(s, other.id, ox, oy).body = 1;
+    const b = boardOfState(s);
+    const r = run(s, (ctx) => strikeTiles(ctx, [king.y * b.w + king.x, oy * b.w + ox], 5, 'ranger'));
+    const t = r.events.map((e) => e.t);
+    expect(t.indexOf('won')).toBeLessThan(t.lastIndexOf('death'));
   });
 });

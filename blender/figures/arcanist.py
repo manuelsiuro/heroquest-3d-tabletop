@@ -6,22 +6,8 @@ import math
 from lib import kit
 from lib.anatomy import biped, boot, fist, head, mannequin, open_hand, plinth, robe_weights
 from lib.figure import Figure
-from lib.kit import add, ball, box, lathe, limb, mul, ring, sheet, smoothstep, tube
+from lib.kit import add, ball, box, cross, lathe, limb, mul, profile, ring, sheet, smoothstep, tube
 from lib.mats import paint
-
-
-def interp(pts, y):
-    """Piecewise-linear value for a height, pts = [(value, height), ...] from the top down."""
-    if y >= pts[0][1]:
-        return pts[0][0]
-    for (r0, y0), (r1, y1) in zip(pts, pts[1:]):
-        if y >= y1:
-            return r0 + (r1 - r0) * (y0 - y) / (y0 - y1)
-    return pts[-1][0]
-
-
-def cross(a, b):
-    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
 
 
 def build():
@@ -91,7 +77,7 @@ def build():
     def robe_pt(phi, y, grow=1.0):
         t = smoothstep(0.46, 0.05, y)
         k = (1 + math.sin(phi * 9 + 0.4) * 0.06 * t) * grow
-        r = interp(rp, y)
+        r = profile(rp, y)
         return (math.sin(phi) * r * k, y, math.cos(phi) * r * 0.86 * k)
 
     robe = sheet(lambda u, v: robe_pt(u * 2 * math.pi, 0.535 - v * (0.535 - 0.03)), nu=54, nv=22, thick=0.008)
@@ -111,7 +97,7 @@ def build():
         phi = g + u * (2 * math.pi - 2 * g)
         t = smoothstep(0.5, 0.06, y)
         k = (1 + math.sin(phi * 7) * 0.07 * t) * grow
-        r = interp(cp, y)
+        r = profile(cp, y)
         # the front edges swing out a little towards the hem
         edge = math.exp(-((min(u, 1 - u) / 0.06) ** 2)) * 0.02 * t
         return (math.sin(phi) * (r * k + edge), y + math.sin(phi * 5) * 0.012 * t * t, math.cos(phi) * (r * k + edge) * 0.88)
@@ -154,7 +140,7 @@ def build():
         phi = g + u * (2 * math.pi - 2 * g)
         t = smoothstep(0.71, 0.62, y)
         k = 1 + math.sin(phi * 9) * 0.03 * t
-        return (math.sin(phi) * interp(mx, y) * k, y + math.cos(phi * 4) * 0.004 * t, math.cos(phi) * interp(mz, y) * k + 0.004)
+        return (math.sin(phi) * profile(mx, y) * k, y + math.cos(phi * 4) * 0.004 * t, math.cos(phi) * profile(mz, y) * k + 0.004)
 
     def mantle_w(p):
         a = smoothstep(0.075, 0.135, abs(p[0])) * smoothstep(0.725, 0.69, p[1]) * 0.75

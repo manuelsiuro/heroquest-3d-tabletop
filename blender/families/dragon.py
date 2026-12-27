@@ -8,7 +8,7 @@ from lib.kit import add, ball, lerp, limb, mul, tube
 from lib.mats import paint
 
 
-def dragon(fig, k=1.0, hide=None, plates=None, belly=None, wing=None, horn=None, claw=None, glow='#58c8ff', cracks=True, seed=5, horns='forked', wing_ribs=4):
+def dragon(fig, k=1.0, hide=None, plates=None, belly=None, wing=None, horn=None, claw=None, glow='#58c8ff', cracks=True, seed=5, horns='forked'):
     """Bones: hips torso neck1 head jaw, legF/B, shinF/B, tail1..4, wingL/R, tipL/R. About 1.05 tall at k = 1."""
     S = lambda *p: tuple(x * k for x in p)
     rnd = random.Random(seed)
@@ -55,7 +55,7 @@ def dragon(fig, k=1.0, hide=None, plates=None, belly=None, wing=None, horn=None,
                 d = kit.norm((e[0] - a[0], 0, e[2] - a[2]))
                 nails.append(tube([add(e, mul(d, 0.004 * k)), add(e, add(mul(d, 0.027 * k), S(0, 0.006, 0))), add(e, add(mul(d, 0.05 * k), S(0, -0.014, 0)))], [0.0135 * k, 0.01 * k, 0.0008], seg=7))
             fig.add(kit.join(nails, 'claws'), claw, bone, detail=0.9)
-        wings(fig, S, s, q, wing, hide, claw, k, wing_ribs, rnd)
+        wings(fig, S, s, q, wing, hide, claw, k)
 
     centre = [TAIL[4], TAIL[3], TAIL[2], TAIL[1], S(0, 0.385, -0.2), S(0, 0.395, -0.06), S(0, 0.44, 0.07)] + NECK[1:]
     path = [kit.F(p) for p in kit._spline([kit.V(p) for p in centre], 26)]
@@ -149,13 +149,13 @@ def dragon(fig, k=1.0, hide=None, plates=None, belly=None, wing=None, horn=None,
             fig.add(kit.join(bl, 'crest'), horn, bone, detail=1.0)
 
     body.then(dress)
-    dragon_head(fig, NECK[4], k, hide, plates, horn, claw, glow, horns)
+    dragon_head(fig, NECK[4], k, hide, horn, glow, horns)
     tip = TAIL[5]
     fig.add(kit.join([kit.tube([add(tip, S(0, 0, -0.02)), add(tip, S(x, 0.02, 0.045)), add(tip, S(x * 1.7, 0.035, 0.1))], [0.013 * k, 0.012 * k, 0.0008], seg=6, sq=0.5) for x in (-0.025, 0.0, 0.025)], 'tailtip'), horn, 'tail4', detail=0.8)
     fig.socket('jaw', add(NECK[4], S(0, -0.03, 0.2)))
 
 
-def dragon_head(fig, at, k, hide, plates, horn, claw, glow, horns):
+def dragon_head(fig, at, k, hide, horn, glow, horns):
     P = lambda x, y, z: add(at, (x * k, y * k, z * k))
     h = fig.skin('head', hide, voxel=0.0036 * k, relax=2, detail=2.4, weight_passes=0)
     h.add(ball(P(0, 0.008, 0.02), 0.06 * k, sq=(1, 0.88, 1.15)), 'head')
@@ -213,7 +213,7 @@ def dragon_head(fig, at, k, hide, plates, horn, claw, glow, horns):
     fig.add(tube([P(-0.0, -0.09, 0.14), P(0, -0.11, 0.125)], [0.008 * k, 0.0008], seg=6), horn, 'jaw', detail=0.3)
 
 
-def wings(fig, S, s, q, mem, hide, claw, k, ribs, rnd):
+def wings(fig, S, s, q, mem, hide, claw, k):
     """A raised, half-folded wing: arm up and out, four fingers fanning back, a ribbed skin with a torn edge."""
     sh, el, wr = S(q * 0.075, 0.5, 0.02), S(q * 0.21, 0.67, -0.07), S(q * 0.25, 0.9, 0.03)
     fig.bone('wing' + s, 'torso', sh, el)
@@ -237,22 +237,17 @@ def wings(fig, S, s, q, mem, hide, claw, k, ribs, rnd):
     fingers.append(inner)
     n = 16
 
-    def at(path, t):
-        x = t * (len(path) - 1)
-        i = min(int(x), len(path) - 2)
-        return lerp(path[i], path[i + 1], x - i)
-
     for i in range(len(fingers) - 1):
         a, b = fingers[i], fingers[i + 1]
 
         def web(u, v, a=a, b=b, i=i):
             reach = 1 - 0.2 * math.sin(u * math.pi) - 0.05 * abs(math.sin(u * 11 + i)) * math.sin(u * math.pi)
-            p = lerp(at(a, v * reach), at(b, v * reach), u)
+            p = lerp(kit.on_path(a, v * reach), kit.on_path(b, v * reach), u)
             sag = math.sin(u * math.pi) * v * 0.028 * k
             ripple = 0.0055 * k * math.sin(u * math.pi * 6) * v
             return add(p, (-q * (sag + ripple), 0, (sag + ripple) * 0.6))
         fig.add(kit.sheet(web, 14, n, 0.0045 * k, 'web'), mem, 'tip' + s if i < len(fingers) - 2 else 'wing' + s, detail=1.0)
 
     def inner_web(u, v):
-        return lerp(at(arm_edge, u), at(inner, u), v)
+        return lerp(kit.on_path(arm_edge, u), kit.on_path(inner, u), v)
     fig.add(kit.sheet(inner_web, 16, 6, 0.0045 * k, 'web'), mem, 'wing' + s, detail=0.8)

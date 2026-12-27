@@ -4,7 +4,7 @@ import math
 
 from families import hafted, heads, humanoid as hu, weapons
 from families.beast import Beast
-from families.folk import Folk
+from families.folk import Folk, mul3
 from families.shapes import chain, crystal, cut_gem, hull, rivets, spike
 from families.wings import feather
 from lib import kit, surface
@@ -230,7 +230,7 @@ def kindling_hellion():
     f.head(age=0.8, jaw=1.05, chin=1.3, nose=0.8, brow=1.9, cheek=1.4, ears='point', ear=1.3, eyes='#ffe02a', eye_glow=3.4, eye_r=1.0)
     grin(f, '#f0e0b0', 0.4, 7)
     f.horns('swept', '#1c1412', 0.26, ridges=7)
-    P, r, J, k = f.P, f.r, f.J, f.k
+    P, r, J = f.P, f.r, f.J
     f.fig.add(kit.join([spike(P(0, 0.98 - 0.12 * i, 0.35 - 0.42 * i), (0, 1, -0.7), r * (0.75 - 0.08 * i), r * 0.15, 5) for i in range(4)], 'ridge'), soot, 'head', detail=0.5)
 
     def lick(a, d, L, w=0.018):
@@ -256,7 +256,7 @@ def rustchain_tormentor():
     f.head(age=1.4, jaw=0.85, chin=1.4, nose=0.9, nose_w=0.9, brow=1.7, cheek=1.7, ears='point', ear=0.7, eyes='#fff08a', eye_glow=2.6, skull=(0.88, 1.08, 0.98))
     f.horns([(0.42, 0.72, 0.15), (0.7, 1.3, -0.15), (0.75, 1.9, -0.9), (0.55, 2.0, -1.9), (0.5, 1.6, -2.6)], '#0e0c10', 0.25, ridges=9)
     grin(f, '#c8bc98', 0.36, 7)
-    J, sw, k = f.J, f.sw, f.k
+    J, sw = f.J, f.sw
     rust, iron = paint('#8a4a24', 'metal', rough=0.65, edge=0.7, vary=0.25), paint('#3a3638', 'metal', rough=0.5, edge=0.8)
     w = J['waist']
     straps = []
@@ -273,7 +273,7 @@ def rustchain_tormentor():
         f.fig.add(kit.aim(ring((0, 0, 0), f.arm_r * 0.92, 0.0105, seg=20, flat=2.4), d, c), iron, 'fore' + s, detail=0.5)
         f.fig.add(chain([add(c, (q * 0.01, -0.03 - 0.033 * i, 0.008 * math.sin(i))) for i in range(7)], 0.034, 0.024, 0.005), rust, 'fore' + s, detail=0.8)
         f.fig.add(kit.join([kit.aim(spike((math.cos(t) * f.arm_r * 0.95, 0, math.sin(t) * f.arm_r * 0.95), (math.cos(t), 0, math.sin(t)), 0.03, 0.007, 5), d, c) for t in [i / 6 * 6.283 for i in range(6)]], 'barbs'), iron, 'fore' + s, detail=0.4)
-    f.belt('#2a1c18', 'iron', h=1.3, skull=True)
+    f.belt('#2a1c18', 'iron', h=1.3)
     f.loincloth('#241a1c', 'leather', long=0.3, tatter=1.0, belt=None)
     f.done()
 
@@ -285,7 +285,7 @@ def hornvisor_hellknight():
     f.trousers('#1c1a1c', 'mail', w=1.1)
     m, trim, fire = paint('#33302f', 'metal', rough=0.42, edge=0.9, vary=0.12), paint('#8a5a2c', 'metal', rough=0.42, edge=0.8), paint('#ff6a14', 'glow', emit=2.4)
     f.plate(m, trim, w=1.08, shoulders=0.1, spikes=4, lames=3)
-    J, sw = f.J, f.sw
+    J = f.J
     for s in 'LR':
         f.fig.add(spike(add(J['knee' + s], (0, 0.01, f.leg_r)), (0, 0.4, 1), 0.06, 0.015, 6), trim, 'shin' + s, detail=0.4)
     f.cape('#8a1416', long=0.98, tatter=1.0, w=1.15, clasp='bronze')
@@ -474,7 +474,7 @@ def rimecrown_colossus():
     ice, pale = paint('#c0ecfc', 'gem', rough=0.06, emit=0.18), paint('#a8c4d8', 'gem', rough=0.16, edge=0.7)
 
     def plates(o, tree):
-        J, k = f.J, f.k
+        J = f.J
         out = []
         for p, n in surface.spread(o, 0.062, f.rnd, lambda p, n: J['waist'][1] < p[1] < J['neck'][1] and abs(p[0]) < f.sw * 1.6 and (n[2] < 0.3 or p[1] > J['chest'][1] - 0.02)):
             r = f.rnd.uniform(0.035, 0.055)
@@ -520,7 +520,6 @@ def bonecrown_queen():
     for i, y in enumerate((0.05, 0.02, -0.012)):  # ribs laced over the bodice
         f.fig.add(kit.join([tube([(q * 0.008, J['chest'][1] + y, J['chest'][2] + sw * 0.98), (q * sw * 0.62, J['chest'][1] + y + 0.018, J['chest'][2] + sw * 0.78), (q * sw * 0.98, J['chest'][1] + y + 0.005, J['chest'][2] + sw * 0.1)], [0.0065, 0.008, 0.001], seg=7) for q in (-1, 1)], 'ribs'), bone, 'torso', detail=0.6)
     f.beads('#ddd0b0', n=15, r=0.01, drop=0.12, teeth=True)
-    rnd = f.rnd
     for i in range(5):  # strings of bone down the skirts
         u = 0.18 + 0.16 * i
         f.fig.add(kit.join([ball(mul3(f.robe_fn(u, 0.3 + 0.05 * j), 1.04), 0.008 if j % 3 else 0.0125, sq=(1, 1.35, 1), sub=2) for j in range(11)], 'strings'), bone, weights=f.w, detail=0.7)
@@ -536,10 +535,6 @@ def bonecrown_queen():
     wisps(f, 9, 0.17, 0.3, 0.05, '#0f3a24', '#8affb8', alpha=0.4, glow=0.3, r=0.024)
     wisps(f, 5, 0.2, 0.62, 0.4, '#0f3a24', '#8affb8', bone='hips', alpha=0.25, glow=0.3, r=0.018, seed=9)
     f.done()
-
-
-def mul3(p, k):
-    return (p[0] * k, p[1], p[2] * k)
 
 
 @recipe('threebrow_warlord')
