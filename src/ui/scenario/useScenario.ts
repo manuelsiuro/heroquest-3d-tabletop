@@ -2,7 +2,7 @@
 // and every way from one of its parts to the next.
 import { useState } from 'react';
 import { questById } from '../../content/quests';
-import { newCampaign, type Campaign } from '../../engine/campaign';
+import { companyLevel, newCampaign, type Campaign } from '../../engine/campaign';
 import { createGame } from '../../engine/state';
 import type { GameState } from '../../engine/types';
 import { chapterStore, chapterUnderWay, forgetRun, loadChapter, loadRun, saveRun, type QuestSave } from '../../game/saves';
@@ -25,7 +25,7 @@ type At =
 export function useScenario(mine: Campaign | null) {
   const [at, setAt] = useState<At>({ id: 'list' });
   const [play, setPlay] = useState<{ pack: ScenarioPack; run: ScenarioRun } | null>(null);
-  /** The talents were put off, where there is no camp to come back to them. */
+  /** The levels' choices were put off, where there is no camp to come back to them. */
   const [later, setLater] = useState(false);
   /** Another tab went on with the chapter on this one's table. */
   const [taken, setTaken] = useState(false);
@@ -63,7 +63,7 @@ export function useScenario(mine: Campaign | null) {
   /** A single chapter is played with a copy of the player's company. */
   const playOne = (pack: ScenarioPack) => {
     const c = mine ?? newCampaign();
-    begin(pack, newRun(pack, { party: c.party, past: c.completed.length }, c.difficulty ?? 'standard', Date.now()));
+    begin(pack, newRun(pack, { party: c.party, past: companyLevel(c) }, c.difficulty ?? 'standard', Date.now()));
   };
 
   /** Where the company goes between two chapters. */

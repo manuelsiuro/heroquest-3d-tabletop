@@ -3,7 +3,7 @@
 // the talents, the bot's choices and the developer's cheats.
 import { maxMana } from '../src/engine/mana';
 import { describe, expect, it } from 'vitest';
-import { CLASS_TALENTS, FOE_MATCH, LEVEL_BODY, MAX_LEVEL, STAT_CAP, TALENT, TALENT_LEVELS, XP, XP_FOR_LEVEL, levelForXp, monsterXp } from '../src/content/growth';
+import { FOE_MATCH, LEVEL_BODY, MAX_LEVEL, STAT_CAP, TALENT, TALENT_LEVELS, XP, XP_FOR_LEVEL, levelForXp, monsterXp } from '../src/content/growth';
 import { HEROES } from '../src/content/heroes';
 import { MONSTERS } from '../src/content/monsters';
 import { questById } from '../src/content/quests';
@@ -13,7 +13,7 @@ import { delveId } from '../src/content/delve/spec';
 import { finishQuest, newCampaign } from '../src/engine/campaign';
 import { slay } from '../src/engine/combat';
 import * as dev from '../src/engine/devOps';
-import { gainOptions, gainXp, matchFoes, pendingPicks, spellDice, talentDice } from '../src/engine/growth';
+import { gainOptions, gainXp, matchFoes, openTalents, pendingPicks, spellDice, talentDice } from '../src/engine/growth';
 import { heroAtk, heroDef, heroRanged, heroSpeed } from '../src/engine/stats';
 import { step } from '../src/engine/reducer';
 import { createGame, freshParty } from '../src/engine/state';
@@ -97,12 +97,12 @@ describe('experience (the Deep Vaults)', () => {
     expect(step(s, { a: 'grow', hero: 'sellsword', gain: 'atk' }).error).toBe('err.noGrowth');
   });
 
-  it('a choice: the four stats, and the class talents at levels 3, 6 and 9', () => {
+  it('a choice: the four stats, and the talents the class may learn at levels 3, 6 and 9', () => {
     let s = grown('runesmith', 3);
     expect(gainOptions(hero(s, 'runesmith'))).toEqual(['atk', 'def', 'mind', 'move']);
     s = ok(s, { a: 'grow', hero: 'runesmith', gain: 'atk' }).state;
     // the level-3 choice
-    expect(gainOptions(hero(s, 'runesmith'))).toEqual([...CLASS_TALENTS.runesmith, 'atk', 'def', 'mind', 'move']);
+    expect(gainOptions(hero(s, 'runesmith'))).toEqual([...openTalents(hero(s, 'runesmith')), 'atk', 'def', 'mind', 'move']);
     expect(TALENT_LEVELS).toEqual([3, 6, 9]);
     s = ok(s, { a: 'grow', hero: 'runesmith', gain: 'rune_breaker' }).state;
     expect(pendingPicks(hero(s, 'runesmith'))).toBe(0);
@@ -184,8 +184,8 @@ describe('talents', () => {
     const rs = { ...hero(s, 'runesmith'), growth: g(['atk', 'rune_breaker']) };
     const skel = { ...s.monsters[0], type: 'skeleton' as const };
     const gob = { ...s.monsters[0], type: 'goblin' as const };
-    expect(talentDice(rs, skel)).toBe(TALENT.breakerDice);
-    expect(talentDice(rs, gob)).toBe(0);
+    expect(talentDice(rs, skel, false)).toBe(TALENT.breakerDice);
+    expect(talentDice(rs, gob, false)).toBe(0);
     const ar = { ...hero(s, 'arcanist'), growth: g(['atk', 'deep_well']) };
     expect(spellDice(ar, SPELLS.cinder_bolt)).toBe(SPELLS.cinder_bolt.dice! + TALENT.wellDice);
     expect(spellDice(hero(s, 'arcanist'), SPELLS.cinder_bolt)).toBe(SPELLS.cinder_bolt.dice);

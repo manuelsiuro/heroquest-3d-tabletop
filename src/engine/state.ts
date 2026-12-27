@@ -11,7 +11,7 @@ import { noFinds } from '../content/finds/sum';
 import { castQuest } from './casting';
 import { Board, boardFor, DIR_OF, EDGE_OPEN, pieceTiles } from './board';
 import type { QuestBonds } from './bonds';
-import { startGrowth } from './growth';
+import { raised, raiseWall, startGrowth } from './growth';
 import { hash, int, next, shuffle } from './rng';
 import { initSidequests } from './sidequest';
 import { applyElite } from './spawn';
@@ -46,6 +46,7 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number, op
   // a delve floor: the run's experience, levels and gains (any other quest: none)
   startGrowth(heroes, quest.id);
   startFinds(heroes);
+  raiseWall(heroes);
   const cast = castQuest(quest, party, seed);
 
   const s: GameState = {
@@ -112,7 +113,7 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number, op
 
 function heroState(p: PartyHero, [x, y]: [number, number], diff: DifficultyDef, blessing?: BlessingId): HeroState {
   const def = HEROES[p.cls];
-  const maxBody = Math.max(2, def.body + diff.heroBodyBonus - (p.wounds ?? 0) + (blessing === 'vigour' ? BLESSING.body : 0));
+  const maxBody = Math.max(2, def.body + raised(p, 'body') + diff.heroBodyBonus - (p.wounds ?? 0) + (blessing === 'vigour' ? BLESSING.body : 0));
   return {
     ...structuredClone(p),
     id: p.cls,
@@ -120,7 +121,7 @@ function heroState(p: PartyHero, [x, y]: [number, number], diff: DifficultyDef, 
     y,
     body: maxBody,
     maxBody,
-    mind: def.mind,
+    mind: def.mind + raised({ rises: p.rises }, 'mind'),
     draughts: diff.freeDraught && p.draughts === 0 ? 1 : p.draughts,
     // (filled once what the hero wears counts: startFinds)
     mana: 0,

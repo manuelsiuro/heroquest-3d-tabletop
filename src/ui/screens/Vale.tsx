@@ -53,8 +53,8 @@ export function ValeScreen(props: {
   onDrop(): void;
   /** To the traders of the village where the company stands. */
   onMarket(): void;
-  /** Opens the talent choice, while one waits. */
-  onTalents?(): void;
+  /** The levels left choices to make: they are in the company's bags. */
+  waiting: boolean;
   onBack(): void;
   onHelp(): void;
   onSettings(): void;
@@ -221,10 +221,11 @@ export function ValeScreen(props: {
         style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)', paddingTop: tall ? 0 : 'calc(var(--safe-top) + 12px)' }}
       >
         <div className={`justify-end gap-2 ${meeting ? 'hidden' : 'pointer-events-auto flex'} ${tall ? 'pr-1' : ''}`}>
-          <button className={`f-btn relative ${props.onTalents ? 'f-btn-ember' : ''}`} onClick={() => setCompany(true)} disabled={walking || props.away !== null}>
-            <Icon name={props.onTalents ? 'crown' : 'shield'} size={17} />
+          <button className={`f-btn relative ${props.waiting ? 'f-btn-ember' : ''}`} onClick={() => setCompany(true)} disabled={walking || props.away !== null}>
+            <Icon name={props.waiting ? 'crown' : 'shield'} size={17} />
             {t('vale.company')}
-            {talks > 0 && <span className="sr-only">{t('fire.waits', { n: talks })}</span>}
+            {props.waiting && <span className="sr-only">, {t('rise.waits')}</span>}
+            {talks > 0 && <span className="sr-only">, {t('fire.waits', { n: talks })}</span>}
             <Waiting n={talks} />
           </button>
           <LogButton {...props.log} disabled={walking} />
@@ -271,13 +272,6 @@ export function ValeScreen(props: {
           campaign={c}
           onChange={props.onCampaign}
           onClose={() => setCompany(false)}
-          onTalents={
-            props.onTalents &&
-            (() => {
-              setCompany(false);
-              props.onTalents!();
-            })
-          }
         />
       )}
       {!w.told && !props.away && !w.ambush && !w.meeting && !met && !c.road && settings.coach && <Hint onClose={() => props.onCampaign(explained(c))} />}

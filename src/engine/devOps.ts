@@ -11,7 +11,7 @@ import { ITEMS } from '../content/items';
 import { maxMana } from './mana';
 import { BEHAVIOUR, MONSTERS } from '../content/monsters';
 import { QUESTS } from '../content/quests';
-import type { Campaign } from './campaign';
+import { risen, type Campaign } from './campaign';
 import { GearSlot, unequip, wearFree } from './gear';
 import { heroAt, heroById, isFree, monsterAt, onBoard, terrainOf } from './queries';
 import { damageMonster, makeOffer } from './combat';
@@ -30,7 +30,7 @@ import { fillChest } from '../content/delve/loot';
 import { rng as rngOf } from '../lib/math';
 import { applyElite, nearestFree, spawnNear } from './spawn';
 import { gainXp } from './growth';
-import { LEVEL_BODY, MAX_LEVEL, XP_FOR_LEVEL } from '../content/growth';
+import { CAMPAIGN, LEVEL_BODY, MAX_LEVEL, XP_FOR_LEVEL } from '../content/growth';
 import { playEvent } from './tide';
 import { floodRise } from './collapse';
 import { exitTile, setDreadValue, setTerrainTiles, stepsFrom, updateVision } from './world';
@@ -359,8 +359,17 @@ export const campaignBonds = (c: Campaign, rank: number): Campaign => ({
   bonds: { points: Object.fromEntries(PAIR_IDS.map((p) => [p, rank ? BOND.ranks[rank - 1] : 0])), told: {} },
 });
 
+/** Sets the company's campaign level; the choices past it go, those up to it wait. (What it won gives its levels back at the next victory.) */
+export const campaignLevel = (c: Campaign, level: number): Campaign => ({
+  ...c,
+  party: c.party.map(({ rises = [], talents = [], ...h }) => {
+    const taught = CAMPAIGN.talentLevels.filter((l) => l <= level).length;
+    return { ...h, level, rises: rises.slice(0, level - 1 - taught), talents: talents.slice(0, taught) };
+  }),
+});
+
 /** Marks every quest but the last as won, so all of them can be started. */
-export const unlockAll = (c: Campaign): Campaign => ({
+export const unlockAll = (c: Campaign): Campaign => risen({
   ...c,
   completed: [...new Set([...c.completed, ...QUESTS.slice(0, -1).map((q) => q.id)])],
 });

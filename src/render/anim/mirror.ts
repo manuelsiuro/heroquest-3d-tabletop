@@ -361,6 +361,10 @@ export const MIRROR: { [K in GameEvent['t']]: Mirror<K> } = {
   },
   xp: null,
   levelUp: null,
+  skillBack: (sh, e) => {
+    const h = heroById(sh, e.hero);
+    if (h) h.usedSkill = false;
+  },
   grow: null,
   // a side quest done or failed (a prisoner slain left with their death; one left behind at the
   // floor's end stays where they are)

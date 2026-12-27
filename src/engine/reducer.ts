@@ -22,7 +22,7 @@ import { damageHero, damageMonster, explodeBarrel, heal, resolveAttack } from '.
 import { heroActor, monsterActor, type Ctx } from './ctx';
 import { stuckInWeb } from './foeWays';
 import { aim, castSpell, useBeltItem } from './effects';
-import { fleetfoot, gainXp, grow, hasTalent } from './growth';
+import { fleetfoot, gainXp, grow, hasTalent, needsKit } from './growth';
 import { cloneState } from './clone';
 import { bashDoor, revealHidden, unlockDoor } from './doors';
 import { leap } from './leap';
@@ -266,7 +266,6 @@ function doAttack(ctx: Ctx, h: HeroState, target: string): string | null {
   const ranged = !melee && rangedTargets(s, h).some((t) => t.id === m.id);
   if (!melee && !ranged) return attackTargets(s, h).length ? 'err.badTarget' : 'err.noTarget';
   const usingCleave = h.turn.acted && h.turn.cleave === 1;
-  if (usingCleave && !melee) return 'err.badTarget';
   const dice = blowDice(s, h, m, ranged);
   // a kindled blow is fire (a skeleton it fells stays down)
   const fire = h.kindled;
@@ -276,10 +275,12 @@ function doAttack(ctx: Ctx, h: HeroState, target: string): string | null {
   h.turn.acted = true;
   if (usingCleave) h.turn.cleave = 2;
   const killed = resolveAttack(ctx, heroActor(h.id), monsterActor(m.id), dice, { ranged, fire });
-  if (killed && HEROES[h.cls].cleave && h.turn.cleave === 0 && !ranged && s.phase === 'heroes') {
+  // once a turn; a Reaping sellsword's never stop
+  const again = ranged ? hasTalent(h, 'second_arrow') : HEROES[h.cls].cleave;
+  if (killed && again && (h.turn.cleave === 0 || (!ranged && hasTalent(h, 'reaping'))) && s.phase === 'heroes') {
     h.turn.cleave = 1;
     ctx.ev.push({ t: 'cleave', hero: h.id });
-    if (meleeTargets(s, h).length === 0) h.turn.cleave = 2;
+    if (attackTargets(s, h).length === 0) h.turn.cleave = 2;
   }
   return null;
 }
@@ -352,6 +353,7 @@ function doSkill(ctx: Ctx, h: HeroState, target?: string, x?: number, y?: number
   const aimed = aim(SKILLS[skill].target, skillTargets(s, h), h, ctx.b.w, { target, x, y });
   if ('err' in aimed) return aimed.err;
   h.usedSkill = true;
+  if (hasTalent(h, 'ash_walker')) h.skillBack = s.round + TALENT.walkRounds;
   ctx.ev.push({ t: 'skill', hero: h.id, skill, ...(SKILLS[skill].target === 'foe' ? { target: aimed.target } : {}) });
   holdingWin(ctx, () => SKILL_DOES[skill](ctx, h, aimed.target, x!, y!));
   return null;
@@ -469,7 +471,7 @@ function doDisarm(ctx: Ctx, h: HeroState, trap: string): string | null {
   const { s } = ctx;
   if (!disarmable(s, h).includes(trap)) return 'err.cannotDisarm';
   const t = s.traps.find((tt) => tt.id === trap)!;
-  const kit = !HEROES[h.cls].runecraft;
+  const kit = needsKit(h);
   if (kit) h.trapKits -= 1;
   t.spent = true;
   h.turn.acted = true;

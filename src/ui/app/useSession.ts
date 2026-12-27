@@ -54,8 +54,8 @@ export function useSession() {
   const [taken, setTaken] = useState(false);
   /** Counts the changes other tabs made to today's vault while its screen is up: it is read again. */
   const [dailyAt, setDailyAt] = useState(0);
-  /** The talent choice was put off: the war table's button opens it again. */
-  const [talentsLater, setTalentsLater] = useState(false);
+  /** The levels' choices were put off: the war table's button opens them again. */
+  const [levelsLater, setLevelsLater] = useState(false);
 
   /** The day of today's vault on the table or in the results. */
   const tableDay = screen.id === 'game' || screen.id === 'results' ? screen.day : undefined;
@@ -128,7 +128,7 @@ export function useSession() {
     const next = setActiveSlot(n);
     setSlot(next);
     setCampaign(loadCampaign(next));
-    setTalentsLater(false);
+    setLevelsLater(false);
   };
   const deleteSlot = (n: number) => {
     deleteSaveSlot(n);
@@ -175,7 +175,7 @@ export function useSession() {
   }, [campless]);
 
   return {
-    screen, setScreen, slot, campaign, setCampaign, updateCampaign, dailyAt, talentsLater, setTalentsLater,
+    screen, setScreen, slot, campaign, setCampaign, updateCampaign, dailyAt, levelsLater, setLevelsLater,
     startQuest, resumeQuest, playDaily, descendFrom, begin, selectSlot, deleteSlot, taken, keepOurTable, takeTheirTable,
   };
 }

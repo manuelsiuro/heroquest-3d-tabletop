@@ -4,6 +4,7 @@ import { BELT_NUMBERS } from '../src/content/items';
 import { MONSTERS } from '../src/content/monsters';
 import { SPELLS } from '../src/content/spells';
 import { canUseFind, findTargets, useRule } from '../src/engine/finds/targets';
+import { hasTalent } from '../src/engine/growth';
 import { maxMana } from '../src/engine/mana';
 import { lineOfSight } from '../src/engine/los';
 import {
@@ -331,7 +332,8 @@ export function drinkMana(run: BotRun, id: HeroClass) {
 /** An arcanist in reach of a blade vanishes to the tile farthest from every foe. */
 function stepAway(run: BotRun, h: HeroState) {
   const s = run.state;
-  if (!meleeTargets(s, h).length || (h.body > h.maxBody / 2 && meleeTargets(s, h).length < 2)) return;
+  // (once a quest: for a tight spot; an Ash Walker's comes back)
+  if (!meleeTargets(s, h).length || (!hasTalent(h, 'ash_walker') && h.body > h.maxBody / 2 && meleeTargets(s, h).length < 2)) return;
   const { w } = boardOfState(s);
   const vis = visibleOf(s);
   const foes = s.monsters.filter((m) => monsterVisible(s, vis, m));

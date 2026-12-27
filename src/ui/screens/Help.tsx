@@ -1,7 +1,7 @@
 import { ManaCost } from '../hud/Mana';
 import { useState, type ReactElement } from 'react';
 import { BLESSING_IDS } from '../../content/blessings';
-import { CAMPAIGN_TALENTS, CLASS_TALENTS } from '../../content/growth';
+import { CAMPAIGN, CAPSTONE_NEEDS, MAX_LEVEL, TALENT_PATHS } from '../../content/growth';
 import { DOWNED } from '../../content/downed';
 import { HEROES } from '../../content/heroes';
 import { BELT_NUMBERS } from '../../content/items';
@@ -26,7 +26,7 @@ import { keyLabel, t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
 import { BondRules } from '../camp/BondRules';
 import { blessingRule } from '../camp/Road';
-import { TALENT_ICON } from '../camp/Talents';
+import { TalentList } from '../camp/Talents';
 import { RuneFace, SchoolIcon } from '../components/art';
 import { heroBaseStats, StatIcon } from '../forge/stats';
 import { Icon } from '../forge/icons';
@@ -35,7 +35,7 @@ import { TraderPortrait, tradesOf } from '../market/Trader';
 import { GradeTag } from '../forge/grade';
 import { ItemArt } from '../forge/itemArt';
 import { SpellArt } from '../forge/spellArt';
-import { beltRule, eliteRule, eventDesc, eventIsGood, foeBehaviour, gainName, gainRule, heroAbility, percent, pieceRule, placeRule, roomRule, skillDesc, spellDesc, terrainRule, trinketRule } from '../contentText';
+import { beltRule, eliteRule, eventDesc, eventIsGood, foeBehaviour, heroAbility, percent, pieceRule, placeRule, roomRule, skillDesc, spellDesc, terrainRule, trinketRule } from '../contentText';
 import { tr, questT } from '../text';
 import { KEYS, type KeyId } from '../hud/keys';
 import { TIDE_COLORS, TIDE_EFFECTS, TIDE_FALLS, tideRises } from '../tide';
@@ -232,21 +232,18 @@ function Heroes() {
 function Company() {
   return (
     <>
-      <Section title={t('help.talents.title')} body={t('help.talents.body', { a: CAMPAIGN_TALENTS[0], b: CAMPAIGN_TALENTS[1], c: CAMPAIGN_TALENTS[2] })} />
+      <Section title={t('help.talents.title')} body={t('help.talents.body', { max: MAX_LEVEL, levels: CAMPAIGN.talentLevels.join(', '), needs: CAPSTONE_NEEDS })} />
       <div className="mb-4 grid gap-2 sm:grid-cols-2">
         {HERO_ORDER.map((cls) => (
           <section key={cls} className="f-socket p-3">
             <h4 className="f-title mb-1 text-[0.92rem]">{t(`hero.${cls}.name`)}</h4>
-            <ul className="flex flex-col gap-1.5">
-              {CLASS_TALENTS[cls].map((id) => (
-                <li key={id} className="flex gap-2 text-[0.84rem] leading-snug text-[#cdbb98]">
-                  <Icon name={TALENT_ICON[id]} size={14} className="mt-0.5 shrink-0 text-[#e8c27a]" />
-                  <span>
-                    <b className="text-[#f0dcb4]">{gainName(id)}</b> {gainRule(id)}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            {TALENT_PATHS[cls].map(({ id: path, talents }) => (
+              <div key={path} className="mt-2">
+                <h5 className="font-display text-[0.86rem] font-bold text-[#e8c27a]">{t(`path.${path}`)}</h5>
+                <p className="mb-1 text-[0.8rem] text-[#a8977a] italic">{t(`path.${path}.desc`)}</p>
+                <TalentList talents={talents} />
+              </div>
+            ))}
           </section>
         ))}
       </div>

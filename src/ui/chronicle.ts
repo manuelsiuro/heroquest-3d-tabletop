@@ -262,6 +262,7 @@ const LINES: { [T in Exclude<GameEvent['t'], Untold>]: (e: Extract<GameEvent, { 
   fall: (e, { push, mon }) => push(ref('log.fall', { monster: mon(e.id) }), 'combat'),
   offer: (e, { push }) => push(ref(`log.offer.${e.source}`, { hero: heroName(e.hero), n: e.options.length }), 'treasure'),
   pick: (e, { push }) => push(e.trinket ? ref('log.pick', { hero: heroName(e.hero), item: ref(`item.${e.trinket}.name`) }) : ref('log.pickNone', { hero: heroName(e.hero) }), e.trinket ? 'treasure' : 'info'),
+  skillBack: (e, { push }) => push(ref('log.prayRestoredSkill', { hero: heroName(e.hero) }), 'magic'),
   lastStand: (e, { push }) => push(ref('log.lastStand', { hero: heroName(e.hero), n: TALENT.standBody }), 'magic'),
   sigil: (e, { push }) => push(ref('log.sigil', { hero: heroName(e.hero), n: TRINKET.sigilBody }), 'magic'),
   drain: (e, { push, mon }) => push(ref('log.drain', { monster: mon(e.id), n: e.amount }), 'danger'),
