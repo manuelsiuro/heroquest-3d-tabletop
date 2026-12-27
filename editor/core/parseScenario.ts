@@ -2,7 +2,7 @@
 // they import only content the game has anyway, never the editor's own tables (nor the French texts).
 
 import type { QuestDef } from '../../src/engine/types';
-import { isRaw, questError } from './questSchema';
+import { isRaw, readQuest } from './questSchema';
 import type { LocaleText, QuestLocalization, ScenarioChapter, ScenarioPack } from './types';
 
 function emptyI18nForQuest(q: QuestDef): QuestLocalization {
@@ -18,9 +18,9 @@ function emptyI18nForQuest(q: QuestDef): QuestLocalization {
   };
 }
 
-/** A quest that passed questError, with what a hand-written one may leave out. */
+/** A quest that readQuest took, with what a hand-written one may leave out. */
 function normalizeQuest(raw: Record<string, unknown>): QuestDef {
-  const q = structuredClone(raw) as unknown as QuestDef;
+  const q = raw as unknown as QuestDef;
   q.themes ??= {};
   q.objective ??= { kind: 'escape' };
   q.order ??= 0;
@@ -29,19 +29,28 @@ function normalizeQuest(raw: Record<string, unknown>): QuestDef {
   return q;
 }
 
-export function parseScenarioObject(data: unknown): { pack?: ScenarioPack; error?: string } {
+/** `ignored`: the fields left out because the game knows none of that name, and where they were. */
+export interface ParsedScenario {
+  pack?: ScenarioPack;
+  error?: string;
+  ignored?: string[];
+}
+
+export function parseScenarioObject(data: unknown): ParsedScenario {
   if (!isRaw(data)) return { error: 'JSON root must be an object.' };
   const obj = data;
 
   // Full ScenarioPack
   if (obj.version === 1 && Array.isArray(obj.chapters) && obj.chapters.length > 0) {
     const chapters: ScenarioChapter[] = [];
+    const ignored: string[] = [];
     for (let i = 0; i < obj.chapters.length; i++) {
       const ch = obj.chapters[i] as unknown;
       if (!isRaw(ch) || !isRaw(ch.quest)) return { error: `Chapter ${i + 1} is missing a quest object.` };
-      const bad = questError(ch.quest);
-      if (bad) return { error: `Chapter ${i + 1}: ${bad}.` };
-      const q = normalizeQuest(ch.quest);
+      const read = readQuest(ch.quest);
+      if ('error' in read) return { error: `Chapter ${i + 1}: ${read.error}.` };
+      ignored.push(...read.ignored.map((what) => `Chapter ${i + 1}: ${what}`));
+      const q = normalizeQuest(read.quest);
       const i18n = normalizeI18n(ch.i18n, q);
       chapters.push({ quest: q, i18n, notes: typeof ch.notes === 'string' ? ch.notes : '' });
     }
@@ -59,14 +68,14 @@ export function parseScenarioObject(data: unknown): { pack?: ScenarioPack; error
       chapters,
       updatedAt,
     };
-    return { pack };
+    return { pack, ignored };
   }
 
   // Standalone QuestDef JSON
   if (typeof obj.id === 'string' && 'map' in obj) {
-    const bad = questError(obj);
-    if (bad) return { error: `Quest: ${bad}.` };
-    const q = normalizeQuest(obj);
+    const read = readQuest(obj);
+    if ('error' in read) return { error: `Quest: ${read.error}.` };
+    const q = normalizeQuest(read.quest);
     const pack: ScenarioPack = {
       version: 1,
       id: `${q.id}_pack`,
@@ -77,13 +86,13 @@ export function parseScenarioObject(data: unknown): { pack?: ScenarioPack; error
       chapters: [{ quest: q, i18n: emptyI18nForQuest(q), notes: '' }],
       updatedAt: Date.now(),
     };
-    return { pack };
+    return { pack, ignored: read.ignored };
   }
 
   return { error: 'Unrecognized JSON format. Expected a ScenarioPack (v1) or a QuestDef.' };
 }
 
-export function parseScenario(rawJson: string): { pack?: ScenarioPack; error?: string } {
+export function parseScenario(rawJson: string): ParsedScenario {
   let data: unknown;
   try {
     data = JSON.parse(rawJson);
@@ -124,5 +133,8 @@ function normalizeI18n(v: unknown, q: QuestDef): QuestLocalization {
     messages: mapRecord(o.messages),
     captives: mapRecord(o.captives),
     champions: mapRecord(o.champions),
+    ...(o.line ? { line: normalizeLocale(o.line, '') } : {}),
+    ...(o.spoken ? { spoken: normalizeLocale(o.spoken, '') } : {}),
+    ...(o.talks ? { talks: mapRecord(o.talks) } : {}),
   };
 }

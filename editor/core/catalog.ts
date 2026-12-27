@@ -11,11 +11,13 @@ import { MONSTERS, type MonsterDef } from '../../src/content/monsters';
 import { SOLID_PIECE } from '../../src/content/pieces';
 import { CAPTIVES, SIDE_RELICS } from '../../src/content/sidequests';
 import { TRADERS, TRADER_IDS, type Trade, type TraderId } from '../../src/content/traders';
+import { FOLK_HOME, FOLK_IDS, type FolkId } from '../../src/content/world/folk';
 import {
   BELT_ITEMS,
   CHEST_KINDS,
   ELITE_TRAITS,
   KEY_COLORS,
+  OPEN_AIR,
   PIECE_TYPES,
   ROOM_SHAPES,
   SIDEQUEST_KINDS,
@@ -33,6 +35,7 @@ import {
   type PropType,
   type QuestDef,
   type RoomShape,
+  type SceneryKind,
   type SidequestKind,
   type Terrain,
   type Theme,
@@ -213,6 +216,14 @@ export interface HabitatFit {
   total: number;
 }
 
+/** Under the open sky no floor is dug, so the habitats name no such setting: those the vale's own places and ambushes there take their foes from. */
+const OPEN_HOMES: Record<(typeof OPEN_AIR)[number], readonly HabitatId[]> = {
+  village: ['warrens', 'orcholds', 'wilds'],
+  forest: ['warrens', 'orcholds', 'wilds'],
+  peaks: ['wilds', 'giants', 'warrens'],
+  streets: ['crypts', 'tombs', 'orcholds'],
+};
+
 /** Below this many kinds of the right strength a habitat has too little to draw from (the generator's own rule). */
 export const HABITAT_MIN_KINDS = 3;
 
@@ -222,7 +233,7 @@ export function habitatFits(q: Pick<QuestDef, 'id' | 'order' | 'depth' | 'biome'
   const score = (f: HabitatFit) => (f.biome ? 2 : 0) + (f.kinds >= HABITAT_MIN_KINDS ? 1 : 0);
   return HABITAT_IDS.map((id): HabitatFit => {
     const h: Habitat = HABITATS[id];
-    return { id, label: HABITAT_LABELS[id], biome: q.biome === 'throne' || (h.biomes as readonly Biome[]).includes(q.biome), kinds: kindsAt(id, depth), total: h.kinds.length };
+    return { id, label: HABITAT_LABELS[id], biome: q.biome === 'throne' || (OPEN_HOMES as Partial<Record<Biome, readonly HabitatId[]>>)[q.biome]?.includes(id) || (h.biomes as readonly Biome[]).includes(q.biome), kinds: kindsAt(id, depth), total: h.kinds.length };
   }).sort((a, b) => score(b) - score(a));
 }
 
@@ -305,6 +316,51 @@ export function goodsLabel(g: Goods): string {
   if ('find' in g) return FIND_CATALOG[g.find].label;
   return EN[`${'item' in g ? `item.${g.item}` : `valuable.${g.valuable}`}.name`] ?? '?';
 }
+
+// ---------------------------------------------------------------- villagers & scenery
+
+export interface FolkMeta {
+  id: FolkId;
+  label: string;
+  title: string;
+  /** Where the game's own quests have them. */
+  home: string;
+  short: string;
+  color: string;
+}
+
+const FOLK_COLORS = ['#c9a66b', '#e0955a', '#b8b0d8', '#9cbf7a', '#a8806a', '#e8c35a', '#7fb0e6', '#8f9c88', '#d9c07a', '#b79be0'] as const;
+
+export const FOLK_CATALOG = Object.fromEntries(
+  FOLK_IDS.map((id, i): [FolkId, FolkMeta] => {
+    const label = EN[`folk.${id}.name`];
+    return [id, { id, label, title: EN[`folk.${id}.title`], home: FOLK_HOME[id] === 'alderwick' ? 'Alderwick' : 'Lastlight', short: initials(label), color: FOLK_COLORS[i] }];
+  })
+) as Record<FolkId, FolkMeta>;
+
+export interface SceneryMeta {
+  id: SceneryKind;
+  label: string;
+  short: string;
+  color: string;
+  desc: string;
+  /** Its usual plot, and the smallest it is made for: along its front, and deep. */
+  size: [number, number];
+  min: [number, number];
+}
+
+export const SCENERY_CATALOG: Record<SceneryKind, SceneryMeta> = {
+  cottage: { id: 'cottage', label: 'Cottage', short: 'CTG', color: '#b8925a', desc: 'Daub walls, a thatched roof and a smoking chimney', size: [3, 3], min: [2, 2] },
+  inn: { id: 'inn', label: 'Inn', short: 'INN', color: '#d09a4e', desc: 'Two floors, a sign over the door, casks and a bench', size: [5, 3], min: [4, 2] },
+  chapel: { id: 'chapel', label: 'Chapel', short: 'CHP', color: '#a9a69c', desc: 'Stone under slate, with a bell over the front', size: [4, 4], min: [3, 3] },
+  smithy: { id: 'smithy', label: 'Smithy', short: 'SMY', color: '#cc6d3e', desc: 'An open forge that lights the ground before it', size: [4, 3], min: [3, 3] },
+  menhir: { id: 'menhir', label: 'Standing Stone', short: 'STN', color: '#8d9484', desc: 'A tall mossy stone', size: [1, 1], min: [1, 1] },
+  tent: { id: 'tent', label: 'Tent', short: 'TNT', color: '#b8a878', desc: 'Patched canvas on a pole', size: [2, 2], min: [2, 2] },
+  kiln: { id: 'kiln', label: 'Charcoal Kiln', short: 'KLN', color: '#8f6a4a', desc: 'An earth mound, smoking and glowing at its mouth', size: [2, 2], min: [2, 2] },
+  beacon: { id: 'beacon', label: 'Beacon', short: 'BCN', color: '#9c9589', desc: 'A round stone tower with an iron basket', size: [2, 2], min: [2, 2] },
+  cart: { id: 'cart', label: 'Cart', short: 'CRT', color: '#96734a', desc: 'Two wheels and a load of sacks', size: [1, 1], min: [1, 1] },
+  cairn: { id: 'cairn', label: 'Cairn', short: 'CRN', color: '#8a8478', desc: 'A heap of flat stones', size: [1, 1], min: [1, 1] },
+};
 
 export interface FurnitureMeta {
   id: FurnitureType;
@@ -428,6 +484,7 @@ export {
   CAPTIVES,
   HABITAT_IDS,
   TRADER_IDS,
+  FOLK_IDS,
 };
 export type { RoomShape };
 

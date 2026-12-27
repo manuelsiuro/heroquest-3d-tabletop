@@ -544,7 +544,7 @@ export interface FolkDef {
   y: number;
   /** i18n key of a name of their own (a scenario's); none: `folk.<id>.name`. */
   name?: string;
-  /** Not there until this holds (engine/folk.ts). Quests won only: nothing said on the board may change who stands on it. */
+  /** Not there until this holds (engine/folk.ts): quests won or things said before, for nothing said on the board may change who stands on it. */
   when?: Condition;
 }
 

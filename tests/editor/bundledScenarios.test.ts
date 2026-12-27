@@ -5,6 +5,7 @@ import { playQuest } from '../bot';
 import { BUNDLED_SCENARIOS, getBundledScenarios } from '../../editor/core/bundledScenarios';
 import { exportAsciiOverview, exportQuestTs, parseScenario, serializeScenario } from '../../editor/core/codec';
 import { ALL_BIOMES } from '../../editor/core/types';
+import { isOpenAir } from '../../editor/runtime/previewCatalog';
 import { diagnoseChapter } from '../../editor/core/validate';
 import { registerEditorQuest } from '../../editor/runtime/questRegistry';
 import { partyForPreset } from '../../editor/runtime/simulator';
@@ -16,7 +17,7 @@ describe('editor/core/bundledScenarios', () => {
     expect(french.filter((s) => /\b(vous|votre|vos)\b|[a-z]{2}ez\b/i.test(s))).toEqual([]);
   });
 
-  it('provides 10 unique scenario packs covering all 10 biomes and all 6 objectives', () => {
+  it('provides 10 unique scenario packs covering all 10 biomes under ground and all 6 objectives', () => {
     expect(BUNDLED_SCENARIOS).toHaveLength(10);
     const campaignIds = new Set(QUESTS.map((q) => q.id));
     const packIds = new Set<string>();
@@ -35,7 +36,7 @@ describe('editor/core/bundledScenarios', () => {
       objectives.add(q.objective.kind);
     }
 
-    for (const b of ALL_BIOMES) {
+    for (const b of ALL_BIOMES.filter((b) => !isOpenAir(b))) {
       expect(biomes.has(b)).toBe(true);
     }
     for (const obj of ['escape', 'retrieve', 'slayEscape', 'seal', 'rescue', 'slay']) {

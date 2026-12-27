@@ -4,12 +4,14 @@ import { generateFloor } from '../../src/content/delve/generate';
 import type { DelveSpec } from '../../src/content/delve/spec';
 import { questDepth } from '../../src/content/depth';
 import { QUESTS } from '../../src/content/quests';
+import { WORLD_QUESTS } from '../../src/content/world/quests';
 import { buildBoard, DIR_OF, furnitureTiles } from '../../src/engine/board';
 import { isStoryFoe } from '../../src/engine/casting';
-import type { MonsterType, PieceType, QuestDef, Terrain } from '../../src/engine/types';
+import type { MonsterType, PieceType, QuestDef, SceneryKind, Terrain } from '../../src/engine/types';
 import { validateQuest } from '../../src/engine/validate';
 import { en } from '../../src/i18n/en';
 import { fr } from '../../src/i18n/fr';
+import { conditionText } from './places';
 import type { LocaleText, ScenarioChapter, ScenarioPack } from './types';
 
 const IDENT_RE = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/;
@@ -46,67 +48,60 @@ function fmtValue(val: unknown): string {
   return String(val);
 }
 
+/** A list with one entry on each line. */
+const rows = (list: readonly unknown[]): string => (list.length ? `[\n${list.map((v) => `    ${fmtValue(v)},`).join('\n')}\n  ]` : '[]');
+
+/**
+ * How each field of a quest is written, in the order of the file; undefined leaves it out. Every field of
+ * QuestDef is here: a new one does not compile until it is.
+ */
+const FIELDS: Record<keyof QuestDef, (q: QuestDef) => string | undefined> = {
+  id: (q) => tsStr(q.id),
+  order: (q) => String(q.order),
+  tutorial: (q) => (q.tutorial ? 'true' : undefined),
+  world: (q) => (q.world ? 'true' : undefined),
+  peaceful: (q) => (q.peaceful ? 'true' : undefined),
+  map: (q) => rows(q.map),
+  themes: (q) => fmtValue(q.themes),
+  biome: (q) => tsStr(q.biome),
+  start: (q) => fmtValue(q.start),
+  exit: (q) => q.exit && fmtValue(q.exit),
+  doors: (q) => rows(q.doors),
+  monsters: (q) => rows(q.monsters),
+  chests: (q) => rows(q.chests),
+  furniture: (q) => rows(q.furniture),
+  traps: (q) => rows(q.traps),
+  props: (q) => (q.props?.length ? rows(q.props) : undefined),
+  terrain: (q) => (q.terrain?.length ? rows(q.terrain) : undefined),
+  pieces: (q) => (q.pieces?.length ? rows(q.pieces) : undefined),
+  companion: (q) => q.companion && fmtValue(q.companion),
+  keys: (q) => (q.keys?.length ? rows(q.keys) : undefined),
+  folk: (q) => (q.folk?.length ? rows(q.folk) : undefined),
+  talks: (q) => (Object.keys(q.talks ?? {}).length ? `{\n${Object.entries(q.talks!).map(([who, nodes]) => `    ${who}: [\n${nodes.map((n) => `      ${fmtValue(n)},\n`).join('')}    ],\n`).join('')}  }` : undefined),
+  scenery: (q) => (q.scenery?.length ? rows(q.scenery) : undefined),
+  objective: (q) => fmtValue(q.objective),
+  wanderer: (q) => tsStr(q.wanderer),
+  habitats: (q) => (q.habitats?.length ? fmtValue(q.habitats) : undefined),
+  depth: (q) => (q.depth === undefined ? undefined : String(q.depth)),
+  prize: (q) => q.prize && tsStr(q.prize),
+  rune: (q) => q.rune && tsStr(q.rune),
+  traders: (q) => (q.traders?.length ? fmtValue(q.traders) : undefined),
+  triggers: (q) => (q.triggers?.length ? rows(q.triggers) : undefined),
+  roomShapes: (q) => (Object.keys(q.roomShapes ?? {}).length ? fmtValue(q.roomShapes) : undefined),
+  sidequests: (q) => (q.sidequests?.length ? rows(q.sidequests) : undefined),
+  reward: (q) => String(q.reward),
+};
+
 export function exportQuestTs(chapter: ScenarioChapter): string {
   const q = chapter.quest;
   let constName = q.id.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'CUSTOM_QUEST';
   if (/^\d/.test(constName)) constName = `QUEST_${constName}`;
   const docText = `${chapter.i18n.title.en || q.id}: ${chapter.i18n.goal.en || ''}`.replace(/\*\//g, '*\\/');
-  const lines: string[] = [];
-  lines.push("import { QuestDef } from '../../engine/types';");
-  lines.push('');
-  lines.push(`/** ${docText} */`);
-  lines.push(`export const ${constName}: QuestDef = {`);
-  lines.push(`  id: ${tsStr(q.id)},`);
-  lines.push(`  order: ${q.order},`);
-  if (q.tutorial) lines.push('  tutorial: true,');
-  lines.push('  map: [');
-  for (const row of q.map) lines.push(`    ${tsStr(row)},`);
-  lines.push('  ],');
-  lines.push(`  themes: ${fmtValue(q.themes)},`);
-  lines.push(`  biome: ${tsStr(q.biome)},`);
-  lines.push(`  start: [${q.start.map(([x, y]) => `[${x}, ${y}]`).join(', ')}],`);
-  if (q.exit) lines.push(`  exit: [${q.exit[0]}, ${q.exit[1]}],`);
-  lines.push(`  doors: [${q.doors.length ? '\n' + q.doors.map((d) => `    ${fmtValue(d)},`).join('\n') + '\n  ' : ''}],`);
-  lines.push(
-    `  monsters: [${q.monsters.length ? '\n' + q.monsters.map((m) => `    ${fmtValue(m)},`).join('\n') + '\n  ' : ''}],`
-  );
-  lines.push(`  chests: [${q.chests.length ? '\n' + q.chests.map((c) => `    ${fmtValue(c)},`).join('\n') + '\n  ' : ''}],`);
-  lines.push(
-    `  furniture: [${q.furniture.length ? '\n' + q.furniture.map((f) => `    ${fmtValue(f)},`).join('\n') + '\n  ' : ''}],`
-  );
-  lines.push(`  traps: [${q.traps.length ? '\n' + q.traps.map((t) => `    ${fmtValue(t)},`).join('\n') + '\n  ' : ''}],`);
-  if (q.props?.length) {
-    lines.push(`  props: [\n${q.props.map((p) => `    ${fmtValue(p)},`).join('\n')}\n  ],`);
-  }
-  if (q.terrain?.length) {
-    lines.push(`  terrain: [\n${q.terrain.map((t) => `    ${fmtValue(t)},`).join('\n')}\n  ],`);
-  }
-  if (q.pieces?.length) {
-    lines.push(`  pieces: [\n${q.pieces.map((p) => `    ${fmtValue(p)},`).join('\n')}\n  ],`);
-  }
-  if (q.companion) lines.push(`  companion: { x: ${q.companion.x}, y: ${q.companion.y} },`);
-  if (q.keys?.length) {
-    lines.push(`  keys: [\n${q.keys.map((k) => `    ${fmtValue(k)},`).join('\n')}\n  ],`);
-  }
-  lines.push(`  objective: ${fmtValue(q.objective)},`);
-  lines.push(`  wanderer: ${tsStr(q.wanderer)},`);
-  if (q.habitats?.length) lines.push(`  habitats: ${fmtValue(q.habitats)},`);
-  if (q.depth !== undefined) lines.push(`  depth: ${q.depth},`);
-  if (q.prize) lines.push(`  prize: ${tsStr(q.prize)},`);
-  if (q.rune) lines.push(`  rune: ${tsStr(q.rune)},`);
-  if (q.traders?.length) lines.push(`  traders: ${fmtValue(q.traders)},`);
-  if (q.triggers?.length) {
-    lines.push(`  triggers: [\n${q.triggers.map((tr) => `    ${fmtValue(tr)},`).join('\n')}\n  ],`);
-  }
-  if (q.roomShapes && Object.keys(q.roomShapes).length > 0) {
-    lines.push(`  roomShapes: ${fmtValue(q.roomShapes)},`);
-  }
-  if (q.sidequests?.length) {
-    lines.push(`  sidequests: [\n${q.sidequests.map((sq) => `    ${fmtValue(sq)},`).join('\n')}\n  ],`);
-  }
-  lines.push(`  reward: ${q.reward},`);
-  lines.push('};');
-  return lines.join('\n') + '\n';
+  const body = Object.entries(FIELDS).flatMap(([key, write]) => {
+    const value = write(q);
+    return value === undefined ? [] : [`  ${key}: ${value},`];
+  });
+  return ["import { QuestDef } from '../../engine/types';", '', `/** ${docText} */`, `export const ${constName}: QuestDef = {`, ...body, '};'].join('\n') + '\n';
 }
 
 /** The rows of `en.ts` and `fr.ts`. Keys and texts come from the author: both are escaped. */
@@ -114,7 +109,7 @@ export function exportI18nSnippets(chapter: ScenarioChapter): { en: string; fr: 
   const { id } = chapter.quest;
   const { i18n } = chapter;
   const under = (prefix: string, rec: Record<string, LocaleText> = {}) => Object.entries(rec).map(([k, v]): [string, LocaleText] => [`${prefix}${k}`, v]);
-  const rows: Array<[string, LocaleText]> = [
+  const texts: Array<[string, LocaleText]> = [
     [`quest.${id}.title`, i18n.title],
     [`quest.${id}.brief`, i18n.brief],
     [`quest.${id}.goal`, i18n.goal],
@@ -123,8 +118,11 @@ export function exportI18nSnippets(chapter: ScenarioChapter): { en: string; fr: 
     ...under('', i18n.messages),
     ...under('captive.', i18n.captives),
     ...under('champion.', i18n.champions),
+    ...(i18n.line ? [[`foe.${id}.line`, i18n.line] as [string, LocaleText]] : []),
+    ...(i18n.spoken ? [[`result.${id}.spoken`, i18n.spoken] as [string, LocaleText]] : []),
+    ...under('', i18n.talks),
   ];
-  const file = (lang: 'en' | 'fr') => `// src/i18n/${lang}.ts entries for ${id}\n${rows.map(([k, v]) => `  ${tsStr(k)}: ${JSON.stringify(v[lang])},\n`).join('')}`;
+  const file = (lang: 'en' | 'fr') => `// src/i18n/${lang}.ts entries for ${id}\n${texts.map(([k, v]) => `  ${tsStr(k)}: ${JSON.stringify(v[lang])},\n`).join('')}`;
   return { en: file('en'), fr: file('fr') };
 }
 
@@ -134,13 +132,14 @@ const MON_GLYPH: Partial<Record<MonsterType, string>> = {
 };
 const GROUND_GLYPH: Record<Terrain, string> = { water: '~', rubble: ':', chasm: '_', embers: '*', dark: '░', bridge: '=' };
 const PIECE_GLYPH: Record<PieceType, string> = { barrel: 'b', chandelier: '¤', lever: '/', statue: '&', bridge: '=', runestone: 'ᚱ', sconce: 'ı' };
+const SCENERY_GLYPH: Record<SceneryKind, string> = { cottage: '⌂', inn: '⌂', chapel: '⌂', smithy: '⌂', menhir: '▲', tent: '△', kiln: '◠', beacon: '◬', cart: '⊞', cairn: '∴' };
 
 export function exportAsciiOverview(q: QuestDef): string {
   if (!q.map.length || !q.map[0]?.length) {
     return `== ${q.id} (0x0) empty map\nPROBLEMS:\n  Map is empty`;
   }
   const b = buildBoard(q);
-  const grid: string[][] = q.map.map((r) => r.split('').map((c): string => (c === '#' || c === ' ' ? '█' : c === '.' ? '·' : ' ')));
+  const grid: string[][] = q.map.map((r) => r.split('').map((c): string => (c === '#' || c === ' ' ? '█' : c === '.' ? '·' : c === ',' ? ',' : ' ')));
   for (let r = 1; r < b.letters.length; r++) {
     const first = b.roomTiles[r][0];
     if (first !== undefined) grid[Math.floor(first / b.w)][first % b.w] = b.letters[r];
@@ -148,6 +147,11 @@ export function exportAsciiOverview(q: QuestDef): string {
   for (const t of q.terrain ?? []) {
     for (const [x, y] of furnitureTiles(t)) {
       if (grid[y]?.[x] !== undefined) grid[y][x] = GROUND_GLYPH[t.type];
+    }
+  }
+  for (const s of q.scenery ?? []) {
+    for (const [x, y] of furnitureTiles(s)) {
+      if (grid[y]?.[x] !== undefined) grid[y][x] = SCENERY_GLYPH[s.kind];
     }
   }
   for (const p of q.pieces ?? []) {
@@ -164,6 +168,7 @@ export function exportAsciiOverview(q: QuestDef): string {
   for (const k of q.keys ?? []) if (grid[k.y]?.[k.x] !== undefined) grid[k.y][k.x] = 'k';
   for (const c of q.chests) if (grid[c.y]?.[c.x] !== undefined) grid[c.y][c.x] = c.relic ? '$' : '¢';
   for (const t of q.traders ?? []) if (grid[t.y]?.[t.x] !== undefined) grid[t.y][t.x] = 'T';
+  for (const f of q.folk ?? []) if (grid[f.y]?.[f.x] !== undefined) grid[f.y][f.x] = 'V';
   for (const p of q.props ?? []) if (grid[p.y]?.[p.x] !== undefined) grid[p.y][p.x] = p.type === 'ward_altar' ? 'A' : 'Ω';
   for (const m of q.monsters) if (grid[m.y]?.[m.x] !== undefined) grid[m.y][m.x] = m.boss ? '!' : (MON_GLYPH[m.type] ?? 'm');
   q.start.forEach(([x, y], i) => {
@@ -196,6 +201,12 @@ export function exportAsciiOverview(q: QuestDef): string {
   const holds = q.chests.flatMap((c) => (c.finds?.length || c.bounty ? [`${c.finds?.join('+') ?? 'bounty'}@${c.x},${c.y}`] : []));
   if (holds.length) out.push('chest finds: ' + holds.join('  '));
   if (q.traders?.length) out.push('traders: ' + q.traders.map((t) => `${t.trader}@${t.x},${t.y}`).join('  '));
+  if (q.peaceful) out.push('peaceful: no foes, no events; any hero leaving by the exit takes the company along');
+  const bands = new Map<string, number>();
+  for (const m of q.monsters) if (m.band) bands.set(m.band, (bands.get(m.band) ?? 0) + 1);
+  if (bands.size) out.push('bands: ' + [...bands].map(([b, n]) => `${b} (${n})`).join('  '));
+  if (q.folk?.length) out.push('villagers: ' + q.folk.map((f) => `${f.id}@${f.x},${f.y}${f.when ? ` ${conditionText(f.when)}` : ''}`).join('  '));
+  if (q.scenery?.length) out.push('scenery: ' + q.scenery.map((s) => `${s.kind}@${s.x},${s.y}${(s.w ?? 1) * (s.h ?? 1) > 1 ? ` ${s.w ?? 1}x${s.h ?? 1}` : ''}`).join('  '));
   if (q.start.length === 0) {
     out.push('PROBLEMS:\n  a quest needs 4 start tiles');
   } else {
@@ -254,10 +265,12 @@ function extractQuestI18n(quest: QuestDef, enTable: Record<string, string>, frTa
   return { bosses, relics, messages, captives, champions };
 }
 
+/** A chapter of the campaign, or a place of the vale (`vale.<place>`): one of those comes as a scenario of its own, under an id that is no place's. */
 export function importCampaignQuest(id: string): ScenarioChapter | null {
-  const found = QUESTS.find((q) => q.id === id);
+  const found = QUESTS.find((q) => q.id === id) ?? WORLD_QUESTS.get(id);
   if (!found) return null;
-  const quest = structuredClone(found);
+  const { world, ...quest } = structuredClone(found);
+  if (world) quest.id = id.replace('.', '_');
   const enTable = en as unknown as Record<string, string>;
   const frTable = fr as unknown as Record<string, string>;
   const extracted = extractQuestI18n(quest, enTable, frTable);
@@ -270,7 +283,7 @@ export function importCampaignQuest(id: string): ScenarioChapter | null {
       goal: { en: lookup(enTable, `quest.${id}.goal`), fr: lookup(frTable, `quest.${id}.goal`) },
       ...extracted,
     },
-    notes: `Imported from campaign quest "${id}".`,
+    notes: world ? `A place of Harrow Vale (${id}). There its foes harden with the company, which a scenario’s own quest does not do.` : `Imported from campaign quest "${id}".`,
   };
 }
 

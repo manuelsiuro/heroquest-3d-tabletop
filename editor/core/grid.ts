@@ -15,11 +15,20 @@ export function mapSize(q: QuestDef): { w: number; h: number } {
 }
 
 export function isRoomChar(c: string): boolean {
-  return c.length === 1 && c.charCodeAt(0) > 32 && !'#.\'"\\'.includes(c);
+  return c.length === 1 && c.charCodeAt(0) > 32 && !'#.,\'"\\'.includes(c);
 }
 
 export function isFloorChar(c: string): boolean {
   return c !== '#' && c !== ' ';
+}
+
+/** Corridor or open ground, trodden or not: outside the rooms. */
+export const isOpenChar = (c: string): boolean => c === '.' || c === ',';
+
+export function isValidFloorTile(q: QuestDef, x: number, y: number): boolean {
+  const { w, h } = mapSize(q);
+  if (x < 0 || y < 0 || x >= w || y >= h) return false;
+  return isFloorChar(q.map[y]?.[x] ?? '#');
 }
 
 export function usedRoomLetters(q: QuestDef): string[] {
@@ -47,6 +56,7 @@ export function nextFreeRoomLetter(q: QuestDef): string {
 export function resolveChar(target: PaintTarget, letter: string): string {
   if (target === 'rock') return '#';
   if (target === 'corridor') return '.';
+  if (target === 'path') return ',';
   return letter && isRoomChar(letter) ? letter[0] : 'A';
 }
 
@@ -352,13 +362,13 @@ export function renameRoomLetter(q: QuestDef, from: string, to: string): QuestDe
 }
 
 /** Tiles where nobody may start: something stands, hangs or lies there, or the ground is no plain floor. */
-function takenTiles(q: QuestDef): Set<string> {
+export function takenTiles(q: QuestDef): Set<string> {
   const at = (o: { x: number; y: number }): [number, number] => [o.x, o.y];
   return new Set(
     [
       ...q.start,
       ...(q.exit ? [q.exit] : []),
-      ...[q.companion ?? [], q.monsters, q.chests, q.traders ?? [], q.traps, q.props ?? [], q.keys ?? [], ...(q.triggers ?? []).map((t) => t.spawn)].flat().map(at),
+      ...[q.companion ?? [], q.monsters, q.chests, q.traders ?? [], q.folk ?? [], q.traps, q.props ?? [], q.keys ?? [], ...(q.triggers ?? []).map((t) => t.spawn)].flat().map(at),
       ...[...q.furniture, ...(q.terrain ?? [])].flatMap(furnitureTiles),
       ...(q.pieces ?? []).flatMap((p) => p.tiles ?? [at(p)]),
     ].map(([x, y]) => `${x},${y}`)
@@ -381,7 +391,7 @@ export function fillStarts(q: QuestDef, near: [number, number] | undefined = q.s
 
 /** How many things a quest's lists hold, to say what a resize or a shift would lose. */
 export const countObjects = (q: QuestDef): number =>
-  [q.doors, q.monsters, q.chests, q.traders, q.furniture, q.traps, q.props, q.keys, q.sidequests, ...(q.triggers ?? []).map((t) => t.spawn), ...(q.pieces ?? []).map((p) => p.tiles ?? [p])]
+  [q.doors, q.monsters, q.chests, q.traders, q.folk, q.scenery, q.furniture, q.traps, q.props, q.keys, q.sidequests, ...(q.triggers ?? []).map((t) => t.spawn), ...(q.pieces ?? []).map((p) => p.tiles ?? [p])]
     .reduce((n, list) => n + (list?.length ?? 0), 0) + (q.exit ? 1 : 0) + (q.companion ? 1 : 0);
 
 function shiftEntities(q: QuestDef, dx: number, dy: number, newW: number, newH: number): QuestDef {
@@ -467,6 +477,9 @@ function shiftEntities(q: QuestDef, dx: number, dy: number, newW: number, newH: 
     monsters: moved(q.monsters),
     chests: moved(q.chests),
     traders: orNone(moved(q.traders ?? [])),
+    folk: orNone(moved(q.folk ?? [])),
+    // a house cut in two would stand off the map
+    scenery: orNone((q.scenery ?? []).map((s) => ({ ...s, x: s.x + dx, y: s.y + dy })).filter((s) => furnitureTiles(s).every(([x, y]) => inBounds(x, y)))),
     furniture,
     traps: moved(q.traps),
     props: orNone(moved(q.props ?? [])),
@@ -518,10 +531,11 @@ export function autoCropMap(q: QuestDef, pad = 1): QuestDef {
   let maxX = -1;
   let minY = h;
   let maxY = -1;
+  const built = new Set((q.scenery ?? []).flatMap(furnitureTiles).map(([x, y]) => `${x},${y}`));
   for (let y = 0; y < h; y++) {
     const row = q.map[y];
     for (let x = 0; x < row.length; x++) {
-      if (isFloorChar(row[x])) {
+      if (isFloorChar(row[x]) || built.has(`${x},${y}`)) {
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
         if (y < minY) minY = y;
