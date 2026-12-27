@@ -15,6 +15,7 @@ import {
   BIOMES,
   CHEST_KINDS,
   ELITE_TRAITS,
+  HERO_ORDER,
   KEY_COLORS,
   PIECE_TYPES,
   ROOM_SHAPES,
@@ -123,6 +124,7 @@ const CONDITION: Shape<Condition> = { has: optional(list(name)), not: optional(l
 const condition = optional(fields(CONDITION));
 const REPLY: Shape<Reply> = {
   id: name,
+  hero: optional(among(HERO_ORDER)),
   when: condition,
   facts: optional(list(name)),
   gold: optional(whole(1)),

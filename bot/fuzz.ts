@@ -3,6 +3,7 @@
 // asked. A game is fully given by its id and seed, so what it finds can be played again.
 
 import { BLESSING_IDS } from '../src/content/blessings';
+import { BOND, PAIR_IDS } from '../src/content/bonds';
 import { delveId, type DelveSize } from '../src/content/delve/spec';
 import { FINDS, type FindId } from '../src/content/finds/finds';
 import { FIND_SLOTS } from '../src/content/finds/powers';
@@ -13,6 +14,7 @@ import { BELT_TARGET } from '../src/content/items';
 import { HEROES } from '../src/content/heroes';
 import { placeQuestId, wildId, WILDS } from '../src/content/world/ids';
 import { WORLD_QUESTS } from '../src/content/world/quests';
+import { questBonds } from '../src/engine/bonds';
 import { cloneState } from '../src/engine/clone';
 import { newCampaign, finishQuest } from '../src/engine/campaign';
 import { receiveFind } from '../src/engine/finds/carry';
@@ -241,6 +243,7 @@ function fuzzStart({ questId, seed }: FuzzGame): GameState {
     difficulty: pick(r, DIFFICULTIES),
     ...(some ? { mutators: DELVE_MUTATORS.filter(() => r() < 0.5) } : {}),
     ...(r() < 0.4 ? { blessing: pick(r, BLESSING_IDS) } : {}),
+    ...(seed % 2 ? { bonds: questBonds({ points: Object.fromEntries(PAIR_IDS.map((p, i) => [p, BOND.ranks[(seed + i) % 3]])), told: {} }) } : {}),
   });
   // a random player dies young: most companies are sturdier than they should be
   if (r() < 0.75) for (const h of s.heroes) h.body = h.maxBody = 30;

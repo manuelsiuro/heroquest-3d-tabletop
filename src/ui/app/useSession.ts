@@ -6,6 +6,7 @@ import { questById } from '../../content/quests';
 import { isWorld } from '../../content/world/ids';
 import type { PlaceId } from '../../content/world/places';
 import { devBridge } from '../../dev/bridge';
+import { questBonds } from '../../engine/bonds';
 import { newCampaign, type Campaign } from '../../engine/campaign';
 import { dailyOf } from '../../engine/daily';
 import { setOutOn, worldOf } from '../../engine/journey';
@@ -80,7 +81,7 @@ export function useSession() {
   const newGame = (questId: string, mutators?: DelveMutator[]) => {
     const c = campaign ?? newCampaign();
     const quest = questById(questId);
-    const start = createGame(quest, c.party, questSeed(c, quest), { difficulty: c.difficulty, mutators, blessing: c.blessing, ...(isWorld(questId) ? { facts: worldOf(c).facts, hour: worldOf(c).watch } : {}) });
+    const start = createGame(quest, c.party, questSeed(c, quest), { difficulty: c.difficulty, mutators, blessing: c.blessing, bonds: questBonds(c.bonds), ...(isWorld(questId) ? { facts: worldOf(c).facts, hour: worldOf(c).watch } : {}) });
     setScreen({ id: 'game', start, resume: null, key: Date.now() });
   };
 

@@ -2,6 +2,7 @@
 // the story so far, the promises and what the company was told of. The player's book for all their
 // companies is another thing: the collection (screens/Journal.tsx).
 import { useEffect, useState, type ReactNode } from 'react';
+import type { PairId } from '../../content/bonds';
 import { questById } from '../../content/quests';
 import type { TaleKind } from '../../content/world/log';
 import type { PlaceId } from '../../content/world/places';
@@ -18,13 +19,13 @@ import { keyOf } from '../hud/keys';
 import { TraderPortrait } from '../market/Trader';
 import { objectiveProgress } from '../objective';
 import { useShort } from '../stage/menuStage';
-import { chapterName, questT } from '../text';
+import { chapterName, pairName, questT } from '../text';
 import { errandTitle, errandWords, storyOver } from '../vale/Errands';
 
 const TABS = ['tales', 'promises', 'leads'] as const;
 type Tab = (typeof TABS)[number];
 
-const KIND_ICON: Record<TaleKind, IconName> = { chapter: 'flame', victory: 'swords', choice: 'hand', kept: 'heart', meeting: 'speech', work: 'shield', back: 'skull' };
+const KIND_ICON: Record<TaleKind, IconName> = { chapter: 'flame', victory: 'swords', choice: 'hand', kept: 'heart', meeting: 'speech', work: 'shield', back: 'skull', bond: 'flame' };
 
 /** The words of a fact's line (`won:flour`: `tale.won.flour`). */
 const wordsOf = (kind: 'tale' | 'todo', fact: string) => t(`${kind}.${fact.replaceAll(':', '.')}`);
@@ -34,6 +35,7 @@ function headOf({ id, kind }: TaleLine): string {
   const name = id.slice(id.indexOf(':') + 1);
   if (kind === 'chapter') return `${chapterName(questById(name).order)} · ${questT(name, 'title')}`;
   const sort = t(`logbook.kind.${kind}`);
+  if (kind === 'bond') return `${sort} · ${pairName(name as PairId)}`;
   return kind === 'victory' || kind === 'back' ? `${sort} · ${questT(`vale.${name}`, 'title')}` : sort;
 }
 

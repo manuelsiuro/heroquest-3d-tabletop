@@ -7,6 +7,7 @@ import { t, useLang } from '../../i18n';
 import type { QuestMark } from '../../render/title';
 import { BlessingChip } from '../camp/BlessingChip';
 import { CampCompany } from '../camp/CampCompany';
+import { CampfireButton } from '../camp/Campfire';
 import { ChoicesButton } from '../camp/ChoicesButton';
 import { QuestChips, QuestList } from '../camp/QuestPicker';
 import { QuestSheet } from '../camp/QuestSheet';
@@ -74,6 +75,7 @@ export function CampaignScreen(props: {
         </button>
       )}
       {sideways && <SpellBookButton icon campaign={c} onChange={props.onCampaign} />}
+      {sideways && <CampfireButton icon campaign={c} onChange={props.onCampaign} />}
       <button className={`f-btn ${sideways ? 'f-btn-icon' : 'max-sm:w-[2.875rem] max-sm:!px-0'}`} onClick={() => props.onVale()} aria-label={t('vale.camp')} title={t('vale.camp')}>
         <Icon name="boots" size={18} />
         {!sideways && <span className="max-sm:hidden">{t('vale.camp')}</span>}
@@ -88,10 +90,11 @@ export function CampaignScreen(props: {
     </div>
   );
 
+  const blessing = c.blessing && <BlessingChip id={c.blessing} />;
   const waiting = (
     <div className="pointer-events-auto flex flex-wrap justify-center gap-2">
       {props.onLevels && <ChoicesButton campaign={c} onClick={props.onLevels} />}
-      {c.blessing && <BlessingChip id={c.blessing} />}
+      {!tall && !short && blessing}
     </div>
   );
 
@@ -103,14 +106,18 @@ export function CampaignScreen(props: {
       <div className="forge-ui pointer-events-none relative flex h-full w-full flex-col">
         <div className="f-wash-b absolute inset-x-0 bottom-0 h-[74%]" />
         <div className="relative flex items-start justify-between gap-2 px-4">
-          <ScreenHeader kicker={t('menu.campaign')} title={t('campaign.title')} onBack={props.onBack} />
+          {/* what rests on the company hangs under the title: the bottom is full */}
+          <div className="flex min-w-0 flex-col items-start gap-2">
+            <ScreenHeader kicker={t('menu.campaign')} title={t('campaign.title')} onBack={props.onBack} />
+            {blessing}
+          </div>
           {tools}
         </div>
         <div className="flex-1" />
         <div className="relative flex max-h-[74%] flex-col gap-2 px-3" style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)' }}>
           <QuestChips sel={sel} mark={mark} onPick={choose} />
           {detail}
-          {(props.onLevels || c.blessing) && waiting}
+          {props.onLevels && waiting}
           <div className="flex justify-center">{company}</div>
         </div>
       </div>
@@ -127,6 +134,7 @@ export function CampaignScreen(props: {
         <ScreenHeader kicker={t('menu.campaign')} title={t('campaign.title')} onBack={props.onBack} />
         <div className="scroll-y min-h-0 flex-1"><QuestList list={listRef} sel={sel} mark={mark} short={short} onPick={choose} /></div>
       </div>
+      {short && blessing && <div className="absolute left-[35%]" style={{ bottom: 'calc(var(--safe-bottom) + 10px)' }}>{blessing}</div>}
       {!short && (
         <div className="absolute right-0 bottom-0 left-0 flex justify-center px-6" style={{ paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}>
           <div className="mr-[min(440px,36%)] ml-[min(330px,28%)] flex flex-col items-center gap-3">
@@ -137,7 +145,7 @@ export function CampaignScreen(props: {
       )}
       <div className={`absolute top-0 right-0 bottom-0 flex flex-col ${sideways ? 'w-[43%] gap-2 pr-3' : 'w-[min(27.5rem,36%)] gap-3 pr-5'}`} style={{ paddingBottom: `calc(var(--safe-bottom) + ${sideways ? 10 : 18}px)` }}>
         <div className="flex justify-end">{tools}</div>
-        {short && (props.onLevels || c.blessing) && waiting}
+        {short && props.onLevels && waiting}
         <div className="flex min-h-0 flex-1 flex-col justify-center">{detail}</div>
       </div>
     </div>

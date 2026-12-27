@@ -1,4 +1,6 @@
 // What a quest brought, on its results screen.
+import type { Campaign } from '../../../engine/campaign';
+import { bondsOf } from '../../../engine/fireside';
 import { bestMoments } from '../../../engine/tally';
 import type { PartyHero } from '../../../engine/types';
 import type { Written } from '../../../game/book';
@@ -7,6 +9,7 @@ import { DEED_ICON } from '../../camp/deedIcons';
 import { Icon } from '../../forge/icons';
 import { FramedPortrait } from '../../forge/parts';
 import { TrinketBadge } from '../../forge/trinket';
+import { pairName } from '../../text';
 import type { QuestEnd } from '../game/useQuestPlay';
 
 /** A level the company reached with this victory (its choices wait at the camp). */
@@ -55,6 +58,25 @@ export function BookGains({ written, onFoes }: { written: Written; onFoes(): voi
           </button>
         </li>
       )}
+    </ul>
+  );
+}
+
+/** The pairs of heroes the quest brought closer, and whether a talk waits for them. */
+export function BondsGained({ before, after }: { before: Campaign; after: Campaign }) {
+  const gained = bondsOf(after).flatMap((b, i) => {
+    const n = b.points - bondsOf(before)[i].points;
+    return n > 0 ? [{ ...b, n }] : [];
+  });
+  if (!gained.length) return null;
+  return (
+    <ul className="flex flex-wrap justify-center gap-1.5" aria-label={t('result.bonds')}>
+      {gained.map((b) => (
+        <li key={b.pair} className={`f-socket flex items-center gap-1.5 px-3 py-1.5 text-[0.78rem] ${b.waits ? 'text-[#ffcf7a]' : 'text-[#cdbb98]'}`} title={b.waits && t('result.bond.up')}>
+          <Icon name={b.waits ? 'flame' : 'heart'} size={13} label={b.waits && t('result.bond.up')} />
+          {pairName(b.pair)} <span className="f-num">+{b.n}</span>
+        </li>
+      ))}
     </ul>
   );
 }

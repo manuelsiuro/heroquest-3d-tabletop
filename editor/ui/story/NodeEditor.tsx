@@ -4,6 +4,8 @@ import { useState } from 'react';
 import type { FolkId } from '../../../src/content/world/folk';
 import type { Reply, TalkNode } from '../../../src/content/world/talks';
 import { pledge } from '../../../src/engine/talk';
+import { HERO_ORDER } from '../../../src/engine/types';
+import { t } from '../../../src/i18n';
 import {
   addNode, addReply, answerText, BLANK, deleteNode, deleteReply, duplicateNode, duplicateReply, moveNode, moveReply, nodeIdError, nodesOf,
   patchNode, patchReply, renameNode, renameReply, replyIdError, replyKey, saidKey, setTalkText, talkText,
@@ -11,7 +13,7 @@ import {
 import type { FactChoice } from '../../core/conditions';
 import type { ScenarioChapter } from '../../../src/scenario/pack';
 import { EdIcon, type EdIconName } from '../icons';
-import { ItemCounter, NameField, OptionalNumberField } from '../inspector/fields';
+import { ItemCounter, NameField, OptionalNumberField, OptionalSelectField } from '../inspector/fields';
 import { ConditionFields, FactList } from './FactFields';
 import { LocalePair } from './LocalePair';
 
@@ -113,7 +115,7 @@ export function NodeEditor(props: NodeProps) {
 const NEW = '+new';
 
 function ReplyCard({ chapter, folk, node, known, editChapter, onSelect, reply: r, index }: NodeProps & { reply: Reply; index: number }) {
-  const [more, setMore] = useState(Boolean(r.gold || r.cost || r.items || r.when));
+  const [more, setMore] = useState(Boolean(r.hero || r.gold || r.cost || r.items || r.when));
   const nodes = nodesOf(chapter, folk);
   const key = replyKey(folk, node.id, r.id);
   const own = talkText(chapter, key);
@@ -162,7 +164,8 @@ function ReplyCard({ chapter, folk, node, known, editChapter, onSelect, reply: r
       </label>
       <FactList label="Remembered from now on" facts={r.facts} known={known} onChange={(facts) => edit({ facts })} />
       <details className="ed-more" open={more} onToggle={(e) => setMore(e.currentTarget.open)}>
-        <summary>Gold, items, condition, name</summary>
+        <summary>Who says it, gold, items, condition, name</summary>
+        <OptionalSelectField label="Only this hero can say it" none="anyone" value={r.hero} options={HERO_ORDER.map((h) => [h, t(`hero.${h}.name`)] as const)} onChange={(hero) => edit({ hero })} />
         <div className="ed-field-row">
           <OptionalNumberField label="Pays the company" min={1} value={r.gold} placeholder="0" onChange={(gold) => edit({ gold }, 'gold')} />
           <OptionalNumberField label="Costs the hero" min={1} value={r.cost} placeholder="0" onChange={(cost) => edit({ cost }, 'cost')} />

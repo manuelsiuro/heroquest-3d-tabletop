@@ -2,6 +2,7 @@
 // terrain (during a quest) and the campaign (between quests).
 import { maxMana } from '../engine/mana';
 import type { Dispatch, SetStateAction } from 'react';
+import { BOND_RANKS } from '../content/bonds';
 import { moveOf } from '../content/bosses';
 import { DREAD } from '../content/dread';
 import { EVENT_CARDS } from '../content/events';
@@ -399,6 +400,13 @@ export function CampaignSection(props: {
           <Row label="Party gold">
             <Btn onClick={() => camp((c) => dev.campaignGold(c, 100))}>+100 each</Btn>
             <Btn onClick={() => camp((c) => dev.campaignGold(c, 1000))}>+1000 each</Btn>
+          </Row>
+          <Row label="Bonds, all">
+            {[0, ...BOND_RANKS].map((r) => (
+              <Btn key={r} onClick={() => camp((c) => dev.campaignBonds(c, r))}>
+                Rank {r}
+              </Btn>
+            ))}
           </Row>
           <Row label="Belt, all">
             {CONSUMABLES.map((id) => (

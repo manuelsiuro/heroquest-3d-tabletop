@@ -1,6 +1,7 @@
 // The company's logbook: nothing that can happen goes unwritten, nothing untold is given away, and
 // old campaigns have their past in it.
 import { describe, expect, it } from 'vitest';
+import { PAIR_IDS } from '../src/content/bonds';
 import { LEDGER_WAYS } from '../src/content/ending';
 import { FOLK_HOME, FOLK_IDS } from '../src/content/world/folk';
 import { LEADS, TALES } from '../src/content/world/log';
@@ -56,6 +57,7 @@ function allFacts(): string[] {
       ...WORKS.map((w) => `built:${w.id}`),
       ...LEDGER_WAYS.map((w) => `ledger:${w}`),
       ...MEETING_IDS.map((id) => `meet:${id}`),
+      ...PAIR_IDS.map((p) => `bond:${p}`),
     ]),
   ];
 }
