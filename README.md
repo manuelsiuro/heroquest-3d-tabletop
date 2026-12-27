@@ -403,7 +403,7 @@ npx tsx voice/pack.ts                                # the good ones into public
 
 After an edit to a text, run the last lines again: only what changed is made. `generate.py` lists the
 lines that still fail; they are not shipped.
-All the lines, in both languages, are about 2 h 35 of speech and 38 MB. None is fetched before it is
+All the lines, in both languages, are about 2 h 35 of speech and 39 MB. None is fetched before it is
 played. A word the model reads wrongly whatever the seed is respelt for it in `SPELT` (`voice/speech.py`).
 
 ## Harrow Vale (the open air)
@@ -423,7 +423,11 @@ place with `again` fills with new foes some days after each victory: `vale.<ques
 some levels above the company, with a find for a prize. The luck is the company's own and the place's, so loading a save again
 changes nothing. Work that brings gold or goods again and again is paid once between two victories. A `village` has a board to walk through, a bed (`BEDS`: the inn sleeps off an ill omen,
 Lastlight's tents are cheaper and do not), a price for meals, and the camp's traders: on the map
-there is no other place to buy. *Company* opens everywhere: talents, spells, finds and gold to share.
+there is no other place to buy. A village also has `WORKS`: a palisade, the inn's new roof, houses at
+Lastlight, the stone of names. Each is paid for once and stands on the map for good (fact `built:<id>`);
+they are what late gold is for. `npx tsx scripts/dev/valeGold.ts` plays the campaign and the vale with one
+kept party and prints what it holds, earns and spends at each step, and when it can pay for each work.
+*Company* opens everywhere: talents, spells, finds and gold to share.
 
 **What a road costs** (`tripOf`) is shown before setting out: watches, meals, and the chance of an
 ambush. It is higher at night, lower on the first day, along roads whose every place is won, with a

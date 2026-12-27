@@ -45,6 +45,8 @@ export function createVoice(d: VoiceDeps) {
   let manifest: Promise<VoiceManifest> | null = null;
   /** The line asked for last; what an older one still loads is dropped. */
   let current: { stop: (() => void) | null } | null = null;
+  /** Lines to read after it. */
+  let waiting: string[] = [];
 
   const lines = (): Promise<VoiceManifest> =>
     (manifest ??= d
@@ -58,7 +60,16 @@ export function createVoice(d: VoiceDeps) {
   const stop = () => {
     const was = current;
     current = null;
+    waiting = [];
     was?.stop?.();
+  };
+  /** The line is over, read or not: the next one waiting has its turn. */
+  const over = () => {
+    current = null;
+    const [key, ...rest] = waiting;
+    if (key === undefined) return;
+    say(key);
+    if (current) waiting = rest;
   };
 
   /** Reads a line aloud in place of the one being read (`polite`: only if none is). Returns what stops this line, and only this one. */
@@ -72,18 +83,18 @@ export function createVoice(d: VoiceDeps) {
       const lang = d.lang();
       const line = (await lines())[lang]?.[key];
       if (current !== mine) return;
-      if (!line || line[0] !== textHash(d.text(key))) return void (current = null);
+      if (!line || line[0] !== textHash(d.text(key))) return over();
       const res = await d.fetcher(`${d.base}${voicePath(lang, key)}?v=${line[1]}`);
       const bytes = res.ok ? await res.arrayBuffer() : null;
       if (current !== mine) return;
-      const halt = bytes && (await d.play(bytes, () => current === mine && (current = null)));
+      const halt = bytes && (await d.play(bytes, () => current === mine && over()));
       // stopped while it was being decoded
       if (current !== mine) halt?.();
       else if (halt) mine.stop = halt;
-      else current = null;
+      else over();
     };
     load().catch(() => {
-      if (current === mine) current = null;
+      if (current === mine) over();
     });
     return () => {
       if (current === mine) stop();
@@ -92,6 +103,11 @@ export function createVoice(d: VoiceDeps) {
 
   return {
     say,
+    /** Reads a line once the one being read is over. */
+    then(key: string) {
+      if (current) waiting.push(key);
+      else say(key);
+    },
     stop,
     /** Off: nothing is read, nor fetched. On: the list is asked for now, so that the first line need not wait for it (opening the map keeps a phone busy for seconds). */
     enable(yes: boolean) {

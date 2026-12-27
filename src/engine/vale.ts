@@ -96,7 +96,7 @@ export function passTime(w: World, watches: number): { world: World; hungry: boo
 export const wonAt = (w: Pick<World, 'facts'>, p: PlaceId): boolean => w.facts.includes(`won:${PLACES[p].story ?? PLACES[p].quest}`);
 
 /** The chance of an ambush on a road, setting out now. */
-function ambushChance(w: World, { a, b, risk }: Track): number {
+function ambushChance(w: World, { a, b, risk, land }: Track): number {
   const has = (fact: string) => w.facts.includes(fact);
   const toWin = [a, b].filter((p) => PLACES[p].story ?? PLACES[p].quest);
   let chance = risk + (isNight(w) ? VALE.nightRisk : 0);
@@ -104,6 +104,7 @@ function ambushChance(w: World, { a, b, risk }: Track): number {
   if (has('stone:sold')) chance *= VALE.sold;
   if (has('won:crown')) chance *= VALE.beacon;
   if (has('lit:ashgate') && PLACES[a].story && PLACES[b].story) chance *= VALE.lit;
+  if (has('built:palisade') && land === 'forest') chance *= VALE.palisade;
   if (toWin.length && toWin.every((p) => wonAt(w, p))) chance *= VALE.quiet;
   return w.day === 1 ? chance * VALE.firstDay : chance;
 }

@@ -337,6 +337,7 @@ export function Game(props: {
       const ended = res.state.phase === 'won' || res.state.phase === 'lost' ? over(res.state) : null;
       // the chronicle's memory of this step (an event card and the lines it leads to)
       const nar = newNarration();
+      const told: string[] = [];
       const onEvent = (e: GameEvent) => {
         if (e.t === 'phase' && e.phase === 'heroes') round = e.round;
         // a turn is over (the next hero is up, or the enemies' or heroes' phase begins):
@@ -351,8 +352,11 @@ export function Game(props: {
         // what a quest's trigger tells: read out, and on screen though the chronicle may be shut
         if (e.t === 'message') {
           const key = messageKey(e.key, res.state.questId);
-          setToast({ text: t(key), id: Date.now() });
-          voice.say(key);
+          // (two at once: both stay on screen, and are read in turn)
+          told.push(t(key));
+          setToast({ text: told.join(' '), id: Date.now() });
+          if (told.length > 1) voice.then(key);
+          else voice.say(key);
         }
         barker.hear(e, res.state);
         // an event card (a quiet one only makes a chronicle line) and a room's surprise

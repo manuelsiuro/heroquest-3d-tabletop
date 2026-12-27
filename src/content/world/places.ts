@@ -38,11 +38,29 @@ export interface PlaceDeed {
   gives: DeedEffect;
 }
 
-/** Where a village puts the company up for the night, supper included. Texts: `vale.<id>`, `.desc` and `vale.done.<id>`. */
+/**
+ * What the company can have built for good in a village, one after the other, with gold it has no other
+ * use for. Once paid it holds the fact `built:<id>`. Texts: `vale.work.<id>`, `.desc` and `vale.built.<id>`.
+ */
+export const WORKS = [
+  /** The roads through the forest are safer (VALE.palisade). */
+  { id: 'palisade', at: 'alderwick', cost: 500, needs: 'won:burners' },
+  { id: 'roof', at: 'alderwick', cost: 900, needs: 'built:palisade' },
+  { id: 'houses', at: 'lastlight', cost: 1400, needs: 'won:cartographer' },
+  /** Good for nothing but to be read. */
+  { id: 'names', at: 'lastlight', cost: 2000, needs: 'won:throne' },
+] as const satisfies ReadonlyArray<{ id: string; at: PlaceId; cost: number; needs: string }>;
+export type Work = (typeof WORKS)[number];
+
+/**
+ * Where a village puts the company up for the night, supper included. Texts: `vale.<id>`, `.desc` and
+ * `vale.done.<id>`. Once its `work` is built the bed is free, lifts omens, and a company with no
+ * blessing wakes with one (texts: `vale.<id>.built`, `.desc` and `vale.done.<id>.built`).
+ */
 export const BEDS = {
-  inn: { cost: 25, liftsOmen: true },
-  tents: { cost: 12, liftsOmen: false },
-};
+  inn: { cost: 25, liftsOmen: true, work: 'roof', wakes: 'vigour' },
+  tents: { cost: 12, liftsOmen: false, work: 'houses', wakes: 'mercy' },
+} as const;
 
 export interface Place {
   x: number;
@@ -155,6 +173,8 @@ export const VALE = {
   firstDay: 0.25,
   lit: 0.7,
   quiet: 0.7,
+  /** The forest's roads, once Alderwick's palisade stands. */
+  palisade: 0.7,
   /** Meals: carried at first, and at most. */
   food: 4,
   maxFood: 9,

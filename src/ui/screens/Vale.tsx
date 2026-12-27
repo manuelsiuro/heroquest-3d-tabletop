@@ -7,15 +7,15 @@ import type { RoadChoice } from '../../content/road';
 import { questById } from '../../content/quests';
 import { MEETINGS } from '../../content/world/meetings';
 import { weatherOf } from '../../content/world/weather';
-import { BEDS, PLACES, VALE, type PlaceId } from '../../content/world/places';
+import { PLACES, VALE, type PlaceId } from '../../content/world/places';
 import { companyGold, type Campaign } from '../../engine/campaign';
-import { boardId, buyFood, canBuyFood, cannotDo, canSleep, deedDone, errands, explained, flee, makeCamp, nextErrand, questHere, returnBoard, sleepAtInn, walkTo, worldOf } from '../../engine/journey';
+import { bedOf, boardId, build, buyFood, canBuyFood, cannotDo, canSleep, deedDone, errands, explained, flee, makeCamp, nextErrand, questHere, returnBoard, sleepAtInn, walkTo, workHere, worldOf } from '../../engine/journey';
 import { settle } from '../../engine/meeting';
 import type { GameState } from '../../engine/types';
 import { daysToReturn, deedOpen, deedReady, isNight, tripOf, wayTo, wonAt } from '../../engine/vale';
 import { audio } from '../../game/audio';
 import { useSettings } from '../../game/settings';
-import { useVoice } from '../../game/voice';
+import { useVoice, voice } from '../../game/voice';
 import { t, useLang } from '../../i18n';
 import { createValeMap, type ValeMap } from '../../render/vale/valeMap';
 import { blessingRule } from '../camp/Road';
@@ -231,6 +231,11 @@ export function ValeScreen(props: {
     change(done.campaign, deedWords(w.at, done.gains), g.t === 'gold' ? 'gold' : 'select', g.t === 'find' ? g.id : undefined);
   };
 
+  const haveBuilt = (id: string) => {
+    change(build(c), t(`vale.built.${id}`), 'gold');
+    voice.say(`vale.built.${id}`);
+  };
+
   // ---------------------------------------------------------------- the panel
   // (on the road the campaign may be there already: the company on the map is not, nor can anything be done)
   const here = !walking && sel === w.at;
@@ -255,12 +260,16 @@ export function ValeScreen(props: {
   else {
     if (village) {
       const meal = canBuyFood(c);
+      const bed = bedOf(c);
+      const roof = `${village.bed}${bed.wakes ? '.built' : ''}`;
       doings.push(
         { icon: 'speech', label: t('vale.visit', { place: t(`place.${sel}.name`) }), onClick: () => props.onPlay(board!) },
         { icon: 'coin', label: t('vale.traders'), note: t('vale.traders.desc'), onClick: props.onMarket },
         { icon: 'bag', label: t('vale.buyFood'), note: meal === 'vale.foodFull' ? t(meal) : undefined, cost: village.meal, disabled: meal !== null, onClick: () => change(buyFood(c), t('vale.food', { n: w.food + 1, max: VALE.maxFood }), 'buy') },
-        { icon: 'candle', label: t(`vale.${village.bed}`), note: t(`vale.${village.bed}.desc`), cost: BEDS[village.bed].cost, disabled: canSleep(c) !== null, onClick: () => change(sleepAtInn(c), t(`vale.done.${village.bed}`)) },
+        { icon: 'candle', label: t(`vale.${roof}`), note: t(`vale.${roof}.desc`), cost: bed.cost, disabled: canSleep(c) !== null, onClick: () => change(sleepAtInn(c), t(`vale.done.${roof}`)) },
       );
+      const work = workHere(c);
+      if (work) doings.push({ icon: 'shield', label: t(`vale.work.${work.id}`), note: t(`vale.work.${work.id}.desc`), cost: work.cost, disabled: gold < work.cost, onClick: () => haveBuilt(work.id) });
     } else if (board) doings.push({ icon: 'swords', label: t(again ? 'vale.again' : 'vale.quest'), onClick: () => props.onPlay(board) });
     if (deed && deedOpen(w)) {
       const why = deedReady(w) ? cannotDo(c) : null;

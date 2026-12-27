@@ -20,13 +20,26 @@ export type Light = (x: number, y: number, o: { size: number; up: number; when?:
 /** What stands at each place. */
 export function placeThings(put: Put, light: Light, glow: Glow) {
   const at = (p: PlaceId, dx: number, dy: number): Pt => [PLACES[p].x + dx, PLACES[p].y + dy];
-  const V = (kind: SceneryKind, dx: number, dy: number, o?: Parameters<Put>[3]) => put(kind, ...at('alderwick', dx, dy), o);
+  const V = (kind: SceneryKind | RuinKind | LandmarkKind, dx: number, dy: number, o?: Parameters<Put>[3]) => put(kind, ...at('alderwick', dx, dy), o);
   V('chapel', -0.4, -4, { w: 4, h: 4 });
   V('inn', -4, -0.9, { w: 5, h: 3, turn: 0.5 });
   V('smithy', 3.9, -1.6, { w: 4, h: 3, turn: -0.6 });
   const homes: Array<[number, number, number]> = [[-4.2, -4.6, 0.5], [3.4, -5, -0.35], [-5, 2.7, 1.2], [5.2, 2, -1.3], [2.8, 4.8, 2.9], [-2.2, 5, 3.4], [6.9, -6.7, -0.7], [-8.2, -2, 0.9]];
   homes.forEach(([dx, dy, turn]) => V('cottage', dx, dy, { w: 3, h: 3, turn }));
   V('cart', 1.7, 2.6, { turn: 0.7 });
+  // what the company had built: the palisade (open where the roads come in, and to the north, where the river is wall enough), and the lamps by the inn's new roof
+  const roads = (['mill', 'oak', 'barrow'] as const).flatMap((p) => roadLine('alderwick', p));
+  for (let i = 0; i < 28; i++) {
+    const a = (i / 28) * Math.PI * 2;
+    if (Math.sin(a) < -0.5) continue;
+    const [x, y] = at('alderwick', Math.cos(a) * 10.4, Math.sin(a) * 8.6 - 0.8);
+    if (roads.some(([rx, ry]) => Math.hypot(rx - x, ry - y) < 1.7)) continue;
+    put('palisade', x, y, { w: 2.4, scale: 0.95, turn: -Math.atan2(Math.cos(a) * 8.6, -Math.sin(a) * 10.4), when: '+built:palisade' });
+  }
+  for (const s of [-1, 1]) {
+    V('lamp', -4 + s * 1.9, 0.9, { when: '+built:roof' });
+    V('lampFire', -4 + s * 1.9, 0.9, { when: '+built:roof' });
+  }
   // the mill, between its road and the river, and its wheel over the water
   put('inn', ...at('mill', 0.3, 2.5), { w: 4, h: 3, turn: 0.1 });
   put('millwheel', ...at('mill', 0.6, 4.35), { scale: 1.3, turn: Math.PI / 2 + 0.1 });
@@ -60,13 +73,18 @@ export function placeThings(put: Put, light: Light, glow: Glow) {
   for (const s of [-1, 1]) put('menhir', ...at('crown', s * 2.4, -0.6), { scale: 1.7, turn: s });
 
   // ---- Lastlight: tents and wagons drawn up round a fire that is never let go out
-  const L = (kind: SceneryKind | RuinKind, dx: number, dy: number, o?: Parameters<Put>[3]) => put(kind, ...at('lastlight', dx, dy), o);
+  const L = (kind: SceneryKind | RuinKind | LandmarkKind, dx: number, dy: number, o?: Parameters<Put>[3]) => put(kind, ...at('lastlight', dx, dy), o);
   L('pyre', 0, -2.2, { scale: 0.95 });
   light(...at('lastlight', 0, -2.2), { size: 0.85, up: 0.07 });
   const tents: Array<[number, number, number, number]> = [[-1.5, -4.6, 0.3, 1.5], [1.3, -4.7, -0.25, 1.6], [-4.1, -1.2, 1.3, 1.4], [3.9, -1.5, -1.3, 1.5], [-2.7, 2.1, 2.4, 1.3], [-4.6, 0.9, 1.7, 1.2], [0.6, 3.2, 3.2, 1.35]];
   // (the camp grows with those who come out of the city)
-  const OUT = ['', '', '', '+won:lanterns', '+won:bellfield', '+won:cartographer', '+won:cinders'];
+  const TENT = '-built:houses';
+  const OUT = [TENT, TENT, TENT, '+won:lanterns', '+won:bellfield', '+won:cartographer', '+won:cinders'];
   tents.forEach(([dx, dy, turn, scale], i) => L('tent', dx, dy, { w: 2, h: 2, scale, turn, when: OUT[i] }));
+  // the company paid for real houses, and for a stone with the names of those who did not come out
+  tents.slice(0, 3).forEach(([dx, dy, turn]) => put('cottage', ...at('lastlight', dx, dy), { w: 3, h: 3, scale: 0.85, turn, when: '+built:houses' }));
+  L('menhir', 1.9, -2.9, { scale: 1.9, turn: 0.3, when: '+built:names' });
+  L('offerings', 1.9, -2.2, { when: '+built:names' });
   L('awning', 2.7, 1.5, { w: 2.2, h: 1.4, scale: 1.25, turn: -2.5 });
   L('cart', 4.6, 1.2, { scale: 1.5, turn: 1.2 });
   L('cart', -3.2, -3.4, { scale: 1.4, turn: -0.5 });

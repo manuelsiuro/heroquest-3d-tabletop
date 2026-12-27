@@ -3,10 +3,11 @@
 // map's own state).
 
 import type { FolkId } from '../content/world/folk';
-import { BEDS, PLACE_IDS, PLACES, VALE, type DeedEffect, type PlaceDeed, type PlaceId } from '../content/world/places';
+import { BEDS, PLACE_IDS, PLACES, VALE, WORKS, type DeedEffect, type PlaceDeed, type PlaceId, type Work } from '../content/world/places';
 import { isWorld, placeQuestId } from '../content/world/ids';
 import { WORLD_QUESTS } from '../content/world/quests';
 import { QUESTS } from '../content/quests';
+import type { BlessingId } from '../content/blessings';
 import { companyGets, companyGold, companyPays, type Campaign } from './campaign';
 import { canForge, forged } from './gear';
 import { withHero } from './party';
@@ -62,16 +63,37 @@ export const makeCamp = (c: Campaign): Campaign => (halted(worldOf(c)) ? c : fed
 
 const villageOf = (c: Campaign) => PLACES[worldOf(c).at].village;
 
-export const canSleep = (c: Campaign): string | null => (companyGold(c) < BEDS[villageOf(c)?.bed ?? 'inn'].cost ? 'shop.tooPoor' : null);
+/** The bed a village has for the company now: what it paid to have built counts. */
+export function bedOf(c: Campaign): { cost: number; liftsOmen: boolean; wakes?: BlessingId } {
+  const { cost, liftsOmen, work, wakes } = BEDS[villageOf(c)?.bed ?? 'inn'];
+  return worldOf(c).facts.includes(`built:${work}`) ? { cost: 0, liftsOmen: true, wakes } : { cost, liftsOmen };
+}
+
+export const canSleep = (c: Campaign): string | null => (companyGold(c) < bedOf(c).cost ? 'shop.tooPoor' : null);
 
 /** A night under a village's roof: supper is on the table, and at the inn an ill omen is slept off. */
 export function sleepAtInn(c: Campaign): Campaign {
   const w = worldOf(c);
   const { village } = PLACES[w.at];
   if (!village || canSleep(c)) return c;
-  const bed = BEDS[village.bed];
+  const bed = bedOf(c);
   const { world } = passTime({ ...w, food: w.food + 1 }, untilMorning(w));
-  return { ...withWorld(companyPays(c, bed.cost), world), ...(bed.liftsOmen && c.blessing === 'omen' ? { blessing: undefined } : {}) };
+  const rests = bed.liftsOmen && c.blessing === 'omen' ? undefined : c.blessing;
+  return { ...withWorld(companyPays(c, bed.cost), world), blessing: rests ?? bed.wakes };
+}
+
+/** What the company can have built where it stands: the first work not done yet, once its time has come. */
+export function workHere(c: Campaign): Work | null {
+  const { at, facts } = worldOf(c);
+  return WORKS.find((x) => x.at === at && !facts.includes(`built:${x.id}`) && facts.includes(x.needs)) ?? null;
+}
+
+/** Pays for it; unchanged when the company cannot. */
+export function build(c: Campaign): Campaign {
+  const work = workHere(c);
+  if (!work || halted(worldOf(c)) || companyGold(c) < work.cost) return c;
+  const w = worldOf(c);
+  return withWorld(companyPays(c, work.cost), { ...w, facts: [...w.facts, `built:${work.id}`] });
 }
 
 export const canBuyFood = (c: Campaign): string | null =>

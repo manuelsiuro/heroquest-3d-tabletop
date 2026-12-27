@@ -69,6 +69,25 @@ describe('spoken lines', () => {
     expect(log.played).toEqual(['a', 'b', 'b']);
   });
 
+  it('two told at once are read in turn, one that cannot be read passed over; a new line drops those waiting', async () => {
+    const { v, log, ends } = setup();
+    v.say('a');
+    v.then('gone');
+    v.then('b');
+    await settle();
+    expect(log.played).toEqual(['a']);
+    ends[0]();
+    await settle();
+    expect(log.played).toEqual(['a', 'b']);
+    v.then('a');
+    v.say('b');
+    await settle();
+    ends[2]();
+    await settle();
+    expect(log.played).toEqual(['a', 'b', 'b']);
+    expect(v.speaking).toBe(false);
+  });
+
   it('what a line returns stops that line only', async () => {
     const { v, log } = setup();
     const stopA = v.say('a');

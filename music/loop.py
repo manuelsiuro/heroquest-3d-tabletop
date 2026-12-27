@@ -11,7 +11,7 @@
 3. Slide b a few milliseconds to line the waveforms up, then crossfade: the first L seconds of
    the loop are the take after a, faded in, over the take after b, faded out. Played on repeat,
    the sample after the loop's last one is then exactly what followed it in the take.
-4. Normalise to the target loudness (peak kept under -1 dBFS) and encode Ogg Opus with a
+4. Normalise to the target loudness (peaks limited under -1 dBFS) and encode Ogg Opus with a
    wrap-around pad: the loop's last PAD seconds go in front of it and its first PAD seconds
    after it. Opus smears the first and last frames of a file (it starts from silence), so the
    game loops only the inner part (AudioBufferSourceNode loopStart/loopEnd), whose edges were
@@ -48,6 +48,23 @@ def features(mono, hop):
     edges = np.geomspace(30, 8000, 25)
     bands = np.stack([mag[:, (f >= lo) & (f < hi)].sum(axis=1) for lo, hi in zip(edges[:-1], edges[1:])], axis=1)
     return np.log10(bands + 1e-10)
+
+
+def limited(x, ceiling=10 ** (-1.5 / 20)):
+    """Peaks brought under the ceiling, the rest left alone: a few drum strokes must not keep a whole track
+    quiet. The loop is treated as the circle it is, so its seam stays as it was."""
+    top = np.abs(x).max(axis=1)
+    if top.max() <= ceiling:
+        return x
+    hop, reach = SR // 1000, 40  # ms
+    n = -(-len(x) // hop)
+    need = np.minimum(1, ceiling / np.maximum(np.pad(top, (0, n * hop - len(x))).reshape(n, hop).max(axis=1), 1e-9))
+    ring = np.concatenate([need[-2 * reach:], need, need[:2 * reach]])
+    held = np.lib.stride_tricks.sliding_window_view(ring, 2 * reach + 1).min(axis=1)
+    win = np.hanning(2 * reach + 1)
+    soft = np.convolve(held, win / win.sum(), 'valid')
+    at = np.arange(len(x)) / hop - 0.5
+    return x * np.interp(at, np.arange(-1, n + 1), np.concatenate([soft[-1:], soft, soft[:1]]))[:, None]
 
 
 def level_db(mono):
@@ -113,11 +130,9 @@ def make(track, src):
     write_wav(tmp, loop)
     measured, _ = lufs(tmp)
     gain = 10 ** ((TARGET_LUFS - measured) / 20)
-    peak = np.abs(loop).max() * gain
-    if peak > 10 ** (-1 / 20):
-        gain *= 10 ** (-1 / 20) / peak
+    loop = limited(loop * gain)
     P = int(PAD * SR)
-    write_wav(tmp, np.concatenate([loop[-P:], loop, loop[:P]]) * gain)
+    write_wav(tmp, np.concatenate([loop[-P:], loop, loop[:P]]))
     dst = os.path.join(OUT, f'{track}.ogg')
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', tmp, '-c:a', 'libopus', '-b:a', BITRATE, '-vbr', 'on', '-application', 'audio', dst], check=True)
     os.remove(tmp)

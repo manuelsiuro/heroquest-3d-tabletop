@@ -26,7 +26,7 @@ export function roleOf(key: string): string | null {
   const foe = key.match(/^(foe\.[\w.]+)\.line$/);
   if (foe) return foe[1];
   if (/^quest\.[\w.]+\.brief$|^quest\.wild\.(hold|slay|rescue|toll)\.(forest|peaks|streets)$/.test(key)) return 'narrator';
-  if (/^place\.\w+\.(text|after)$|^vale\.again\.(?!desc$|wait$)\w+$|^msg\.|^boss\.\w+\.phase$/.test(key)) return 'narrator';
+  if (/^place\.\w+\.(text|after)$|^vale\.again\.(?!desc$|wait$)\w+$|^vale\.built\.|^msg\.|^boss\.\w+\.phase$/.test(key)) return 'narrator';
   if (/^(road|meet)\.\w+\.(text|[ab]\.(ok|bad))$/.test(key) || /^(result\.(lostText|customWon|delveDone)|result\.[\w.]+\.spoken|daily\.(won|lost))$/.test(key)) return 'narrator';
   return null;
 }

@@ -107,7 +107,7 @@
     "samples": 2858509,
     "rate": 48000,
     "seconds": 59.552,
-    "gainDb": -0.6
+    "gainDb": 4.8
   },
   "ruin": {
     "take": "ruin-303.flac",
@@ -118,7 +118,7 @@
     "samples": 2546985,
     "rate": 48000,
     "seconds": 53.062,
-    "gainDb": 2.9
+    "gainDb": 8.5
   },
   "streets": {
     "take": "streets-303.flac",
@@ -162,7 +162,7 @@
     "samples": 2796575,
     "rate": 48000,
     "seconds": 58.262,
-    "gainDb": 0.3
+    "gainDb": 4.2
   },
   "vale": {
     "take": "vale-202.flac",

@@ -2,11 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import { FOLK_HOME, FOLK_IDS } from '../src/content/world/folk';
 import { parseWorldId } from '../src/content/world/ids';
-import { BEDS, PLACE_IDS, PLACES, VALE, type PlaceId } from '../src/content/world/places';
+import { BEDS, PLACE_IDS, PLACES, VALE, WORKS, type PlaceId } from '../src/content/world/places';
 import { WORLD_QUESTS } from '../src/content/world/quests';
 import { questById, QUESTS } from '../src/content/quests';
 import { companyGets, finishQuest, newCampaign, type Campaign } from '../src/engine/campaign';
-import { boardId, buyFood, canBuyFood, cannotDo, canSleep, deedDone, doDeed, errands, explained, nextErrand, placeOf, questHere, returnBoard, runeFor, sleepAtInn, villageSeed, walkTo, worldOf } from '../src/engine/journey';
+import { bedOf, boardId, build, buyFood, canBuyFood, cannotDo, canSleep, deedDone, doDeed, errands, explained, nextErrand, placeOf, questHere, returnBoard, runeFor, sleepAtInn, villageSeed, walkTo, workHere, worldOf } from '../src/engine/journey';
 import { forgedRunes } from '../src/engine/gear';
 import { createGame } from '../src/engine/state';
 import { daysToReturn, deedOpen, deedReady, newWorld, tripOf, walkRoad, wayTo, type World } from '../src/engine/vale';
@@ -195,6 +195,39 @@ describe('the villages', () => {
       expect([canSleep(poor), canBuyFood(poor)], p).toEqual(['shop.tooPoor', 'shop.tooPoor']);
       expect(WORLD_QUESTS.get(`vale.${p}`)?.peaceful, p).toBe(true);
     }
+  });
+
+  it('has works built for good, one after the other, for all the gold they cost', () => {
+    const facts = WORKS.map((x) => x.needs).filter((f) => f.startsWith('won:'));
+    for (const p of ['alderwick', 'lastlight'] as const) {
+      const mine = WORKS.filter((x) => x.at === p);
+      let c = { ...company({ at: p, facts }, 10, 0), party: company({}, 0, 4000).party };
+      for (const work of mine) {
+        expect(workHere(c)?.id).toBe(work.id);
+        const poor = { ...c, party: company({}, 0, work.cost / 4 - 1).party };
+        expect(build(poor)).toBe(poor);
+        const before = gold(c);
+        c = build(c);
+        expect([gold(c), worldOf(c).facts.includes(`built:${work.id}`)]).toEqual([before - work.cost, true]);
+      }
+      expect(workHere(c)).toBeNull();
+      expect(build(c)).toBe(c);
+      // the bed they paid for: free, no omen left, and a blessing for those who have none
+      expect(bedOf(c).cost).toBe(0);
+      const { wakes } = BEDS[PLACES[p].village!.bed];
+      expect(['omen', undefined, 'calm'].map((b) => sleepAtInn({ ...c, blessing: b as Campaign['blessing'] }).blessing)).toEqual([wakes, wakes, 'calm']);
+    }
+    expect(workHere(company({ at: 'alderwick' }, 0, 4000))).toBeNull();
+    for (const lang of LANGS) for (const { id } of WORKS) for (const k of [`vale.work.${id}`, `vale.work.${id}.desc`, `vale.built.${id}`]) expect(t(k, {}, lang), k).not.toBe(k);
+  });
+
+  it('is safer in the forest behind a palisade, and nowhere else', () => {
+    const risk = (p: PlaceId, to: PlaceId, facts: string[]) => {
+      const w = worldOf(company({ at: p, day: 10, facts, seen: ALL }, 10));
+      return tripOf(w, [to]).risk;
+    };
+    expect(risk('alderwick', 'oak', ['built:palisade'])).toBeCloseTo(risk('alderwick', 'oak', []) * VALE.palisade);
+    expect(risk('shrine', 'pass', ['built:palisade'])).toBe(risk('shrine', 'pass', []));
   });
 
   it('knows where everybody lives', () => {
