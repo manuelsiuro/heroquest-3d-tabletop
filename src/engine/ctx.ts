@@ -4,7 +4,7 @@
 //   ctx, growth → stats → queries → world, loot, traits/passive → doors, spawn, finds/blow → sidequest
 //   → outcome → combat → chests, collapse, effects, foeWays, tide → traits/active, finds/targets
 //   → finds/use, ai → rounds → interact → reducer → devOps
-// (board, clone, los, path, rng and dice sit under all of them; combatPreview over finds/blow).
+// (board, reach, clone, los, path, rng and dice sit under all of them; combatPreview over finds/blow).
 // What a hero owns has layers of its own, also used between quests:
 //   party → gear, finds/carry → market → trade (in a quest), casting → state → campaign
 
