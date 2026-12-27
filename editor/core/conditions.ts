@@ -6,7 +6,7 @@ import { factsSaid } from './facts';
 import type { ScenarioChapter, ScenarioPack } from './types';
 
 const WON = 'won:';
-export const wonFact = (id: string) => `${WON}${id}`;
+const wonFact = (id: string) => `${WON}${id}`;
 
 export interface KnownFact {
   fact: string;

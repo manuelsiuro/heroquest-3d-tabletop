@@ -1,6 +1,6 @@
 // Fullscreen live Playtest Modal wrapping the REAL <Game> component inside sandbox mode.
 
-import { type ComponentType, useCallback, useEffect, useRef, useState } from 'react';
+import { type ComponentType, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { newCampaign, type Campaign } from '../../src/engine/campaign';
 import { createGame } from '../../src/engine/state';
 import type { GameState } from '../../src/engine/types';
@@ -15,10 +15,9 @@ import { Help } from '../../src/ui/screens/Help';
 import { SettingsPanel } from '../../src/ui/screens/Settings';
 import { t } from '../../src/i18n';
 import { aftermath } from '../../src/ui/text';
-import { questDepth } from '../../src/content/depth';
-import { wonFact } from '../core/conditions';
+import { nextChapter } from '../core/campaign';
 import type { PartyPreset, ScenarioChapter } from '../core/types';
-import { afterWin, comeTo } from '../runtime/campaignSimulator';
+import { afterWin } from '../runtime/campaignSimulator';
 import { startingAt, type PlaytestRun } from '../runtime/playtestRun';
 import { registerEditorQuest, type RegisteredQuest } from '../runtime/questRegistry';
 import { partyForPreset } from '../runtime/simulator';
@@ -148,20 +147,15 @@ export function PlaytestModal({
     };
   }, [leg, chapter, preset, finds, facts, knows, runKey]);
 
-  /** The chapter after a victory, or null at the end; what the game's people said counts too. */
-  const nextLeg = () => {
-    if (!run?.chain || !ended?.won) return null;
-    const facts = [...new Set([...leg.facts, ...(ended.state.facts ?? []), wonFact(chapter.quest.id)])];
-    const done = [...leg.done, chapter.quest.id];
-    const i = comeTo(run.chain, done, facts);
-    return i < 0 ? null : { chapter: run.chain.chapters[i], facts, done };
-  };
-  const next = nextLeg();
-  const goOn = () => {
-    if (!next || !ended) return;
-    const company = afterWin(campaign, ended.state, chapter.quest.reward, campaignSet?.camp !== false ? { depth: questDepth(next.chapter.quest) } : null);
-    setLeg({ ...next, company, from: undefined });
-  };
+  /** The chapter after a victory (what the game's people said counts too), and what the company brings to it; null at the end. */
+  const next = useMemo(() => {
+    const pack = run?.chain;
+    if (!pack || !ended?.won) return null;
+    const at = afterWin(pack, { company: campaign, facts: leg.facts, done: leg.done }, pack.chapters.findIndex((c) => c.quest.id === chapter.quest.id), ended.state);
+    const i = nextChapter(pack, at.done, at.facts);
+    return i < 0 ? null : { ...at, chapter: pack.chapters[i] };
+  }, [run, ended, campaign, leg, chapter]);
+  const goOn = () => next && setLeg({ ...next, from: undefined });
 
   const spoken = ended && aftermath(ended.state.questId);
 

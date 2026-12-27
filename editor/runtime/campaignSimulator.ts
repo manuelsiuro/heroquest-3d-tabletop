@@ -3,13 +3,13 @@
 // off the main thread, and adds them up.
 
 import { questDepth } from '../../src/content/depth';
-import { finishQuest, newCampaign, pendingOffer, type Campaign } from '../../src/engine/campaign';
+import { newCampaign, resolvePendingTrinket, type Campaign } from '../../src/engine/campaign';
+import { afterScenarioChapter, chapterOf, hasCamp } from '../../src/engine/scenario';
 import { createGame } from '../../src/engine/state';
-import type { MonsterType, PartyHero } from '../../src/engine/types';
+import type { GameState, MonsterType, PartyHero } from '../../src/engine/types';
 import { kitFor, playQuest } from '../../tests/bot';
-import { betweenQuests, findsOf, noLog } from '../../tests/botCamp';
+import { betweenQuests, findsOf, noLog, takeTalents } from '../../tests/botCamp';
 import { nextChapter } from '../core/campaign';
-import { wonFact } from '../core/conditions';
 import { factsSaid } from '../core/facts';
 import { mapSize } from '../core/grid';
 import type { PartyPreset, ScenarioChapter, ScenarioPack } from '../core/types';
@@ -39,16 +39,11 @@ export interface ChapterRun {
   trace: Trace;
 }
 
-export interface CampaignRun {
+export interface CampaignRun extends OnTheWay {
   seed: number;
   chapters: ChapterRun[];
   /** The chapter where it was given up, or null. */
   lostAt: number | null;
-  /** The company at the end. */
-  company: Campaign;
-  /** What it remembers, and the chapters played or passed over (quest ids). */
-  facts: string[];
-  done: string[];
 }
 
 const order = { fresh: 0, mid: 4, veteran: 9 };
@@ -64,43 +59,37 @@ export function startingCompany(pack: ScenarioPack, preset: PartyPreset, seed: n
 /** The answers a chapter's people may be given, among those asked for. */
 const answersIn = (c: ScenarioChapter, said: readonly string[]) => factsSaid(c.quest).filter((f) => said.includes(f));
 
-/** After a chapter is won: its rewards, its facts and, if there is one, the camp (stocked for the chapter to come). */
-export function afterWin(c: Campaign, end: Parameters<typeof finishQuest>[1], reward: number, camp: { depth: number } | null): Campaign {
-  const next = finishQuest(c, end, reward, pendingOffer(end)?.options[0]);
-  return camp ? betweenQuests(next, noLog(), camp.depth) : next;
+/** A company on its way through a pack: what it remembers, and the chapters played or passed over (quest ids). */
+export interface OnTheWay {
+  company: Campaign;
+  facts: string[];
+  done: string[];
 }
 
-/** The chapter whose turn comes, those passed over on the way added to `done`; -1 at the end. */
-export function comeTo(pack: ScenarioPack, done: string[], facts: readonly string[]): number {
-  const i = nextChapter(pack, done, facts);
-  for (const c of pack.chapters.slice(0, i < 0 ? undefined : i)) if (!done.includes(c.quest.id)) done.push(c.quest.id);
-  return i;
+/** After a chapter is won, by the game's own rules (engine/scenario.ts); then the camp, stocked for the chapter to come, or the talents alone where there is none. */
+export function afterWin(pack: ScenarioPack, at: OnTheWay, chapter: number, end: GameState): OnTheWay {
+  const run = afterScenarioChapter(pack, { v: 1, pack: pack.id, title: pack.title, print: '', campaign: at.company, facts: at.facts, done: at.done, tales: [] }, chapter, end);
+  const offer = run.campaign.pendingTrinket;
+  const company = offer ? resolvePendingTrinket(run.campaign, offer.options[0]) : run.campaign;
+  const next = chapterOf(pack, run);
+  const rested = next < 0 ? company : hasCamp(pack) ? betweenQuests(company, noLog(), questDepth(pack.chapters[next].quest)) : takeTalents(company);
+  return { company: rested, facts: run.facts, done: run.done };
 }
 
 export function playCampaign(pack: ScenarioPack, o: CampaignOptions, seed: number): CampaignRun {
-  let company = startingCompany(pack, o.preset, seed);
+  let at: OnTheWay = { company: startingCompany(pack, o.preset, seed), facts: [], done: [] };
   const chapters: ChapterRun[] = [];
-  const facts: string[] = [];
-  const done: string[] = [];
   let lostAt: number | null = null;
-  for (;;) {
-    const passed = done.slice();
-    const i = comeTo(pack, passed, facts);
-    if (i < 0 || (o.until !== undefined && i >= o.until)) break;
-    done.splice(0, done.length, ...passed);
-    const run = playChapter(pack.chapters[i], i, company, o, seed);
+  for (let i = nextChapter(pack, [], []); i >= 0 && (o.until === undefined || i < o.until); i = nextChapter(pack, at.done, at.facts)) {
+    const run = playChapter(pack.chapters[i], i, at.company, o, seed);
     chapters.push(run.chapter);
     if (!run.end) {
       lostAt = i;
       break;
     }
-    const q = pack.chapters[i].quest;
-    done.push(q.id);
-    facts.push(wonFact(q.id), ...answersIn(pack.chapters[i], o.said));
-    const next = nextChapter(pack, done, facts);
-    company = afterWin(company, run.end, q.reward, next >= 0 && pack.campaign?.camp !== false ? { depth: questDepth(pack.chapters[next].quest) } : null);
+    at = afterWin(pack, at, i, { ...run.end, facts: [...(run.end.facts ?? []), ...answersIn(pack.chapters[i], o.said)] });
   }
-  return { seed, chapters, lostAt, company, facts, done };
+  return { seed, chapters, lostAt, ...at };
 }
 
 function playChapter(c: ScenarioChapter, chapter: number, company: Campaign, o: CampaignOptions, seed: number) {
