@@ -8,6 +8,7 @@ import type { Quality } from '../types';
 import { ON_SHEET } from './ground';
 import type { Skylight } from './hours';
 import { SHEET, toWorld, woodAt, type Land } from './land';
+import type { Own } from './stage';
 
 const MANY: Record<Quality, { leaves: number; flakes: number; drops: number }> = {
   high: { leaves: 420, flakes: 1500, drops: 1100 },
@@ -17,7 +18,7 @@ const MANY: Record<Quality, { leaves: number; flakes: number; drops: number }> =
 /** How far rain reaches round the middle of the view, by the camera's distance, and from how high it falls. */
 const BOX = 1.5;
 
-export function createFalling(scene: THREE.Scene, land: Land, quality: Quality, u: Skylight, veil: THREE.Texture, own: <T extends { dispose(): void }>(x: T) => T): { update(moving: boolean): void } {
+export function createFalling(scene: THREE.Scene, land: Land, quality: Quality, u: Skylight, veil: THREE.Texture, own: Own): { update(moving: boolean): void } {
   const r = rng(1812);
   const many = MANY[quality];
   const p: number[] = [];

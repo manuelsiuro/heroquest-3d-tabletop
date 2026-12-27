@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { OUTPUT_GLSL } from '../glsl';
 import type { Skylight } from './hours';
+import type { Own } from './stage';
 
 export interface Fire {
   at: THREE.Vector3;
@@ -19,7 +20,7 @@ export interface Halo {
 }
 const TONGUES = 6;
 
-export function createFires(scene: THREE.Scene, fires: readonly Fire[], halos: readonly Halo[], u: Skylight, own: <T extends { dispose(): void }>(x: T) => T): (burns: (i: number) => boolean, shines: (i: number) => boolean) => void {
+export function createFires(scene: THREE.Scene, fires: readonly Fire[], halos: readonly Halo[], u: Skylight, own: Own): (burns: (i: number) => boolean, shines: (i: number) => boolean) => void {
   // ---- flames: tongues round each fire's middle, licking up and down
   const cone = new THREE.ConeGeometry(0.06, 0.36, 7, 3, true).translate(0, 0.15, 0);
   const flames = own(new THREE.InstancedBufferGeometry());

@@ -7,6 +7,7 @@ import { rng, smoothstep, vnoise } from '../../lib/math';
 import type { Skylight } from './hours';
 import { LAKE, roadLine, SHEET, SQUARES, toWorld, type Land, type Pt } from './land';
 import { tufts } from './puffs';
+import type { Own } from './stage';
 
 /** Tiles the company sees round the places and roads it knows, and over how many the cloud thickens. */
 const SIGHT = 7.2;
@@ -30,7 +31,7 @@ export interface Clouds {
   veil: THREE.DataTexture;
 }
 
-export function createClouds(scene: THREE.Scene, land: Land, wool: THREE.Texture, u: Skylight, own: <T extends { dispose(): void }>(x: T) => T): Clouds {
+export function createClouds(scene: THREE.Scene, land: Land, wool: THREE.Texture, u: Skylight, own: Own): Clouds {
   // ---- the bank: far tufts first, so that each nearer one lies over them
   const r = rng(515);
   const spots: Array<{ x: number; y: number; at: THREE.Vector3; size: number }> = [];
@@ -173,7 +174,7 @@ export interface Plume {
 const PUFFS = 7;
 
 /** Smoke over every plume; `burns` tells which of them do. */
-export function createSmoke(scene: THREE.Scene, plumes: readonly Plume[], wool: THREE.Texture, u: Skylight, own: <T extends { dispose(): void }>(x: T) => T): (burns: (i: number) => boolean) => void {
+export function createSmoke(scene: THREE.Scene, plumes: readonly Plume[], wool: THREE.Texture, u: Skylight, own: Own): (burns: (i: number) => boolean) => void {
   const from = new Float32Array(plumes.length * PUFFS * 4);
   const nth = new Float32Array(plumes.length * PUFFS * 2);
   plumes.forEach(({ p, size }, i) => {

@@ -9,7 +9,7 @@ import { mergePlain } from '../geometry';
 import { radialTexture } from '../materials';
 import { OUTPUT_GLSL } from '../glsl';
 import { lumpy, paint, paintedMaterial } from '../models/nature';
-import { onGround } from './build';
+import { onGround, type Own } from './stage';
 import type { Rig } from '../types';
 import type { Skylight } from './hours';
 import { inField, roadLine, type Land, type Pt, woodAt } from './land';
@@ -140,7 +140,7 @@ export function createGoose(): Rig {
   };
 }
 
-export function createLife(scene: THREE.Scene, land: Land, u: Skylight, own: <T extends { dispose(): void }>(x: T) => T): Life {
+export function createLife(scene: THREE.Scene, land: Land, u: Skylight, own: Own): Life {
   // ---------------------------------------------------------------- birds, moved by their shader alone
   const r = rng(404);
   const all = FLOCKS.flatMap((f, k) => {
