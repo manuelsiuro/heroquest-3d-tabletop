@@ -10,6 +10,7 @@ import type { FindSlot } from '../content/finds/powers';
 import type { TraderId } from '../content/traders';
 import type { HeroFinds } from '../content/finds/sum';
 import type { Condition, FolkId } from '../content/world/folk';
+import type { TalkNode } from '../content/world/talks';
 
 export type Dir = 0 | 1 | 2 | 3; // N E S W
 export const DX = [0, 1, 0, -1] as const;
@@ -530,6 +531,8 @@ export interface QuestDef {
   peaceful?: true;
   /** People to talk to (content/world/talks.ts). */
   folk?: FolkDef[];
+  /** A scenario's own conversations, in place of the vale's (content/world/talks.ts), by who says them. */
+  talks?: Partial<Record<FolkId, TalkNode[]>>;
   /** What stands on its rock tiles, for the eye only: houses, stones, tents (render/scene/outdoors.ts). */
   scenery?: SceneryDef[];
 }
@@ -539,6 +542,8 @@ export interface FolkDef {
   id: FolkId;
   x: number;
   y: number;
+  /** i18n key of a name of their own (a scenario's); none: `folk.<id>.name`. */
+  name?: string;
   /** Not there until this holds (engine/folk.ts). Quests won only: nothing said on the board may change who stands on it. */
   when?: Condition;
 }

@@ -1,6 +1,7 @@
 // Pure editor data types (no DOM, React, or Three.js).
 
 import type { TraderId } from '../../src/content/traders';
+import type { Condition } from '../../src/content/world/folk';
 import type {
   Biome,
   ChestKind,
@@ -36,12 +37,29 @@ export interface QuestLocalization {
   captives?: Record<string, LocaleText>;
   /** Keyed by champion id (without `champion.` prefix). */
   champions?: Record<string, LocaleText>;
+  /** What the quest's master says when first seen (`foe.<quest>.line`). */
+  line?: LocaleText;
+  /** What the victory leads to, on the results screen (`result.<quest>.spoken`). */
+  spoken?: LocaleText;
+  /** The words and names of its people, by the exact text key (`talk.<folk>.<node>`, `talk.<folk>.<node>.<reply>`, a FolkDef's `name`). */
+  talks?: Record<string, LocaleText>;
 }
 
 export interface ScenarioChapter {
   quest: QuestDef;
   i18n: QuestLocalization;
   notes?: string;
+  /** A campaign's chapter is only played if this holds when its turn comes (else it is passed over): its facts are those of the chapters before, and `won:<quest id>`. */
+  when?: Condition;
+}
+
+/** How the chapters are played as one campaign, in order, with one kept company. */
+export interface CampaignSettings {
+  /** The camp and its traders between two chapters. */
+  camp: boolean;
+  /** Told before the first chapter, and after the last. */
+  prologue: LocaleText;
+  epilogue: LocaleText;
 }
 
 export type PartyPreset = 'fresh' | 'mid' | 'veteran' | 'chapter';
@@ -54,6 +72,8 @@ export interface ScenarioPack {
   description: LocaleText;
   partyPreset: PartyPreset;
   chapters: ScenarioChapter[];
+  /** Absent (an older file): a camp between the chapters, and neither prologue nor epilogue. */
+  campaign?: CampaignSettings;
   updatedAt: number;
 }
 
