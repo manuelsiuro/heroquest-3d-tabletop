@@ -8,9 +8,12 @@ import { MONSTERS } from '../content/monsters';
 import { CARDS } from '../content/treasure';
 import { DOORS } from '../content/doors';
 import { noFinds } from '../content/finds/sum';
+import { QUESTS } from '../content/quests';
 import { castQuest } from './casting';
 import { Board, boardFor, DIR_OF, EDGE_OPEN, pieceTiles } from './board';
+import { echoed, echoIds, unmet } from './echoes';
 import { startGrowth } from './growth';
+import { doorIndex } from './reach';
 import { hash, int, next, shuffle } from './rng';
 import { initSidequests } from './sidequest';
 import { applyElite } from './spawn';
@@ -35,11 +38,14 @@ export function freshParty(): PartyHero[] {
 /** A hero's turn as a round starts. */
 export const freshTurn = (): HeroTurn => ({ rolled: null, moveLeft: 0, moveBonus: 0, acted: false, done: false, cleave: 0, kills: 0 });
 
-/** A new game of `quest` for `party`, fully determined by `seed`. */
-export function createGame(quest: QuestDef, party: PartyHero[], seed: number, opts?: { difficulty?: Difficulty; mutators?: DelveMutator[]; blessing?: BlessingId; facts?: readonly string[]; hour?: number }): GameState {
+/** A new game of a quest for `party`, fully determined by `seed` and, in the campaign's own chapters, by what the company did before (`facts`). */
+export function createGame(written: QuestDef, party: PartyHero[], seed: number, opts?: { difficulty?: Difficulty; mutators?: DelveMutator[]; blessing?: BlessingId; facts?: readonly string[]; hour?: number }): GameState {
   const diff = difficultyOf(opts?.difficulty);
   const diffDef = DIFFICULTY_DEFS[diff];
   const muts = opts?.mutators?.length ? [...new Set(opts.mutators)] : undefined;
+  // (never on an author's changed copy of a chapter)
+  const echoes = QUESTS.includes(written) ? echoIds(written.id, opts?.facts ?? []) : [];
+  const quest = echoed(written, echoes);
   const b = boardFor(quest, opts?.facts);
   const heroes = HERO_ORDER.map((cls, i) => heroState(party.find((p) => p.cls === cls) ?? freshParty()[i], quest.start[i], diffDef, opts?.blessing));
   // a delve floor: the run's experience, levels and gains (any other quest: none)
@@ -94,8 +100,9 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number, op
     ...(diff !== 'standard' ? { difficulty: diff } : {}),
     ...(muts ? { mutators: muts } : {}),
     ...(opts?.blessing ? { blessing: opts.blessing } : {}),
-    // what the company knows: where somebody may speak of it
-    ...(quest.world || quest.folk?.length || quest.talks ? { facts: [...(opts?.facts ?? [])] } : {}),
+    // what the company knows: somebody may speak of it, and the board show it
+    ...(echoes.length || quest.world || quest.folk?.length || quest.talks ? { facts: unmet(opts?.facts ?? []) } : {}),
+    ...(echoes.length ? { echoes } : {}),
     ...(quest.world ? { hour: opts?.hour ?? 1 } : {}),
   };
   s.deck = treasureDeck(s);
@@ -190,8 +197,8 @@ const doorState = (d: QuestDef['doors'][number], i: number): DoorState => ({
   y: d.y,
   d: DIR_OF[d.d],
   secret: Boolean(d.secret),
-  found: false,
-  open: false,
+  found: Boolean(d.known),
+  open: Boolean(d.open),
   portcullis: Boolean(d.portcullis),
   // what only some doors have
   ...(d.lock !== undefined ? { lock: d.lock, toughness: d.toughness ?? DOORS.lockToughness } : {}),
@@ -207,7 +214,7 @@ function questPieces(q: QuestDef, b: Board): PieceState[] {
     if (p.type === 'bridge') out.tiles = pieceTiles(p).map(([x, y]) => y * b.w + x);
     if (p.type === 'lever' || p.type === 'runestone' || p.type === 'sconce') {
       out.door = p.door;
-      out.on = false;
+      out.on = Boolean(q.doors[doorIndex(p.door)]?.open);
     }
     if (p.hidden) out.hidden = true;
     return out;

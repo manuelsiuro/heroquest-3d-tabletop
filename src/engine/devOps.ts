@@ -10,6 +10,7 @@ import { ITEMS } from '../content/items';
 import { maxMana } from './mana';
 import { BEHAVIOUR, MONSTERS } from '../content/monsters';
 import { QUESTS } from '../content/quests';
+import { PASTS } from '../content/world/echoes';
 import type { Campaign } from './campaign';
 import { GearSlot, unequip, wearFree } from './gear';
 import { heroAt, heroById, isFree, monsterAt, onBoard, terrainOf } from './queries';
@@ -23,6 +24,7 @@ import { withConsumable } from './party';
 import { openChest } from './chests';
 import { runStep } from './reducer';
 import { startRound } from './rounds';
+import { withWorld, worldOf } from './journey';
 import { questDepth } from '../content/depth';
 import { chestFind } from '../content/finds/placing';
 import { fillChest } from '../content/delve/loot';
@@ -346,6 +348,13 @@ export const setTerrain = (x: number, y: number, terrain: Terrain | null) => (ct
 };
 
 // ---------------------------------------------------------------- campaign
+
+/** The company did this in the vale, and none of the other things the chapters answer to (content/world/echoes.ts). */
+export function campaignPast(c: Campaign, facts: readonly string[]): Campaign {
+  const w = worldOf(c);
+  const felt = new Set(Object.values(PASTS).flat());
+  return withWorld(c, { ...w, facts: [...w.facts.filter((f) => !felt.has(f)), ...facts] });
+}
 
 export const campaignGold = (c: Campaign, n: number): Campaign => ({
   ...c,

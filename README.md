@@ -115,6 +115,7 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | A kind of ambush, or a ground for one | `WILD_KINDS` (`content/world/ids.ts`: a new one changes what every seed asks), its entry in `STAGE` and its numbers (`content/world/wild.ts`); a ground in `LAYOUTS` (`content/world/wildGround.ts`) | `quest.wild.<kind>.*` texts (`writtenText`, `ui/text.ts`) |
 | An objective | `Objective`, `OBJECTIVE_NEEDS_EXIT` (`engine/types.ts`), how it is won (`engine/outcome.ts`), who may leave by the exit (`mayLeave`, `engine/queries.ts`), its checks (`engine/validate.ts`), the bot's way (`mainGoal`, `bot/goals.ts`), the editor's `OBJECTIVES` (`questSchema.ts`) and `OBJECTIVE_CATALOG` (`catalog.ts`) | `objectiveProgress` (`ui/objective.ts`), `objective.<kind>` texts |
 | A villager, or something they say | `FOLK_IDS` (`content/world/folk.ts`), `TALKS` (`content/world/talks.ts`: lines, answers, and the facts they need and give), or a quest's own `talks`, which stand in for them there (`talksOf`, `engine/talk.ts`), where they stand in the quest's `folk` (with `when`, only once those quests are won; in a scenario, any fact of the chapters before), their village in `FOLK_HOME`; an errand of words alone, its steps in `ERRANDS` | a figure (`blender/figures/villagers.py`, `LIGHT_FIGURES`; or one already met, `folkFigure`) and its portrait in `public/traders`, `folk.<id>.*` and `talk.<id>.*` texts (an answer given in many places: `talk.any.*`), `errand.<id>`; `tests/story.test.ts` plays the whole story |
+| Something done in the vale that is felt in a chapter, or a chapter's small puzzle | a row in `ECHOES` (`content/world/echoes.ts`; once shipped, only add to the end of its lists), and in `TALES` | `echo.<id>`, `tale.echo.<id>`; `tests/echoes.test.ts` checks every mix of them |
 | A line of the logbook | for a fact, a row in `TALES`; for something told that points to a place, one in `LEADS` (`content/world/log.ts`); a promise needs none | `tale.<fact>`, `lead.<id>`, and `todo.<fact>` for a step of `ERRANDS`; `tests/logbook.test.ts` fails for a fact with no line |
 | A scene on the road | `ROAD` (`content/road.ts`): two options, their price, odds and effects | its picture in `SCENES` (`ui/camp/RoadArt.tsx`), `road.<id>.*` texts |
 | A blessing | `BLESSING_IDS`, `BLESSING`, `BLESSING_N` (`content/blessings.ts`), its effect where the rule lives | `blessing.<id>` and `.desc` texts |
@@ -538,6 +539,13 @@ ask for, and `ERRANDS` gives the steps of those that need only words. Four choic
 others: the shrine's stone (`stone:`), what Wendle is told (`wendle:`), Pell's book (`book:`) and what
 the reeve learns of her brother (`aldith:`).
 
+**The chapters answer to it too** (`content/world/echoes.ts`): a fact, the chapter it reaches, and what is
+otherwise on that chapter's board (a corner lit, a gate open, a chest left, a trader come, a trigger that
+brings others or nobody). `createGame` settles which are felt (`GameState.echoes`, kept in the save;
+`questOf` is the quest with them) and `engine/echoes.ts` tells of each once, as it is seen or as its trigger
+fires. A company that never went to the vale has the board as written. Rows without a `when` are the small
+puzzles of two chapters, on every board. The dev drawer's Campaign section sets a past.
+
 ## The Deep Vaults (generated floors) and big boards
 
 The title menu's **The Deep Vaults** opens generated floors beside the campaign, played by the
@@ -780,10 +788,11 @@ deaths and the levels reached.
 
 ## Content checks
 
-`npx tsx scripts/showquest.ts [questId]` prints a quest map with its pieces, terrain (`~` water,
+`npx tsx scripts/showquest.ts [questId|all]` prints a quest map with its pieces, terrain (`~` water,
 `:` rubble, `_` chasm, `░` dark), room pieces, keys, traders, portcullises, triggers, habitats,
 objective, reward and validation result.
-`npx tsx scripts/winrates.ts [seeds] [questId]` reports bot win rates, rounds and deaths per quest.
+`npx tsx scripts/winrates.ts [seeds] [questId|all] [none|good|other]` reports bot win rates, rounds and deaths per
+quest; the last word, for either script, is what the company did in the vale before (`PASTS`).
 `tests/balance.test.ts` has the bot win every quest often enough (the final one at least 40%
 of the time) and checks that difficulty rises across the ten. The heroes' kits (`kitFor` in
 `bot/bot.ts`) are what companies hold in played campaigns: `npx tsx scripts/campaignRun.ts

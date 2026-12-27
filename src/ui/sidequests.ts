@@ -1,8 +1,10 @@
-// A delve floor's side quests as the interface tells them: a title, a short label, how far along
+// A floor's side quests (a chapter's: its puzzle) as the interface tells them: a title, a short label, how far along
 // each one is, and where it is (the level map's marker, the developer tool's teleport).
 
+import { isDelve } from '../content/delve/spec';
 import { questById } from '../content/quests';
 import { SIDEQUEST } from '../content/sidequests';
+import { questOf } from '../engine/queries';
 import type { GameState, SidequestDef, SidequestKind, SidequestState } from '../engine/types';
 import { t } from '../i18n';
 import type { IconName } from './forge/icons';
@@ -33,7 +35,8 @@ export function sidequestTitle(s: GameState, def: SidequestDef): TextRef {
     case 'champion':
       return ref('side.champion.title', { name: ref(s.monsters.find((m) => m.id === def.target)?.name ?? 'side.champion.short') });
     case 'braziers':
-      return ref('side.braziers.title', { n: def.braziers?.length ?? 0 });
+      // (which ones is a chapter's riddle)
+      return ref(isDelve(s.questId) ? 'side.braziers.title' : 'side.braziers.titleSome', { n: def.braziers?.length ?? 0, total: questOf(s).furniture.filter((f) => f.type === 'brazier').length });
   }
 }
 
@@ -64,9 +67,9 @@ function progress(s: GameState, def: SidequestDef, st: SidequestState): string |
   }
 }
 
-/** The floor's side quests, in order (none on a written quest). */
+/** The floor's side quests, in order (on a chapter, its puzzle's vault). */
 export function sidequestLines(s: GameState): SidequestLine[] {
-  const defs = questById(s.questId).sidequests ?? [];
+  const defs = questOf(s).sidequests ?? [];
   const out: SidequestLine[] = [];
   for (const st of s.sidequests ?? []) {
     const def = defs.find((d) => d.id === st.id);

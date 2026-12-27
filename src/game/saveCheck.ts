@@ -19,6 +19,7 @@ import { CARDS } from '../content/treasure';
 import { MEETING_IDS } from '../content/world/meetings';
 import { PLACE_IDS, TRACKS } from '../content/world/places';
 import { boardFor } from '../engine/board';
+import { echoed } from '../engine/echoes';
 import type { Campaign, LogDates } from '../engine/campaign';
 import type { ScenarioRun } from '../scenario/run';
 import { freshParty } from '../engine/state';
@@ -186,12 +187,12 @@ const placed = (o: unknown, w: number, h: number, ...nums: string[]): o is Raw =
 /** The lists a game always has. */
 const LISTS = ['searchedRooms', 'deck', 'dropped', 'fired', 'loot', 'smoke', 'kindled', 'events', 'vents', 'masonry', 'entered', 'pieces', 'bones', 'cracks', 'habitats', 'traders'] as const;
 /** Those only some games have. */
-const SOME_LISTS = ['keys', 'sidequests', 'coals', 'mutators', 'facts'] as const;
+const SOME_LISTS = ['keys', 'sidequests', 'coals', 'mutators', 'facts', 'echoes'] as const;
 
 /** Whether a saved game can be gone on with: its quest is known, its lists fit that quest's board, its figures are whole. */
 export function soundGame(raw: unknown): raw is GameState {
   if (!isRaw(raw) || raw.v !== 2 || typeof raw.questId !== 'string' || !isQuest(raw.questId)) return false;
-  const q = questById(raw.questId);
+  const q = echoed(questById(raw.questId), strings(raw.echoes));
   const { w, h } = boardFor(q, strings(raw.facts));
   const s = raw as unknown as GameState;
   if (!isNum(s.round) || !isNum(s.rng) || !isNum(s.dread) || !isNum(s.nextId) || !oneOf(['heroes', 'enemies', 'won', 'lost'], s.phase)) return false;
@@ -223,5 +224,5 @@ export function mendGame(s: GameState): GameState {
     delete (h as unknown as Raw).usedSpells;
   }
   const cards = (pile: unknown[], pack: readonly unknown[]) => pile.filter((i): i is number => isNum(i) && i in pack);
-  return { ...s, heroes, deck: cards(s.deck, CARDS), events: cards(s.events, EVENT_CARDS) };
+  return { ...s, heroes, ...(s.echoes && { echoes: strings(s.echoes) }), ...(s.facts && { facts: strings(s.facts) }), deck: cards(s.deck, CARDS), events: cards(s.events, EVENT_CARDS) };
 }

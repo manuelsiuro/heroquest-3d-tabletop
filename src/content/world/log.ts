@@ -8,7 +8,7 @@ import { FOLK_HOME } from './folk';
 import type { PlaceId } from './places';
 
 /** What sort of thing it was: its sign on the page. */
-export type TaleKind = 'chapter' | 'victory' | 'choice' | 'kept' | 'meeting' | 'work' | 'back';
+export type TaleKind = 'chapter' | 'victory' | 'choice' | 'kept' | 'meeting' | 'work' | 'back' | 'echo';
 
 /**
  * The story so far: a fact and its sort. Texts: `tale.<fact>`, with dots for its colons, one or two sentences
@@ -94,6 +94,23 @@ export const TALES: ReadonlyArray<readonly [fact: string, kind: TaleKind]> = [
   ['meet:weir', 'meeting'],
   ['meet:hermit', 'meeting'],
   ['meet:bones', 'meeting'],
+  // what the company came upon in the chapters, of its own doing (./echoes.ts)
+  ['echo:family_cellar', 'echo'],
+  ['echo:pell_lights', 'echo'],
+  ['echo:pell_parcel', 'echo'],
+  ['echo:stone_quiet', 'echo'],
+  ['echo:stone_cold', 'echo'],
+  ['echo:perrin_bar', 'echo'],
+  ['echo:pip_trades', 'echo'],
+  ['echo:pip_cousins', 'echo'],
+  ['echo:grey_wolf', 'echo'],
+  ['echo:perrin_chalk', 'echo'],
+  ['echo:wendle_bells', 'echo'],
+  ['echo:wendle_apples', 'echo'],
+  ['echo:house_buckets', 'echo'],
+  ['echo:giant_grille', 'echo'],
+  ['echo:ralf_truth', 'echo'],
+  ['echo:ralf_kind', 'echo'],
 ];
 
 /** Something the company was told of, that points somewhere. Text: `lead.<id>`. */
