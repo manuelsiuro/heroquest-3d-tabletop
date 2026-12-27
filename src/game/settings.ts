@@ -4,6 +4,7 @@ import { loadSettingsRaw, saveSettingsRaw } from './storage';
 
 export const LANG_SETTINGS = ['auto', 'en', 'fr'] as const;
 export const QUALITY_SETTINGS = ['auto', 'low', 'medium', 'high'] as const;
+export const TEXT_SIZES = ['normal', 'large'] as const;
 export type QualitySetting = (typeof QUALITY_SETTINGS)[number];
 
 export interface Settings {
@@ -20,6 +21,9 @@ export interface Settings {
   fast: boolean;
   coach: boolean;
   tapToConfirm: boolean;
+  /** A finger on a foe first shows the odds; a second tap, or the button, strikes. */
+  strikeConfirm: boolean;
+  textSize: (typeof TEXT_SIZES)[number];
   /** The foes' plans show over their heads. */
   plans: boolean;
   /** The heroes say a line at the big moments (over their heads; aloud too, unless `voice` is 0). */
@@ -42,12 +46,14 @@ export const DEFAULTS: Settings = {
   fast: false,
   coach: true,
   tapToConfirm: false,
+  strikeConfirm: true,
+  textSize: 'normal',
   plans: true,
   voices: true,
 };
 
 /** The settings with a fixed set of values: a saved value outside it is dropped. */
-const CHOICES: { [K in keyof Settings]?: readonly Settings[K][] } = { lang: LANG_SETTINGS, quality: QUALITY_SETTINGS };
+const CHOICES: { [K in keyof Settings]?: readonly Settings[K][] } = { lang: LANG_SETTINGS, quality: QUALITY_SETTINGS, textSize: TEXT_SIZES };
 
 /** Merges a saved object over the defaults, keeping only fields of the right type and known values. */
 export function mergeSettings(raw: Partial<Settings>): Settings {

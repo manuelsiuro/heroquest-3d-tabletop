@@ -6,13 +6,13 @@ import { tierOf } from '../src/content/bestiary/haunting';
 import { findTable } from '../src/content/finds/placing';
 import { FINDS, FIND_IDS, type FindId } from '../src/content/finds/finds';
 import { ITEMS } from '../src/content/items';
-import { TRADE, tradable, tradeOf, tradeOfFind, TRADERS, TRADER_IDS, type TraderId } from '../src/content/traders';
+import { BARGAIN, TRADE, tradable, tradeOf, tradeOfFind, TRADERS, TRADER_IDS, type TraderId } from '../src/content/traders';
 import { TRINKET } from '../src/content/trinkets';
 import { finishQuest, newCampaign, type Campaign } from '../src/engine/campaign';
 import { receiveFind, stowFind, takeOffFind } from '../src/engine/finds/carry';
 /** What a rune on plain gear costs. */
 const RUNE_FORGE_COST = 400;
-import { buyError, campBuy, campSell, campStock, offerCost, payOffer, sameGoods, sellable, sellGoods, sellPrice, traderStock } from '../src/engine/market';
+import { bargainOf, buyError, campBuy, campSell, campStock, offerCost, payOffer, sameGoods, sellable, sellGoods, sellPrice, traderStock } from '../src/engine/market';
 import { boardOfState, isFree, reachable, standable, touching } from '../src/engine/queries';
 import { step } from '../src/engine/reducer';
 import { createGame, freshParty } from '../src/engine/state';
@@ -242,6 +242,21 @@ describe('the camp', () => {
     expect(at(c, 'ranger').draughts).toBe(had + 2);
     expect(campStock(c, 'apothecary', 1)).toContainEqual(draught);
     expect(won(c).market).toEqual({ visit: c.market.visit + 1, sold: [] });
+  });
+
+  it('has one bargain after the first victory, in reach of a first purse and worth no profit', () => {
+    const bargain = (c: Campaign) => TRADER_IDS.flatMap((trader) => campStock(c, trader, 0).filter((o) => bargainOf(o) > 0));
+    const first = funded(BARGAIN.price);
+    expect(bargain(first)).toEqual([]);
+    const c = { ...first, market: { visit: 1, sold: [] } };
+    const [o, ...more] = bargain(c);
+    expect(more).toEqual([]);
+    expect(o.price).toBeLessThanOrEqual(sellPrice(at(c, 'ranger'), BARGAIN.trader, o.goods));
+    expect(buyError({ ...at(c, 'ranger'), gold: BARGAIN.price - 1 }, o)).toBe('shop.tooPoor');
+    const next = campBuy(c, 'ranger', o);
+    expect(at(next, 'ranger')).toMatchObject({ gold: 0, draughts: at(c, 'ranger').draughts + 1 });
+    expect(bargain(next)).toEqual([]);
+    expect(bargain({ ...c, market: { visit: 2, sold: [] } })).toEqual([]);
   });
 
   it('refuses a purse too light and gear the class may not wear; the campaign it was given is left alone', () => {

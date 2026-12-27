@@ -15,6 +15,7 @@ import { forceSidequests } from '../src/content/delve/sidequests';
 import { delveId } from '../src/content/delve/spec';
 import { questById } from '../src/content/quests';
 import { cloneState } from '../src/engine/clone';
+import { hold } from '../src/engine/hold';
 import * as dev from '../src/engine/devOps';
 import { activeHero, attackTargets, bashTargets, beltTargets, boardOfState, disarmable, holyWaterTargets, interactTargets, isFree } from '../src/engine/queries';
 import { heroSpells, spellTargets } from '../src/engine/spells';
@@ -206,6 +207,17 @@ describe("the animator's copy of the state follows the rules", () => {
       }
       expect(drift.slice(0, 5)).toEqual([]);
     }
+  });
+
+  it('on a boss held twice over', () => {
+    const s = sandbox(ASHGATE, 3, { quietEvents: true });
+    const m = Object.assign(s.monsters[0], { alive: true, aware: true, boss: true });
+    const twice = dev.devStep(s, (ctx) => {
+      hold(ctx, ctx.s.monsters[0]);
+      hold(ctx, ctx.s.monsters[0]);
+    });
+    expect(twice.events.map((e) => e.t)).toEqual(['pinned', 'steady']);
+    expect(check(`hold ${m.id}`, s, twice)).toEqual([]);
   });
 
   it('over most kinds of event', () => {

@@ -31,7 +31,9 @@ const quiet = (s: GameState) => {
 describe('the boards of the ambushes', () => {
   it('move WILD_GEN on when they change (a fight under way is dropped then: its board is made again from its id)', () => {
     const boards = WILDS.flatMap((land) => Array.from({ length: 30 }, (_, seed) => questById(wildId(land, 1 + (seed % 9), seed + 1))));
-    expect([WILD_GEN, hash(JSON.stringify(boards))]).toEqual([1, 1171582608]);
+    // (not the foes' own dice and Body: how hard those yet to come are may be tuned under a fight)
+    const ground = JSON.stringify(boards, (key, v) => (key === 'atk' || key === 'body' ? undefined : v));
+    expect([WILD_GEN, hash(ground)]).toEqual([1, 1197062258]);
   });
 
   it('keep most of their foes on cramped ground', () => {

@@ -6,6 +6,7 @@ import { moveOf } from '../content/bosses';
 import { DREAD } from '../content/dread';
 import { EVENT_CARDS } from '../content/events';
 import { CONSUMABLES } from '../content/items';
+import { MAX_LEVEL } from '../content/growth';
 import { QUESTS, questById } from '../content/quests';
 import type { Campaign } from '../engine/campaign';
 import * as dev from '../engine/devOps';
@@ -419,6 +420,13 @@ export function CampaignSection(props: {
               <TrinketSelect value={hpart.trinket} onChange={(id) => camp((c) => dev.campaignTrinket(c, sel, id))} />
             </Row>
           )}
+          <Row label="Level, all">
+            {Array.from({ length: MAX_LEVEL }, (_, i) => i + 1).map((l) => (
+              <Btn key={l} onClick={() => camp((c) => dev.campaignLevel(c, l))}>
+                {l}
+              </Btn>
+            ))}
+          </Row>
           <Row>
             <Btn onClick={() => camp(dev.unlockAll)}>Unlock all quests</Btn>
           </Row>

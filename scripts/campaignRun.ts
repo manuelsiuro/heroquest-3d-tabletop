@@ -89,7 +89,9 @@ if (lost) console.log(`${lost} campaigns given up after ${TRIES} tries at a ques
 
 if (process.argv.includes('--kits')) {
   // by quest order (one more: the campaign won), then by campaign
-  const kits = [...QUESTS, null].map((_, i) => parties.slice(0, KITS).map((c) => c[i]));
+  // (what nobody has looked at yet is no part of a kit)
+  const plain = (party: PartyHero[]) => party.map(({ finds: { fresh: _, ...finds }, ...h }) => ({ ...h, finds }));
+  const kits = [...QUESTS, null].map((_, i) => parties.slice(0, KITS).map((c) => plain(c[i])));
   const written = (list: unknown[], pad: string) => list.map((x) => `${pad}${JSON.stringify(x)}`).join(',\n');
   writeFileSync(new URL('../bot/kits.json', import.meta.url), `[\n${kits.map((k) => ` [\n${written(k, '  ')}\n ]`).join(',\n')}\n]\n`);
   writeFileSync(new URL('../src/content/companies.json', import.meta.url), `[\n${written(kits.map((k) => k[0]), ' ')}\n]\n`);

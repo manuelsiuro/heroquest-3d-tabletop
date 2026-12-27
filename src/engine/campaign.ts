@@ -1,4 +1,5 @@
 import { BLESSING_COST, type BlessingId } from '../content/blessings';
+import { CAMPAIGN, MAX_LEVEL } from '../content/growth';
 import { DIFFICULTY_DEFS, difficultyOf, MAX_WOUNDS, paidReward, WOUND_HEAL_COST } from '../content/difficulty';
 import { HEROES } from '../content/heroes';
 import { questDepth } from '../content/depth';
@@ -9,14 +10,15 @@ import { ROAD_IDS, type RoadId } from '../content/road';
 import { SPELLS_CARRIED, spellsOfSchool } from '../content/spells';
 import { isDelve } from '../content/delve/spec';
 import { isWorld } from '../content/world/ids';
+import { WORLD_QUESTS } from '../content/world/quests';
 import { isRune, lookedAt, ownsFind, piled, putOnFind, stowFind, takeFind, takeOffFind } from './finds/carry';
-import { campaignTalents, carriedGrowth } from './growth';
+import { carriedGrowth, nextChoice } from './growth';
 import { withHero } from './party';
 import { hash, int } from './rng';
 import { freshParty } from './state';
 import { afterChapter, newWorld, worldAfter, type World } from './vale';
 import { canForge, forgeCost, forged, type ForgeKind } from './gear';
-import { Difficulty, GameState, HeroClass, PartyHero, School, SpellId, TalentId, TrinketId, TrinketOffer } from './types';
+import { DIFFICULTIES, type Difficulty, GameState, HeroClass, PartyHero, RiseStat, School, SpellId, TalentId, TrinketId, TrinketOffer } from './types';
 
 export interface Campaign {
   v: 2;
@@ -30,6 +32,8 @@ export interface Campaign {
   market: { visit: number; sold: string[] };
   /** Difficulty mode (omitted for 'standard'). */
   difficulty?: Difficulty;
+  /** The easiest difficulty a quest was won on, once it is not simply `difficulty` (see easiestOf). */
+  easiest?: Difficulty;
   /** Boss trinket offer waiting on Results so a reload never drops it. */
   pendingTrinket?: TrinketOffer;
   /** What rests on the company until its next victory (content/blessings.ts). */
@@ -54,6 +58,19 @@ export function newCampaign(schools?: Partial<Record<HeroClass, School[]>>, diff
   for (const p of party) if (schools?.[p.cls]) p.schools = schools[p.cls]!.slice();
   return { v: 2, party, completed: [], started: Date.now(), market: { visit: 0, sold: [] }, log: { lines: [], read: 0 }, ...(difficulty !== 'standard' ? { difficulty } : {}) };
 }
+
+const easier = (a: Difficulty, b: Difficulty): Difficulty => (DIFFICULTIES.indexOf(a) < DIFFICULTIES.indexOf(b) ? a : b);
+
+/** The easiest difficulty the company has won a quest on; null before its first victory. */
+export const easiestOf = (c: Campaign): Difficulty | null => (c.completed.length || c.market.visit ? (c.easiest ?? difficultyOf(c.difficulty)) : null);
+
+/** With a difficulty and what was won on the easiest; each is written only where it says something new, so an old save already reads right. */
+function withDifficulty({ difficulty: _d, easiest: _e, ...c }: Campaign, now: Difficulty, easiest: Difficulty | null): Campaign {
+  return { ...c, ...(now !== 'standard' ? { difficulty: now } : {}), ...(easiest && easiest !== now ? { easiest } : {}) };
+}
+
+/** Another difficulty from the next quest on (one under way keeps its own); what was won before is not forgotten. */
+export const setDifficulty = (c: Campaign, d: Difficulty): Campaign => withDifficulty(c, d, easiestOf(c));
 
 /**
  * Quest ids the player may start, in campaign order: every completed quest and the first one not
@@ -97,7 +114,8 @@ export function finishQuest(c: Campaign, end: GameState, reward: number, pick?: 
   if (end.phase !== 'won') return c;
   const offer = pendingOffer(end);
   const chosen = offer && pick && offer.options.includes(pick) ? pick : null;
-  const effDiff = difficultyOf(end.difficulty ?? c.difficulty);
+  // (the quest's own: the camp's may have been changed since)
+  const effDiff = difficultyOf(end.difficulty);
   const diffDef = DIFFICULTY_DEFS[effDiff];
   const survivors = end.heroes.filter((h) => h.alive);
   const share = survivors.length ? Math.floor(paidReward(reward, effDiff, end.mutators) / survivors.length) : 0;
@@ -118,16 +136,18 @@ export function finishQuest(c: Campaign, end: GameState, reward: number, pick?: 
       ...(spellsOf(c, h.cls) ? { spells: spellsOf(c, h.cls) } : {}),
       ...(chosen && offer!.hero === h.id ? { trinket: chosen } : h.trinket ? { trinket: h.trinket } : {}),
       ...(wounds > 0 ? { wounds } : {}),
-      ...(h.talents?.length ? { talents: h.talents.slice() } : {}),
+      ...learntBy(h),
       ...(h.honed ? { honed: { ...h.honed } } : {}),
       // a delve's experience goes down the stair with the hero (never into the campaign)
       ...withGrowth(end.questId, h),
     };
   });
-  if (isWorld(end.questId)) return homeFromVale(c, end, party);
+  // a walk through a village is no victory
+  if (!(isWorld(end.questId) && questById(end.questId).peaceful)) c = withDifficulty(c, difficultyOf(c.difficulty), easier(easiestOf(c) ?? effDiff, effDiff));
+  if (isWorld(end.questId)) return risen(homeFromVale(c, end, party));
   // a delve floor is not a campaign quest: its gold and finds stay, the campaign's chapters do not move
   const completed = isDelve(end.questId) || c.completed.includes(end.questId) ? c.completed : [...c.completed, end.questId];
-  const next: Campaign = { ...c, party, completed, market: { visit: c.market.visit + 1, sold: [] }, pendingTrinket: undefined, blessing: undefined, ...(c.world ? { world: afterChapter(c.world, end.questId) } : {}) };
+  const next: Campaign = risen({ ...c, party, completed, market: { visit: c.market.visit + 1, sold: [] }, pendingTrinket: undefined, blessing: undefined, ...(c.world ? { world: afterChapter(c.world, end.questId) } : {}) });
   return completed === c.completed ? next : meetRoad(next);
 }
 
@@ -156,6 +176,12 @@ function meetRoad(c: Campaign): Campaign {
 /** What a hero carries of each school is chosen between quests: the campaign's word counts, not the quest's. */
 const spellsOf = (c: Campaign, cls: HeroClass) => c.party.find((h) => h.cls === cls)?.spells;
 
+const learntBy = ({ level, rises, talents }: PartyHero): Partial<PartyHero> => ({
+  ...(level ? { level } : {}),
+  ...(rises?.length ? { rises: rises.slice() } : {}),
+  ...(talents?.length ? { talents: talents.slice() } : {}),
+});
+
 const withGrowth = (questId: string, h: PartyHero) => {
   const growth = carriedGrowth(questId, h);
   return growth ? { growth } : {};
@@ -175,15 +201,45 @@ export const canBless = (c: Campaign, id: BlessingId): string | null =>
 /** The company pays together for a blessing on its next quest (it takes the place of the last, an omen too). */
 export const bless = (c: Campaign, id: BlessingId): Campaign => (canBless(c, id) ? c : { ...companyPays(c, BLESSING_COST), blessing: id });
 
-/** What the company's talents are counted by. */
-export const victories = (c: Campaign): number => c.completed.length + (c.past ?? 0);
+// ---------------------------------------------------------------- levels
 
-/** The heroes with a talent to learn, in the party's order. */
-export const learners = (c: Campaign): HeroClass[] => c.party.filter((h) => campaignTalents(h, victories(c)).length).map((h) => h.cls);
+/** How far the company has come, as a campaign order (0 to 9): its chapters won, and half the vale's quests. */
+export const companyLevel = (c: Campaign): number =>
+  Math.min(MAX_LEVEL - 1, c.completed.length + Math.floor((c.world?.facts ?? []).filter((f) => WORLD_QUESTS.has(f.replace('won:', 'vale.'))).length / 2));
 
-export const learnTalent = (c: Campaign, cls: HeroClass, id: TalentId): Campaign =>
+/** The company with the levels its victories earned (those it brought from elsewhere too). A level is never lost. */
+export function risen(c: Campaign): Campaign {
+  const earned = 1 + Math.min(MAX_LEVEL - 1, companyLevel(c) + (c.past ?? 0));
+  return c.party.every((h) => (h.level ?? 1) >= earned) ? c : { ...c, party: c.party.map((h) => ({ ...h, level: Math.max(h.level ?? 1, earned) })) };
+}
+
+/** The heroes with a level's choice to make, in the party's order. */
+export const learners = (c: Campaign): HeroClass[] => c.party.filter(nextChoice).map((h) => h.cls);
+
+/** Makes a hero's next choice (unchanged when it does not offer `gain`). */
+export const choose = (c: Campaign, cls: HeroClass, gain: RiseStat | TalentId): Campaign =>
   withHero(c, cls, (h) => {
-    if (campaignTalents(h, victories(c)).includes(id)) h.talents = [...(h.talents ?? []), id];
+    const choice = nextChoice(h);
+    if (!choice?.options.some((o) => o === gain)) return;
+    if (choice.kind === 'talent') h.talents = [...(h.talents ?? []), gain as TalentId];
+    else h.rises = [...(h.rises ?? []), gain as RiseStat];
+  });
+
+/** The choices of their levels a hero has made. */
+export const choicesMade = (h: PartyHero): number => (h.rises?.length ?? 0) + (h.talents?.length ?? 0);
+
+export const retrainCost = (h: PartyHero): number => choicesMade(h) * CAMPAIGN.retrain;
+
+/** Why a hero cannot take their choices back, or null. */
+export const canRetrain = (h: PartyHero): string | null => (!choicesMade(h) ? 'retrain.nothing' : h.gold < retrainCost(h) ? 'shop.tooPoor' : null);
+
+/** A hero pays to have every choice back, to make again. */
+export const retrain = (c: Campaign, cls: HeroClass): Campaign =>
+  withHero(c, cls, (h) => {
+    if (canRetrain(h)) return;
+    h.gold -= retrainCost(h);
+    delete h.rises;
+    delete h.talents;
   });
 
 export const companyGold = (c: Campaign): number => c.party.reduce((n, h) => n + h.gold, 0);

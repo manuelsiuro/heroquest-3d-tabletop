@@ -5,7 +5,7 @@ import { delveId } from '../content/delve/spec';
 import { FINDS, type FindId } from '../content/finds/finds';
 import { slotOf } from '../content/finds/powers';
 import { findTable } from '../content/finds/placing';
-import { CLASS_TALENTS } from '../content/growth';
+import { TALENT_PATHS } from '../content/growth';
 import { putOnFind, receiveFind, wearable } from './finds/carry';
 import { hash, int, weighted } from './rng';
 import { freshParty } from './state';
@@ -46,7 +46,9 @@ export function dailyOf(day: string): Daily {
       receiveFind(h, id);
       if (h.finds.spare.includes(id)) putOnFind(h, id);
     }
-    h.talents = [CLASS_TALENTS[h.cls][int(r, CLASS_TALENTS[h.cls].length)]];
+    // (a capstone asks for others first)
+    const open = TALENT_PATHS[h.cls].flatMap((p) => p.talents.slice(0, -1));
+    h.talents = [open[int(r, open.length)]];
     return h;
   });
   return { day, questId: delveId({ size: 'long', floors: 1, floor: 0, seed }), seed, mutators, party };

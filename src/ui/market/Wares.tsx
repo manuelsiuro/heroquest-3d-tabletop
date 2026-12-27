@@ -8,7 +8,7 @@ import { HEROES } from '../../content/heroes';
 import { ITEMS } from '../../content/items';
 import { wearable } from '../../engine/finds/carry';
 import { tradeInRefund } from '../../engine/gear';
-import { buyError, offerCost, sellable, sellPrice, valuablesWorth } from '../../engine/market';
+import { bargainOf, buyError, offerCost, sellable, sellPrice, valuablesWorth } from '../../engine/market';
 import { consumableCount } from '../../engine/party';
 import type { ConsumableId, Goods, ItemId, Offer, PartyHero } from '../../engine/types';
 import { audio } from '../../game/audio';
@@ -108,6 +108,7 @@ function BuyRow({ buyer, offer, busy, onBuy }: { buyer: Buyer; offer: Offer; bus
         )
       }
     >
+      {bargainOf(offer) > 0 && <Note tone="text-[#9bd6a4]">{t('market.bargain.why', { n: offer.price + bargainOf(offer) })}</Note>}
       {'find' in goods && slotOf(FINDS[goods.find]) && !wearable(h.cls, goods.find) && <Note tone="text-[#ff9c86] italic">{t('err.findForbidden')}</Note>}
       {Boolean(n) && <Note>{t('shop.carried', { n: n! })}</Note>}
       {'item' in goods && why !== 'shop.owned' && <TradeIn h={h} item={goods.item} />}
@@ -236,7 +237,8 @@ export function Wares({
       <div ref={panel} key={side} tabIndex={-1} role="tabpanel" aria-label={t(`market.${side}`)} className={`anim-fade flex flex-col gap-2 pb-3 outline-none ${scroll ? 'scroll-y min-h-0 flex-1' : ''}`}>
         {side === 'buy' && (
           <>
-            {offers(stock.filter((o) => o.once), t('market.rare'))}
+            {offers(stock.filter((o) => bargainOf(o) > 0), t('market.bargain'))}
+            {offers(stock.filter((o) => o.once && !bargainOf(o)), t('market.rare'))}
             {offers(stock.filter((o) => !o.once), t('market.usual'))}
             {!stock.length && <Note>{t('market.soldOut')}</Note>}
           </>

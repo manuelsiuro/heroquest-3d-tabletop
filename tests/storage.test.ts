@@ -64,10 +64,10 @@ describe('storage', () => {
 
   it('an exported save comes back whole; one from another version, or broken, changes nothing', async () => {
     const st = await saveModules();
-    const { newCampaign } = await import('../src/engine/campaign');
+    const { newCampaign, risen } = await import('../src/engine/campaign');
     const { createGame, freshParty } = await import('../src/engine/state');
     const { questById } = await import('../src/content/quests');
-    const mine = { ...newCampaign(), completed: ['ashgate'] };
+    const mine = risen({ ...newCampaign(), completed: ['ashgate'] });
     st.saveCampaign(mine);
     st.saveQuest({ state: createGame(questById('delve-long-1-0-1'), freshParty(), 1), log: [], savedAt: 1 });
     st.saveSettingsRaw({ muted: true });
@@ -188,9 +188,13 @@ describe('storage', () => {
     expect(st.loadCampaign(2)).toEqual(real);
   });
 
-  it('defaults tapToConfirm to false and persists it via mergeSettings', () => {
+  it('keeps the taps to confirm and the text size, and drops a value it does not know', () => {
     expect(DEFAULTS.tapToConfirm).toBe(false);
     expect(mergeSettings({ tapToConfirm: true }).tapToConfirm).toBe(true);
+    expect(DEFAULTS.strikeConfirm).toBe(true);
+    expect(mergeSettings({ strikeConfirm: false }).strikeConfirm).toBe(false);
+    expect(mergeSettings({ textSize: 'huge' as never }).textSize).toBe('normal');
+    expect(mergeSettings({ textSize: 'large' }).textSize).toBe('large');
     expect(mergeSettings({ tapToConfirm: 'yes' as unknown as boolean }).tapToConfirm).toBe(false);
   });
 });

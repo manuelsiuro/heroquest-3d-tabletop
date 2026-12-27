@@ -1,7 +1,7 @@
 import { maxMana } from '../../engine/mana';
 import { canCast, heroSpells, spellTargets } from '../../engine/spells';
 import { activeHero, adjacentDoors, boardOfState, canAct, canSearchTraps, canSearchTreasure, visibleOf } from '../../engine/queries';
-import { canTravel } from '../../engine/travel';
+import { canTravel, disarmer } from '../../engine/travel';
 import type { GameEvent, GameState } from '../../engine/types';
 import { keyLabel, t, useLang } from '../../i18n';
 import { updateSettings } from '../../game/settings';
@@ -40,6 +40,8 @@ export function advanceCoach(c: CoachState, e: GameEvent): CoachState {
     case 'card':
     case 'empty':
       return coachDone(c, 'treasure');
+    case 'disarm':
+      return coachDone(c, 'disarm');
     case 'found':
     case 'trap':
       return coachDone(c, 'traps');
@@ -79,6 +81,8 @@ export function coachTip(s: GameState, c: CoachState, touch = false): string | n
   if (s.round >= 3 && !foes && !done('tide') && h.turn.rolled == null) return 'tide';
   if (done('attack') && !foes && !done('treasure') && canSearchTreasure(s, h) == null) return 'treasure';
   if ((h.turn.acted || (h.turn.rolled != null && h.turn.moveLeft === 0)) && !done('end')) return 'end';
+  // a first trap found: why the company will not cross it, and who can deal with it
+  if (!foes && !done('disarm') && s.traps.some((x) => x.found && !x.spent)) return disarmer(s) ? 'disarm' : 'disarmNone';
   // fingers have no arrow keys to find: how to look around, now that there is somewhere to go
   if (touch && done('treasure') && !foes && !done('look')) return 'look';
   // the fight over and the room searched: the company can walk on as one
@@ -89,7 +93,8 @@ export function coachTip(s: GameState, c: CoachState, touch = false): string | n
   return null;
 }
 
-export function Coach({ tip, onHide }: { tip: string; onHide(): void }) {
+/** `hero`: whom a tip names. */
+export function Coach({ tip, hero, onHide }: { tip: string; hero: string; onHide(): void }) {
   useLang();
   return (
     <aside
@@ -102,7 +107,7 @@ export function Coach({ tip, onHide }: { tip: string; onHide(): void }) {
       </span>
       <p className="self-center text-[0.95rem] leading-snug text-pretty text-[#eadbbf]" key={tip}>
         {/* the key hint only makes sense with a keyboard */}
-        {t(`coach.${tip}`, { n: MANA.perRound, key: matchMedia('(pointer: fine)').matches ? ` (${keyLabel(keyOf('roll'))})` : '' })}
+        {t(`coach.${tip}`, { n: MANA.perRound, hero, key: matchMedia('(pointer: fine)').matches ? ` (${keyLabel(keyOf('roll'))})` : '' })}
       </p>
       <button
         className="f-ghost"

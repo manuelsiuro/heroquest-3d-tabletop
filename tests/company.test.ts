@@ -2,20 +2,18 @@
 import { describe, expect, it } from 'vitest';
 import { BLESSING, BLESSING_COST, SOLD_BLESSINGS } from '../src/content/blessings';
 import { DOWNED } from '../src/content/downed';
-import { CLASS_TALENTS, TALENT } from '../src/content/growth';
+import { TALENT } from '../src/content/growth';
 import { FIND_IDS, FINDS } from '../src/content/finds/finds';
 import { slotOf } from '../src/content/finds/powers';
 import { QUESTS, questById } from '../src/content/quests';
 import { ROAD, ROAD_IDS, ROAD_OPTIONS, roadOption } from '../src/content/road';
 import { SKILL } from '../src/content/skills';
-import { bless, canBless, companyGold, finishQuest, forgeUpgrade, learners, learnTalent, newCampaign, type Campaign } from '../src/engine/campaign';
+import { bless, canBless, companyGold, finishQuest, forgeUpgrade, newCampaign, type Campaign } from '../src/engine/campaign';
 import { damageHero } from '../src/engine/combat';
 import { roundsLeft } from '../src/engine/downed';
 import { heroStatParts } from '../src/engine/stats';
 import { putOnFind, receiveFind, wearable } from '../src/engine/finds/carry';
 import { canForge, forgeCost } from '../src/engine/gear';
-import { campaignTalents } from '../src/engine/growth';
-import { win } from '../src/engine/outcome';
 import { heroAtk, heroDef, heroRanged } from '../src/engine/stats';
 import { cannotChoose, chooseRoad, roadGold } from '../src/engine/road';
 import { createGame } from '../src/engine/state';
@@ -35,24 +33,6 @@ const learnt = (cls: HeroClass, ...talents: TalentId[]) => {
 };
 
 describe('talents of the campaign', () => {
-  it('one choice a hero after the third, sixth and ninth quest, each taken once and kept', () => {
-    const after = (n: number): Campaign => ({ ...rich(), completed: QUESTS.slice(0, n).map((q) => q.id) });
-    expect(learners(after(2))).toEqual([]);
-    expect(learners(after(3))).toHaveLength(4);
-    let c = after(3);
-    c = learnTalent(c, 'ranger', 'keen_eye');
-    expect(learners(c)).not.toContain('ranger');
-    // none left to learn, and never another class's
-    expect(learnTalent(c, 'ranger', 'fleetfoot')).toEqual(c);
-    expect(learnTalent(c, 'arcanist', 'keen_eye').party).toEqual(c.party);
-    c = { ...c, completed: after(9).completed };
-    expect(campaignTalents(c.party.find((h) => h.cls === 'ranger')!, 9)).toEqual(CLASS_TALENTS.ranger.filter((x) => x !== 'keen_eye'));
-    // a won quest keeps them
-    const s = createGame(questById('lanterns'), c.party, 1);
-    win(ctxOf(s));
-    expect(finishQuest(c, s, 0).party.find((h) => h.cls === 'ranger')!.talents).toEqual(['keen_eye']);
-  });
-
   it('Last Stand keeps the hero up once', () => {
     const s = learnt('sellsword', 'last_stand');
     const ctx = ctxOf(s);

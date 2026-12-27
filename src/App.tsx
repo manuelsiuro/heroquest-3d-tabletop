@@ -12,6 +12,8 @@ import { SettingsPanel } from "./ui/screens/Settings";
 import { Title } from "./ui/screens/Title";
 import { dailyOf } from "./engine/daily";
 import { recordEnd } from "./game/record";
+import { earnDeed } from "./game/book";
+import { ledgerOf, ledgerWaits, settleLedger } from "./engine/ending";
 import { useAudioUnlock, useHoverSound, useSettingsAtWork } from "./ui/app/globalEffects";
 import { UpdateBanner, useUpdate } from "./ui/app/UpdateBanner";
 import { useSession, type Screen, type Session } from "./ui/app/useSession";
@@ -40,6 +42,8 @@ const DescendScreen = lazy(() => import("./ui/screens/Delve").then((m) => ({ def
 const Logbook = lazy(() => import("./ui/log/Logbook").then((m) => ({ default: m.Logbook })));
 const JournalScreen = lazy(() => import("./ui/screens/Journal").then((m) => ({ default: m.JournalScreen })));
 const ValeScreen = lazy(() => import("./ui/screens/Vale").then((m) => ({ default: m.ValeScreen })));
+const OpeningScreen = lazy(() => import("./ui/screens/Opening").then((m) => ({ default: m.OpeningScreen })));
+const EndingScreen = lazy(() => import("./ui/screens/Ending").then((m) => ({ default: m.EndingScreen })));
 const DailyScreen = lazy(() => import("./ui/screens/Daily").then((m) => ({ default: m.DailyScreen })));
 const ScenarioPlay = lazy(() => import("./ui/screens/ScenarioPlay").then((m) => ({ default: m.ScenarioPlay })));
 
@@ -66,7 +70,8 @@ export default function App() {
   // nor does the logbook of a quest stay open over its results
   useEffect(() => setLog(null), [screen.id]);
 
-  const onVale = screen.id === "vale";
+  // (the epilogue is told over the same map)
+  const onVale = screen.id === "vale" || (screen.id === "ending" && session.campaign !== null && ledgerOf(session.campaign) !== null);
   // outside a quest the title's background plays, or the road song on the vale's map (it starts once a tap or key lets audio run)
   const view = screen.id === "custom" ? screen.view : screen.id;
   const inQuest = view === "game" || view === "results" || view === "descend";
@@ -82,7 +87,7 @@ export default function App() {
     <ErrorBoundary onReset={() => setScreen({ id: "title" })}>
       <div className="relative h-full w-full bg-ink">
         {/* the 3D menu scene stays up between menu screens; the game and the vale's map have their own */}
-        {view !== "game" && view !== "vale" && <MenuBackdrop />}
+        {view !== "game" && !onVale && <MenuBackdrop />}
         <Suspense fallback={null}>
           <div key={screen.id} className="anim-screen absolute inset-0">
             <CurrentScreen session={session} onLog={openLog} onHelp={() => setOverlay("help")} onSettings={() => setOverlay("settings")} />
@@ -98,6 +103,10 @@ export default function App() {
               onPlace={(to) => {
                 setLog(null);
                 setScreen({ id: "vale", to });
+              }}
+              onEnding={() => {
+                setLog(null);
+                setScreen({ id: "ending" });
               }}
               onCollection={screen.id === "camp" || screen.id === "vale" ? () => setScreen({ id: "journal", back: screen.id }) : undefined}
               onClose={() => setLog(null)}
@@ -168,10 +177,20 @@ function CurrentScreen({ session, onLog, onHelp, onSettings }: ScreenProps) {
         />
       );
     case "party":
-      return <PartySetup onBack={toTitle} onBegin={session.begin} />;
+      return (
+        <PartySetup
+          onBack={toTitle}
+          onBegin={(c) => {
+            session.begin(c);
+            setScreen({ id: "opening" });
+          }}
+        />
+      );
+    case "opening":
+      return <OpeningScreen onDone={() => setScreen({ id: "camp" })} />;
     case "camp": {
       if (!campaign) return null;
-      // with a quest still under way the party that counts is the one down there: the road and the talents wait for it
+      // with a quest still under way the party that counts is the one down there: the road and the levels wait for it
       const quest = questUnderWay();
       const away = quest !== null;
       return (
@@ -181,8 +200,9 @@ function CurrentScreen({ session, onLog, onHelp, onSettings }: ScreenProps) {
             onStart={(id) => startQuest(id)}
             onMarket={() => setScreen({ id: "market" })}
             onVale={(to) => setScreen({ id: "vale", to })}
+            onEnding={() => setScreen({ id: "ending" })}
             onCampaign={updateCampaign}
-            onTalents={talentsTo(session, campaign, away)}
+            onLevels={levelsTo(session, campaign, away)}
             log={{ unread: unread(campaign, quest?.facts), onOpen: () => onLog(quest) }}
             onBack={toTitle}
             onHelp={onHelp}
@@ -222,7 +242,7 @@ function CurrentScreen({ session, onLog, onHelp, onSettings }: ScreenProps) {
               setScreen({ id: "vale" });
             }}
             onMarket={() => setScreen({ id: "market", back: "vale" })}
-            onTalents={talentsTo(session, campaign, away !== null)}
+            waiting={away === null && learners(campaign).length > 0}
             onBack={toTitle}
             onHelp={onHelp}
             onSettings={onSettings}
@@ -231,6 +251,25 @@ function CurrentScreen({ session, onLog, onHelp, onSettings }: ScreenProps) {
         </>
       );
     }
+    case "ending":
+      return (
+        campaign && (
+          <EndingScreen
+            campaign={campaign}
+            onDecide={(way) => {
+              updateCampaign(settleLedger(campaign, way));
+              earnDeed(`ledger_${way}`, Date.now());
+            }}
+            onLater={() => setScreen({ id: "camp" })}
+            // (another way on, such as beginning again, is one more door)
+            doors={[
+              { id: "camp", icon: "candle", go: () => setScreen({ id: "camp" }) },
+              { id: "vale", icon: "boots", go: () => setScreen({ id: "vale" }) },
+              { id: "delve", icon: "door", go: () => setScreen({ id: "delve" }) },
+            ]}
+          />
+        )
+      );
     case "journal":
       return <JournalScreen onBack={() => setScreen({ id: screen.back ?? "title" })} />;
     case "daily":
@@ -267,16 +306,16 @@ function CurrentScreen({ session, onLog, onHelp, onSettings }: ScreenProps) {
   }
 }
 
-/** The button that opens a talent choice put off, while there is one to make. */
-const talentsTo = (session: Session, campaign: Campaign, away: boolean) => (!away && learners(campaign).length ? () => session.setTalentsLater(false) : undefined);
+/** What the button to the levels' choices put off does, while there are any. */
+const levelsTo = (session: Session, campaign: Campaign, away: boolean) => (!away && learners(campaign).length ? () => session.setLevelsLater(false) : undefined);
 
 function CompanyWaiting({ session, campaign, away }: { session: Session; campaign: Campaign; away: boolean }) {
-  return <WaitingOnRoad campaign={campaign} away={away} later={session.talentsLater} onLater={() => session.setTalentsLater(true)} onChange={session.updateCampaign} />;
+  return <WaitingOnRoad campaign={campaign} away={away} later={session.levelsLater} onLater={() => session.setLevelsLater(true)} onChange={session.updateCampaign} />;
 }
 
 /** The quest on the table: the campaign's, a delve's, the vale's, or today's vault. */
 function Table({ session, screen, onLog, onHelp, onSettings }: ScreenProps & { screen: Extract<Screen, { id: "game" }> }) {
-  const { campaign, setCampaign, setScreen, setTalentsLater } = session;
+  const { campaign, setCampaign, setScreen, setLevelsLater } = session;
   const { day } = screen;
   const party = screen.over?.before ?? (day ? { ...newCampaign(), party: dailyOf(day).party } : (campaign ?? newCampaign()));
   const home: Screen = { id: day ? "daily" : fromMap(party, screen.start.questId) ? "vale" : "title" };
@@ -298,7 +337,7 @@ function Table({ session, screen, onLog, onHelp, onSettings }: ScreenProps & { s
           setScreen({ ...screen, over: { before: party, written } });
         }}
         onEnd={(end) => {
-          setTalentsLater(false);
+          setLevelsLater(false);
           // a walk through the village has no results: back on the map
           if (questById(end.state.questId).peaceful) return setScreen({ id: "vale" });
           setScreen({ id: "results", end, before: party, day, written: screen.over?.written });
@@ -313,13 +352,16 @@ function Ending({ session, screen }: { session: Session; screen: Extract<Screen,
   const { campaign, setScreen, updateCampaign, startQuest, playDaily } = session;
   const { day, end, before } = screen;
   const onMap = !day && fromMap(before, end.state.questId);
+  // the king has just fallen: his ledger comes before anything else
+  const ends = !day && end.won && end.state.questId === "throne" && campaign !== null && ledgerWaits(campaign);
   return (
     <Results
       end={end}
       campaign={day ? before : (campaign ?? before)}
-      onCamp={() => setScreen({ id: day ? "daily" : onMap ? "vale" : "camp" })}
+      to={ends ? "ending.open" : undefined}
+      onCamp={() => setScreen({ id: ends ? "ending" : day ? "daily" : onMap ? "vale" : "camp" })}
       onRetry={() => (day ? playDaily(day) : startQuest(end.state.questId, end.state.mutators, onMap))}
-      onMarket={!day && !onMap ? () => setScreen({ id: "market" }) : undefined}
+      onMarket={!day && !onMap && !ends ? () => setScreen({ id: "market" }) : undefined}
       before={before}
       onMap={onMap}
       custom={Boolean(day)}

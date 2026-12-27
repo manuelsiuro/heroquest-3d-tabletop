@@ -1,10 +1,10 @@
 // Read-only questions about a game state. The reducer validates actions with
 // these, the UI enables buttons with them, and the test bot plays with them.
 
-import { HEROES } from '../content/heroes';
 import { DREAD, DREAD_EFFECT_LEVEL, dreadLevelOf } from '../content/dread';
 import { EVENTS } from '../content/events';
 import { BELT_NUMBERS, FREE_BELT } from '../content/items';
+import { hasTalent, needsKit } from './growth';
 import { maxMana } from './mana';
 import { MONSTERS } from '../content/monsters';
 import { TERRAIN, TERRAIN_RULES, TerrainRule } from '../content/terrain';
@@ -273,7 +273,7 @@ export function reachable(s: GameState, id: HeroClass): Map<number, number[]> {
 
 // ---------------------------------------------------------------- targets
 
-/** The hero may act now: a full action, or the extra melee blow a Sellsword's kill earned (`cleave` 1). */
+/** The hero may act now: a full action, or the extra melee blow a Sellsword's kill earned (`cleave` 1), or a Second Arrow's shot. */
 export function canAct(s: GameState, h: HeroState): boolean {
   return s.phase === 'heroes' && onBoard(h) && !h.turn.done && (!h.turn.acted || h.turn.cleave === 1);
 }
@@ -303,7 +303,7 @@ export function foesNear(s: GameState, x: number, y: number, r: number): Monster
 }
 
 export function rangedTargets(s: GameState, h: HeroState): MonsterState[] {
-  if (!canTakeAction(s, h) || heroRanged(h) === 0) return [];
+  if (!canAct(s, h) || (h.turn.cleave === 1 && !hasTalent(h, 'second_arrow')) || heroRanged(h) === 0) return [];
   const b = boardOfState(s);
   const vis = visibleOf(s);
   return s.monsters.filter(
@@ -392,7 +392,7 @@ export function canSearchTraps(s: GameState, h: HeroState): string | null {
 
 export function disarmable(s: GameState, h: HeroState): string[] {
   if (!canTakeAction(s, h)) return [];
-  if (!HEROES[h.cls].runecraft && h.trapKits <= 0) return [];
+  if (needsKit(h) && h.trapKits <= 0) return [];
   const b = boardOfState(s);
   return s.traps
     .filter((t) => t.found && !t.spent && touching(s, b, h.x, h.y, t.x, t.y))

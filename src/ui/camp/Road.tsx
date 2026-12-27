@@ -3,12 +3,14 @@
 import { useState } from 'react';
 import { BLESSING_N, type BlessingId } from '../../content/blessings';
 import { ROAD_OPTIONS, roadOption, type RoadChoice, type RoadEffect } from '../../content/road';
+import type { MeetEffect } from '../../content/world/meetings';
 import type { Campaign } from '../../engine/campaign';
 import { cannotChoose, chooseRoad, roadGold, type RoadGain } from '../../engine/road';
 import { audio } from '../../game/audio';
 import { useVoice } from '../../game/voice';
 import { t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
+import { itemDesc } from '../contentText';
 import { Icon, type IconName } from '../forge/icons';
 import { FindArt, ItemArt } from '../forge/itemArt';
 import { RoadArt } from './RoadArt';
@@ -20,6 +22,21 @@ export const EFFECT_ICON: Record<RoadEffect[0], IconName> = { gold: 'coin', item
 /** What an option may bring, in a few words: "about 60 gold", "a wound". */
 export const effectText = (c: Campaign, e: RoadEffect): string =>
   e[0] === 'gold' ? t('road.gain.gold', { n: roadGold(c, e[1]) }) : e[0] === 'item' ? t('road.gain.item', { n: e[2], item: t(`item.${e[1]}.name`) }) : e[0] === 'blessing' ? t(`blessing.${e[1]}`) : t(`road.gain.${e[0]}`);
+
+/** What the things an option may bring do, one line a kind (gold and rest say it themselves). */
+export function Rules({ effects }: { effects: readonly (RoadEffect | MeetEffect)[] }) {
+  const lines = new Map<string, string>();
+  for (const e of effects) {
+    if (e[0] === 'blessing') lines.set(t(`blessing.${e[1]}`), blessingRule(e[1]));
+    else if (e[0] === 'item') lines.set(t(`item.${e[1]}.name`), itemDesc(e[1]));
+    else if (e[0] === 'find' || e[0] === 'wound') lines.set(t(`road.gain.${e[0]}`), t(`road.rule.${e[0]}`));
+  }
+  return [...lines].map(([name, rule]) => (
+    <span key={name} className="block w-full text-[0.78rem] leading-snug text-[#cdbb98]">
+      <b className="text-[#e3d3b4]">{name}</b> · {rule}
+    </span>
+  ));
+}
 
 /** The sound of what a choice brought. */
 export const gainSound = ({ ok, gains }: { ok: boolean; gains: readonly { t: string }[] }): string =>
@@ -133,6 +150,7 @@ export function RoadScene({ campaign, onChange, onDone }: { campaign: Campaign; 
                     )}
                     <Chance c={met} effects={opt.ok} label={pct === undefined ? undefined : t('road.chance', { n: pct })} />
                     {pct !== undefined && <Chance c={met} effects={opt.bad ?? []} bad label={t('road.chance', { n: 100 - pct })} />}
+                    <Rules effects={[...opt.ok, ...(opt.bad ?? [])]} />
                     {why && <span className="text-[0.76rem] text-[#ff9c86] italic">{t(why)}</span>}
                   </span>
                 </button>

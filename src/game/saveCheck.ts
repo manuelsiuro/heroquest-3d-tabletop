@@ -10,7 +10,7 @@ import { EVENT_CARDS } from '../content/events';
 import { FINDS, type FindId } from '../content/finds/finds';
 import { ownsFind } from '../engine/finds/carry';
 import { FIND_SLOTS } from '../content/finds/powers';
-import { MAX_LEVEL } from '../content/growth';
+import { classTalents, MAX_LEVEL } from '../content/growth';
 import { HEROES } from '../content/heroes';
 import { ITEMS } from '../content/items';
 import { MONSTERS } from '../content/monsters';
@@ -21,11 +21,11 @@ import { CARDS } from '../content/treasure';
 import { MEETING_IDS } from '../content/world/meetings';
 import { PLACE_IDS, TRACKS } from '../content/world/places';
 import { boardFor } from '../engine/board';
-import type { Campaign, LogDates } from '../engine/campaign';
+import { risen, type Campaign, type LogDates } from '../engine/campaign';
 import type { ScenarioRun } from '../scenario/run';
 import { freshParty } from '../engine/state';
 import {
-  BELT_ITEMS, DIFFICULTIES, GROWTH_STATS, HERO_ORDER, TALENTS, TRINKETS, VALUABLES,
+  BELT_ITEMS, DIFFICULTIES, GROWTH_STATS, HERO_ORDER, RISE_STATS, TALENTS, TRINKETS, VALUABLES,
   type GameState, type HeroClass, type HeroGrowth, type MonsterState, type PartyHero, type TrinketOffer, type WeaponId,
 } from '../engine/types';
 import { newWorld, type World } from '../engine/vale';
@@ -79,7 +79,10 @@ function mendHero(h: PartyHero & Raw, fresh: PartyHero) {
   if (h.spells !== undefined)
     h.spells = Object.fromEntries(Object.entries(isRaw(h.spells) ? h.spells : {}).filter(([s]) => oneOf(SCHOOLS, s)).map(([s, ids]) => [s, strings(ids).filter((id) => Object.hasOwn(SPELLS, id))]));
   if (!oneOf(TRINKETS, h.trinket)) delete h.trinket;
-  if (h.talents !== undefined) h.talents = known(TALENTS, h.talents);
+  // (a talent once, and only the class's own)
+  if (h.talents !== undefined) h.talents = known(classTalents(h.cls), [...new Set(list(h.talents))]);
+  if (h.rises !== undefined) h.rises = known(RISE_STATS, h.rises);
+  if (h.level !== undefined) h.level = Math.min(MAX_LEVEL, Math.max(1, count(h.level)));
   if (h.honed !== undefined) h.honed = counts(h.honed, Object.keys(FINDS));
   if (h.wounds !== undefined) h.wounds = count(h.wounds);
   if (h.growth !== undefined) put(h as PartyHero, 'growth', mendGrowth(h.growth));
@@ -150,6 +153,7 @@ export function mendCampaign(raw: unknown): Campaign | null {
   const m = isRaw(raw.market) ? raw.market : {};
   c.market = { ...m, visit: count(m.visit), sold: strings(m.sold) };
   if (!oneOf(DIFFICULTIES, c.difficulty)) delete c.difficulty;
+  if (!oneOf(DIFFICULTIES, c.easiest)) delete c.easiest;
   if (!isOffer(c.pendingTrinket)) delete c.pendingTrinket;
   if (!oneOf(BLESSING_IDS, c.blessing)) delete c.blessing;
   if (!oneOf(ROAD_IDS, c.road)) delete c.road;
@@ -157,7 +161,8 @@ export function mendCampaign(raw: unknown): Campaign | null {
   if (c.world !== undefined) put(c, 'world', mendWorld(c.world));
   if (c.log !== undefined) put(c, 'log', mendLog(c.log));
   if (c.past !== undefined) c.past = count(c.past);
-  return c;
+  // (a company from before the campaign's levels: they come from what it won, and their choices wait)
+  return risen(c);
 }
 
 /** How far a scenario was played, or null. Its chapters are its author's: which of them there still are is for the pack to say. */
@@ -172,7 +177,7 @@ export function mendRun(raw: unknown): ScenarioRun | null {
     pack: raw.pack,
     title: { en: String(title.en ?? raw.pack), fr: String(title.fr ?? title.en ?? raw.pack) },
     print: raw.print,
-    campaign,
+    campaign: risen(campaign),
     done: strings(raw.done),
     facts: strings(raw.facts),
     tales: list(raw.tales).filter(isRaw).map((x) => ({ quest: String(x.quest), rounds: count(x.rounds), slain: count(x.slain), fallen: count(x.fallen) })),

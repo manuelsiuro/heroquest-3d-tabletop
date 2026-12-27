@@ -9,6 +9,23 @@ import { FramedPortrait } from '../../forge/parts';
 import { TrinketBadge } from '../../forge/trinket';
 import type { QuestEnd } from '../game/useQuestPlay';
 
+/** A level the company reached with this victory (its choices wait at the camp). */
+export function LevelGained({ before, after }: { before: readonly PartyHero[]; after: readonly PartyHero[] }) {
+  const level = after[0].level ?? 1;
+  if (level <= (before[0].level ?? 1)) return null;
+  return (
+    <p className="f-plate anim-rise flex items-center gap-3 px-4 py-1.5 text-left">
+      <span className="f-level f-num is-small" aria-hidden="true">
+        {level}
+      </span>
+      <span>
+        <span className="block font-display text-[0.95rem] leading-tight font-bold text-[#ffdf9a]">{t('rise.gained', { n: level })}</span>
+        <span className="block text-[0.82rem] text-[#cdbb98]">{t('rise.gainedMore')}</span>
+      </span>
+    </p>
+  );
+}
+
 /** What the company's book gained: deeds, records, creatures met for the first time (`onFoes` opens the journal on them). */
 export function BookGains({ written, onFoes }: { written: Written; onFoes(): void }) {
   if (!written.deeds.length && !written.records.length && !written.newFoes.length) return null;
@@ -46,11 +63,11 @@ export function BookGains({ written, onFoes }: { written: Written; onFoes(): voi
 export function CompanyFeats({ end, party, ownGold, tall, sideways }: { end: QuestEnd; party: PartyHero[]; ownGold: boolean; tall: boolean; sideways: boolean }) {
   const moments = bestMoments(end.tally);
   return (
-    <ul className={`flex ${sideways ? 'gap-1' : 'gap-2 sm:gap-3'}`}>
+    <ul className={`flex max-w-full ${sideways ? 'gap-1' : 'gap-2 sm:gap-3'}`}>
       {party.map((p) => {
         const h = end.state.heroes.find((hh) => hh.id === p.cls)!;
         return (
-          <li key={p.cls} className={`flex w-[4.75rem] flex-col items-center gap-0.5 ${sideways ? '' : 'sm:w-[6.5rem]'}`}>
+          <li key={p.cls} className={`flex w-[4.75rem] min-w-0 flex-col items-center gap-0.5 ${sideways ? '' : 'sm:w-[6.5rem]'}`}>
             <span className="relative flex">
               <FramedPortrait cls={p.cls} size={tall || sideways ? 46 : 54} dim={!h.alive} hot={end.won && h.alive} />
               {p.trinket && <TrinketBadge id={p.trinket} size={tall ? 22 : 24} />}

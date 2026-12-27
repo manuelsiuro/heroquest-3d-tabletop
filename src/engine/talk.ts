@@ -9,7 +9,7 @@ import type { Board } from './board';
 import type { Ctx } from './ctx';
 import { addConsumable } from './party';
 import { holds } from './folk';
-import { folkOf, heroById, onBoard, touching } from './queries';
+import { folkOf, heroById, onBoard, questOf, touching } from './queries';
 import type { FolkDef, GameState, HeroClass, HeroState, QuestDef } from './types';
 
 /** The villagers a hero stands next to. */
@@ -26,6 +26,31 @@ export const nodeOf = (nodes: readonly TalkNode[], id: string): TalkNode | undef
 
 /** The answers the company may give now. */
 export const replies = (node: TalkNode, facts: readonly string[]): Reply[] => node.replies.filter((r) => holds(r.when, facts));
+
+/** What a villager has for the company that it has not heard yet: thanks to collect, work to take on, or news. */
+export type Unheard = 'reward' | 'work' | 'news';
+
+/** Words said once: an answer to them adds a fact that ends them. */
+const once = (n: TalkNode, r: Reply) => (r.facts ?? []).some((f) => n.when?.not?.includes(f));
+
+export function unheard(nodes: readonly TalkNode[], facts: readonly string[]): Unheard | null {
+  const first = greeting(nodes, facts);
+  if (!first) return null;
+  const found = new Set<Unheard>();
+  const seen = new Set([first]);
+  // their first words, and what a question leads to
+  for (const n of seen)
+    for (const r of replies(n, facts)) {
+      if (once(n, r)) found.add(r.gold || r.items || r.facts!.some((f) => f.startsWith('paid:')) ? 'reward' : r.facts!.some((f) => /^(take|won):/.test(f)) ? 'work' : 'news');
+      // (an answer that changes something leads on only once it is given)
+      const next = r.to && !r.facts ? nodeOf(nodes, r.to) : undefined;
+      if (next && holds(next.when, facts)) seen.add(next);
+    }
+  return (['reward', 'work', 'news'] as const).find((k) => found.has(k)) ?? null;
+}
+
+/** The same for a villager on this quest's board. */
+export const unheardFrom = (s: GameState, folk: FolkId): Unheard | null => unheard(talksOf(questOf(s), folk), s.facts ?? []);
 
 /** Something the vale's people wait for: a quest or an errand promised to someone, or thanks due for one done. */
 interface Owed {

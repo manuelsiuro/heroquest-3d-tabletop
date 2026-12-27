@@ -107,7 +107,7 @@ export function PlaceNames({ marks, sel, list, onPick, measure, handle }: {
           className={list ? '' : `group absolute top-0 left-0 will-change-transform data-[show=none]:invisible ${id === sel ? 'z-10' : ''}`}
         >
           <button
-            className={`f-plate pointer-events-auto flex items-center justify-center gap-1.5 px-2.5 text-[0.78rem] whitespace-nowrap group-data-[show=sign]:w-[32px] group-data-[show=sign]:px-0 ${id === sel ? '!text-[#ffe2ac] ring-1 ring-[#ffb35c]' : 'text-[#d9c8a4]'}`}
+            className={`f-plate is-small pointer-events-auto flex items-center justify-center gap-1.5 px-2.5 text-[0.78rem] whitespace-nowrap group-data-[show=sign]:w-[32px] group-data-[show=sign]:px-0 ${id === sel ? '!text-[#ffe2ac] ring-1 ring-[#ffb35c]' : 'text-[#d9c8a4]'}`}
             style={{ height: NAME_H }}
             data-place={id}
             aria-pressed={id === sel}

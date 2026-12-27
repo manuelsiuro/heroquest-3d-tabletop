@@ -4,7 +4,7 @@
 import { CATALOGUE } from './catalogue';
 import { FINDS, type FindId } from './finds/finds';
 import { ITEMS } from './items';
-import type { Goods, ItemId } from '../engine/types';
+import type { ConsumableId, Goods, ItemId } from '../engine/types';
 
 export const TRADER_IDS = ['smith', 'apothecary', 'jeweller', 'scribe', 'peddler'] as const;
 export type TraderId = (typeof TRADER_IDS)[number];
@@ -20,7 +20,7 @@ export interface TraderRule {
   /** Finds for sale, drawn anew after each quest. */
   finds: number;
   /** Services at the camp (engine/campaign.ts). */
-  services?: Array<'forge' | 'heal' | 'blessing' | 'focus' | 'schools'>;
+  services?: Array<'forge' | 'heal' | 'blessing' | 'focus' | 'schools' | 'retrain'>;
 }
 
 export const TRADERS: Record<TraderId, TraderRule> = {
@@ -37,7 +37,7 @@ export const TRADERS: Record<TraderId, TraderRule> = {
     services: ['heal', 'blessing'],
   },
   jeweller: { trades: ['jewels'], items: [], finds: 3 },
-  scribe: { trades: ['arcana'], items: ['ember_scroll', 'mana_vial'], finds: 2, services: ['focus', 'schools'] },
+  scribe: { trades: ['arcana'], items: ['ember_scroll', 'mana_vial'], finds: 2, services: ['focus', 'schools', 'retrain'] },
   peddler: { trades: ['arms', 'remedies', 'jewels', 'arcana'], items: ['draught', 'mana_vial', 'lantern_oil', 'trap_kit', 'cave_flare', 'snare_net'], finds: 2 },
 };
 
@@ -51,6 +51,9 @@ export const TRADE = {
   gold: 1,
   otherGold: 0.8,
 };
+
+/** After its first victory a company's purses are too light for any price: one thing, once, for no more than it would fetch sold back. */
+export const BARGAIN: { trader: TraderId; item: ConsumableId; price: number } = { trader: 'apothecary', item: 'draught', price: 40 };
 
 const TRADE_OF_FAMILY: Record<string, Trade> = {
   potion: 'remedies',

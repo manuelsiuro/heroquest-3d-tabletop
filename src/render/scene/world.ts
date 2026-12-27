@@ -51,6 +51,7 @@ import { DiceTray, type DiceViewport } from '../dice3d';
 import { hashStr } from '../../lib/math';
 import { Tasks } from '../tasks';
 import { isBig } from './chunks';
+import { behindTarget } from './cutaway';
 import { SceneStream } from './stream';
 import { BATCHED_LAYER, PropBatcher, SHADOW_LAYER } from './batch';
 import { ChunkedBoard } from './boardChunks';
@@ -83,6 +84,7 @@ export type { FloatStyle } from './overlay';
 /** How far down an upright screen the point looked at sits, below its middle (a share of its height). */
 const UPRIGHT_DROP = 0.055;
 const TMP = new THREE.Vector3();
+const CUT_AT = new THREE.Vector3();
 /** Where the key light stands from the point it lights (the board's centre, or on a big board the view's target). */
 const KEY_OFFSET = new THREE.Vector3(-6, 14, 8);
 /** The most a big board's shadow box reaches from the view's target, in tiles (it fits the view, see followView). */
@@ -130,6 +132,8 @@ export class World {
   private traders: TraderState[] = [];
   /** The vale's people who stand here (nor do they). */
   private folk: FolkDef[] = [];
+  /** How far past the middle of the view the walls give way, for the acting hero. */
+  private cutBack = 0;
   /** Barrels, chandeliers, levers, statues, bridges, bone piles and ritual circles. */
   private pieces: PieceLayer | null = null;
   /** Keys lying on the floor. */
@@ -1486,7 +1490,11 @@ export class World {
     if (this.bigShadow) this.followView();
     this.stream?.update(this.controls.target);
     this.batcher?.tick();
-    this.boardMeshes?.updateCutaway(this.camera, this.controls.target, true);
+    // (a corridor's near wall would hide a hero beyond the middle of the view: the cut reaches back to them)
+    const beyond = hero?.shown ? behindTarget(this.camera.position, this.controls.target, hero.rig.root.position) : 0;
+    this.cutBack = this.opts.reducedMotion ? beyond : THREE.MathUtils.damp(this.cutBack, beyond, 6, realDt);
+    CUT_AT.subVectors(this.controls.target, this.camera.position).setY(0).setLength(this.cutBack).add(this.controls.target);
+    this.boardMeshes?.updateCutaway(this.camera, CUT_AT, true);
     this.sky?.update(this.camera, this.time);
     this.furnish?.updateWallHung();
     if (!this.opts.reducedMotion) {

@@ -9,7 +9,7 @@ import { cannotSettle, known, type MeetGain } from '../../engine/meeting';
 import { roadGold } from '../../engine/road';
 import { useVoice } from '../../game/voice';
 import { t, useLang } from '../../i18n';
-import { EFFECT_ICON, effectText, Gain } from '../camp/Road';
+import { EFFECT_ICON, effectText, Gain, Rules } from '../camp/Road';
 import { Icon, type IconName } from '../forge/icons';
 
 export interface Outcome {
@@ -115,6 +115,7 @@ export function Meeting({ campaign: c, id, done, onPick, onDone, className }: {
                       {costs.length > 0 && <span className="text-[#cdbb98]">− {costs.join(' · ')}</span>}
                       {!riddle && <Brings c={c} effects={opt.ok} odds={opt.odds} />}
                       {!riddle && opt.bad && <Brings c={c} effects={opt.bad} odds={1 - opt.odds!} bad />}
+                      {!riddle && <Rules effects={[...opt.ok, ...(opt.bad ?? [])]} />}
                       {why && <span className="text-[#ff9c86] italic">{t(why)}</span>}
                     </span>
                   </button>

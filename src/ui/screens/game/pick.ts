@@ -1,9 +1,10 @@
 // What a tap on the board means on the heroes' turn: a pure function of the state, the target
 // mode and what the tap hit, so the game screen only carries it out.
 import { activeHero, adjacentDoors, atDoor, attackTargets, barrelBlast, boardOfState, canAct, doorBlock, folkOf, heroAt, heroById, interactTargets, monsterById, onBoard, pieceById, pieceTargets, questOf, reachable, steady, touching, wayOut, type InteractKind } from '../../../engine/queries';
-import { canTravel, travelPath } from '../../../engine/travel';
+import { canTravel, disarmer, travelPath, trapInWay } from '../../../engine/travel';
 import { folkNear } from '../../../engine/talk';
 import { tradersNear } from '../../../engine/trade';
+import { HEROES } from '../../../content/heroes';
 import type { FolkId } from '../../../content/world/folk';
 import { DX, DY, type Action, type DoorState, type GameState, type HeroClass, type HeroState, type PieceState } from '../../../engine/types';
 import type { PickResult } from '../../../render/scene/world';
@@ -175,16 +176,24 @@ function groundPick(s: GameState, hh: HeroState, x: number, y: number): PickOutc
   if (here) return null;
   const way = travelPick(s, hh, tileId);
   if (way) return way;
-  return hh.turn.rolled == null ? { toast: 'err.rollFirst' } : null;
+  return hh.turn.rolled == null && !trapInWay(s, hh, tileId) ? { toast: 'err.rollFirst' } : null;
 }
 
-/** Why a tap `pickOutcome` had no answer for did nothing: a foe out of reach, ground too far (null: nothing worth saying). */
+/** What to do about a found trap in the way: whoever can disarm it, or the hard way. */
+function trapAdvice(s: GameState): string {
+  const who = disarmer(s);
+  return !who ? 'err.trapWay.none' : HEROES[who.cls].runecraft ? 'err.trapWay.craft' : 'err.trapWay.kit';
+}
+
+/** Why a tap `pickOutcome` had no answer for did nothing: a foe out of reach, ground too far, a found trap in the way (null: nothing worth saying). */
 export function whyNothing(s: GameState, mode: Mode, p: PickResult): string | null {
   const h = activeHero(s);
   if (mode) return null;
   if (p.figure?.startsWith('monster:')) return canAct(s, h) ? 'err.noTarget' : 'err.acted';
   const b = boardOfState(s);
-  if (p.tile == null || s.explored[p.tile] !== 1 || b.region[p.tile] < 0 || h.turn.rolled == null) return null;
-  if (p.tile === h.y * b.w + h.x) return null;
+  if (p.tile == null || s.explored[p.tile] !== 1 || b.region[p.tile] < 0 || p.tile === h.y * b.w + h.x) return null;
+  // (no roll goes further than a trap the company knows of)
+  if (trapInWay(s, h, p.tile)) return trapAdvice(s);
+  if (h.turn.rolled == null) return null;
   return h.turn.moveLeft > 0 ? 'err.tooFar' : 'err.noSteps';
 }

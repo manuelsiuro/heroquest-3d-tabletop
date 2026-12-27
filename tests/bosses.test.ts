@@ -5,7 +5,7 @@ import { BOSS, BOSS_ACTS, breaksAt, type MoveId, moveOf, MOVES } from '../src/co
 import { MONSTERS } from '../src/content/monsters';
 import { runEnemyPhase } from '../src/engine/ai';
 import { previewAttack, previewSpell } from '../src/engine/combatPreview';
-import { damageMonster } from '../src/engine/combat';
+import { damageMonster, resolveAttack } from '../src/engine/combat';
 import { hold, pin } from '../src/engine/hold';
 import { beltTargets, boardOfState, canUse, pinned, steady } from '../src/engine/queries';
 import { spellTargets } from '../src/engine/spells';
@@ -208,6 +208,21 @@ describe('holding a boss', () => {
     expect(steady(s, m)).toBe(true);
   });
 
+  it('a hobbling shot holds it like the rest, and says nothing while it resists', () => {
+    const { s, m } = arena('fireHome');
+    const h = place(s, 'ranger', 13, 6);
+    h.talents = ['hobble'];
+    const shoot = (from: GameState) => run(from, (ctx) => resolveAttack(ctx, { kind: 'hero', id: 'ranger' }, { kind: 'monster', id: m.id }, 30, { ranged: true }));
+    m.maxBody = m.body = 200;
+    m.def = 0;
+    const first = shoot(s);
+    expect(of(first.events, 'pinned')).toHaveLength(1);
+    first.state.round += 1;
+    const second = shoot(first.state);
+    expect(of(second.events, 'pinned')).toHaveLength(0);
+    expect(of(second.events, 'steady')).toHaveLength(0);
+  });
+
   it('shows before the cast: no target for what only holds, and the preview says it resists', () => {
     const { s, m } = arena('fireHome');
     const h = place(s, 'arcanist', 13, 5);
@@ -215,6 +230,7 @@ describe('holding a boss', () => {
     h.schools = ['frost', 'storm'];
     expect(beltTargets(s, h, 'snare_net')).toContain(m.id);
     expect(spellTargets(s, h, 'frostbind')).toContain(m.id);
+    expect(previewSpell(s, 'arcanist', 'frostbind', m.id)).toMatchObject({ takes: 'walk' });
     m.steady = s.round;
     expect(beltTargets(s, h, 'snare_net')).not.toContain(m.id);
     expect(canUse(s, h, 'snare_net')).toBe('err.steady');

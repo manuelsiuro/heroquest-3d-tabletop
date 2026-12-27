@@ -3,12 +3,13 @@
 
 import { type FindId } from '../../content/finds/finds';
 import { activePowers, findSum } from '../../content/finds/sum';
+import { TALENT } from '../../content/growth';
 import { HEROES } from '../../content/heroes';
 import { MONSTERS } from '../../content/monsters';
 import { TRINKET } from '../../content/trinkets';
 import { cheb } from '../board';
 import type { Ctx } from '../ctx';
-import { talentDice } from '../growth';
+import { hasTalent, talentDice, talentPierce } from '../growth';
 import { hold } from '../hold';
 import { dreadLevel, onBoard, steady } from '../queries';
 import { next } from '../rng';
@@ -35,10 +36,10 @@ export function findDice(s: GameState, h: HeroState, m: MonsterState): number {
 
 /** All the attack dice of hero h's own blow (or, `ranged`, shot) at foe m, before any gloom. */
 export const blowDice = (s: GameState, h: HeroState, m: MonsterState, ranged: boolean): number =>
-  (ranged ? heroRanged(h, m) : heroAtk(h, m)) + (MONSTERS[m.type].construct ? (HEROES[h.cls].constructDice ?? 0) : 0) + talentDice(h, m) + findDice(s, h, m);
+  (ranged ? heroRanged(h, m) : heroAtk(h, m)) + (MONSTERS[m.type].construct ? (HEROES[h.cls].constructDice ?? 0) : 0) + talentDice(h, m, ranged) + findDice(s, h, m);
 
-/** The blocks of foe m that whatever hero h strikes with goes through: the cinder ring's (the dead only), the finds'. */
-export const blowPierce = (h: HeroState, m: MonsterState): number => (h.trinket === 'cinder_ring' && MONSTERS[m.type].undead ? TRINKET.ringPierce : 0) + findSum(h, 'pierce');
+/** The blocks of foe m that whatever hero h strikes with goes through: the cinder ring's (the dead only), the finds' and the talents'. */
+export const blowPierce = (h: HeroState, m: MonsterState): number => (h.trinket === 'cinder_ring' && MONSTERS[m.type].undead ? TRINKET.ringPierce : 0) + findSum(h, 'pierce') + talentPierce(h);
 
 /** What is left of a blow at hero h: a slip (a die drawn only by a wearer of one), then grit. */
 export function findGuard(ctx: Ctx, h: HeroState, damage: number): number {
@@ -56,8 +57,9 @@ export function findWound(ctx: Ctx, h: HeroState, m: MonsterState) {
     ctx.ev.push({ t: 'findPower', hero: h.id, power: 'stun', foe: m.id });
     hold(ctx, m);
   }
-  for (const [key, stat, floor] of [['rend', 'def', 0], ['cow', 'atk', 1]] as const) {
-    if (m[stat] <= floor || (did(m, key) ?? 0) >= findSum(h, key)) continue;
+  const crack = hasTalent(h, 'cracked_plate') ? TALENT.crackDice : 0;
+  for (const [key, stat, floor, most] of [['rend', 'def', 0, findSum(h, 'rend') + crack], ['cow', 'atk', 1, findSum(h, 'cow')]] as const) {
+    if (m[stat] <= floor || (did(m, key) ?? 0) >= most) continue;
     mark(m, key, (did(m, key) ?? 0) + 1);
     m[stat] -= 1;
     ctx.ev.push({ t: 'findFoe', id: m.id, stat, n: 1 });

@@ -8,11 +8,11 @@ import { HEROES } from '../content/heroes';
 import { ITEMS } from '../content/items';
 import { SPELL_NUMBERS } from '../content/spells';
 import { TRINKET } from '../content/trinkets';
-import { hasTalent, statPicks } from './growth';
+import { hasTalent, raised, statPicks } from './growth';
 import type { HeroState, ItemId, MonsterState, TalentId, TrinketId } from './types';
 
 /** What the stats read: a hero in play, or a campaign hero between quests (never kindled or warded). */
-type StatHero = Pick<HeroState, 'cls' | 'equipment' | 'trinket' | 'finds'> & Partial<Pick<HeroState, 'kindled' | 'ward' | 'might' | 'growth' | 'talents' | 'honed' | 'body' | 'maxBody' | 'ails'>>;
+type StatHero = Pick<HeroState, 'cls' | 'equipment' | 'trinket' | 'finds'> & Partial<Pick<HeroState, 'kindled' | 'ward' | 'might' | 'growth' | 'rises' | 'talents' | 'honed' | 'body' | 'maxBody' | 'ails'>>;
 
 /**
  * Where a stat comes from: the class base, gear, spells, the trinket. A part with `when` counts
@@ -50,6 +50,8 @@ export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed
   const g = h.growth;
   const atkUp = statPicks(g, 'atk');
   if (atkUp) attack.push({ from: 'level', n: atkUp });
+  const first: StatPart[] = hasTalent(h, 'first_blood') ? [{ from: 'first_blood', n: TALENT.firstDice, when: 'fullBody' }] : [];
+  attack.push(...first);
   add(attack, 'atk');
   add(attack, 'fresh', 'fullBody');
 
@@ -78,7 +80,7 @@ export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed
 
   const speed: StatPart[] = [{ from: 'base', n: base.speed }];
   if (body && ITEMS[body].move) speed.push({ from: body, n: ITEMS[body].move! });
-  const moveUp = statPicks(g, 'move');
+  const moveUp = raised(h, 'move');
   if (moveUp) speed.push({ from: 'level', n: moveUp });
   add(speed, 'move');
   ailPart(speed, h, 'slow', 1);
@@ -102,6 +104,7 @@ export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed
     if (h.might) ranged.push({ from: 'might', n: h.might });
     if (atkUp) ranged.push({ from: 'level', n: atkUp });
     if (hasTalent(h, 'keen_eye')) ranged.push({ from: 'keen_eye', n: TALENT.eyeDice });
+    ranged.push(...first);
     add(ranged, 'aim');
     add(ranged, 'fresh', 'fullBody');
     ailPart(ranged, h, 'weak', 1);

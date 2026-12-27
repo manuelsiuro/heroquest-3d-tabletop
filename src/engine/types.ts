@@ -164,12 +164,19 @@ export type EliteTrait = (typeof ELITE_TRAITS)[number];
  */
 export const GROWTH_STATS = ['atk', 'def', 'mind', 'move'] as const;
 export type GrowthStat = (typeof GROWTH_STATS)[number];
-/** Class talents, four a class (see content/growth.ts). */
+/** What a level of the campaign may give for good, besides a talent (see content/growth.ts CAMPAIGN). */
+export const RISE_STATS = ['body', 'mind', 'move'] as const;
+export type RiseStat = (typeof RISE_STATS)[number];
+/** Class talents, two paths of four a class (see content/growth.ts TALENT_PATHS). */
 export const TALENTS = [
-  'blood_rush', 'iron_hide', 'last_stand', 'vanguard',
-  'rune_breaker', 'stoneward', 'field_medic', 'wide_aegis',
-  'keen_eye', 'fleetfoot', 'pathfinder', 'barbed_shot',
-  'deep_well', 'echo', 'ash_robe', 'cinder_step',
+  'blood_rush', 'first_blood', 'hard_edge', 'reaping',
+  'iron_hide', 'last_stand', 'vanguard', 'hold_the_line',
+  'stoneward', 'field_medic', 'wide_aegis', 'living_wall',
+  'rune_breaker', 'grudge', 'cracked_plate', 'aftershock',
+  'keen_eye', 'steady_aim', 'needle_point', 'second_arrow',
+  'fleetfoot', 'pathfinder', 'barbed_shot', 'hobble',
+  'deep_well', 'afterburn', 'cinder_step', 'wildfire',
+  'echo', 'ash_robe', 'heavy_words', 'ash_walker',
 ] as const;
 export type TalentId = (typeof TALENTS)[number];
 export type Gain = GrowthStat | TalentId;
@@ -610,7 +617,10 @@ export interface PartyHero {
   trinket?: TrinketId;
   /** Experience, level and gains in a delve run (Deep Vaults only). */
   growth?: HeroGrowth;
-  /** Talents learnt in the campaign (content/growth.ts CAMPAIGN_TALENTS); they count everywhere. */
+  /** The level reached in the campaign (none: the first). It stays, whatever a delve's levels do (engine/campaign.ts risen). */
+  level?: number;
+  /** What the campaign's levels gave, choice by choice; and the talents learnt. Both count everywhere. */
+  rises?: RiseStat[];
   talents?: TalentId[];
   /** Finds the hero had honed for their hand, and how often (engine/gear.ts). */
   honed?: Partial<Record<FindId, number>>;
@@ -628,7 +638,7 @@ export interface HeroTurn {
   moveBonus: number;
   acted: boolean;
   done: boolean;
-  /** Sellsword: 0 none, 1 a free strike is ready (after a kill), 2 used this turn. */
+  /** After a kill, for who has one: 0 none, 1 a free strike (or shot) is ready, 2 used this turn. */
   cleave: 0 | 1 | 2;
   /** Foes this hero felled this turn. */
   kills: number;
@@ -645,6 +655,8 @@ export interface HeroState extends PartyHero {
   mana: number;
   /** The once-per-quest class skill is spent. */
   usedSkill?: boolean;
+  /** The round it comes back in, for an Ash Walker. */
+  skillBack?: number;
   turn: HeroTurn;
   kindled: boolean;
   ward: number;
@@ -1123,6 +1135,8 @@ export type GameEvent =
   /** The stones fall on the marked tiles (damage follows; the tiles turn to rubble). */
   | { t: 'masonryFall'; tiles: number[] }
   | { t: 'room'; hero: HeroClass; room: number; kind: RoomKind }
+  /** An Ash Walker's class skill is ready again. */
+  | { t: 'skillBack'; hero: HeroClass }
   | { t: 'pray'; hero: HeroClass; id: string; heal: number; mana?: number; restored?: 'skill' }
   /** A caster gets mana back (what comes with each round is not told). */
   | { t: 'mana'; to: HeroClass; amount: number }

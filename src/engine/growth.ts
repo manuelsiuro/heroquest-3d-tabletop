@@ -1,17 +1,19 @@
-// Experience and levels in the Deep Vaults. A delve hero carries a HeroGrowth (xp, level, the gains
-// chosen); every other hero has none, and then nothing here does anything: gainXp is a no-op, the
-// talents never apply.
+// Levels and talents. In the campaign a hero's level comes from the company's victories
+// (campaign.ts risen), and what it gave is theirs for good (PartyHero rises, talents). In the Deep
+// Vaults a hero carries a HeroGrowth (xp, level, the gains chosen) on top of that, for the run; every
+// other hero has none, and then gainXp is a no-op.
 //
 // Layering: this module sits beside ctx and party (it imports only content and types), so the
 // queries, combat, the reducer and state may all call it.
 
-import { CAMPAIGN_TALENTS, CLASS_TALENTS, FOE_MATCH, LEVEL_BODY, MAX_LEVEL, STAT_CAP, TALENT, TALENT_LEVELS, XP, XP_FOR_LEVEL, levelForXp, monsterXp } from '../content/growth';
+import { CAMPAIGN, CAPSTONE_NEEDS, FOE_MATCH, LEVEL_BODY, MAX_LEVEL, STAT_CAP, STAT_CAP_IN_ALL, TALENT, TALENT_LEVELS, TALENT_PATHS, XP, XP_FOR_LEVEL, classTalents, levelForXp, monsterXp } from '../content/growth';
 import { findSpellDice, findSum } from '../content/finds/sum';
 import { HEROES } from '../content/heroes';
 import { MONSTERS } from '../content/monsters';
 import { parseDelveId, type DelveSpec } from '../content/delve/spec';
+import { cheb } from './board';
 import type { Ctx } from './ctx';
-import { GROWTH_STATS, Gain, HeroClass, HeroGrowth, HeroState, MonsterState, PartyHero, SpellDef, TalentId, XpReason } from './types';
+import { GROWTH_STATS, Gain, GrowthStat, HeroClass, HeroGrowth, HeroState, MonsterState, PartyHero, RISE_STATS, RiseStat, SpellDef, TalentId, XpReason } from './types';
 
 const heroOf = (ctx: Ctx, id: HeroClass) => ctx.s.heroes.find((h) => h.id === id);
 
@@ -29,23 +31,65 @@ type Learner = Pick<PartyHero, 'growth' | 'talents'>;
 /** Learnt in the campaign, or on this delve. */
 export const hasTalent = (h: Learner, id: TalentId): boolean => Boolean(h.talents?.includes(id) || h.growth?.picks.includes(id));
 
-/** Talents a campaign hero may learn now, `won` quests in (none: no choice waits). */
-export const campaignTalents = (h: Pick<PartyHero, 'cls' | 'talents'>, won: number): TalentId[] =>
-  CAMPAIGN_TALENTS.filter((n) => won >= n).length > (h.talents?.length ?? 0) ? CLASS_TALENTS[h.cls].filter((tl) => !h.talents?.includes(tl)) : [];
+/** How often a level raised this stat for the hero: in the campaign for good, and on this delve. */
+export const raised = (h: Pick<PartyHero, 'growth' | 'rises'>, stat: GrowthStat | RiseStat): number =>
+  statPicks(h.growth, stat as Gain) + (h.rises ?? []).filter((r) => r === stat).length;
+
+/** How many more talents of its path a talent asks for first (0: it may be learnt; only a capstone asks). */
+export function talentNeeds(h: Learner & Pick<PartyHero, 'cls'>, id: TalentId): number {
+  const { talents } = TALENT_PATHS[h.cls].find((p) => p.talents.includes(id))!;
+  return id === talents[3] ? Math.max(0, CAPSTONE_NEEDS - talents.filter((x) => x !== id && hasTalent(h, x)).length) : 0;
+}
+
+/** The talents of their class a hero has not learnt and may. */
+export const openTalents = (h: Learner & Pick<PartyHero, 'cls'>): TalentId[] => classTalents(h.cls).filter((id) => !hasTalent(h, id) && !talentNeeds(h, id));
+
+// ---------------------------------------------------------------- the campaign's levels
+
+/** A choice a level of the campaign asks of a hero. */
+export interface Choice {
+  level: number;
+  options: RiseStat[] | TalentId[];
+  kind: 'rise' | 'talent';
+}
+
+type Riser = Pick<PartyHero, 'cls' | 'level' | 'rises' | 'talents' | 'growth'>;
+
+const teaches = (level: number) => CAMPAIGN.talentLevels.includes(level);
+
+/** The levels whose choice the hero has not made, lowest first. */
+export function choicesDue({ level = 1, rises = [], talents = [] }: Pick<Riser, 'level' | 'rises' | 'talents'>): number[] {
+  const reached = Array.from({ length: level - 1 }, (_, i) => i + 2);
+  return [...reached.filter(teaches).slice(talents.length), ...reached.filter((l) => !teaches(l)).slice(rises.length)].sort((a, b) => a - b);
+}
+
+/** The next choice waiting for a hero, or null. */
+export function nextChoice(h: Riser): Choice | null {
+  const [level] = choicesDue(h);
+  if (level === undefined) return null;
+  // (a delve's own talents are gone when it ends: they neither open nor shut anything here)
+  const own = { cls: h.cls, talents: h.talents };
+  return teaches(level) ? { level, kind: 'talent', options: openTalents(own) } : { level, kind: 'rise', options: RISE_STATS.filter((st) => raised({ rises: h.rises }, st) < CAMPAIGN.cap[st]) };
+}
+
+/** The level at which the hero's next talent comes (null: they have learnt all there are). */
+export const nextTalentLevel = (h: Pick<Riser, 'talents'>): number | null => CAMPAIGN.talentLevels[h.talents?.length ?? 0] ?? null;
+
+// ---------------------------------------------------------------- a delve's levels
 
 /** Choices waiting: one a level from 2 up, less those made. */
 export const pendingPicks = (h: Pick<PartyHero, 'growth'>): number => (h.growth ? Math.max(0, h.growth.level - 1 - h.growth.picks.length) : 0);
 
 /**
- * What the hero's next choice offers: the four stats not yet at their cap, and at a talent level
- * the class's talents not yet learnt. Empty when no choice waits.
+ * What the hero's next choice offers on a delve: the four stats not yet at their cap, and at a talent
+ * level the class's talents not yet learnt that may be. Empty when no choice waits.
  */
-export function gainOptions(h: Pick<PartyHero, 'cls' | 'growth' | 'talents'>): Gain[] {
+export function gainOptions(h: Pick<PartyHero, 'cls' | 'growth' | 'talents' | 'rises'>): Gain[] {
   const g = h.growth;
   if (!g || !pendingPicks(h)) return [];
   const level = g.picks.length + 2;
-  const stats = GROWTH_STATS.filter((st) => statPicks(g, st) < STAT_CAP[st]);
-  const talents = TALENT_LEVELS.includes(level) ? CLASS_TALENTS[h.cls].filter((tl) => !hasTalent(h, tl)) : [];
+  const stats = GROWTH_STATS.filter((st) => statPicks(g, st) < STAT_CAP[st] && raised(h, st) < (STAT_CAP_IN_ALL[st] ?? Infinity));
+  const talents = TALENT_LEVELS.includes(level) ? openTalents(h) : [];
   return [...talents, ...stats];
 }
 
@@ -77,13 +121,20 @@ export function startGrowth(heroes: HeroState[], questId: string) {
     // (on top of the difficulty's bonus and the wounds: state.ts createGame)
     h.maxBody += (g.level - 1) * LEVEL_BODY;
     h.body = h.maxBody;
-    h.mind = HEROES[h.cls].mind + statPicks(g, 'mind');
+    h.mind = HEROES[h.cls].mind + raised(h, 'mind');
     h.ward = roundWard(h);
   }
 }
 
 /** The ward a hero starts each round with (Stoneward), else 0. */
-export const roundWard = (h: Learner): number => (hasTalent(h, 'stoneward') ? TALENT.stoneWard : 0);
+export const roundWard = (h: Learner): number => (hasTalent(h, 'stoneward') || hasTalent(h, 'living_wall') ? TALENT.stoneWard : 0);
+
+/** Living Wall: as a round starts, the runesmith's ward is on every ally beside them too. */
+export function raiseWall(heroes: HeroState[]) {
+  const here = heroes.filter((h) => h.alive && !h.escaped);
+  for (const w of here.filter((h) => hasTalent(h, 'living_wall')))
+    for (const h of here) if (cheb(h.x, h.y, w.x, w.y) <= TALENT.wallReach) h.ward = Math.max(h.ward, TALENT.stoneWard);
+}
 
 /** The growth a hero takes to the next floor of the run (none after the last floor, or outside a delve). */
 export function carriedGrowth(questId: string, h: Pick<PartyHero, 'growth'>): HeroGrowth | undefined {
@@ -171,9 +222,20 @@ export function grow(ctx: Ctx, id: HeroClass, gain: Gain): string | null {
 
 // ---------------------------------------------------------------- talents in play
 
-/** Rune Breaker: more attack dice against the undead and constructs. */
-export const talentDice = (h: HeroState, m: MonsterState): number =>
-  hasTalent(h, 'rune_breaker') && (MONSTERS[m.type].undead || MONSTERS[m.type].construct) ? TALENT.breakerDice : 0;
+/** Rune Breaker, Grudge and Steady Aim: attack dice against this foe, at this moment. */
+export const talentDice = (h: HeroState, m: MonsterState, ranged: boolean): number =>
+  (hasTalent(h, 'rune_breaker') && (MONSTERS[m.type].undead || MONSTERS[m.type].construct) ? TALENT.breakerDice : 0) +
+  (hasTalent(h, 'grudge') && (m.boss || m.elite) ? TALENT.grudgeDice : 0) +
+  (ranged && hasTalent(h, 'steady_aim') && h.turn.rolled === null ? TALENT.steadyDice : 0);
+
+/** Hard Edge and Needle Point: the blocks the hero's attacks go through. */
+export const talentPierce = (h: Learner): number => (hasTalent(h, 'hard_edge') || hasTalent(h, 'needle_point') ? TALENT.pierce : 0);
+
+/** Afterburn: what an attack spell that wounds adds. */
+export const burnDamage = (h: Learner): number => (hasTalent(h, 'afterburn') ? TALENT.burnDamage : 0);
+
+/** A foe's Mind dice against this hero's spells (Heavy Words). */
+export const wordsMind = (h: Learner, m: MonsterState): number => Math.max(0, m.mind - (hasTalent(h, 'heavy_words') ? TALENT.wordsDice : 0));
 
 /** Deep Well & arcane focus: an attack spell's dice. */
 export const spellDice = (h: HeroState, spell: SpellDef): number =>
@@ -191,6 +253,9 @@ export function echoes(h: HeroState): boolean {
 
 /** Blood Rush: the Body a kill gives back to its slayer. */
 export const rushHeal = (h: HeroState): number => (hasTalent(h, 'blood_rush') ? TALENT.rushHeal : 0);
+
+/** Whether disarming a trap costs the hero a trap kit (never a runesmith, nor a Pathfinder). */
+export const needsKit = (h: Learner & Pick<PartyHero, 'cls'>): boolean => !HEROES[h.cls].runecraft && !hasTalent(h, 'pathfinder');
 
 /** Fleetfoot: the movement die is rolled twice, the better kept. */
 export const fleetfoot = (h: HeroState): boolean => hasTalent(h, 'fleetfoot');

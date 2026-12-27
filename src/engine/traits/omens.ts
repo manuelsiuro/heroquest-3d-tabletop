@@ -62,7 +62,7 @@ function inLine(m: At, to: At, x: number, y: number): boolean {
 }
 
 /** The marks that go with the heroes: they name no tiles of their own. */
-export const FOLLOWS: ReadonlySet<MarkKind> = new Set(['lone', 'all']);
+const FOLLOWS: ReadonlySet<MarkKind> = new Set(['lone', 'all']);
 
 /** Whether a mark takes in the tile (x, y), which foe m sees within the move's range (`aimed`: the heroes it is aimed at). */
 const IN_MARK: Record<Exclude<MarkKind, 'under' | 'lone' | 'all'>, (s: GameState, b: Board, m: At, aimed: At[], x: number, y: number, n: number) => boolean> = {
@@ -76,7 +76,7 @@ const IN_MARK: Record<Exclude<MarkKind, 'under' | 'lone' | 'all'>, (s: GameState
 };
 
 /** The tiles a move of foe m's falls on, aimed at `aimed`; none for one that follows the heroes. */
-export function markTiles(s: GameState, m: MonsterState, sg: Signature, aimed: HeroState[]): number[] {
+function markTiles(s: GameState, m: MonsterState, sg: Signature, aimed: HeroState[]): number[] {
   const [kind, n = 0] = sg.mark! as [MarkKind, number?];
   if (kind === 'lone' || kind === 'all') return []; // (FOLLOWS)
   const b = boardOfState(s);
@@ -93,7 +93,7 @@ export function markTiles(s: GameState, m: MonsterState, sg: Signature, aimed: H
 }
 
 /** Whether nobody stands beside hero h, whom foe m still sees within the move's range. */
-export function alone(s: GameState, m: MonsterState, h: HeroState, range: number): boolean {
+function alone(s: GameState, m: MonsterState, h: HeroState, range: number): boolean {
   const b = boardOfState(s);
   return sees(s, b, m, h, range) && !s.heroes.some((o) => o !== h && onBoard(o) && cheb(o.x, o.y, h.x, h.y) <= 1 && lineOfSight(b, s.doors, o.x, o.y, h.x, h.y));
 }

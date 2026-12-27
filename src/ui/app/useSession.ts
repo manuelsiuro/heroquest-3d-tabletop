@@ -24,6 +24,8 @@ import { questSeed } from './questSeed';
 export type Screen =
   | { id: 'title' }
   | { id: 'party' }
+  /** A new campaign's first pages. */
+  | { id: 'opening' }
   | { id: 'camp' }
   /** `back`: where the traders stand, if not at the camp: a village on the map. */
   | { id: 'market'; back?: 'vale' }
@@ -33,6 +35,8 @@ export type Screen =
   /** The scenarios, played from here to their end; `view`: what of them is up. */
   | { id: 'custom'; view: ScenarioView }
   | { id: 'descend'; questId: string; mutators?: DelveMutator[] }
+  /** The king has fallen: the last choice, or what it led to. */
+  | { id: 'ending' }
   /** `back`: where it was opened from, if not from the title. */
   | { id: 'journal'; back?: 'camp' | 'vale' }
   | { id: 'daily' }
@@ -49,8 +53,8 @@ export function useSession() {
   const [taken, setTaken] = useState(false);
   /** Counts the changes other tabs made to today's vault while its screen is up: it is read again. */
   const [dailyAt, setDailyAt] = useState(0);
-  /** The talent choice was put off: the war table's button opens it again. */
-  const [talentsLater, setTalentsLater] = useState(false);
+  /** The levels' choices were put off: the war table's button opens them again. */
+  const [levelsLater, setLevelsLater] = useState(false);
 
   /** The day of today's vault on the table or in the results. */
   const tableDay = screen.id === 'game' || screen.id === 'results' ? screen.day : undefined;
@@ -123,7 +127,7 @@ export function useSession() {
     const next = setActiveSlot(n);
     setSlot(next);
     setCampaign(loadCampaign(next));
-    setTalentsLater(false);
+    setLevelsLater(false);
   };
   const deleteSlot = (n: number) => {
     deleteSaveSlot(n);
@@ -170,7 +174,7 @@ export function useSession() {
   }, [campless]);
 
   return {
-    screen, setScreen, slot, campaign, setCampaign, updateCampaign, dailyAt, talentsLater, setTalentsLater,
+    screen, setScreen, slot, campaign, setCampaign, updateCampaign, dailyAt, levelsLater, setLevelsLater,
     startQuest, resumeQuest, playDaily, descendFrom, begin, selectSlot, deleteSlot, taken, keepOurTable, takeTheirTable,
   };
 }

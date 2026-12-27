@@ -6,7 +6,7 @@ import { blowDice, blowPierce } from './finds/blow';
 import { CRIT_BONUS } from '../content/loot';
 import { SPELLS } from '../content/spells';
 import { boardOfState, heroById, meleeTargets, monsterById, rangedTargets, steady } from './queries';
-import { spellDice } from './growth';
+import { burnDamage, spellDice, wordsMind } from './growth';
 import { actFloor, did, foeDefence, gloomOn, soak, traitsOf } from './traits/passive';
 import type { GameState, HeroClass, HeroState, MonsterState, School, SpellId } from './types';
 
@@ -22,7 +22,7 @@ export interface AttackPreview {
 }
 
 /** A spell on a foe: its dice and odds, or the chance the foe does not shake it off. */
-export type SpellPreview = ({ landChance?: undefined; atkDice: number; defDice: number; pierce: number } & Odds) | { landChance: number; atkDice?: undefined; steady?: true };
+export type SpellPreview = ({ landChance?: undefined; atkDice: number; defDice: number; pierce: number } & Odds) | { landChance: number; atkDice?: undefined; /** A boss that resists holds just now. */ steady?: true; /** What the hold takes from a boss: the move it prepares, or its walk. */ takes?: 'omen' | 'walk' };
 
 type Odds = Pick<AttackPreview, 'avgDamage' | 'critChance' | 'killChance'>;
 
@@ -108,10 +108,10 @@ export function attackOdds(atkDice: number, defDice: number, targetBody: number,
 }
 
 /** The ways of foe m, and what the hero's finds add to a wound (combat.ts heroWound), for a blow of `school`. */
-const waysOf = (h: HeroState, m: MonsterState, school: School | undefined): FoeWays => ({
+const waysOf = (h: HeroState, m: MonsterState, school: School | undefined, burn = 0): FoeWays => ({
   take: (n) => soak(m, n, school, true),
   dodge: traitsOf(m)?.dodge,
-  sear: soak(m, findSum(h, 'sear'), 'ember', false),
+  sear: soak(m, findSum(h, 'sear'), 'ember', false) + soak(m, burn, 'ember', false),
   second: did(m, 'second') ? undefined : traitsOf(m)?.second,
   acts: actFloor(m) > 0,
 });
@@ -157,10 +157,10 @@ export function previewSpell(s: GameState, heroId: HeroClass, spellId: SpellId, 
   // a boss held not long ago shakes the hold off, whatever its Mind
   if (m && def.mindSave && steady(s, m)) return { landChance: 0, steady: true };
   // a foe resists on any Moon or Star, one die for each Mind (2 faces in 6)
-  if (m && def.mindSave) return { landChance: (4 / 6) ** Math.max(0, m.mind) };
+  if (m && def.mindSave) return { landChance: (4 / 6) ** wordsMind(h, m), ...(m.boss ? { takes: m.omen ? 'omen' : 'walk' } : {}) };
   if (!m || !def.dice) return null;
   const atkDice = spellDice(h, def);
   const pierce = (def.pierce ?? 0) + blowPierce(h, m);
   const defDice = foeDefence(s, m);
-  return { atkDice, defDice, pierce, ...attackOdds(atkDice, defDice, m.body, pierce, waysOf(h, m, def.school)) };
+  return { atkDice, defDice, pierce, ...attackOdds(atkDice, defDice, m.body, pierce, waysOf(h, m, def.school, burnDamage(h))) };
 }

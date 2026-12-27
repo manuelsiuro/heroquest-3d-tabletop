@@ -34,7 +34,7 @@ What a pack keeps in the game: a company of its own (the one of the pack's party
 - **Live 3D Tabletop Preview**: Embeds the game's real Three.js `World` renderer (`src/render/scene/world.ts`) with camera presets (`ISO` / `TABLE` / `TOP`), `Whole` map framing, `Start` room focus, toggleable `Light` (even work light), `Fog` preview, quality selector, click-to-select tile sync, and live FPS / draw-call / triangle readouts.
 - **Full Entity & Scenario Editing**:
   - Doors (wooden, secret, illusory wall, portcullis, locked, stuck, rune-sealed, hidden passage).
-  - All 300 monsters (17 base kinds, 283 catalogue creatures): search in English or French, filter by habitat, tier, named foes and lords, with picture, stats and strength. Custom stats, boss phase 2, key carriers.
+  - All 300 monsters (17 base kinds, 283 catalogue creatures): search in English or French, filter by habitat, tier, named foes and lords, with picture, stats and strength. Custom stats, boss phase 2, key carriers. A boss's **great move** in each act is picked from the game's list (`MOVES`), with its rule in words; left alone, it uses its own.
   - **Story foes**: a monster marked so is the same in every game, as are bosses, key carriers and monsters with an id. The others, when they stand in a room, are drawn anew each game from the quest's habitats.
   - Quest settings for what each game draws: habitats (with those that suit the setting and depth first), depth (0 to 2, or from the level), prize (none, random, or a chosen find or rune) and wanderer.
   - Chests of any kind on any quest: gold, consumables, valuables, relics, traps, keys, finds chosen by hand (search, category, tier, rule text) or a find always drawn (`bounty`).

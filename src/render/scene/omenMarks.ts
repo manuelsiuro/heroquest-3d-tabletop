@@ -68,6 +68,8 @@ const hatchTex = () =>
 
 const W = 512;
 const H = 160;
+/** How wide a sign stands, in tiles: its words must read on a phone. */
+const SIGN = 2.4;
 
 function heart(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
   g.beginPath();
@@ -112,7 +114,7 @@ function paint(sign: OmenSign): HTMLCanvasElement {
     g.stroke();
     line(String(move.left), 106, 42, '#fff1dc', x + 40);
   }
-  if (sign.steady) line(t('omen.steadyShort'), move ? 106 : 120, move ? 30 : 34, RESIST, move ? W / 2 + 60 : W / 2);
+  if (sign.steady) line(t('omen.steadyShort'), move ? 106 : 120, move ? 32 : 44, RESIST, move ? W / 2 + 60 : W / 2);
   return canvas;
 }
 
@@ -190,7 +192,7 @@ export class OmenMarks {
       if (!f || !sprite.visible) continue;
       const p = f.rig.root.position;
       sprite.position.set(p.x, p.y + f.rig.height + 0.12, p.z);
-      sprite.scale.set(1.75, (1.75 * H) / W, 1);
+      sprite.scale.set(SIGN, (SIGN * H) / W, 1);
     }
   }
 
