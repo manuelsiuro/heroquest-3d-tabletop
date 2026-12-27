@@ -24,11 +24,10 @@ export interface SeedRunResult {
 export interface SimulationReport {
   seeds: SeedRunResult[];
   winRate: number;
+  /** Of the games won, or of all of them when none was. */
   avgRounds: number;
   avgWinRounds: number;
-  avgAllRounds: number;
   avgDeaths: number;
-  avgSlain: number;
   avgGold: number;
   tpkCount: number;
   timeoutCount: number;
@@ -38,7 +37,7 @@ export interface SimulationReport {
 }
 
 /** The campaign order each preset stands for. */
-const presetOrder = (preset: PartyPreset, questOrder: number): number => ({ fresh: 0, mid: 4, veteran: 9, chapter: questOrder })[preset];
+export const presetOrder = (preset: PartyPreset, questOrder: number): number => ({ fresh: 0, mid: 4, veteran: 9, chapter: questOrder })[preset];
 
 /** The kit of a company that played the campaign up to the preset's order (another one for each seed), with the finds it had gathered or without. */
 export function partyForPreset(preset: PartyPreset, questOrder: number, seed: number, finds = true): PartyHero[] {
@@ -55,39 +54,20 @@ function classifyDifficulty(winRate: number): SimulationReport['difficulty'] {
 }
 
 function summarize(seeds: SeedRunResult[], aborted = false): SimulationReport {
-  const n = Math.max(1, seeds.length);
   const wins = seeds.filter((s) => s.won);
-  const winRate = seeds.length ? wins.length / n : 0;
-  const avgAllRounds = seeds.length ? seeds.reduce((a, b) => a + b.rounds, 0) / n : 0;
-  const avgWinRounds = wins.length ? wins.reduce((a, b) => a + b.rounds, 0) / wins.length : 0;
-  const avgRounds = wins.length ? avgWinRounds : avgAllRounds;
-  const avgDeaths = seeds.length ? seeds.reduce((a, b) => a + b.deaths, 0) / n : 0;
-  const avgSlain = seeds.length ? seeds.reduce((a, b) => a + b.slain, 0) / n : 0;
-  const avgGold = seeds.length ? seeds.reduce((a, b) => a + b.gold, 0) / n : 0;
-  const tpkCount = seeds.filter((s) => s.reason === 'tpk').length;
-  const timeoutCount = seeds.filter((s) => s.reason === 'timeout').length;
-  const heroDeathCounts: Record<HeroClass, number> = {
-    sellsword: 0,
-    runesmith: 0,
-    ranger: 0,
-    arcanist: 0,
-  };
-  for (const r of seeds) {
-    for (const hc of r.fallenHeroes) {
-      if (hc in heroDeathCounts) heroDeathCounts[hc]++;
-    }
-  }
+  const mean = (list: readonly SeedRunResult[], of: (s: SeedRunResult) => number) => (list.length ? list.reduce((n, s) => n + of(s), 0) / list.length : 0);
+  const winRate = mean(seeds, (s) => Number(s.won));
+  const heroDeathCounts: Record<HeroClass, number> = { sellsword: 0, runesmith: 0, ranger: 0, arcanist: 0 };
+  for (const s of seeds) for (const hero of s.fallenHeroes) heroDeathCounts[hero]++;
   return {
     seeds,
     winRate,
-    avgRounds,
-    avgWinRounds,
-    avgAllRounds,
-    avgDeaths,
-    avgSlain,
-    avgGold,
-    tpkCount,
-    timeoutCount,
+    avgRounds: mean(wins.length ? wins : seeds, (s) => s.rounds),
+    avgWinRounds: mean(wins, (s) => s.rounds),
+    avgDeaths: mean(seeds, (s) => s.deaths),
+    avgGold: mean(seeds, (s) => s.gold),
+    tpkCount: seeds.filter((s) => s.reason === 'tpk').length,
+    timeoutCount: seeds.filter((s) => s.reason === 'timeout').length,
     heroDeathCounts,
     difficulty: classifyDifficulty(winRate),
     ...(aborted ? { aborted: true } : {}),

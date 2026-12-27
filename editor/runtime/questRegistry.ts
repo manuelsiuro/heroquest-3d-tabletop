@@ -3,10 +3,9 @@
 
 import { registerCustomQuest, unregisterCustomQuest } from '../../src/content/quests';
 import type { QuestDef } from '../../src/engine/types';
-import { en } from '../../src/i18n/en';
-import { fr } from '../../src/i18n/fr';
 import { chapterTexts } from '../../src/scenario/chapterTexts';
-import type { ScenarioChapter } from '../../src/scenario/pack';
+import type { LocaleText, ScenarioChapter } from '../../src/scenario/pack';
+import { EN, FR, gameText } from '../core/gameText';
 
 export interface RegisteredQuest {
   questId: string;
@@ -17,44 +16,26 @@ export interface RegisteredQuest {
 /** The quests registered now, in order: of those with the same id, the last one is played. */
 const active: QuestDef[] = [];
 
-interface ActiveOverlay {
-  en: Map<string, string>;
-  fr: Map<string, string>;
-}
-
-const activeOverlays: ActiveOverlay[] = [];
-const baseEn = new Map<string, string | undefined>();
-const baseFr = new Map<string, string | undefined>();
+/** The texts each registration lays over the game's, in the same order. */
+const overlays: Array<Map<string, LocaleText>> = [];
+/** What the game itself says for every key laid over; undefined where it has no such key. */
+const base = new Map<string, LocaleText | undefined>();
 
 function applyOverlays() {
-  const enRec = en as unknown as Record<string, string>;
-  const frRec = fr as unknown as Record<string, string>;
-  // First restore every tracked key back to its original baseline
-  for (const [k, v] of baseEn) {
-    if (v === undefined) delete enRec[k];
-    else enRec[k] = v;
-  }
-  for (const [k, v] of baseFr) {
-    if (v === undefined) delete frRec[k];
-    else frRec[k] = v;
-  }
-  // Then replay remaining active overlays in registration order
-  for (const ov of activeOverlays) {
-    for (const [k, v] of ov.en) enRec[k] = v;
-    for (const [k, v] of ov.fr) frRec[k] = v;
-  }
-  // Garbage-collect baseline entries no longer used by any active overlay
-  if (activeOverlays.length === 0) {
-    baseEn.clear();
-    baseFr.clear();
-  } else {
-    for (const k of [...baseEn.keys()]) {
-      if (!activeOverlays.some((ov) => ov.en.has(k))) baseEn.delete(k);
-    }
-    for (const k of [...baseFr.keys()]) {
-      if (!activeOverlays.some((ov) => ov.fr.has(k))) baseFr.delete(k);
+  for (const [key, own] of base) {
+    if (own) setText(key, own);
+    else {
+      delete EN[key];
+      delete FR[key];
     }
   }
+  for (const texts of overlays) for (const [key, text] of texts) setText(key, text);
+  for (const key of [...base.keys()]) if (!overlays.some((texts) => texts.has(key))) base.delete(key);
+}
+
+function setText(key: string, text: LocaleText) {
+  EN[key] = text.en;
+  FR[key] = text.fr;
 }
 
 /**
@@ -70,33 +51,19 @@ export function registerEditorQuest(chapter: ScenarioChapter): RegisteredQuest {
   active.push(quest);
   registerCustomQuest(quest);
 
-  // Inject i18n keys cleanly through the stacked overlay
-  const enRec = en as unknown as Record<string, string>;
-  const frRec = fr as unknown as Record<string, string>;
-  const overlay: ActiveOverlay = { en: new Map(), fr: new Map() };
+  const { title, brief, goal } = chapter.i18n;
+  const titleEn = title.en || id;
+  const briefEn = brief.en || 'Custom scenario created in the Ashen Vaults Level Editor.';
+  const goalEn = goal.en || 'Complete the objective.';
+  const texts = new Map<string, LocaleText>([
+    [`quest.${id}.title`, { en: titleEn, fr: title.fr || titleEn }],
+    [`quest.${id}.brief`, { en: briefEn, fr: brief.fr || briefEn }],
+    [`quest.${id}.goal`, { en: goalEn, fr: goal.fr || goalEn }],
+  ]);
+  for (const [k, v] of chapterTexts(chapter)) if (!texts.has(k)) texts.set(k, { en: v.en || k, fr: v.fr || v.en || k });
+  for (const key of texts.keys()) if (!base.has(key)) base.set(key, gameText(key));
 
-  const setKey = (key: string, enVal: string, frVal: string) => {
-    if (!baseEn.has(key)) baseEn.set(key, key in enRec ? enRec[key] : undefined);
-    if (!baseFr.has(key)) baseFr.set(key, key in frRec ? frRec[key] : undefined);
-    overlay.en.set(key, enVal);
-    overlay.fr.set(key, frVal);
-  };
-
-  const { i18n } = chapter;
-  const titleEn = i18n.title.en || quest.id;
-  const titleFr = i18n.title.fr || titleEn;
-  const briefEn = i18n.brief.en || 'Custom scenario created in the Ashen Vaults Level Editor.';
-  const briefFr = i18n.brief.fr || briefEn;
-  const goalEn = i18n.goal.en || 'Complete the objective.';
-  const goalFr = i18n.goal.fr || goalEn;
-
-  setKey(`quest.${id}.title`, titleEn, titleFr);
-  setKey(`quest.${id}.brief`, briefEn, briefFr);
-  setKey(`quest.${id}.goal`, goalEn, goalFr);
-
-  for (const [k, v] of chapterTexts(chapter)) if (!overlay.en.has(k)) setKey(k, v.en || k, v.fr || v.en || k);
-
-  activeOverlays.push(overlay);
+  overlays.push(texts);
   applyOverlays();
 
   let disposed = false;
@@ -107,8 +74,7 @@ export function registerEditorQuest(chapter: ScenarioChapter): RegisteredQuest {
     const left = active.filter((q) => q.id === id).pop();
     if (left) registerCustomQuest(left);
     else unregisterCustomQuest(id);
-    const ovIdx = activeOverlays.indexOf(overlay);
-    if (ovIdx >= 0) activeOverlays.splice(ovIdx, 1);
+    overlays.splice(overlays.indexOf(texts), 1);
     applyOverlays();
   };
 

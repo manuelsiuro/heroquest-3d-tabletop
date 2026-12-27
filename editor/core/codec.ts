@@ -5,16 +5,17 @@ import type { DelveSpec } from '../../src/content/delve/spec';
 import { questDepth } from '../../src/content/depth';
 import { QUESTS } from '../../src/content/quests';
 import { WORLD_QUESTS } from '../../src/content/world/quests';
-import { buildBoard, DIR_OF, furnitureTiles } from '../../src/engine/board';
+import { buildBoard, DIR_OF, furnitureTiles, type Board } from '../../src/engine/board';
 import { isStoryFoe } from '../../src/engine/casting';
 import type { MonsterType, PieceType, QuestDef, SceneryKind, Terrain } from '../../src/engine/types';
 import { validateQuest } from '../../src/engine/validate';
-import { en } from '../../src/i18n/en';
-import { fr } from '../../src/i18n/fr';
 import { chapterTexts } from '../../src/scenario/chapterTexts';
+import { gameText } from './gameText';
 import { conditionText } from './places';
-import { applyDraft, valeDraft, withoutUnmet } from './talks';
+import { applyDraft, BLANK, valeDraft, withoutUnmet } from './talks';
 import type { LocaleText, ScenarioChapter, ScenarioPack } from '../../src/scenario/pack';
+
+type Texts = Record<string, LocaleText>;
 
 const IDENT_RE = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/;
 
@@ -122,49 +123,49 @@ const GROUND_GLYPH: Record<Terrain, string> = { water: '~', rubble: ':', chasm: 
 const PIECE_GLYPH: Record<PieceType, string> = { barrel: 'b', chandelier: '¤', lever: '/', statue: '&', bridge: '=', runestone: 'ᚱ', sconce: 'ı' };
 const SCENERY_GLYPH: Record<SceneryKind, string> = { cottage: '⌂', inn: '⌂', chapel: '⌂', smithy: '⌂', menhir: '▲', tent: '△', kiln: '◠', beacon: '◬', cart: '⊞', cairn: '∴' };
 
+/** The board drawn over the map's letters, one layer after the other: the last one on a tile is seen. */
+function drawMap(q: QuestDef, b: Board): string[][] {
+  const grid = q.map.map((r) => r.split('').map((c): string => (c === '#' || c === ' ' ? '█' : c === '.' ? '·' : c === ',' ? ',' : ' ')));
+  const put = (glyph: string, ...tiles: ReadonlyArray<readonly [number, number]>) => {
+    for (const [x, y] of tiles) if (grid[y]?.[x] !== undefined) grid[y][x] = glyph;
+  };
+  for (let r = 1; r < b.letters.length; r++) {
+    const first = b.roomTiles[r][0];
+    if (first !== undefined) put(b.letters[r], [first % b.w, Math.floor(first / b.w)]);
+  }
+  for (const t of q.terrain ?? []) put(GROUND_GLYPH[t.type], ...furnitureTiles(t));
+  for (const s of q.scenery ?? []) put(SCENERY_GLYPH[s.kind], ...furnitureTiles(s));
+  for (const p of q.pieces ?? []) put(PIECE_GLYPH[p.type], ...((p.type === 'bridge' && p.tiles) || [[p.x, p.y] as const]));
+  for (const f of q.furniture) put('▒', ...furnitureTiles(f));
+  for (const t of q.traps) put('^', [t.x, t.y]);
+  for (const k of q.keys ?? []) put('k', [k.x, k.y]);
+  for (const c of q.chests) put(c.relic ? '$' : '¢', [c.x, c.y]);
+  for (const t of q.traders ?? []) put('T', [t.x, t.y]);
+  for (const f of q.folk ?? []) put('V', [f.x, f.y]);
+  for (const p of q.props ?? []) put(p.type === 'ward_altar' ? 'A' : 'Ω', [p.x, p.y]);
+  for (const m of q.monsters) put(m.boss ? '!' : (MON_GLYPH[m.type] ?? 'm'), [m.x, m.y]);
+  q.start.forEach((at, i) => put(String(i + 1), at));
+  if (q.exit) put('>', q.exit);
+  if (q.companion) put('@', [q.companion.x, q.companion.y]);
+  return grid;
+}
+
+function problems(q: QuestDef): string {
+  // the engine's check starts from the first start tile
+  if (q.start.length === 0) return 'PROBLEMS:\n  a quest needs 4 start tiles';
+  try {
+    const errs = validateQuest(q);
+    return errs.length ? 'PROBLEMS:\n  ' + errs.join('\n  ') : 'valid';
+  } catch (err) {
+    return 'PROBLEMS:\n  ' + (err instanceof Error ? err.message : String(err));
+  }
+}
+
 export function exportAsciiOverview(q: QuestDef): string {
   if (!q.map.length || !q.map[0]?.length) {
     return `== ${q.id} (0x0) empty map\nPROBLEMS:\n  Map is empty`;
   }
   const b = buildBoard(q);
-  const grid: string[][] = q.map.map((r) => r.split('').map((c): string => (c === '#' || c === ' ' ? '█' : c === '.' ? '·' : c === ',' ? ',' : ' ')));
-  for (let r = 1; r < b.letters.length; r++) {
-    const first = b.roomTiles[r][0];
-    if (first !== undefined) grid[Math.floor(first / b.w)][first % b.w] = b.letters[r];
-  }
-  for (const t of q.terrain ?? []) {
-    for (const [x, y] of furnitureTiles(t)) {
-      if (grid[y]?.[x] !== undefined) grid[y][x] = GROUND_GLYPH[t.type];
-    }
-  }
-  for (const s of q.scenery ?? []) {
-    for (const [x, y] of furnitureTiles(s)) {
-      if (grid[y]?.[x] !== undefined) grid[y][x] = SCENERY_GLYPH[s.kind];
-    }
-  }
-  for (const p of q.pieces ?? []) {
-    for (const [x, y] of p.type === 'bridge' ? (p.tiles ?? [[p.x, p.y]]) : [[p.x, p.y]]) {
-      if (grid[y]?.[x] !== undefined) grid[y][x] = PIECE_GLYPH[p.type];
-    }
-  }
-  for (const f of q.furniture) {
-    for (const [x, y] of furnitureTiles(f)) {
-      if (grid[y]?.[x] !== undefined) grid[y][x] = '▒';
-    }
-  }
-  for (const t of q.traps) if (grid[t.y]?.[t.x] !== undefined) grid[t.y][t.x] = '^';
-  for (const k of q.keys ?? []) if (grid[k.y]?.[k.x] !== undefined) grid[k.y][k.x] = 'k';
-  for (const c of q.chests) if (grid[c.y]?.[c.x] !== undefined) grid[c.y][c.x] = c.relic ? '$' : '¢';
-  for (const t of q.traders ?? []) if (grid[t.y]?.[t.x] !== undefined) grid[t.y][t.x] = 'T';
-  for (const f of q.folk ?? []) if (grid[f.y]?.[f.x] !== undefined) grid[f.y][f.x] = 'V';
-  for (const p of q.props ?? []) if (grid[p.y]?.[p.x] !== undefined) grid[p.y][p.x] = p.type === 'ward_altar' ? 'A' : 'Ω';
-  for (const m of q.monsters) if (grid[m.y]?.[m.x] !== undefined) grid[m.y][m.x] = m.boss ? '!' : (MON_GLYPH[m.type] ?? 'm');
-  q.start.forEach(([x, y], i) => {
-    if (grid[y]?.[x] !== undefined) grid[y][x] = String(i + 1);
-  });
-  if (q.exit && grid[q.exit[1]]?.[q.exit[0]] !== undefined) grid[q.exit[1]][q.exit[0]] = '>';
-  if (q.companion && grid[q.companion.y]?.[q.companion.x] !== undefined) grid[q.companion.y][q.companion.x] = '@';
-
   const arrow = ['↑', '→', '↓', '←'];
   const doors = q.doors.map(
     (d, i) =>
@@ -174,7 +175,7 @@ export function exportAsciiOverview(q: QuestDef): string {
   const out: string[] = [];
   out.push(`== ${q.id} (${b.w}x${b.h}) order ${q.order}, ${q.biome}, objective ${JSON.stringify(q.objective)}, reward ${q.reward}`);
   out.push('   ' + Array.from({ length: b.w }, (_, x) => x % 10).join(''));
-  grid.forEach((row, y) => out.push(String(y).padStart(2) + ' ' + row.join('')));
+  drawMap(q, b).forEach((row, y) => out.push(String(y).padStart(2) + ' ' + row.join('')));
   out.push('doors: ' + (doors.length ? doors.join('  ') : '(none)'));
   if (keysList.length) out.push('keys: ' + keysList.join('  '));
   out.push(
@@ -195,16 +196,7 @@ export function exportAsciiOverview(q: QuestDef): string {
   if (bands.size) out.push('bands: ' + [...bands].map(([b, n]) => `${b} (${n})`).join('  '));
   if (q.folk?.length) out.push('villagers: ' + q.folk.map((f) => `${f.id}@${f.x},${f.y}${f.when ? ` ${conditionText(f.when)}` : ''}`).join('  '));
   if (q.scenery?.length) out.push('scenery: ' + q.scenery.map((s) => `${s.kind}@${s.x},${s.y}${(s.w ?? 1) * (s.h ?? 1) > 1 ? ` ${s.w ?? 1}x${s.h ?? 1}` : ''}`).join('  '));
-  if (q.start.length === 0) {
-    out.push('PROBLEMS:\n  a quest needs 4 start tiles');
-  } else {
-    try {
-      const errs = validateQuest(q);
-      out.push(errs.length ? 'PROBLEMS:\n  ' + errs.join('\n  ') : 'valid');
-    } catch (err) {
-      out.push('PROBLEMS:\n  ' + (err instanceof Error ? err.message : String(err)));
-    }
-  }
+  out.push(problems(q));
   return out.join('\n');
 }
 
@@ -212,49 +204,23 @@ export function serializeScenario(pack: ScenarioPack): string {
   return JSON.stringify(pack, null, 2);
 }
 
-export { parseScenario, parseScenarioObject } from '../../src/scenario/parseScenario';
+/** The game's words for a key; blank where it has none. */
+const words = (key: string): LocaleText => gameText(key) ?? { ...BLANK };
 
-function lookup(table: Record<string, string>, key: string): string {
-  return table[key] ?? '';
-}
-
-function extractQuestI18n(quest: QuestDef, enTable: Record<string, string>, frTable: Record<string, string>) {
-  const bosses: Record<string, LocaleText> = {};
-  for (const m of quest.monsters) {
-    if (m.name) bosses[m.name] = { en: lookup(enTable, m.name), fr: lookup(frTable, m.name) };
-  }
-  const relics: Record<string, LocaleText> = {};
-  if (quest.objective.kind === 'retrieve') {
-    const rk = `relic.${quest.objective.relic}`;
-    relics[quest.objective.relic] = { en: lookup(enTable, rk), fr: lookup(frTable, rk) };
-  }
-  for (const c of quest.chests) {
-    if (c.relic && !(c.relic in relics)) {
-      const rk = `relic.${c.relic}`;
-      relics[c.relic] = { en: lookup(enTable, rk), fr: lookup(frTable, rk) };
-    }
-  }
-  const messages: Record<string, LocaleText> = {};
-  for (const tr of quest.triggers ?? []) {
-    if (!tr.message) continue;
+/** The words of what a quest names: bosses, relics, trigger messages, captives, champions. */
+function namedTexts(quest: QuestDef) {
+  const texts = { bosses: {} as Texts, relics: {} as Texts, messages: {} as Texts, captives: {} as Texts, champions: {} as Texts };
+  for (const { name } of quest.monsters) if (name) texts.bosses[name] = words(name);
+  const relics = [quest.objective.kind === 'retrieve' ? quest.objective.relic : undefined, ...quest.chests.map((c) => c.relic)];
+  for (const relic of relics) if (relic) texts.relics[relic] = words(`relic.${relic}`);
+  for (const { message } of quest.triggers ?? [])
     // in the quest's own words when it has some (i18n `messageKey`)
-    const own = `${tr.message}.${quest.id}`;
-    const mk = own in enTable ? own : tr.message;
-    messages[tr.message] = { en: lookup(enTable, mk), fr: lookup(frTable, mk) };
+    if (message) texts.messages[message] = gameText(`${message}.${quest.id}`) ?? words(message);
+  for (const { kind, captive, target } of quest.sidequests ?? []) {
+    if (captive) texts.captives[captive] = words(`captive.${captive}`);
+    if (kind === 'champion' && target) texts.champions[target] = words(`champion.${target}`);
   }
-  const captives: Record<string, LocaleText> = {};
-  const champions: Record<string, LocaleText> = {};
-  for (const sq of quest.sidequests ?? []) {
-    if (sq.captive) {
-      const ck = `captive.${sq.captive}`;
-      captives[sq.captive] = { en: lookup(enTable, ck), fr: lookup(frTable, ck) };
-    }
-    if (sq.kind === 'champion' && sq.target) {
-      const chKey = `champion.${sq.target}`;
-      champions[sq.target] = { en: lookup(enTable, chKey), fr: lookup(frTable, chKey) };
-    }
-  }
-  return { bosses, relics, messages, captives, champions };
+  return texts;
 }
 
 /** A chapter of the campaign, or a place of the vale (`vale.<place>`): one of those comes as a scenario of its own, under an id that is no place's. */
@@ -263,20 +229,16 @@ export function importCampaignQuest(id: string): ScenarioChapter | null {
   if (!found) return null;
   const { world, ...quest } = structuredClone(found);
   if (world) quest.id = id.replace('.', '_');
-  const enTable = en as unknown as Record<string, string>;
-  const frTable = fr as unknown as Record<string, string>;
-  const extracted = extractQuestI18n(quest, enTable, frTable);
-  const said = (key: string) => (key in enTable ? { en: lookup(enTable, key), fr: lookup(frTable, key) } : undefined);
-  const line = said(`foe.${id}.line`);
-  const spoken = said(`result.${id}.spoken`);
+  const line = gameText(`foe.${id}.line`);
+  const spoken = gameText(`result.${id}.spoken`);
 
   const chapter: ScenarioChapter = {
     quest,
     i18n: {
-      title: { en: lookup(enTable, `quest.${id}.title`), fr: lookup(frTable, `quest.${id}.title`) },
-      brief: { en: lookup(enTable, `quest.${id}.brief`), fr: lookup(frTable, `quest.${id}.brief`) },
-      goal: { en: lookup(enTable, `quest.${id}.goal`), fr: lookup(frTable, `quest.${id}.goal`) },
-      ...extracted,
+      title: words(`quest.${id}.title`),
+      brief: words(`quest.${id}.brief`),
+      goal: words(`quest.${id}.goal`),
+      ...namedTexts(quest),
       ...(line && { line }),
       ...(spoken && { spoken }),
     },
@@ -288,9 +250,6 @@ export function importCampaignQuest(id: string): ScenarioChapter | null {
 
 export function importGeneratedDelve(spec: DelveSpec): ScenarioChapter {
   const quest = structuredClone(generateFloor(spec, validateQuest));
-  const enTable = en as unknown as Record<string, string>;
-  const frTable = fr as unknown as Record<string, string>;
-  const extracted = extractQuestI18n(quest, enTable, frTable);
   return {
     quest,
     i18n: {
@@ -306,7 +265,7 @@ export function importGeneratedDelve(spec: DelveSpec): ScenarioChapter {
         en: quest.exit ? 'Find the stair down.' : 'Slay the Deep Warden.',
         fr: quest.exit ? 'Trouve l’escalier vers le bas.' : 'Terrasse le Gardien des Profondeurs.',
       },
-      ...extracted,
+      ...namedTexts(quest),
     },
     notes: `Generated from ${quest.id}.`,
   };

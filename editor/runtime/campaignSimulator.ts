@@ -14,6 +14,7 @@ import { factsSaid } from '../core/facts';
 import { mapSize } from '../core/grid';
 import type { PartyPreset, ScenarioChapter, ScenarioPack } from '../../src/scenario/pack';
 import { registerEditorQuest } from './questRegistry';
+import { presetOrder } from './simulator';
 import { addTrace, byRoom, noTrace, traceGame, type Trace } from './trace';
 
 export interface CampaignOptions {
@@ -46,11 +47,9 @@ export interface CampaignRun extends OnTheWay {
   lostAt: number | null;
 }
 
-const order = { fresh: 0, mid: 4, veteran: 9 };
-
 /** The company of a preset as it sets out on a pack; another one for each seed. */
 export function startingCompany(pack: ScenarioPack, preset: PartyPreset, seed: number): Campaign {
-  const level = preset === 'chapter' ? (pack.chapters[0]?.quest.order ?? 0) : order[preset];
+  const level = presetOrder(preset, pack.chapters[0]?.quest.order ?? 0);
   // `started` makes the luck of the camp and the road
   const c: Campaign = { ...newCampaign(), started: seed * 1000 };
   return level ? { ...c, party: kitFor(level, seed) } : c;

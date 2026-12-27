@@ -95,7 +95,7 @@ export function MonsterCard({ q, index, edit, tools }: CardProps) {
           </div>
         </>
       )}
-      <KeySelect label="Carries Key" none="none" value={m.key} onChange={(key) => edit((q) => updateMonster(q, index, { key }))} />
+      <KeySelect label="Carries Key" none="(none)" value={m.key} onChange={(key) => edit((q) => updateMonster(q, index, { key }))} />
     </div>
   );
 }

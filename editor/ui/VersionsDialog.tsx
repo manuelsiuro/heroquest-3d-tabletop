@@ -6,7 +6,7 @@ import type { History } from '../core/history';
 import { deleteSnapshot, listSnapshots, readSnapshot, SNAPSHOT_BUDGET, takeSnapshot, type Snapshot } from '../core/snapshots';
 import type { ScenarioPack } from '../../src/scenario/pack';
 import { EdIcon } from './icons';
-import { Dialog } from './Modals';
+import { Dialog } from './Dialog';
 
 const when = (at: number) => {
   const d = new Date(at);
