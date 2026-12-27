@@ -37,7 +37,7 @@ export function MonsterCard({ q, index, edit, tools }: CardProps) {
       <CheckField label="Lies in wait" checked={Boolean(m.awake)} onChange={(on) => edit((q) => updateMonster(q, index, { awake: on || undefined }))} />
       <div className="ed-field-row">
         <TextField label="Unique ID" value={m.id} placeholder="auto" onChange={(text) => edit((q) => updateMonster(q, index, { id: text || undefined }), `mon:${index}:id`)} />
-        <TextField label="Name Key" value={m.name} placeholder="boss.foo" onChange={(text) => edit((q) => updateMonster(q, index, { name: text || undefined }), `mon:${index}:name`)} />
+        <TextField label="Name Key" value={m.name} placeholder="boss.foo" options={[`boss.${q.id}.${m.id ?? m.type}`, ...new Set(q.monsters.flatMap((x) => x.name ?? []))]} onChange={(text) => edit((q) => updateMonster(q, index, { name: text || undefined }), `mon:${index}:name`)} />
       </div>
       <div className="ed-field-row-3">
         <OptionalNumberField label={`Body (${meta.stats.body})`} min={1} placeholder="def" value={m.body} onChange={(n) => edit((q) => updateMonster(q, index, { body: n }), `mon:${index}:body`)} />

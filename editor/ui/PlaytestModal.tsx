@@ -13,6 +13,8 @@ import { ErrorBoundary } from '../../src/ui/components/ErrorBoundary';
 import { Game, type QuestEnd } from '../../src/ui/screens/Game';
 import { Help } from '../../src/ui/screens/Help';
 import { SettingsPanel } from '../../src/ui/screens/Settings';
+import { t } from '../../src/i18n';
+import { aftermath } from '../../src/ui/text';
 import type { PartyPreset, ScenarioChapter } from '../core/types';
 import { registerEditorQuest, type RegisteredQuest } from '../runtime/questRegistry';
 import { partyForPreset } from '../runtime/simulator';
@@ -130,6 +132,8 @@ export function PlaytestModal({
     };
   }, [chapter, preset, finds, runKey]);
 
+  const spoken = ended && aftermath(ended.state.questId);
+
   const restart = () => {
     setRunKey((k) => k + 1);
   };
@@ -214,6 +218,7 @@ export function PlaytestModal({
             <div style={{ fontFamily: 'var(--ed-display)', fontSize: '1.75rem', color: ended.won ? 'var(--ed-ok)' : 'var(--ed-fail)' }}>
               {ended.won ? 'Victory' : 'Defeat'}
             </div>
+            {ended.won && spoken && <p style={{ maxWidth: '30rem', textAlign: 'center', fontStyle: 'italic' }}>{t(spoken)}</p>}
             <div className="ed-mono" style={{ display: 'flex', gap: 16, fontSize: '0.8125rem' }}>
               <span>Seed: {seed}</span>
               <span>Rounds: {ended.stats.rounds}</span>

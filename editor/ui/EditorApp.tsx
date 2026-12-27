@@ -71,6 +71,7 @@ import {
   type ScenarioChapter,
   type ScenarioPack,
   type Selection,
+  type StoryPlace,
   type ToolId,
   type ToolOptions,
   type ViewMode,
@@ -82,6 +83,7 @@ import { EdIcon, type EdIconName } from './icons';
 import { InspectorPanel, type InspectorTab } from './InspectorPanel';
 import { BalanceModal, ImportExportModal, LibraryModal, TemplatesModal } from './Modals';
 import { PlaytestModal } from './PlaytestModal';
+import { StoryWorkspace } from './story/StoryWorkspace';
 import { ToolPalette } from './ToolPalette';
 import { usePackHistory } from './usePackHistory';
 import { ValidationDrawer } from './ValidationDrawer';
@@ -121,7 +123,7 @@ const INITIAL_OPTS: ToolOptions = {
 
 const STORAGE_FULL = 'Not saved: the browser’s storage is full or blocked.';
 
-type ActiveModal = null | 'io' | 'templates' | 'library' | 'balance' | 'playtest';
+type ActiveModal = null | 'io' | 'templates' | 'library' | 'balance' | 'playtest' | 'story';
 
 function isSelectionValid(q: QuestDef, sel: Selection): boolean {
   switch (sel.kind) {
@@ -194,6 +196,7 @@ export function EditorApp() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [modal, setModal] = useState<ActiveModal>(null);
   const [playtestCfg, setPlaytestCfg] = useState<{ seed: number; preset: PartyPreset; finds: boolean } | null>(null);
+  const [storyAt, setStoryAt] = useState<StoryPlace>({ tab: 'talks' });
   const [castSeed, setCastSeed] = useState(1);
   const [castShown, setCastShown] = useState(false);
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
@@ -243,7 +246,7 @@ export function EditorApp() {
     }
   }, [chapter.quest.triggers, opts.activeTriggerId]);
 
-  const issues = useMemo(() => diagnoseChapter(chapter), [chapter]);
+  const issues = useMemo(() => diagnoseChapter(chapter, pack), [chapter, pack]);
   const cast = useMemo(() => (castShown || inspectorTab === 'cast' ? castOf(chapter.quest, castSeed) : null), [chapter.quest, castSeed, castShown, inspectorTab]);
   const mapCast = castShown ? cast : null;
   const reachability = useMemo(
@@ -722,7 +725,14 @@ export function EditorApp() {
     viewport3dRef.current?.focusTile(x, y);
   };
 
+  const closeStory = useCallback(() => setModal(null), []);
+  const openStory = (at: StoryPlace) => {
+    setStoryAt(at);
+    setModal('story');
+  };
+
   const handleJump = (issue: EditorIssue) => {
+    if (issue.story) openStory(issue.story);
     if (issue.selection) selectAndInspect(issue.selection);
     if (issue.tile) focusTile(...issue.tile);
   };
@@ -768,6 +778,9 @@ export function EditorApp() {
           </button>
           <button type="button" className="ed-btn ed-btn-sm" onClick={() => setModal('templates')} title="Load campaign template or generate delve floor">
             <EdIcon name="template" size={13} /> Templates
+          </button>
+          <button type="button" className="ed-btn ed-btn-sm" onClick={() => openStory({ tab: 'talks' })} title="Conversations, and every text in English and French">
+            <EdIcon name="speech" size={13} /> Story
           </button>
           <button type="button" className="ed-btn ed-btn-sm" onClick={() => setModal('io')} title="Import or Export scenario & TS/i18n code">
             <EdIcon name="download" size={13} /> Export
@@ -957,6 +970,7 @@ export function EditorApp() {
           editChapter={editThisChapter}
           editPack={editPack}
           chapters={{ onSelect: show, onAdd: addChapter, onDuplicate: duplicateChapter, onDelete: deleteChapter, onMove: moveChapter }}
+          onStory={openStory}
           tools={{
             onSelect: selectAndInspect,
             onDuplicate: handleDuplicateSelection,
@@ -1053,6 +1067,22 @@ export function EditorApp() {
           defaultPreset={pack.partyPreset}
           onPlaytestSeed={tryOpenPlaytest}
           onClose={() => setModal(null)}
+        />
+      )}
+      {modal === 'story' && (
+        <StoryWorkspace
+          pack={pack}
+          chapterIndex={safeChapterIndex}
+          at={storyAt}
+          canUndo={canUndo(hist)}
+          canRedo={canRedo(hist)}
+          editPack={editPack}
+          editChapter={editThisChapter}
+          onUndo={undoStep}
+          onRedo={redoStep}
+          onChapter={show}
+          onToast={showToast}
+          onClose={closeStory}
         />
       )}
       {modal === 'playtest' && (
