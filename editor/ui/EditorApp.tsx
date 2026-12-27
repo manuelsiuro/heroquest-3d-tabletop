@@ -211,6 +211,8 @@ export function EditorApp() {
   const [castShown, setCastShown] = useState(false);
   const [pickMode, setPickMode] = useState<'door' | 'tile' | null>(null);
   const pickCbRef = useRef<((target: { kind: 'door'; doorId: string } | { kind: 'tile'; x: number; y: number }) => void) | null>(null);
+  /** What a cancelled pick goes back to, when it came from a dialog. */
+  const pickBackRef = useRef<(() => void) | null>(null);
   const [cacheEpoch, setCacheEpoch] = useState(0);
   const prev3dActiveRef = useRef<boolean>(false);
   const [library, setLibrary] = useState<ScenarioPack[]>(() => loadLibrary());
@@ -286,6 +288,7 @@ export function EditorApp() {
     setSelection({ kind: 'none' });
     setPickMode(null);
     pickCbRef.current = null;
+    pickBackRef.current = null;
   }, []);
 
   const patchOpts = useCallback((p: Partial<ToolOptions>) => {
@@ -755,12 +758,18 @@ export function EditorApp() {
     setViewMode(vm);
     if (vm !== 'split') setPane(vm === '2d' ? 'map' : '3d');
   };
+  /** Back where the pick was asked for. */
+  const cancelPick = () => {
+    setPickMode(null);
+    pickCbRef.current = null;
+    const back = pickBackRef.current;
+    pickBackRef.current = null;
+    if (back) back();
+    else showToast('Pick cancelled');
+  };
   const cancel = () => {
-    if (pickMode) {
-      setPickMode(null);
-      pickCbRef.current = null;
-      showToast('Pick cancelled');
-    } else if (studio.dropHeld() || blueprintRef.current?.cancel()) return;
+    if (pickMode) cancelPick();
+    else if (studio.dropHeld() || blueprintRef.current?.cancel()) return;
     else if (selection.kind !== 'none') setSelection({ kind: 'none' });
     else setTool('select');
   };
@@ -1003,12 +1012,10 @@ export function EditorApp() {
                   onPickTarget={(target) => {
                     pickCbRef.current?.(target);
                     pickCbRef.current = null;
+                    pickBackRef.current = null;
                     setPickMode(null);
                   }}
-                  onCancelPick={() => {
-                    pickCbRef.current = null;
-                    setPickMode(null);
-                  }}
+                  onCancelPick={cancelPick}
                   onTileDown={(x, y, o) => applyToolAt(x, y, o.coalesceKey, o.rightClick)}
                   onTileDrag={(x, y, o) => applyToolAt(x, y, o.coalesceKey, Boolean(o.rightClick))}
                   onRectCommit={handleRectCommit}
@@ -1131,12 +1138,14 @@ export function EditorApp() {
             },
             onPickDoor: (picked) => {
               pickCbRef.current = (target) => target.kind === 'door' && picked(target.doorId);
+              pickBackRef.current = null;
               setPickMode('door');
               showMap();
               showToast('Click any door on the 2D blueprint to link it');
             },
             onPickTile: (picked) => {
               pickCbRef.current = (target) => target.kind === 'tile' && picked(target.x, target.y);
+              pickBackRef.current = null;
               setPickMode('tile');
               showMap();
               showToast('Click a floor tile on the 2D blueprint');
@@ -1305,6 +1314,7 @@ export function EditorApp() {
               setSelection(target);
               setModal('setup');
             };
+            pickBackRef.current = () => setModal('setup');
             setPickMode('tile');
           }}
           onStart={startSetup}

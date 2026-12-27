@@ -124,8 +124,6 @@ export function KeySelect({ label, none, value, onChange }: { label: string; non
   );
 }
 
-const COUNT_BUTTON = { height: '1rem', width: '1rem', padding: 0, fontSize: '0.6875rem' };
-
 export function ItemCounter({ items, onChange }: { items: ConsumableId[]; onChange(next: ConsumableId[]): void }) {
   return (
     <div className="ed-chip-grid">
@@ -142,8 +140,7 @@ export function ItemCounter({ items, onChange }: { items: ConsumableId[]; onChan
                 <>
                   <button
                     type="button"
-                    className="ed-btn ed-btn-ghost ed-btn-sm"
-                    style={COUNT_BUTTON}
+                    className="ed-btn ed-btn-ghost ed-btn-sm ed-count"
                     aria-label={`Remove one ${consumableLabel(id)}`}
                     onClick={() => onChange(items.filter((_, i) => i !== items.lastIndexOf(id)))}
                   >
@@ -152,7 +149,7 @@ export function ItemCounter({ items, onChange }: { items: ConsumableId[]; onChan
                   <b className="ed-mono" style={{ fontSize: '0.625rem', minWidth: '0.625rem', textAlign: 'center' }}>{cnt}</b>
                 </>
               )}
-              <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm" style={COUNT_BUTTON} aria-label={`Add one ${consumableLabel(id)}`} onClick={() => onChange([...items, id])}>
+              <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm ed-count" aria-label={`Add one ${consumableLabel(id)}`} onClick={() => onChange([...items, id])}>
                 +
               </button>
             </span>

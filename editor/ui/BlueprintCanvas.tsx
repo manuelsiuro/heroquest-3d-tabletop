@@ -329,6 +329,8 @@ export function BlueprintCanvas(props: BlueprintProps) {
   const spaceRef = useRef(false);
   const drawRef = useRef<() => void>(() => {});
 
+  /** The view as it was last fitted: while nobody moved it, it stays fitted when the pane changes size. */
+  const fittedRef = useRef<{ x: number; y: number; zoom: number } | null>(null);
   const fit = useCallback(() => {
     const { w: vw, h: vh } = sizeRef.current;
     const { w, h } = mapSize(quest);
@@ -336,6 +338,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
     const pad = 52;
     const zoom = Math.max(minZoomRef.current(), Math.min(MAX_ZOOM, Math.min((vw - pad * 2) / w, (vh - pad * 2) / h)));
     camRef.current = { x: w / 2, y: h / 2, zoom };
+    fittedRef.current = { ...camRef.current };
     setZoomPct(Math.round((zoom / 38) * 100));
     drawRef.current();
   }, [quest]);
@@ -1422,7 +1425,9 @@ export function BlueprintCanvas(props: BlueprintProps) {
     const ro = new ResizeObserver((entries) => {
       const r = entries[0].contentRect;
       sizeRef.current = { w: Math.max(100, r.width), h: Math.max(100, r.height) };
-      if (!hasFittedRef.current && r.width > 120 && r.height > 120) {
+      const [cam, was] = [camRef.current, fittedRef.current];
+      const untouched = !hasFittedRef.current || (was && cam.x === was.x && cam.y === was.y && cam.zoom === was.zoom);
+      if (untouched && r.width > 120 && r.height > 120) {
         hasFittedRef.current = true;
         fit();
       } else {
