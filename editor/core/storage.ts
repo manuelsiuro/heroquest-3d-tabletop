@@ -24,7 +24,7 @@ export interface EditorPrefs {
   showFog: boolean;
 }
 
-function getStore(): Storage | null {
+export function getStore(): Storage | null {
   try {
     return typeof localStorage === 'undefined' ? null : localStorage;
   } catch {

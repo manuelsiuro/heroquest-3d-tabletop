@@ -103,7 +103,13 @@ export type ToolId =
   | 'start'
   | 'exit'
   | 'companion'
-  | 'triggerSpawn';
+  | 'triggerSpawn'
+  // the map's own tools (ui/mapGestures.ts)
+  | 'area'
+  | 'line'
+  | 'corridor'
+  | 'measure'
+  | 'sight';
 
 export type DoorPreset = 'wood' | 'secret' | 'illusory' | 'portcullis' | 'locked' | 'stuck' | 'rune' | 'runeSecret';
 
@@ -159,7 +165,22 @@ export type Selection =
   | { kind: 'exit' }
   | { kind: 'companion' }
   | { kind: 'trigger'; index: number }
-  | { kind: 'sidequest'; index: number };
+  | { kind: 'sidequest'; index: number }
+  /** Several objects at once, moved and deleted as one. */
+  | { kind: 'many'; items: ObjectRef[] }
+  /** A piece of the map: its tiles and all that is on them. */
+  | ({ kind: 'area' } & Area);
+
+export interface Area {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** One object of the map. Each kind has its row in core/objects.ts. */
+export type ObjectRef = Exclude<Selection, { kind: 'none' | 'tile' | 'room' | 'many' | 'area' }>;
+export type ObjectKind = ObjectRef['kind'];
 
 export interface LayerFlags {
   grid: boolean;

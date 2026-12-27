@@ -71,3 +71,10 @@ export function canUndo<T>(h: History<T>): boolean {
 export function canRedo<T>(h: History<T>): boolean {
   return h.future.length > 0;
 }
+
+/** Goes back (steps < 0) or forward several steps at once. */
+export function jumpHistory<T>(h: History<T>, steps: number): History<T> {
+  let next = h;
+  for (let i = 0; i < Math.abs(steps); i++) next = steps < 0 ? undoHistory(next) : redoHistory(next);
+  return next;
+}

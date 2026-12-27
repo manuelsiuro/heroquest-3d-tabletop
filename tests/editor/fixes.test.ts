@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { validateQuest } from '../../src/engine/validate';
-import { countObjects, createBlankChapter, createBlankQuest, fillStarts, resizeMap } from '../../editor/core/grid';
+import { createBlankChapter, createBlankQuest, fillStarts, resizeMap } from '../../editor/core/grid';
+import { countObjects } from '../../editor/core/objects';
 import {
   addSidequest,
   addTrigger,

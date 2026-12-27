@@ -1,9 +1,9 @@
 // Pure ASCII map operations: blank quest factory, paint/rect/shape/flood, resize, shift, room letters.
 
 import { shapeMask } from '../../src/content/delve/roomShapes';
-import { DIR_OF, furnitureTiles } from '../../src/engine/board';
+import { furnitureTiles } from '../../src/engine/board';
 import { DX, DY, type QuestDef, type RoomShape, type Theme } from '../../src/engine/types';
-import { compressTerrainRects, terrainMapFromQuest } from './terrain';
+import { shiftBy, turnMap, type Turn } from './objects';
 import { MAP_MAX, type PaintTarget, type ResizeAnchorOpt, type ScenarioChapter, type ScenarioPack } from './types';
 
 const ROOM_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
@@ -15,7 +15,7 @@ export function mapSize(q: QuestDef): { w: number; h: number } {
 }
 
 export function isRoomChar(c: string): boolean {
-  return c.length === 1 && c.charCodeAt(0) > 32 && !'#.\'"\\'.includes(c);
+  return c.length === 1 && c.charCodeAt(0) > 32 && !'#.,\'"\\'.includes(c);
 }
 
 export function isFloorChar(c: string): boolean {
@@ -379,109 +379,11 @@ export function fillStarts(q: QuestDef, near: [number, number] | undefined = q.s
   return more.length ? { ...q, start: [...q.start, ...more] } : q;
 }
 
-/** How many things a quest's lists hold, to say what a resize or a shift would lose. */
-export const countObjects = (q: QuestDef): number =>
-  [q.doors, q.monsters, q.chests, q.traders, q.furniture, q.traps, q.props, q.keys, q.sidequests, ...(q.triggers ?? []).map((t) => t.spawn), ...(q.pieces ?? []).map((p) => p.tiles ?? [p])]
-    .reduce((n, list) => n + (list?.length ?? 0), 0) + (q.exit ? 1 : 0) + (q.companion ? 1 : 0);
-
-function shiftEntities(q: QuestDef, dx: number, dy: number, newW: number, newH: number): QuestDef {
-  const inBounds = (x: number, y: number) => x >= 0 && y >= 0 && x < newW && y < newH;
-  const doorKeep: number[] = [];
-  const doors = q.doors.filter((d, i) => {
-    const nx = d.x + dx;
-    const ny = d.y + dy;
-    const dir = DIR_OF[d.d];
-    const ok = inBounds(nx, ny) && inBounds(nx + DX[dir], ny + DY[dir]);
-    if (ok) doorKeep.push(i);
-    return ok;
-  });
-  const doorRemap = new Map<string, string>();
-  doorKeep.forEach((oldIdx, newIdx) => doorRemap.set(`d${oldIdx + 1}`, `d${newIdx + 1}`));
-  const mappedDoors = doors.map((d) => ({ ...d, x: d.x + dx, y: d.y + dy }));
-
-  const furnKeep: number[] = [];
-  const furniture = q.furniture
-    .map((f) => ({ ...f, x: f.x + dx, y: f.y + dy }))
-    .filter((f, i) => {
-      const ok = furnitureTiles(f).every(([tx, ty]) => inBounds(tx, ty));
-      if (ok) furnKeep.push(i);
-      return ok;
-    });
-  const furnRemap = new Map<string, string>();
-  furnKeep.forEach((oldIdx, newIdx) => furnRemap.set(`f${oldIdx}`, `f${newIdx}`));
-
-  const terrainMap = terrainMapFromQuest(q);
-  const shiftedTerrain = new Map<string, ReturnType<typeof terrainMapFromQuest> extends Map<string, infer V> ? V : never>();
-  for (const [k, v] of terrainMap) {
-    const [sx, sy] = k.split(',').map(Number);
-    const nx = sx + dx;
-    const ny = sy + dy;
-    if (inBounds(nx, ny)) shiftedTerrain.set(`${nx},${ny}`, v);
-  }
-  const terrain = compressTerrainRects(shiftedTerrain, newW, newH);
-
-  const pieces = (q.pieces ?? []).flatMap((p) => {
-    const tiles = (p.type === 'bridge' ? (p.tiles ?? [[p.x, p.y]]) : [[p.x, p.y]])
-      .map(([tx, ty]): [number, number] => [tx + dx, ty + dy])
-      .filter(([tx, ty]) => inBounds(tx, ty));
-    if (!tiles.length) return [];
-    const base = { ...p, x: tiles[0][0], y: tiles[0][1], ...(p.type === 'bridge' ? { tiles } : {}) };
-    if (base.door) {
-      const door = doorRemap.get(base.door);
-      if (door) base.door = door;
-      else delete base.door;
-    }
-    return [base];
-  });
-
-  const sidequests = q.sidequests
-    ?.map((sq) => {
-      const nx = sq.x + dx;
-      const ny = sq.y + dy;
-      if (!inBounds(nx, ny)) return null;
-      const base = { ...sq, x: nx, y: ny };
-      if (base.braziers) {
-        const mapped = base.braziers.map((b) => furnRemap.get(b)).filter((v): v is string => Boolean(v));
-        if (mapped.length) base.braziers = mapped;
-        else delete base.braziers;
-      }
-      if (base.vault) {
-        const nextVault = doorRemap.get(base.vault);
-        if (nextVault) base.vault = nextVault;
-        else delete base.vault;
-      }
-      return base;
-    })
-    .filter((sq): sq is NonNullable<typeof sq> => sq !== null);
-
-  /** The entries still on the map, moved; an optional list left empty goes. */
-  const moved = <T extends { x: number; y: number }>(list: T[]): T[] => list.map((o) => ({ ...o, x: o.x + dx, y: o.y + dy })).filter((o) => inBounds(o.x, o.y));
-  const orNone = <T>(list: T[] | undefined): T[] | undefined => (list?.length ? list : undefined);
-
-  const shifted: QuestDef = {
-    ...q,
-    start: q.start.map(([x, y]): [number, number] => [x + dx, y + dy]).filter(([x, y]) => inBounds(x, y)),
-    exit: q.exit && inBounds(q.exit[0] + dx, q.exit[1] + dy) ? [q.exit[0] + dx, q.exit[1] + dy] : undefined,
-    companion: q.companion && moved([q.companion])[0],
-    doors: mappedDoors,
-    monsters: moved(q.monsters),
-    chests: moved(q.chests),
-    traders: orNone(moved(q.traders ?? [])),
-    furniture,
-    traps: moved(q.traps),
-    props: orNone(moved(q.props ?? [])),
-    terrain: orNone(terrain),
-    pieces: orNone(pieces),
-    keys: orNone(moved(q.keys ?? [])),
-    triggers: q.triggers?.map((tr) => ({ ...tr, spawn: moved(tr.spawn) })),
-    sidequests: orNone(sidequests),
-  };
-  // a hero whose start was cut off gets another, by the others or where the start used to be
-  if (shifted.start.length < q.start.length) {
-    const [x, y] = shifted.start[0] ?? [q.start[0][0] + dx, q.start[0][1] + dy];
-    return pruneUnusedThemes(fillStarts(shifted, [x, y]));
-  }
-  return pruneUnusedThemes(shifted);
+/** The map laid out anew: a hero whose start was cut off gets another, by the others or where the start used to be. */
+export function relayMap(q: QuestDef, t: Turn, w: number, h: number): QuestDef {
+  const next = turnMap(q, t, w, h);
+  if (next.start.length >= q.start.length) return pruneUnusedThemes(next);
+  return pruneUnusedThemes(fillStarts(next, next.start[0] ?? t.at(...q.start[0])));
 }
 
 export function resizeMap(
@@ -498,18 +400,22 @@ export function resizeMap(
   const dx = opts.anchor === 'nw' ? 0 : opts.anchor === 'se' ? tw - w : Math.floor((tw - w) / 2);
   const dy = opts.anchor === 'nw' ? 0 : opts.anchor === 'se' ? th - h : Math.floor((th - h) / 2);
 
-  const grid = Array.from({ length: th }, () => Array.from({ length: tw }, () => '#'));
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const nx = x + dx;
-      const ny = y + dy;
-      if (nx >= 0 && ny >= 0 && nx < tw && ny < th) {
-        grid[ny][nx] = q.map[y][x] ?? '#';
-      }
-    }
-  }
-  const withRows = { ...q, map: grid.map((r) => r.join('')) };
-  return shiftEntities(withRows, dx, dy, tw, th);
+  return relayMap(q, shiftBy(dx, dy), tw, th);
+}
+
+/** Rows and columns added (or cut, below zero) at each side of the map. */
+export interface Sides {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+export function resizeSides(q: QuestDef, s: Sides): QuestDef {
+  const { w, h } = mapSize(q);
+  const [tw, th] = [w + s.left + s.right, h + s.top + s.bottom];
+  if (tw < 8 || th < 6 || tw > MAP_MAX || th > MAP_MAX || !(s.left || s.top || s.right || s.bottom)) return q;
+  return relayMap(q, shiftBy(s.left, s.top), tw, th);
 }
 
 export function autoCropMap(q: QuestDef, pad = 1): QuestDef {
@@ -537,24 +443,12 @@ export function autoCropMap(q: QuestDef, pad = 1): QuestDef {
   const newW = x1 - x0 + 1;
   const newH = y1 - y0 + 1;
   if (newW === w && newH === h) return q;
-  const rows = q.map.slice(y0, y1 + 1).map((r) => r.slice(x0, x1 + 1).padEnd(newW, '#'));
-  return shiftEntities({ ...q, map: rows }, -x0, -y0, newW, newH);
+  return relayMap(q, shiftBy(-x0, -y0), newW, newH);
 }
 
 export function shiftMap(q: QuestDef, dx: number, dy: number): QuestDef {
   const { w, h } = mapSize(q);
-  if (dx === 0 && dy === 0) return q;
-  const grid = Array.from({ length: h }, () => Array.from({ length: w }, () => '#'));
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const nx = x + dx;
-      const ny = y + dy;
-      if (nx >= 0 && ny >= 0 && nx < w && ny < h) {
-        grid[ny][nx] = q.map[y][x] ?? '#';
-      }
-    }
-  }
-  return shiftEntities({ ...q, map: grid.map((r) => r.join('')) }, dx, dy, w, h);
+  return dx || dy ? relayMap(q, shiftBy(dx, dy), w, h) : q;
 }
 
 export function ensureUniqueId(base: string, existing: Iterable<string>): string {
