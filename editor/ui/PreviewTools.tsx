@@ -6,7 +6,7 @@ import type { RigAnim } from '../../src/render/types';
 import type { ToolOptions } from '../core/types';
 import { isOpenAir, type PreviewSpec } from '../runtime/previewCatalog';
 import { EdIcon } from './icons';
-import { turnFurniture } from './PlacePalettes';
+import { turnFurniture } from './ObjectPalettes';
 import type { ModelPreview } from './useModelPreview';
 
 const RUNE_COLORS = ['#6fd3ff', '#c88cff', '#7dffb2', '#ffd36a'] as const;

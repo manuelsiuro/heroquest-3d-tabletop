@@ -25,13 +25,6 @@ export function turnScenery(o: ToolOptions): Partial<ToolOptions> {
   return { sceneryW: t.w, sceneryH: t.h, sceneryFace: t.face };
 }
 
-/** The same for furniture, whose footprint turns with it. */
-export const turnFurniture = (o: ToolOptions): Partial<ToolOptions> => ({
-  furnitureW: o.furnitureH,
-  furnitureH: o.furnitureW,
-  furnitureRot: ((o.furnitureRot + 1) % 4) as ToolOptions['furnitureRot'],
-});
-
 export function FolkPalette({ quest, opts, onOpts }: PaletteProps) {
   return (
     <PaletteList>

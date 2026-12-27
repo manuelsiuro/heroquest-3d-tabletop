@@ -2,7 +2,8 @@
 
 import { boundsOf } from '../../core/selecting';
 import type { ToolId, ToolOptions } from '../../core/types';
-import { turnFurniture, turnScenery } from '../PlacePalettes';
+import { turnScenery } from '../PlacePalettes';
+import { turnFurniture } from '../ObjectPalettes';
 import { COMMAND_IDS, type Actions } from '../shortcuts';
 import type { EditorState } from './useEditor';
 

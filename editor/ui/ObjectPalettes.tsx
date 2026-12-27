@@ -20,7 +20,13 @@ import { EdIcon } from './icons';
 import { CheckField, DoorSelect, KeySelect, NumberField, OptionalSelectField, TextField } from './inspector/fields';
 import { BrushSize, PaletteCard, PaletteList, type PaletteProps } from './paletteParts';
 import { MonsterPicker } from './Pickers';
-import { turnFurniture } from './PlacePalettes';
+
+/** The tool's settings after a quarter turn of the furniture (Q), whose footprint turns with it. */
+export const turnFurniture = (o: ToolOptions): Partial<ToolOptions> => ({
+  furnitureW: o.furnitureH,
+  furnitureH: o.furnitureW,
+  furnitureRot: ((o.furnitureRot + 1) % 4) as ToolOptions['furnitureRot'],
+});
 
 export function DoorPalette({ opts, onOpts }: PaletteProps) {
   return (
