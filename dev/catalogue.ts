@@ -7,7 +7,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CATALOGUE, CATALOGUE_BUDGET, modelPath, type CatalogueEntry } from '../src/content/catalogue';
-import { createGltfRig, preloadFigures } from '../src/render/models/gltfRig';
+import { freeModel, preloadFigures } from '../src/render/models/figureAssets';
+import { createGltfRig } from '../src/render/models/gltfRig';
 import { CLIPS } from '../src/render/models/figureList';
 import type { Quality, Rig, RigAnim } from '../src/render/types';
 import { ENTRY_OF, PROMPTS, type Prompt } from './catalogueSource';
@@ -88,14 +89,7 @@ async function make(e: CatalogueEntry): Promise<Shown> {
     height,
     dispose() {
       root.removeFromParent();
-      model.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (!m.isMesh) return;
-        m.geometry.dispose();
-        const mat = m.material as THREE.MeshStandardMaterial;
-        for (const t of [mat.map, mat.normalMap, mat.aoMap, mat.emissiveMap]) t?.dispose();
-        mat.dispose();
-      });
+      freeModel(model);
     },
   };
 }

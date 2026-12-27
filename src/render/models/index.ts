@@ -11,8 +11,10 @@ import type { BaseMonster, HeroClass, MonsterType, GameState } from '../../engin
 import type { Rig, RigOptions } from '../types';
 import { disposeFlameMaterials } from './flame';
 import type { FigureId } from './figureList';
-import { createGltfRig, disposeFigureCache, forgetCreatures, preloadFigures } from './gltfRig';
+import { forgetCreatures, freeFigures, preloadFigures } from './figureAssets';
+import { createGltfRig } from './gltfRig';
 import { disposeKitCaches } from './kitCache';
+import { disposeRigParts } from './rigParts';
 import { CAPTIVE_LOOK } from './captive';
 import { VARIANT_LOOKS } from './variants';
 import { companionFigure } from '../../content/sidequests';
@@ -23,7 +25,8 @@ export { setModelsReducedMotion } from './motion';
 export function disposeModelCaches() {
   disposeKitCaches();
   disposeFlameMaterials();
-  disposeFigureCache();
+  disposeRigParts();
+  freeFigures();
 }
 
 /** Loads the models a quest needs. Rejects if one cannot be fetched. */
@@ -37,7 +40,8 @@ export function loadQuestFigures(ids: readonly string[]) {
 
 /** A renderer of its own is done with the figures (the journal's stand): its creatures are let go. */
 export function releaseFigures() {
-  disposeFigureCache();
+  disposeRigParts();
+  freeFigures();
   forgetCreatures([]);
 }
 
