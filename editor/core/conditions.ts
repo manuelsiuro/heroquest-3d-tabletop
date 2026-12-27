@@ -43,11 +43,14 @@ export function knownFacts(pack: ScenarioPack): KnownFact[] {
   return [...out.values()];
 }
 
-/** What a fact says, in words. */
+/** What a fact says, in words: the chapter won, or where it is said. */
 export function factLabel(pack: ScenarioPack, fact: string): string {
-  if (!fact.startsWith(WON)) return fact;
+  if (!fact.startsWith(WON)) {
+    const at = pack.chapters.findIndex((c) => saidFacts(c.quest).includes(fact));
+    return at < 0 ? fact : `${fact} (said in chapter ${at + 1})`;
+  }
   const i = pack.chapters.findIndex((c) => wonFact(c.quest.id) === fact);
-  return i < 0 ? `${fact.slice(WON.length)} won` : `Chapter ${i + 1} won (${chapterTitle(pack.chapters[i])})`;
+  return i < 0 ? `${fact.slice(WON.length)} won` : `chapter ${i + 1} won (${chapterTitle(pack.chapters[i])})`;
 }
 
 export const chapterTitle = (c: ScenarioChapter): string => c.i18n.title.en || c.quest.id;

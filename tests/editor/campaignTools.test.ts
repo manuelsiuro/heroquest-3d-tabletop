@@ -10,7 +10,9 @@ import { createBlankChapter } from '../../editor/core/grid';
 import { preflight } from '../../editor/core/preflight';
 import { chapterStats, goalDistance, packStats } from '../../editor/core/stats';
 import type { ScenarioChapter, ScenarioPack } from '../../editor/core/types';
-import { campaignReport, playCampaign, tune, type CampaignOptions, type ChapterReport } from '../../editor/runtime/campaignSimulator';
+import { campaignReport, playCampaign, playsTheSame, tune, type CampaignOptions, type ChapterReport } from '../../editor/runtime/campaignSimulator';
+import { startingAt } from '../../editor/runtime/playtestRun';
+import { runBalanceSimulation } from '../../editor/runtime/simulator';
 import { byRoom, noTrace, traceGame } from '../../editor/runtime/trace';
 import { kitFor, playQuest } from '../bot';
 
@@ -207,6 +209,7 @@ describe('a simulated campaign', () => {
     expect(played({ said: ['oath:kept'] })).toEqual([0, 1, 2]);
     expect(played({ said: ['oath:kept'], until: 1 })).toEqual([0]);
     expect(played({ until: 0 })).toEqual([]);
+    expect(campaignReport(p, options, [playCampaign(p, options, 2)]).chapters.map((c) => c.passed)).toEqual([0, 1, 0]);
   });
 
   it('gives a campaign up after its tries, and says where', () => {
@@ -223,10 +226,36 @@ describe('a simulated campaign', () => {
 
   it('advises a level only where it changes the foes', () => {
     const c = bundled(3).chapters[2];
-    const r: ChapterReport = { reached: 10, lost: 0, winRate: 0.3, deaths: 2, rounds: 20, tries: 2, gold: 0, finds: 0, trace: noTrace(), games: 10, body: 0, rooms: [], foes: [] };
+    const r: ChapterReport = { reached: 10, lost: 0, passed: 0, winRate: 0.3, deaths: 2, rounds: 20, tries: 2, gold: 0, finds: 0, trace: noTrace(), games: 10, body: 0, rooms: [], foes: [] };
     const at = (habitats: ScenarioChapter['quest']['habitats']) => tune({ ...c, quest: { ...c.quest, order: 2, habitats } }, r, String, String);
     expect(at(['crypts' as never]).level).toBe(1);
     expect(at(undefined).level).toBeUndefined();
     expect(tune(c, { ...r, reached: 2 }, String, String).verdict).toBe('few');
+  });
+});
+
+describe('a playtest and a balance run', () => {
+  it('starts on the chosen tile, with the four heroes on free tiles and the quest untouched', () => {
+    const q = bundled(2).chapters[1].quest;
+    const before = structuredClone(q);
+    const there = startingAt(q, [7, 7]);
+    expect(there.start[0]).toEqual([7, 7]);
+    expect(new Set(there.start.map(String)).size).toBe(4);
+    expect(q).toEqual(before);
+  });
+
+  it('hands over what the simulated games did on the map', async () => {
+    const seen: Array<[number, number]> = [];
+    await runBalanceSimulation(bundled(1).chapters[0], { runs: 2, preset: 'fresh', onTrace: (t, games) => seen.push([Object.keys(t.walk).length, games]) });
+    expect(seen).toHaveLength(1);
+    expect(seen[0][0]).toBeGreaterThan(10);
+    expect(seen[0][1]).toBe(2);
+  });
+
+  it('keeps a measure while the maps, the conditions and the camp stay as they were', () => {
+    const p = bundled(3);
+    expect(playsTheSame(p, { ...p, title: { en: 'Other', fr: 'Autre' } })).toBe(true);
+    expect(playsTheSame(p, moveChapter(p, 0, 1))).toBe(false);
+    expect(playsTheSame(p, { ...p, chapters: p.chapters.map((c) => setCondition(c, { has: ['won:x'] })) })).toBe(false);
   });
 });

@@ -18,6 +18,8 @@ export interface CheckItem {
   chapter?: number;
   /** What to show in it. */
   issue?: EditorIssue;
+  /** About the campaign's settings, on the studio's board. */
+  settings?: true;
 }
 
 export interface Check {
@@ -86,8 +88,7 @@ function missing(what: string, t: LocaleText | undefined, must: boolean): CheckI
 const packTexts = (p: ScenarioPack): CheckItem[] => [
   ...missing('The scenario’s title', p.title, true),
   ...missing('The scenario’s description', p.description, true),
-  ...missing('The prologue', p.campaign?.prologue, false),
-  ...missing('The epilogue', p.campaign?.epilogue, false),
+  ...[...missing('The prologue', p.campaign?.prologue, false), ...missing('The epilogue', p.campaign?.epilogue, false)].map((x): CheckItem => ({ ...x, settings: true })),
 ];
 
 /** The texts the quest asks for, and those begun in one language only. */
@@ -141,7 +142,7 @@ function outOfReach(q: QuestDef): CheckItem[] {
 }
 
 function balance(m: Measured | undefined): CheckItem[] {
-  if (!m || m.tries < LIMITS.tries) return [{ severity: 'warning', message: 'Too few simulated companies came this far to say how hard it is.' }];
+  if (!m || m.tries < LIMITS.tries) return [{ severity: 'warning', message: 'Too few simulated companies played it to say how hard it is.' }];
   const rate = `the bot wins ${Math.round(m.winRate * 100)}% of its first tries`;
   if (m.winRate < LIMITS.hard) return [{ severity: 'warning', message: `Too hard: ${rate}.` }];
   return m.winRate >= LIMITS.easy ? [{ severity: 'warning', message: `Perhaps too easy: ${rate}.` }] : [];
@@ -169,7 +170,7 @@ function lostInFile(p: ScenarioPack): CheckItem[] {
   if (!pack) return [{ severity: 'error', message: error ?? 'The file cannot be read back.' }];
   const lost: CheckItem[] = [];
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-  if (!same(p.campaign, pack.campaign)) lost.push({ severity: 'error', message: 'The campaign’s settings (camp, prologue, epilogue) are lost in the file.' });
+  if (!same(p.campaign, pack.campaign)) lost.push({ severity: 'error', message: 'The campaign’s settings (camp, prologue, epilogue) are lost in the file.', settings: true });
   p.chapters.forEach((c, chapter) => {
     const back = pack.chapters[chapter];
     const gone = Object.keys(c.quest).filter((k) => !same(c.quest[k as keyof QuestDef], back.quest[k as keyof QuestDef]));

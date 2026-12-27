@@ -132,6 +132,8 @@ export interface ChapterReport {
   /** Campaigns that came to it, and that ended there. */
   reached: number;
   lost: number;
+  /** Campaigns that went by without playing it, its condition not holding. */
+  passed: number;
   /** Of the first tries: won, heroes fallen, rounds. */
   winRate: number;
   deaths: number;
@@ -185,6 +187,7 @@ export function campaignReport(pack: ScenarioPack, options: CampaignOptions, run
       return {
         reached: here.length,
         lost: runs.filter((r) => r.lostAt === i).length,
+        passed: runs.filter((r) => (r.lostAt === null || r.lostAt > i) && !r.chapters.some((x) => x.chapter === i)).length,
         winRate: mean(here, (r) => Number(r.first.won)),
         deaths: mean(here, (r) => r.first.deaths),
         rounds: mean(here, (r) => r.first.rounds),
@@ -214,7 +217,7 @@ const TUNE = { few: 5, hard: 0.6, easy: 0.97, deaths: 0.15, room: 0.25, top: 9 }
 /** What to change in a chapter that is won too rarely, or too surely. */
 export function tune(c: ScenarioChapter, r: ChapterReport, roomName: (room: string) => string, foeName: (type: MonsterType) => string): Tuning {
   const q = c.quest;
-  if (r.reached < TUNE.few) return { verdict: 'few', advice: r.reached ? 'Too few companies came this far to judge it.' : 'No company came this far.' };
+  if (r.reached < TUNE.few) return { verdict: 'few', advice: r.reached ? 'Too few companies played it to judge it.' : r.passed ? 'Always passed over: its condition never held with these answers.' : 'No company came this far.' };
   // only a quest that draws from habitats hardens its foes with its level (engine/casting.ts)
   const levels = Boolean(q.habitats?.length) || q.world;
   const pct = (n: number) => `${Math.round(n * 100)}%`;
@@ -231,7 +234,11 @@ export function tune(c: ScenarioChapter, r: ChapterReport, roomName: (room: stri
   }
   if (r.winRate >= TUNE.easy && r.deaths < TUNE.deaths) {
     const up = levels && q.order < TUNE.top;
-    return { verdict: 'easy', ...(up && { level: q.order + 1 }), advice: `Hardly anyone falls: ${up ? `raise its level to ${q.order + 1}, or ` : ''}add foes to its quietest rooms. Fine for a first chapter.` };
+    return { verdict: 'easy', ...(up && { level: q.order + 1 }), advice: `Hardly anyone falls: ${up ? `raise its level to ${q.order + 1}, or ` : ''}add foes to its quietest rooms.${q.order ? '' : ' Fine for a first chapter.'}` };
   }
   return { verdict: 'fair', advice: r.rooms[0] ? `Fair. It costs the most Body in ${roomName(r.rooms[0].room)} (${pct(r.rooms[0].share)}).` : 'Fair.' };
 }
+
+/** Whether two states of a pack play the same: what was measured on one holds for the other. */
+export const playsTheSame = (a: ScenarioPack, b: ScenarioPack): boolean =>
+  a.chapters.length === b.chapters.length && a.campaign?.camp === b.campaign?.camp && a.chapters.every((c, i) => c.quest === b.chapters[i].quest && c.when === b.chapters[i].when);
