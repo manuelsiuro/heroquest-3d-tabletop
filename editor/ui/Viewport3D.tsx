@@ -11,6 +11,7 @@ import { loadFigures, gameFigures } from '../../src/render/models';
 import { World, type CameraView } from '../../src/render/scene/world';
 import type { Quality } from '../../src/render/types';
 import { fillStarts, mapSize } from '../core/grid';
+import { tilesOf } from '../core/objects';
 import { tileToWorld } from '../../src/render/scene/tiles';
 import { TRADER_CATALOG } from '../core/catalog';
 import { asWritten } from '../core/cast';
@@ -61,6 +62,12 @@ function computeSelectionHighlights(
       } catch {
         return { hover: hoverTile, selected: null };
       }
+    }
+    case 'many':
+    case 'area': {
+      const at = sel.kind === 'many' ? sel.items.flatMap((r) => tilesOf(q, r)) : Array.from({ length: sel.w * sel.h }, (_, i): [number, number] => [sel.x + (i % sel.w), sel.y + Math.floor(i / sel.w)]);
+      const tiles = at.flatMap(([x, y]) => idx(x, y) ?? []);
+      return { hover: hoverTile, selected: tiles[0] ?? null, tiles };
     }
     case 'door': {
       const d = q.doors[sel.index];

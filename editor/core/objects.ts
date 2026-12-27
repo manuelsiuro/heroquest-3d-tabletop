@@ -24,7 +24,7 @@ import {
 import { SOLID_PIECE } from '../../src/content/pieces';
 import { CHEST_KIND_LABELS, DOOR_PRESET_CATALOG, FURNITURE_CATALOG, KEY_CATALOG, MONSTER_CATALOG, PIECE_CATALOG, PROP_CATALOG, SIDEQUEST_LABELS, TRADER_CATALOG, TRAP_CATALOG } from './catalog';
 import { compressTerrainRects, terrainMapFromQuest } from './terrain';
-import type { Area, DoorPreset, DoorSide, ObjectKind, ObjectRef, Selection } from './types';
+import type { Area, DoorPreset, DoorSide, LayerFlags, ObjectKind, ObjectRef, Selection } from './types';
 
 export type Tile = [number, number];
 type Quarter = 0 | 1 | 2 | 3;
@@ -58,6 +58,8 @@ type Ground = 'floor' | 'over' | 'mark' | 'edge' | 'rock';
 interface KindRow<T> {
   label: string;
   plural: string;
+  /** The switch of the Layers menu that shows it. */
+  layer: keyof LayerFlags;
   list(q: QuestDef): readonly T[];
   put(q: QuestDef, list: T[]): QuestDef;
   /** Every tile it takes (a door: the two it stands between). */
@@ -115,7 +117,7 @@ const doorPreset = (d: DoorDef): DoorPreset =>
   d.rune ? (d.secret ? 'runeSecret' : 'rune') : d.illusory ? 'illusory' : d.portcullis ? 'portcullis' : d.lock ? 'locked' : d.stuck ? 'stuck' : d.secret ? 'secret' : 'wood';
 
 const door: KindRow<DoorDef> = {
-  label: 'Door', plural: 'Doors', ...listOf('doors'),
+  label: 'Door', plural: 'Doors', layer: 'doors', ...listOf('doors'),
   tiles: doorTiles,
   turned: (o, t) => {
     const [x, y] = t.at(o.x, o.y);
@@ -126,25 +128,25 @@ const door: KindRow<DoorDef> = {
   mark: (o) => ({ color: DOOR_PRESET_CATALOG[doorPreset(o)].color, short: '' }),
 };
 const monster: KindRow<MonsterPlacement> = {
-  label: 'Monster', plural: 'Monsters', ...listOf('monsters'), ...onTile<MonsterPlacement>(), id: ownId(),
+  label: 'Monster', plural: 'Monsters', layer: 'entities', ...listOf('monsters'), ...onTile<MonsterPlacement>(), id: ownId(),
   ground: () => 'floor',
   name: (o) => MONSTER_CATALOG[o.type].label,
   mark: (o) => MONSTER_CATALOG[o.type],
 };
 const chest: KindRow<ChestDef> = {
-  label: 'Chest', plural: 'Chests', ...listOf('chests'), ...onTile<ChestDef>(), id: ownId(),
+  label: 'Chest', plural: 'Chests', layer: 'entities', ...listOf('chests'), ...onTile<ChestDef>(), id: ownId(),
   ground: () => 'floor',
   name: (o) => (o.relic ? 'Relic Chest' : o.kind ? CHEST_KIND_LABELS[o.kind] : 'Chest'),
   mark: (o) => (o.relic ? { color: '#ffbf47', short: '★' } : { color: '#d49d46', short: '¢' }),
 };
 const trader: KindRow<TraderDef> = {
-  label: 'Trader', plural: 'Traders', ...listOf('traders'), ...onTile<TraderDef>(),
+  label: 'Trader', plural: 'Traders', layer: 'entities', ...listOf('traders'), ...onTile<TraderDef>(),
   ground: () => 'floor',
   name: (o) => TRADER_CATALOG[o.trader].label,
   mark: (o) => TRADER_CATALOG[o.trader],
 };
 const furniture: KindRow<FurnitureDef> = {
-  label: 'Furniture', plural: 'Furniture', ...listOf('furniture'),
+  label: 'Furniture', plural: 'Furniture', layer: 'furniture', ...listOf('furniture'),
   tiles: furnitureTiles,
   turned: (o, t) => {
     const next = { ...turnedBox(o, t), rot: t.facing(o.rot ?? 0) };
@@ -156,19 +158,19 @@ const furniture: KindRow<FurnitureDef> = {
   mark: (o) => FURNITURE_CATALOG[o.type],
 };
 const trap: KindRow<TrapDef> = {
-  label: 'Trap', plural: 'Traps', ...listOf('traps'), ...onTile<TrapDef>(),
+  label: 'Trap', plural: 'Traps', layer: 'traps', ...listOf('traps'), ...onTile<TrapDef>(),
   ground: () => 'floor',
   name: (o) => TRAP_CATALOG[o.type].label,
   mark: (o) => TRAP_CATALOG[o.type],
 };
 const prop: KindRow<PropDef> = {
-  label: 'Altar', plural: 'Altars & Shrines', ...listOf('props'), ...onTile<PropDef>(), id: ownId(),
+  label: 'Altar', plural: 'Altars & Shrines', layer: 'entities', ...listOf('props'), ...onTile<PropDef>(), id: ownId(),
   ground: () => 'floor',
   name: (o) => PROP_CATALOG[o.type].label,
   mark: (o) => PROP_CATALOG[o.type],
 };
 const piece: KindRow<PieceDef> = {
-  label: 'Room Piece', plural: 'Room Pieces', ...listOf('pieces'),
+  label: 'Room Piece', plural: 'Room Pieces', layer: 'furniture', ...listOf('pieces'),
   tiles: bridgeTiles,
   turned: (o, t) => {
     const tiles = bridgeTiles(o).map(([x, y]) => t.at(x, y));
@@ -183,13 +185,13 @@ const piece: KindRow<PieceDef> = {
   mark: (o) => PIECE_CATALOG[o.type],
 };
 const key: KindRow<KeyDef> = {
-  label: 'Floor Key', plural: 'Floor Keys', ...listOf('keys'), ...onTile<KeyDef>(),
+  label: 'Floor Key', plural: 'Floor Keys', layer: 'entities', ...listOf('keys'), ...onTile<KeyDef>(),
   ground: () => 'floor',
   name: (o) => KEY_CATALOG[o.key].label,
   mark: (o) => ({ color: KEY_CATALOG[o.key].color, short: 'K' }),
 };
 const trigger: KindRow<TriggerDef> = {
-  label: 'Trigger', plural: 'Triggers', ...listOf('triggers'), id: ownId(),
+  label: 'Trigger', plural: 'Triggers', layer: 'triggers', ...listOf('triggers'), id: ownId(),
   tiles: (o) => o.spawn.map((s): Tile => [s.x, s.y]),
   turned: (o, t) => ({ ...o, spawn: o.spawn.map((s) => onTile<typeof s>().turned(s, t)) }),
   // a trigger is more than who it brings: it stays when they go
@@ -199,13 +201,13 @@ const trigger: KindRow<TriggerDef> = {
   mark: () => ({ color: '#ff8250', short: '+' }),
 };
 const sidequest: KindRow<SidequestDef> = {
-  label: 'Side Quest', plural: 'Side Quests', ...listOf('sidequests'), ...onTile<SidequestDef>(), id: ownId(),
+  label: 'Side Quest', plural: 'Side Quests', layer: 'entities', ...listOf('sidequests'), ...onTile<SidequestDef>(), id: ownId(),
   ground: () => 'mark',
   name: (o) => SIDEQUEST_LABELS[o.kind],
   mark: () => ({ color: '#ffcf56', short: '★' }),
 };
 const start: KindRow<Tile> = {
-  label: 'Hero Start', plural: 'Hero Starts',
+  label: 'Hero Start', plural: 'Hero Starts', layer: 'entities',
   list: (q) => q.start,
   put: (q, list) => ({ ...q, start: list.slice(0, 4) }),
   tiles: (o) => [o],
@@ -215,7 +217,7 @@ const start: KindRow<Tile> = {
   mark: () => ({ color: '#72c483', short: 'H' }),
 };
 const exit: KindRow<Tile> = {
-  label: 'Exit Stair', plural: 'Exit Stair',
+  label: 'Exit Stair', plural: 'Exit Stair', layer: 'entities',
   list: (q) => (q.exit ? [q.exit] : []),
   put: (q, list) => ({ ...q, exit: list[0] }),
   tiles: (o) => [o],
@@ -225,7 +227,7 @@ const exit: KindRow<Tile> = {
   mark: () => ({ color: '#e8cf9f', short: 'X' }),
 };
 const companion: KindRow<{ x: number; y: number }> = {
-  label: 'Companion', plural: 'Companion', ...onTile<{ x: number; y: number }>(),
+  label: 'Companion', plural: 'Companion', layer: 'entities', ...onTile<{ x: number; y: number }>(),
   list: (q) => (q.companion ? [q.companion] : []),
   put: (q, list) => ({ ...q, companion: list[0] }),
   ground: () => 'floor',
@@ -238,13 +240,13 @@ export const KINDS: Record<ObjectKind, KindRow<unknown>> = { start, exit, compan
 
 /** Kinds a quest may hold that have no tool yet: they move, turn and are cut with the map all the same. */
 const folk: KindRow<FolkDef> = {
-  label: 'Villager', plural: 'Villagers', ...listOf('folk'), ...onTile<FolkDef>(),
+  label: 'Villager', plural: 'Villagers', layer: 'entities', ...listOf('folk'), ...onTile<FolkDef>(),
   ground: () => 'floor',
   name: (o) => o.id,
   mark: () => ({ color: '#e0b98a', short: 'V' }),
 };
 const scenery: KindRow<SceneryDef> = {
-  label: 'Scenery', plural: 'Scenery', ...listOf('scenery'),
+  label: 'Scenery', plural: 'Scenery', layer: 'furniture', ...listOf('scenery'),
   tiles: furnitureTiles,
   turned: (o, t) => {
     const face = turnedSide(o.face ?? 'S', t);
@@ -282,6 +284,12 @@ export function idOf(q: QuestDef, ref: ObjectRef): string | undefined {
   const o = objectOf(q, ref);
   return o === undefined ? undefined : KINDS[ref.kind].id?.of(o);
 }
+
+/** What can be locked: a kind of object, the floors with their walls, the terrain. */
+export type LockId = AnyKind | 'tiles' | 'terrain';
+const LOCK_IDS: ReadonlySet<string> = new Set([...ALL_ROWS.map(([kind]) => kind), 'tiles', 'terrain']);
+/** The names of a list kept by the browser that are still kinds. */
+export const lockIds = (v: unknown): ReadonlySet<LockId> => new Set(Array.isArray(v) ? v.filter((k): k is LockId => LOCK_IDS.has(k as string)) : []);
 
 /** Whether what is selected is still there. */
 export function selectionStands(q: QuestDef, sel: Selection): boolean {

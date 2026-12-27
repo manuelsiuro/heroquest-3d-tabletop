@@ -22,6 +22,10 @@ export interface EditorPrefs {
   quality: 'low' | 'medium' | 'high';
   workLight: boolean;
   showFog: boolean;
+  /** Kinds of objects the outliner hides or locks. */
+  hidden: readonly string[];
+  locked: readonly string[];
+  minimap: boolean;
 }
 
 export function getStore(): Storage | null {

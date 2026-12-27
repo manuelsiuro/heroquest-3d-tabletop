@@ -1007,7 +1007,8 @@ button.ed-cast-row:hover {
 
 .ed-tabs {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(max-content, 1fr);
   border-bottom: 1px solid var(--ed-line);
   background: #100f0d;
   flex: none;

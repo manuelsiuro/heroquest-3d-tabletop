@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { shapeMask } from '../../src/content/delve/roomShapes';
-import { buildBoard, DIR_OF, EDGE_WALL } from '../../src/engine/board';
+import { buildBoard, DIR_OF, EDGE_WALL, type Board } from '../../src/engine/board';
 import { isStoryFoe, type Cast } from '../../src/engine/casting';
 import { DX, DY, type QuestDef } from '../../src/engine/types';
 import { castAt } from '../core/cast';
@@ -20,16 +20,40 @@ import {
   THEME_CATALOG,
   TRAP_CATALOG,
 } from '../core/catalog';
-import { isFloorChar, isRoomChar, mapSize, resolveChar } from '../core/grid';
-import { doorAtEdge, doorIsPreset, entitiesAtTile } from '../core/ops';
+import { isFloorChar, mapSize, resolveChar } from '../core/grid';
+import { ALL_ROWS, type AnyKind, type Tile } from '../core/objects';
+import { doorAtEdge, doorIsPreset } from '../core/ops';
+import { boundsOf } from '../core/selecting';
 import { terrainMapFromQuest } from '../core/terrain';
-import type { DoorSide, LayerFlags, Selection, ToolId, ToolOptions } from '../core/types';
+import type { Area, DoorSide, LayerFlags, Selection, ToolId, ToolOptions } from '../core/types';
 import type { ReachabilityMap } from '../core/validate';
 import { EdIcon } from './icons';
+import { drawRulers, MapGestures, type GestureHost } from './mapGestures';
+import { MiniMap, type MiniMapHandle } from './MiniMap';
+import { drawSpecks, floorImage } from './plan';
+import { titleOf } from './shortcuts';
 
 export interface BlueprintHandle {
   fit(): void;
   focusTile(x: number, y: number): void;
+  /** Shows an area as large as it goes. */
+  zoomTo(area: Area): void;
+  zoomStep(factor: number): void;
+  /** Slides the view by some tiles. */
+  pan(dx: number, dy: number): void;
+  /** The tile under the pointer, or in the middle of the view. */
+  here(): Tile;
+  /** Breaks off a line, a measure or a drag; false when there was none. */
+  cancel(): boolean;
+}
+
+/** What the workspace adds to the map: the piece in hand, what is hidden, and what the wider gestures do. */
+export interface MapWork extends Omit<GestureHost, 'quest' | 'tool' | 'opts' | 'selection' | 'redraw' | 'onSelect' | 'onStrokeEnd'> {
+  /** Kinds the outliner hides. */
+  hidden: ReadonlySet<AnyKind>;
+  /** The sight tool takes the doors as open. */
+  doorsOpen: boolean;
+  minimap: boolean;
 }
 
 interface BlueprintProps {
@@ -43,6 +67,7 @@ interface BlueprintProps {
   /** What one game would draw, shown instead of what was placed. */
   cast: Cast | null;
   pickMode?: 'door' | 'tile' | null;
+  work: MapWork;
   ref?: Ref<BlueprintHandle>;
   onToggleLayer(k: keyof LayerFlags): void;
   onSelect(sel: Selection): void;
@@ -64,6 +89,9 @@ interface Cam {
 }
 
 const MIN_ZOOM = 14;
+/** Below this many pixels a tile, floors are a picture and objects are dots. */
+const FAR_ZOOM = 9;
+const LAYER_OF = new Map(ALL_ROWS.map(([kind, row]) => [kind, row.layer]));
 const MAX_ZOOM = 96;
 
 function contrastText(hex: string): string {
@@ -157,8 +185,46 @@ function drawCurvedLink(
   ctx.restore();
 }
 
+/** How long a finger rests on the map for its menu. */
+const HOLD_MS = 500;
+/** Tools that draw their own preview, or none. */
+const PLAIN_HOVER: ReadonlySet<ToolId> = new Set(['corridor', 'measure', 'sight', 'area']);
+
+/** All the walls, in tiles: built once a map, for a big one has thousands. */
+function wallPath(b: Board): Path2D {
+  const path = new Path2D();
+  const { w, h } = b;
+  const line = (x0: number, y0: number, x1: number, y1: number) => {
+    path.moveTo(x0, y0);
+    path.lineTo(x1, y1);
+  };
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (b.region[i] < 0) continue;
+      if (b.edge[i * 4] === EDGE_WALL) line(x, y, x + 1, y);
+      if (b.edge[i * 4 + 3] === EDGE_WALL) line(x, y, x, y + 1);
+      if (x + 1 >= w || b.region[i + 1] < 0) line(x + 1, y, x + 1, y + 1);
+      if (y + 1 >= h || b.region[i + w] < 0) line(x, y + 1, x + 1, y + 1);
+    }
+  return path;
+}
+
+/** Where each room's letter goes: on its tile nearest its middle, for a room may be bent. */
+function roomSpots(b: Board): Array<{ letter: string; x: number; y: number; size: number }> {
+  return b.letters.flatMap((letter, r) => {
+    const tiles = r ? b.roomTiles[r].map((t) => [t % b.w, Math.floor(t / b.w)]) : [];
+    if (!tiles.length) return [];
+    const mean = (k: 0 | 1) => tiles.reduce((n, t) => n + t[k], 0) / tiles.length;
+    const [ax, ay] = [mean(0), mean(1)];
+    const off = (t: number[]) => (t[0] - ax) ** 2 + (t[1] - ay) ** 2;
+    const [x, y] = tiles.reduce((a, t) => (off(t) < off(a) ? t : a));
+    return [{ letter, x, y, size: tiles.length }];
+  });
+}
+
 export function BlueprintCanvas(props: BlueprintProps) {
-  const { quest, fitKey, tool, toolOpts, selection, layers, reachability, cast, pickMode } = props;
+  const { quest, fitKey, tool, toolOpts, selection, layers, reachability, cast, pickMode, work } = props;
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const layersWrapRef = useRef<HTMLDivElement>(null);
@@ -180,6 +246,20 @@ export function BlueprintCanvas(props: BlueprintProps) {
     }
   }, [quest]);
   const terrainMap = useMemo(() => terrainMapFromQuest(quest), [quest]);
+  const walls = useMemo(() => board && wallPath(board), [board]);
+  const letterSpots = useMemo(() => (board ? roomSpots(board) : []), [board]);
+
+  /** A whole big map must fit in the view. */
+  const minZoom = () => Math.min(MIN_ZOOM, Math.max(2, Math.min((sizeRef.current.w - 60) / Math.max(1, mapW), (sizeRef.current.h - 60) / Math.max(1, mapH))));
+  const minZoomRef = useRef(minZoom);
+  minZoomRef.current = minZoom;
+  const miniRef = useRef<MiniMapHandle>(null);
+  const [edge, setEdge] = useState<ReturnType<MapGestures['sideAt']>>(null);
+
+  const hostRef = useRef<GestureHost>(null!);
+  hostRef.current = { ...work, quest, tool, opts: toolOpts, selection, redraw: () => drawRef.current(), onSelect: props.onSelect, onStrokeEnd: props.onStrokeEnd };
+  const [gestures] = useState(() => new MapGestures(() => hostRef.current));
+  gestures.doorsOpen = work.doorsOpen;
 
   const dragRef = useRef<
     | null
@@ -197,11 +277,32 @@ export function BlueprintCanvas(props: BlueprintProps) {
     const { w, h } = mapSize(quest);
     if (!w || !h || !vw || !vh) return;
     const pad = 52;
-    const zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.min((vw - pad * 2) / w, (vh - pad * 2) / h)));
+    const zoom = Math.max(minZoomRef.current(), Math.min(MAX_ZOOM, Math.min((vw - pad * 2) / w, (vh - pad * 2) / h)));
     camRef.current = { x: w / 2, y: h / 2, zoom };
     setZoomPct(Math.round((zoom / 38) * 100));
     drawRef.current();
   }, [quest]);
+  const zoomTo = useCallback((a: Area) => {
+    const { w: vw, h: vh } = sizeRef.current;
+    const zoom = Math.max(minZoomRef.current(), Math.min(64, (vw - 80) / a.w, (vh - 100) / a.h));
+    camRef.current = { x: a.x + a.w / 2, y: a.y + a.h / 2, zoom };
+    setZoomPct(Math.round((zoom / 38) * 100));
+    drawRef.current();
+  }, []);
+  const zoomStep = useCallback((factor: number) => {
+    const cam = camRef.current;
+    cam.zoom = Math.max(minZoomRef.current(), Math.min(MAX_ZOOM, cam.zoom * factor));
+    setZoomPct(Math.round((cam.zoom / 38) * 100));
+    drawRef.current();
+  }, []);
+  const pan = useCallback((dx: number, dy: number) => {
+    camRef.current = { ...camRef.current, x: camRef.current.x + dx, y: camRef.current.y + dy };
+    drawRef.current();
+  }, []);
+  const here = useCallback((): Tile => {
+    const at = hoverRef.current;
+    return at ? [at.x, at.y] : [Math.floor(camRef.current.x), Math.floor(camRef.current.y)];
+  }, []);
 
   const focusTile = useCallback((x: number, y: number) => {
     camRef.current = { ...camRef.current, x: x + 0.5, y: y + 0.5, zoom: Math.max(camRef.current.zoom, 34) };
@@ -209,16 +310,17 @@ export function BlueprintCanvas(props: BlueprintProps) {
     drawRef.current();
   }, []);
 
-  useImperativeHandle(props.ref, () => ({ fit, focusTile }), [fit, focusTile]);
+  useImperativeHandle(props.ref, () => ({ fit, focusTile, zoomTo, zoomStep, pan, here, cancel: () => gestures.cancel() }), [fit, focusTile, zoomTo, zoomStep, pan, here, gestures]);
 
   // Fit ONLY on chapter/pack/dimension change (fitKey), never while typing quest.id
   const lastFitKeyRef = useRef<string>('');
   useEffect(() => {
     if (lastFitKeyRef.current !== fitKey) {
       lastFitKeyRef.current = fitKey;
+      gestures.reset();
       fit();
     }
-  }, [fitKey, fit]);
+  }, [fitKey, fit, gestures]);
 
   // Close Layers popover on Escape or outside click
   useEffect(() => {
@@ -279,10 +381,24 @@ export function BlueprintCanvas(props: BlueprintProps) {
     ctx.lineWidth = 1;
     ctx.strokeRect(-0.5, -0.5, mapW * z + 1, mapH * z + 1);
 
+    // only what is in view is drawn
+    const vx0 = Math.max(0, Math.floor(-ox / z));
+    const vy0 = Math.max(0, Math.floor(-oy / z));
+    const vx1 = Math.min(mapW, Math.ceil((vw - ox) / z));
+    const vy1 = Math.min(mapH, Math.ceil((vh - oy) / z));
+    const far = z < FAR_ZOOM;
+    const inView = (x: number, y: number, w = 1, h = 1) => x + w >= vx0 && y + h >= vy0 && x <= vx1 && y <= vy1;
+    /** Whether an object is drawn in full: near, in view, and not hidden. */
+    const vis = (kind: AnyKind, x: number, y: number, w?: number, h?: number) => !far && !work.hidden.has(kind) && inView(x, y, w, h);
+    if (far) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(floorImage(quest), 0, 0, mapW * z, mapH * z);
+    }
+
     // 1. Floor tiles
-    for (let y = 0; y < mapH; y++) {
+    for (let y = vy0; y < vy1 && !far; y++) {
       const row = quest.map[y];
-      for (let x = 0; x < mapW; x++) {
+      for (let x = vx0; x < vx1; x++) {
         const ch = row[x] ?? '#';
         const px = x * z;
         const py = y * z;
@@ -313,8 +429,8 @@ export function BlueprintCanvas(props: BlueprintProps) {
 
     // 2. Reachability Heatmap overlay
     if (layers.reachability && reachability) {
-      for (let y = 0; y < mapH; y++) {
-        for (let x = 0; x < mapW; x++) {
+      for (let y = vy0; y < vy1; y++) {
+        for (let x = vx0; x < vx1; x++) {
           if (!isFloorChar(quest.map[y][x] ?? '#')) continue;
           const idx = y * reachability.w + x;
           if (reachability.strictReach[idx]) ctx.fillStyle = 'rgba(72, 196, 114, 0.24)';
@@ -330,7 +446,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
     if (layers.terrain) {
       for (const [key, type] of terrainMap) {
         const [x, y] = key.split(',').map(Number);
-        if (x < 0 || y < 0 || x >= mapW || y >= mapH) continue;
+        if (x < vx0 || y < vy0 || x >= vx1 || y >= vy1) continue;
         const meta = TERRAIN_CATALOG[type];
         const px = x * z;
         const py = y * z;
@@ -380,17 +496,17 @@ export function BlueprintCanvas(props: BlueprintProps) {
     }
 
     // 4. Grid lines
-    if (layers.grid) {
+    if (layers.grid && !far) {
       ctx.strokeStyle = 'rgba(255, 240, 220, 0.08)';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      for (let x = 0; x <= mapW; x++) {
-        ctx.moveTo(x * z, 0);
-        ctx.lineTo(x * z, mapH * z);
+      for (let x = vx0; x <= vx1; x++) {
+        ctx.moveTo(x * z, vy0 * z);
+        ctx.lineTo(x * z, vy1 * z);
       }
-      for (let y = 0; y <= mapH; y++) {
-        ctx.moveTo(0, y * z);
-        ctx.lineTo(mapW * z, y * z);
+      for (let y = vy0; y <= vy1; y++) {
+        ctx.moveTo(vx0 * z, y * z);
+        ctx.lineTo(vx1 * z, y * z);
       }
       ctx.stroke();
     }
@@ -412,35 +528,14 @@ export function BlueprintCanvas(props: BlueprintProps) {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.font = `700 ${Math.max(11, Math.min(28, z * 0.58))}px Cinzel, Georgia, serif`;
-      for (let r = 1; r < b.letters.length; r++) {
-        const tiles = b.roomTiles[r];
-        if (!tiles.length) continue;
-        let sx = 0;
-        let sy = 0;
-        for (const t of tiles) {
-          sx += (t % b.w) + 0.5;
-          sy += Math.floor(t / b.w) + 0.5;
-        }
-        const ax = sx / tiles.length;
-        const ay = sy / tiles.length;
-        let best = tiles[0];
-        let bestD = Infinity;
-        for (const t of tiles) {
-          const tx = (t % b.w) + 0.5;
-          const ty = Math.floor(t / b.w) + 0.5;
-          const d = (tx - ax) ** 2 + (ty - ay) ** 2;
-          if (d < bestD) {
-            bestD = d;
-            best = t;
-          }
-        }
-        const cx = ((best % b.w) + 0.5) * z;
-        const cy = (Math.floor(best / b.w) + 0.5) * z;
-        const letter = b.letters[r];
+      for (const { letter, x, y, size } of letterSpots) {
+        if (!inView(x, y)) continue;
+        const cx = (x + 0.5) * z;
+        const cy = (y + 0.5) * z;
         const theme = quest.themes[letter] ?? 'hall';
         ctx.fillStyle = selection.kind === 'room' && selection.letter === letter ? 'rgba(245, 160, 92, 0.78)' : 'rgba(255, 244, 224, 0.24)';
         ctx.fillText(letter, cx, cy);
-        if (z >= 30 && tiles.length >= 6) {
+        if (z >= 30 && size >= 6) {
           ctx.font = `600 ${Math.max(9, z * 0.2)}px system-ui, sans-serif`;
           ctx.fillStyle = THEME_CATALOG[theme].stroke + 'aa';
           ctx.fillText(THEME_CATALOG[theme].label.toUpperCase(), cx, cy + z * 0.42);
@@ -451,41 +546,23 @@ export function BlueprintCanvas(props: BlueprintProps) {
     }
 
     // 6. Architectural walls
-    const wallW = Math.max(2, z * 0.12);
-    ctx.strokeStyle = '#c8b89f';
-    ctx.lineWidth = wallW;
-    ctx.lineCap = 'square';
-    ctx.beginPath();
-    for (let y = 0; y < mapH; y++) {
-      for (let x = 0; x < mapW; x++) {
-        if (b.region[y * b.w + x] < 0) continue;
-        if (b.edge[(y * b.w + x) * 4 + 0] === EDGE_WALL) {
-          ctx.moveTo(x * z, y * z);
-          ctx.lineTo((x + 1) * z, y * z);
-        }
-        if (b.edge[(y * b.w + x) * 4 + 3] === EDGE_WALL) {
-          ctx.moveTo(x * z, y * z);
-          ctx.lineTo(x * z, (y + 1) * z);
-        }
-        const ex = x + 1;
-        if (ex >= mapW || b.region[y * b.w + ex] < 0) {
-          ctx.moveTo((x + 1) * z, y * z);
-          ctx.lineTo((x + 1) * z, (y + 1) * z);
-        }
-        const sy = y + 1;
-        if (sy >= mapH || b.region[sy * b.w + x] < 0) {
-          ctx.moveTo(x * z, (y + 1) * z);
-          ctx.lineTo((x + 1) * z, (y + 1) * z);
-        }
-      }
+    if (walls) {
+      ctx.save();
+      ctx.scale(z, z);
+      ctx.strokeStyle = '#c8b89f';
+      ctx.lineWidth = Math.max(far ? 1 : 2, z * 0.12) / z;
+      ctx.lineCap = 'square';
+      ctx.stroke(walls);
+      ctx.restore();
     }
-    ctx.stroke();
+    if (far) drawSpecks(ctx, quest, z, (kind, x, y) => layers[LAYER_OF.get(kind)!] && !work.hidden.has(kind) && inView(x, y));
 
     // 7. Bridges
     if (layers.furniture) {
       (quest.pieces ?? []).forEach((p, idx) => {
         if (p.type !== 'bridge') return;
         const tiles = p.tiles ?? [[p.x, p.y]];
+        if (!tiles.some(([tx, ty]) => vis('piece', tx, ty))) return;
         const selected = selection.kind === 'piece' && selection.index === idx;
         for (const [tx, ty] of tiles) {
           ctx.fillStyle = '#8b6339';
@@ -511,6 +588,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
     // 8. Furniture footprints
     if (layers.furniture) {
       quest.furniture.forEach((f, idx) => {
+        if (!vis('furniture', f.x, f.y, f.w, f.h)) return;
         const fw = (f.w ?? 1) * z;
         const fh = (f.h ?? 1) * z;
         const px = f.x * z;
@@ -547,6 +625,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
     // 9. Traps
     if (layers.traps) {
       quest.traps.forEach((t, idx) => {
+        if (!vis('trap', t.x, t.y)) return;
         const meta = TRAP_CATALOG[t.type];
         const cx = (t.x + 0.5) * z;
         const cy = (t.y + 0.5) * z;
@@ -575,7 +654,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
     // 10. Non-bridge Pieces
     if (layers.furniture) {
       (quest.pieces ?? []).forEach((p, idx) => {
-        if (p.type === 'bridge') return;
+        if (p.type === 'bridge' || !vis('piece', p.x, p.y)) return;
         const meta = PIECE_CATALOG[p.type];
         const cx = (p.x + 0.5) * z;
         const cy = (p.y + 0.5) * z;
@@ -601,6 +680,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
     // 11. Props
     if (layers.entities) {
       (quest.props ?? []).forEach((p, idx) => {
+        if (!vis('prop', p.x, p.y)) return;
         const meta = PROP_CATALOG[p.type];
         const cx = (p.x + 0.5) * z;
         const cy = (p.y + 0.5) * z;
@@ -627,6 +707,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
     // 12. Chests & Floor keys
     if (layers.entities) {
       quest.chests.forEach((c, idx) => {
+        if (!vis('chest', c.x, c.y)) return;
         const cx = (c.x + 0.5) * z;
         const cy = (c.y + 0.5) * z;
         const selected = selection.kind === 'chest' && selection.index === idx;
@@ -664,6 +745,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
       });
 
       quest.traders?.forEach((t, idx) => {
+        if (!vis('trader', t.x, t.y)) return;
         const meta = TRADER_CATALOG[t.trader];
         const cx = (t.x + 0.5) * z;
         const cy = (t.y + 0.5) * z;
@@ -691,6 +773,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
       });
 
       (quest.keys ?? []).forEach((k, idx) => {
+        if (!vis('key', k.x, k.y)) return;
         const meta = KEY_CATALOG[k.key];
         const cx = (k.x + 0.5) * z;
         const cy = (k.y + 0.5) * z;
@@ -713,6 +796,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
     // 12b. Sidequests (gold diamond markers)
     if (layers.entities && quest.sidequests?.length) {
       quest.sidequests.forEach((sq, idx) => {
+        if (!vis('sidequest', sq.x, sq.y)) return;
         const cx = (sq.x + 0.5) * z;
         const cy = (sq.y + 0.5) * z;
         const selected = selection.kind === 'sidequest' && selection.index === idx;
@@ -743,6 +827,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
     // 13. Start tiles, Exit, Companion
     if (layers.entities) {
       quest.start.forEach(([sx, sy], idx) => {
+        if (!vis('start', sx, sy)) return;
         const cx = (sx + 0.5) * z;
         const cy = (sy + 0.5) * z;
         const selected = selection.kind === 'start' && selection.index === idx;
@@ -760,7 +845,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
         ctx.fillText(String(idx + 1), cx, cy + 0.5);
       });
 
-      if (quest.exit) {
+      if (quest.exit && vis('exit', ...quest.exit)) {
         const [ex, ey] = quest.exit;
         const cx = (ex + 0.5) * z;
         const cy = (ey + 0.5) * z;
@@ -784,7 +869,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
         ctx.stroke();
       }
 
-      if (quest.companion) {
+      if (quest.companion && vis('companion', quest.companion.x, quest.companion.y)) {
         const cx = (quest.companion.x + 0.5) * z;
         const cy = (quest.companion.y + 0.5) * z;
         const selected = selection.kind === 'companion';
@@ -808,6 +893,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
       quest.triggers.forEach((tr, ti) => {
         const active = selection.kind === 'trigger' && selection.index === ti;
         tr.spawn.forEach((sp) => {
+          if (!vis('trigger', sp.x, sp.y)) return;
           const cx = (sp.x + 0.5) * z;
           const cy = (sp.y + 0.5) * z;
           ctx.save();
@@ -833,6 +919,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
     // 15. Monsters
     if (layers.entities) {
       quest.monsters.forEach((m, idx) => {
+        if (!vis('monster', m.x, m.y)) return;
         const drawn = cast ? castAt(cast, m) : m;
         const meta = MONSTER_CATALOG[(drawn ?? m).type];
         const cx = (m.x + 0.5) * z;
@@ -905,6 +992,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
     // 16. Doors on edges (offset d1/d2 badges so lock colors remain visible)
     if (layers.doors) {
       quest.doors.forEach((d, idx) => {
+        if (!vis('door', d.x, d.y)) return;
         const horiz = d.d === 'N' || d.d === 'S';
         const [mx, my] = doorEdgeMid(d.x, d.y, d.d);
         const px = mx * z;
@@ -964,7 +1052,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
     }
 
     // 17. Curved directional wiring links (highlight selected, dim unrelated)
-    if (layers.links) {
+    if (layers.links && !far && !work.hidden.has('door')) {
       const selDoorId = selection.kind === 'door' ? `d${selection.index + 1}` : null;
       const selPieceIdx = selection.kind === 'piece' ? selection.index : -1;
       const selKeyColor =
@@ -1038,7 +1126,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
 
     // 19. Rich hover ghost preview
     const hover = hoverRef.current;
-    if (hover && !rect && !pickMode) {
+    if (hover && !rect && !pickMode && !work.held && !PLAIN_HOVER.has(tool)) {
       if (tool === 'door') {
         const edge = closestEdge(hover.wx, hover.wy, mapW, mapH);
         if (edge) {
@@ -1194,26 +1282,35 @@ export function BlueprintCanvas(props: BlueprintProps) {
       ctx.strokeRect(hover.x * z + 1, hover.y * z + 1, z - 2, z - 2);
     }
 
-    // 20. Coordinate rulers
-    if (layers.coords && z >= 18) {
-      ctx.fillStyle = 'rgba(200, 184, 159, 0.5)';
-      ctx.font = '600 9.5px ui-monospace, monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'bottom';
-      for (let x = 0; x < mapW; x++) ctx.fillText(String(x), (x + 0.5) * z, -5);
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'middle';
-      for (let y = 0; y < mapH; y++) ctx.fillText(String(y), -6, (y + 0.5) * z);
-    }
+    // 20. The gestures' own drawing, and the rulers over all
+    gestures.draw(ctx, z);
+    ctx.translate(-ox, -oy);
+    if (layers.coords) drawRulers(ctx, { w: vw, h: vh, ox, oy, z }, { w: mapW, h: mapH }, hover, boundsOf(quest, selection));
+    miniRef.current?.show({ x: -ox / z, y: -oy / z, w: vw / z, h: vh / z });
 
     ctx.restore();
-  }, [quest, cast, board, terrainMap, layers, reachability, selection, tool, toolOpts, pickMode, mapW, mapH]);
+  }, [quest, cast, board, walls, letterSpots, terrainMap, layers, reachability, selection, tool, toolOpts, pickMode, mapW, mapH, gestures, work.held, work.hidden, work.doorsOpen]);
 
-  drawRef.current = draw;
-
+  // One drawing a frame, however many moves of the pointer ask for it
+  const latestDraw = useRef(draw);
+  latestDraw.current = draw;
+  const frame = useRef(0);
+  drawRef.current = () => {
+    frame.current ||= requestAnimationFrame(() => {
+      frame.current = 0;
+      latestDraw.current();
+    });
+  };
   useEffect(() => {
-    draw();
+    drawRef.current();
   }, [draw]);
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
+    },
+    []
+  );
 
   // Resize observer
   const hasFittedRef = useRef(false);
@@ -1227,7 +1324,8 @@ export function BlueprintCanvas(props: BlueprintProps) {
         hasFittedRef.current = true;
         fit();
       } else {
-        drawRef.current();
+        // at once: a canvas given a new size is empty until it is drawn
+        latestDraw.current();
       }
     });
     ro.observe(el);
@@ -1256,6 +1354,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
       setSpacePan(false);
       dragRef.current = null;
       rectRef.current = null;
+      gestures.up(false);
     };
     addEventListener('keydown', down);
     addEventListener('keyup', up);
@@ -1279,7 +1378,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
       const cam = camRef.current;
       if (e.ctrlKey || e.metaKey || Math.abs(e.deltaX) < 1) {
         const factor = Math.exp(-e.deltaY * 0.0018);
-        const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, cam.zoom * factor));
+        const nextZoom = Math.max(minZoomRef.current(), Math.min(MAX_ZOOM, cam.zoom * factor));
         const before = screenToWorld(cx, cy, cam, sizeRef.current.w, sizeRef.current.h);
         cam.zoom = nextZoom;
         cam.x = before.wx - (cx - sizeRef.current.w / 2) / nextZoom;
@@ -1308,12 +1407,15 @@ export function BlueprintCanvas(props: BlueprintProps) {
   const fingers = useRef(new Map<number, { x: number; y: number }>());
   const waiting = useRef<React.PointerEvent<HTMLCanvasElement> | null>(null);
   const pair = useRef<{ x: number; y: number; d: number } | null>(null);
+  const holding = useRef(0);
+  useEffect(() => () => clearTimeout(holding.current), []);
   const middle = () => {
     const [a, b] = [...fingers.current.values()];
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
   };
   const begin = () => {
     const first = waiting.current;
+    clearTimeout(holding.current);
     waiting.current = null;
     if (first) startTool(first);
   };
@@ -1323,8 +1425,15 @@ export function BlueprintCanvas(props: BlueprintProps) {
     fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (fingers.current.size === 1) {
       waiting.current = e;
+      // held still: the menu, as with a mouse's right button
+      if (!pickMode && !work.held)
+        holding.current = window.setTimeout(() => {
+          waiting.current = null;
+          gestures.menu({ ...toTile(e.clientX, e.clientY), clientX: e.clientX, clientY: e.clientY });
+        }, HOLD_MS);
       return;
     }
+    clearTimeout(holding.current);
     waiting.current = null;
     finishDrag(false);
     pair.current = middle();
@@ -1340,7 +1449,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
       const { left, top } = canvasRef.current!.getBoundingClientRect();
       const { w, h } = sizeRef.current;
       const held = screenToWorld(was.x - left, was.y - top, cam, w, h);
-      cam.zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, cam.zoom * (now.d / was.d)));
+      cam.zoom = Math.max(minZoomRef.current(), Math.min(MAX_ZOOM, cam.zoom * (now.d / was.d)));
       cam.x = held.wx - (now.x - left - w / 2) / cam.zoom;
       cam.y = held.wy - (now.y - top - h / 2) / cam.zoom;
       pair.current = now;
@@ -1359,6 +1468,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
   const onPointerEnd = (e: React.PointerEvent<HTMLCanvasElement>, commit: boolean) => {
     if (fingers.current.delete(e.pointerId)) {
       if (commit) begin();
+      clearTimeout(holding.current);
       waiting.current = null;
       if (!fingers.current.size) pair.current = null;
     }
@@ -1369,7 +1479,9 @@ export function BlueprintCanvas(props: BlueprintProps) {
     // Only handle Left (0), Middle (1), Right (2) — ignore mouse side buttons 3/4
     if (e.button !== 0 && e.button !== 1 && e.button !== 2) return;
     if (e.pointerType !== 'touch') canvasRef.current!.setPointerCapture(e.pointerId);
-    const { cx, cy, wx, wy, x, y } = toTile(e.clientX, e.clientY);
+    const spot = toTile(e.clientX, e.clientY);
+    const { cx, cy, wx, wy, x, y } = spot;
+    gestures.last = spot;
 
     if (e.button === 1 || spaceRef.current) {
       dragRef.current = { kind: 'pan', sx: cx, sy: cy, cx: camRef.current.x, cy: camRef.current.y };
@@ -1395,6 +1507,8 @@ export function BlueprintCanvas(props: BlueprintProps) {
       }
       return;
     }
+
+    if (!e.altKey && gestures.down({ ...spot, button: e.button, shift: e.shiftKey, touch: e.pointerType === 'touch', clientX: e.clientX, clientY: e.clientY, zoom: camRef.current.zoom })) return;
 
     // Alt+Click quick eyedropper
     if (e.button === 0 && e.altKey && inBounds) {
@@ -1444,26 +1558,14 @@ export function BlueprintCanvas(props: BlueprintProps) {
     }
 
     if (tool === 'select') {
-      const edge = closestEdge(wx, wy, mapW, mapH);
-      if (edge) {
-        const fx = wx - edge.x;
-        const fy = wy - edge.y;
-        const dist = edge.d === 'N' ? fy : edge.d === 'S' ? 1 - fy : edge.d === 'W' ? fx : 1 - fx;
-        if (dist < 0.16) {
-          const di = doorAtEdge(quest, edge.x, edge.y, edge.d);
-          if (di >= 0) {
-            props.onSelect({ kind: 'door', index: di });
-            return;
-          }
-        }
+      const top = gestures.hitAt(spot);
+      if (top.kind === 'door') {
+        props.onSelect(top);
+        return;
       }
-      const hits = entitiesAtTile(quest, x, y);
+      const hits = gestures.stackAt(x, y);
       if (hits.length === 0) {
-        if (e.shiftKey && isRoomChar(quest.map[y][x])) {
-          props.onSelect({ kind: 'room', letter: quest.map[y][x] });
-        } else {
-          props.onSelect({ kind: 'tile', x, y });
-        }
+        props.onSelect({ kind: 'tile', x, y });
         return;
       }
       // Stacked-entity click cycling: clicking the same tile cycles to the next entity below
@@ -1506,14 +1608,18 @@ export function BlueprintCanvas(props: BlueprintProps) {
 
   const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (onFinger(e)) return;
-    const { cx, cy, wx, wy, x, y } = toTile(e.clientX, e.clientY);
+    const spot = toTile(e.clientX, e.clientY);
+    const { cx, cy, wx, wy, x, y } = spot;
+    gestures.last = spot;
     const prev = hoverRef.current;
     hoverRef.current = { x, y, wx, wy };
     if (!prev || prev.x !== x || prev.y !== y) {
       setHoverTile(x >= 0 && y >= 0 && x < mapW && y < mapH ? [x, y] : null);
     }
     const d = dragRef.current;
+    if (!d && gestures.move(spot, e.pointerType === 'touch')) return;
     if (!d) {
+      setEdge(tool === 'select' || tool === 'area' ? gestures.sideAt({ wx, wy, zoom: camRef.current.zoom, touch: false }) : null);
       drawRef.current();
       return;
     }
@@ -1551,6 +1657,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
   const finishDrag = (commit: boolean) => {
     const d = dragRef.current;
     dragRef.current = null;
+    gestures.up(commit);
     if (d?.kind === 'rect') {
       rectRef.current = null;
       drawRef.current();
@@ -1558,13 +1665,6 @@ export function BlueprintCanvas(props: BlueprintProps) {
     } else if (d?.kind === 'paint' || d?.kind === 'move') {
       props.onStrokeEnd();
     }
-  };
-
-  const zoomStep = (factor: number) => {
-    const cam = camRef.current;
-    cam.zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, cam.zoom * factor));
-    setZoomPct(Math.round((cam.zoom / 38) * 100));
-    drawRef.current();
   };
 
   /** Who stands or what lies on a tile (in the cast shown, if any). */
@@ -1625,7 +1725,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
         ref={canvasRef}
         className="ed-pane-canvas"
         style={{
-          cursor: spacePan ? 'grab' : pickMode ? 'crosshair' : tool === 'select' ? 'default' : 'crosshair',
+          cursor: spacePan ? 'grab' : pickMode ? 'crosshair' : edge ? (edge === 'left' || edge === 'right' ? 'ew-resize' : 'ns-resize') : tool === 'select' ? 'default' : 'crosshair',
         }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -1640,17 +1740,17 @@ export function BlueprintCanvas(props: BlueprintProps) {
       />
 
       {/* Top-left floating view/zoom bar */}
-      <div className="ed-float-bar">
-        <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" title="Zoom out" aria-label="Zoom out" onClick={() => zoomStep(0.82)}>
+      <div className={`ed-float-bar ${layers.coords ? 'is-ruled' : ''}`}>
+        <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" title={titleOf('zoomOut')} aria-label="Zoom out" onClick={() => zoomStep(0.82)}>
           <EdIcon name="zoomOut" size={13} />
         </button>
         <span className="ed-mono" style={{ padding: '0 0.25rem', color: 'var(--ed-text-2)', minWidth: '2.5rem', textAlign: 'center' }}>
           {zoomPct}%
         </span>
-        <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" title="Zoom in" aria-label="Zoom in" onClick={() => zoomStep(1.22)}>
+        <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" title={titleOf('zoomIn')} aria-label="Zoom in" onClick={() => zoomStep(1.22)}>
           <EdIcon name="zoomIn" size={13} />
         </button>
-        <button type="button" className="ed-btn ed-btn-sm" title="Fit map (0)" onClick={fit}>
+        <button type="button" className="ed-btn ed-btn-sm" title={titleOf('fit')} onClick={fit}>
           <EdIcon name="fit" size={13} /> Fit
         </button>
         <button
@@ -1686,6 +1786,8 @@ export function BlueprintCanvas(props: BlueprintProps) {
           )}
         </div>
       </div>
+
+      {work.minimap && <MiniMap ref={miniRef} quest={quest} onCentre={(x, y) => pan(x - camRef.current.x, y - camRef.current.y)} />}
 
       {/* Pick-on-map banner */}
       {pickMode && (

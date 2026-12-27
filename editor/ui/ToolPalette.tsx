@@ -1,6 +1,6 @@
 // Left vertical tool rail + contextual sub-palette for the active tool.
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   ALL_FURNITURE,
   ALL_PROPS,
@@ -34,33 +34,40 @@ import { nextFreeRoomLetter, usedRoomLetters } from '../core/grid';
 import type { QuestDef } from '../../src/engine/types';
 import type { Quality } from '../../src/render/types';
 import { resolvePreviewSpec, resolveSelectionPreviewSpec } from '../runtime/previewCatalog';
-import { EdIcon, type EdIconName } from './icons';
+import { EdIcon } from './icons';
 import { ModelPreview3D } from './ModelPreview3D';
 import { NumberField } from './inspector/fields';
 import { MonsterPicker } from './Pickers';
+import { COMMANDS, keyOf, titleOf } from './shortcuts';
 
-const TOOLS: Array<{ id: ToolId; icon: EdIconName; label: string; key: string; sepAfter?: boolean }> = [
-  { id: 'select', icon: 'select', label: 'Select / Move', key: 'V' },
-  { id: 'paint', icon: 'paint', label: 'Paint Tiles', key: 'B' },
-  { id: 'rect', icon: 'rect', label: 'Rectangle Fill', key: 'R' },
-  { id: 'shape', icon: 'shape', label: 'Stamp Room Shape', key: 'S' },
-  { id: 'fill', icon: 'fill', label: 'Flood Fill', key: 'G' },
-  { id: 'erase', icon: 'erase', label: 'Erase', key: 'E' },
-  { id: 'eyedropper', icon: 'eyedropper', label: 'Eyedropper', key: 'I', sepAfter: true },
-  { id: 'door', icon: 'door', label: 'Door', key: 'D' },
-  { id: 'monster', icon: 'monster', label: 'Monster', key: 'M' },
-  { id: 'chest', icon: 'chest', label: 'Chest', key: 'C' },
-  { id: 'trader', icon: 'trader', label: 'Trader', key: 'H' },
-  { id: 'furniture', icon: 'furniture', label: 'Furniture', key: 'F' },
-  { id: 'trap', icon: 'trap', label: 'Trap', key: 'T' },
-  { id: 'prop', icon: 'prop', label: 'Altar / Shrine', key: 'P' },
-  { id: 'terrain', icon: 'terrain', label: 'Terrain', key: 'O' },
-  { id: 'piece', icon: 'piece', label: 'Room Piece', key: 'W' },
-  { id: 'key', icon: 'key', label: 'Floor Key', key: 'K', sepAfter: true },
-  { id: 'start', icon: 'start', label: 'Hero Start', key: '1-4' },
-  { id: 'exit', icon: 'exit', label: 'Exit Stair', key: 'X' },
-  { id: 'companion', icon: 'companion', label: 'Companion', key: 'N' },
-  { id: 'triggerSpawn', icon: 'trigger', label: 'Trigger Spawn', key: 'U' },
+/** The rail from top to bottom; names, icons and keys are in shortcuts.ts. */
+const TOOLS: Array<{ id: ToolId; sepAfter?: boolean }> = [
+  { id: 'select' },
+  { id: 'area' },
+  { id: 'paint' },
+  { id: 'line' },
+  { id: 'rect' },
+  { id: 'shape' },
+  { id: 'fill' },
+  { id: 'corridor' },
+  { id: 'erase' },
+  { id: 'eyedropper' },
+  { id: 'measure' },
+  { id: 'sight', sepAfter: true },
+  { id: 'door' },
+  { id: 'monster' },
+  { id: 'chest' },
+  { id: 'trader' },
+  { id: 'furniture' },
+  { id: 'trap' },
+  { id: 'prop' },
+  { id: 'terrain' },
+  { id: 'piece' },
+  { id: 'key', sepAfter: true },
+  { id: 'start' },
+  { id: 'exit' },
+  { id: 'companion' },
+  { id: 'triggerSpawn' },
 ];
 
 interface ToolPaletteProps {
@@ -74,12 +81,13 @@ interface ToolPaletteProps {
   onTool(t: ToolId): void;
   onOpts(patch: Partial<ToolOptions>): void;
   onNewBridge?(): void;
+  /** What the map tools show (MapToolPanel). */
+  mapPanel: ReactNode;
 }
 
-export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch, hidePreview, onTool, onOpts, onNewBridge }: ToolPaletteProps) {
+export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch, hidePreview, onTool, onOpts, onNewBridge, mapPanel }: ToolPaletteProps) {
   const [furnSearch, setFurnSearch] = useState('');
   const usedLetters = usedRoomLetters(quest);
-  const activeToolMeta = TOOLS.find((t) => t.id === tool)!;
   const previewSpec = hidePreview
     ? null
     : tool === 'select'
@@ -95,12 +103,12 @@ export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch,
             <button
               type="button"
               className={`ed-rail-btn ${tool === t.id ? 'is-active' : ''}`}
-              title={`${t.label} (${t.key})`}
-              aria-label={t.label}
+              title={titleOf(`tool.${t.id}`)}
+              aria-label={COMMANDS[`tool.${t.id}`].label}
               aria-pressed={tool === t.id}
               onClick={() => onTool(t.id)}
             >
-              <EdIcon name={t.icon} size={15} />
+              <EdIcon name={COMMANDS[`tool.${t.id}`].icon ?? 'select'} size={15} />
             </button>
             {t.sepAfter && <div className="ed-rail-sep" />}
           </div>
@@ -110,9 +118,9 @@ export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch,
       {/* Contextual Sub-palette */}
       <div className="ed-subpalette">
         <div className="ed-subpalette-head">
-          <span className="ed-subpalette-title">{activeToolMeta.label}</span>
+          <span className="ed-subpalette-title">{COMMANDS[`tool.${tool}`].label}</span>
           <span className="ed-mono" style={{ fontSize: '0.625rem', color: 'var(--ed-text-3)' }}>
-            {activeToolMeta.key}
+            {keyOf(`tool.${tool}`)}
           </span>
         </div>
         {previewSpec && (
@@ -125,7 +133,7 @@ export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch,
           />
         )}
         <div className="ed-subpalette-body">
-          {(tool === 'paint' || tool === 'rect' || tool === 'fill') && (
+          {(tool === 'paint' || tool === 'line' || tool === 'rect' || tool === 'fill') && (
             <>
               <div>
                 <div className="ed-section-label">Target</div>
@@ -144,7 +152,7 @@ export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch,
                 </div>
               </div>
 
-              {tool === 'paint' && (
+              {(tool === 'paint' || tool === 'line') && (
                 <div>
                   <div className="ed-section-label">Brush Size</div>
                   <div className="ed-segmented" style={{ width: '100%' }}>
@@ -696,15 +704,7 @@ export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch,
             </>
           )}
 
-          {tool === 'select' && (
-            <div style={{ fontSize: '0.71875rem', color: 'var(--ed-text-2)', lineHeight: 1.5 }}>
-              <div>• Click any tile, door, monster, or object to inspect it.</div>
-              <div>• Drag entities to reposition them.</div>
-              <div>• Shift+Click a room to edit its theme/shape.</div>
-              <div>• Space+Drag or Middle-drag to pan.</div>
-              <div>• Right-click erases on that tile.</div>
-            </div>
-          )}
+          {mapPanel}
 
           {(tool === 'erase' || tool === 'eyedropper' || tool === 'exit' || tool === 'companion') && (
             <div style={{ fontSize: '0.71875rem', color: 'var(--ed-text-2)', lineHeight: 1.5 }}>

@@ -8,6 +8,7 @@ import '@fontsource/alegreya/latin-400-italic.css';
 import '../src/index.css';
 import '../src/ui/forge/forge.css';
 import './editor.css';
+import './ui/studio.css';
 
 import { createRoot } from 'react-dom/client';
 import { getLang } from '../src/i18n';

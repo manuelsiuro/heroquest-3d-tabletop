@@ -80,6 +80,7 @@ export type EdIconName =
   | 'hidden'
   | 'history'
   | 'pieces'
+  | 'edit'
   | 'help';
 
 const PATHS: Record<EdIconName, ReactNode> = {
@@ -218,6 +219,7 @@ const PATHS: Record<EdIconName, ReactNode> = {
   unlock: <path d="M6 11h12v9H6zM8.5 11V7.5a3.5 3.5 0 0 1 6.8-1.2" />,
   hidden: <path d="M4 4l16 16M9.5 5.5A9.6 9.6 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3 3.6M6 7.3A17 17 0 0 0 2 12s4 7 10 7a9.6 9.6 0 0 0 4.5-1.1" />,
   history: <path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5M12 8v4l3 2" />,
+  edit: <path d="M4 20l1-4L16.5 4.5l3 3L8 19zM14 7l3 3" />,
   pieces: <path d="M4 9h4a2 2 0 1 1 4 0h4v4a2 2 0 1 1 0 4v3H4z" />,
   help: <path d="M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1-1.5 2.3M12 18h.01" />,
 };

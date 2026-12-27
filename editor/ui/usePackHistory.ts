@@ -1,7 +1,7 @@
 // The scenario being edited, with its undo steps. Every change goes through here.
 
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { createHistory, pushHistory, redoHistory, resetCoalesce, undoHistory, type History } from '../core/history';
+import { createHistory, jumpHistory, pushHistory, redoHistory, resetCoalesce, undoHistory, type History } from '../core/history';
 import type { ScenarioChapter, ScenarioPack } from '../core/types';
 
 export function usePackHistory(initial: () => ScenarioPack) {
@@ -34,6 +34,8 @@ export function usePackHistory(initial: () => ScenarioPack) {
         }, coalesceKey && `${idx}:${coalesceKey}`),
       undo: () => apply(undoHistory(live.current)),
       redo: () => apply(redoHistory(live.current)),
+      /** Several steps back (below zero) or forward at once. */
+      jump: (steps: number) => apply(jumpHistory(live.current, steps)),
       /** The next edit starts a new undo step, whatever its key. */
       endStroke: () => apply(resetCoalesce(live.current)),
     };

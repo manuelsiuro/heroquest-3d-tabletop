@@ -17,9 +17,10 @@ import {
 } from '../core/grid';
 import { sampleTile } from '../core/eyedropper';
 import { canRedo, canUndo } from '../core/history';
+import type { Fragment } from '../core/fragment';
+import { KINDS, selectionStands } from '../core/objects';
 import {
   addTriggerSpawn,
-  duplicateSelection,
   entitiesAtTile,
   eraseAtTile,
   moveChest,
@@ -42,8 +43,6 @@ import {
   placeProp,
   placeTrader,
   placeTrap,
-  removeSelection,
-  rotateFurniture,
   setCompanionTile,
   setExitTile,
   setStartTile,
@@ -60,6 +59,9 @@ import {
   savePrefs,
   upsertLibraryPack,
 } from '../core/storage';
+import { replaceType } from '../core/replace';
+import { boundsOf, renameObject } from '../core/selecting';
+import { freeAutoSnapshots } from '../core/snapshots';
 import { paintTerrainTile } from '../core/terrain';
 import {
   DEFAULT_LAYERS,
@@ -78,13 +80,25 @@ import {
 import { applyQuickFix, computeReachability, diagnoseChapter } from '../core/validate';
 import { BlueprintCanvas, type BlueprintHandle } from './BlueprintCanvas';
 import { CastPanel } from './CastPanel';
+import { CommandPalette } from './CommandPalette';
+import { ContextMenu } from './ContextMenu';
+import { HeldBar } from './HeldBar';
+import { HelpDialog } from './HelpDialog';
 import { EdIcon, type EdIconName } from './icons';
 import { InspectorPanel, type InspectorTab } from './InspectorPanel';
+import { MapToolPanel } from './MapToolPanel';
 import { BalanceModal, ImportExportModal, LibraryModal, TemplatesModal } from './Modals';
+import { Outliner } from './Outliner';
+import { PiecesDialog } from './PiecesDialog';
 import { PlaytestModal } from './PlaytestModal';
+import { ReplaceDialog } from './ReplaceDialog';
+import { COMMAND_IDS, COMMANDS, titleOf, type Actions, type CommandId } from './shortcuts';
 import { ToolPalette } from './ToolPalette';
+import { useMapStudio } from './useMapStudio';
 import { usePackHistory } from './usePackHistory';
+import { useShortcuts } from './useShortcuts';
 import { ValidationDrawer } from './ValidationDrawer';
+import { VersionsDialog } from './VersionsDialog';
 import { Viewport3D, type Viewport3DHandle } from './Viewport3D';
 
 const INITIAL_OPTS: ToolOptions = {
@@ -121,44 +135,7 @@ const INITIAL_OPTS: ToolOptions = {
 
 const STORAGE_FULL = 'Not saved: the browser’s storage is full or blocked.';
 
-type ActiveModal = null | 'io' | 'templates' | 'library' | 'balance' | 'playtest';
-
-function isSelectionValid(q: QuestDef, sel: Selection): boolean {
-  switch (sel.kind) {
-    case 'none':
-    case 'tile':
-    case 'room':
-      return true;
-    case 'door':
-      return sel.index >= 0 && sel.index < q.doors.length;
-    case 'monster':
-      return sel.index >= 0 && sel.index < q.monsters.length;
-    case 'chest':
-      return sel.index >= 0 && sel.index < q.chests.length;
-    case 'trader':
-      return sel.index >= 0 && sel.index < (q.traders?.length ?? 0);
-    case 'furniture':
-      return sel.index >= 0 && sel.index < q.furniture.length;
-    case 'trap':
-      return sel.index >= 0 && sel.index < q.traps.length;
-    case 'prop':
-      return sel.index >= 0 && sel.index < (q.props?.length ?? 0);
-    case 'piece':
-      return sel.index >= 0 && sel.index < (q.pieces?.length ?? 0);
-    case 'key':
-      return sel.index >= 0 && sel.index < (q.keys?.length ?? 0);
-    case 'start':
-      return sel.index >= 0 && sel.index < q.start.length;
-    case 'exit':
-      return Boolean(q.exit);
-    case 'companion':
-      return Boolean(q.companion);
-    case 'trigger':
-      return sel.index >= 0 && sel.index < (q.triggers?.length ?? 0);
-    case 'sidequest':
-      return sel.index >= 0 && sel.index < (q.sidequests?.length ?? 0);
-  }
-}
+type ActiveModal = null | 'io' | 'templates' | 'library' | 'balance' | 'playtest' | 'palette' | 'help' | 'pieces' | 'replace' | 'versions';
 
 type Pane = 'map' | '3d' | 'tools' | 'edit';
 const PANES: Array<{ id: Pane; label: string; icon: EdIconName }> = [
@@ -173,7 +150,7 @@ const narrow = () => matchMedia('(max-width: 760px)').matches;
 export function EditorApp() {
   const initialPrefs = useMemo(() => loadPrefs(), []);
   const [loaded] = useState(loadActiveScenario);
-  const { hist, editPack, editChapter, undo, redo, endStroke } = usePackHistory(() => loaded.pack ?? createBlankScenario());
+  const { hist, editPack, editChapter, undo, redo, jump, endStroke } = usePackHistory(() => loaded.pack ?? createBlankScenario());
   const pack = hist.present;
   const [chapterIndex, setChapterIndex] = useState(0);
   const safeChapterIndex = Math.min(Math.max(0, chapterIndex), pack.chapters.length - 1);
@@ -231,7 +208,7 @@ export function EditorApp() {
 
   // Keep selection valid after undo/redo/erase/resize/delete
   useEffect(() => {
-    if (!isSelectionValid(chapter.quest, selection)) {
+    if (!selectionStands(chapter.quest, selection)) {
       setSelection({ kind: 'none' });
     }
   }, [chapter.quest, selection]);
@@ -257,7 +234,8 @@ export function EditorApp() {
     savePendingRef.current = true;
     setSaveState('saving');
     const t = setTimeout(() => {
-      const ok = saveActiveScenario(pack);
+      // the scenario comes before its automatic versions when the browser is full
+      const ok = saveActiveScenario(pack) || (freeAutoSnapshots() && saveActiveScenario(pack));
       savePendingRef.current = false;
       setSaveState(ok ? 'saved' : 'error');
       if (!ok) showToast(STORAGE_FULL);
@@ -275,10 +253,6 @@ export function EditorApp() {
     window.addEventListener('beforeunload', onUnload);
     return () => window.removeEventListener('beforeunload', onUnload);
   }, []);
-
-  useEffect(() => {
-    savePrefs({ viewMode, layers, quality, workLight, showFog });
-  }, [viewMode, layers, quality, workLight, showFog]);
 
   const editThisChapter = useCallback(
     (change: (c: ScenarioChapter) => ScenarioChapter, coalesceKey?: string) => editChapter(safeChapterIndex, change, coalesceKey),
@@ -316,23 +290,31 @@ export function EditorApp() {
     if (sel.kind !== 'none' && sel.kind !== 'tile') setInspectorTab('inspect');
   }, []);
 
-  const handleDuplicateSelection = useCallback(() => {
-    let copy: Selection = selection;
-    const done = editQuest((q) => {
-      const res = duplicateSelection(q, selection);
-      copy = res.selection;
-      return res.quest;
-    });
-    if (!done) return;
-    selectAndInspect(copy);
-    showToast('Duplicated');
-  }, [editQuest, selection, selectAndInspect, showToast]);
-
-  const deleteSelection = useCallback(() => {
-    if (selection.kind === 'none' || selection.kind === 'tile' || selection.kind === 'room') return;
-    editQuest((q) => removeSelection(q, selection));
-    setSelection({ kind: 'none' });
-  }, [editQuest, selection]);
+  /** On a narrow screen: back to the plan, to see or pick something on it. */
+  const showMap = () => {
+    if (!narrow()) return;
+    setPane('map');
+    setViewMode('2d');
+  };
+  const studio = useMapStudio({
+    pack,
+    chapter,
+    selection,
+    tool,
+    opts,
+    layers,
+    prefs: initialPrefs,
+    blueprint: blueprintRef,
+    editChapter: editThisChapter,
+    editQuest,
+    onSelect: selectAndInspect,
+    onShowMap: showMap,
+    onToast: showToast,
+  });
+  const { work, refuses } = studio;
+  useEffect(() => {
+    savePrefs({ viewMode, layers, quality, workLight, showFog, hidden: [...studio.hidden], locked: [...studio.locked], minimap: studio.minimap });
+  }, [viewMode, layers, quality, workLight, showFog, studio.hidden, studio.locked, studio.minimap]);
 
   const handlePickEdge = useCallback(
     (x: number, y: number, d: DoorSide) => {
@@ -350,12 +332,13 @@ export function EditorApp() {
 
   const applyToolAt = useCallback(
     (x: number, y: number, coalesceKey?: string, rightClick = false) => {
+      if (refuses(tool)) return;
       if (rightClick || tool === 'erase') {
         if (tool === 'terrain' && rightClick) {
           editQuest((q) => paintTerrainTile(q, x, y, null, opts.brushSize), coalesceKey);
           return;
         }
-        editQuest((q) => eraseAtTile(q, x, y), coalesceKey);
+        editQuest((q) => eraseAtTile(q, x, y, (what) => (what === 'terrain' ? studio.locked.has(what) : what in KINDS && work.shut(what as keyof typeof KINDS))), coalesceKey);
         return;
       }
       const place = (kind: 'monster' | 'chest' | 'trader' | 'furniture' | 'trap' | 'prop' | 'piece' | 'key', put: (q: QuestDef) => { quest: QuestDef; index: number }) => {
@@ -458,15 +441,16 @@ export function EditorApp() {
         }
       }
     },
-    [tool, opts, selection, chapter.quest, editQuest, selectAndInspect, patchOpts, showToast]
+    [tool, opts, selection, chapter.quest, editQuest, selectAndInspect, patchOpts, showToast, refuses, work, studio.locked]
   );
 
   const handleRectCommit = useCallback(
     (x0: number, y0: number, x1: number, y1: number) => {
+      if (refuses('rect')) return;
       const ch = resolveChar(opts.paintTarget, opts.roomLetter);
       editQuest((q) => paintRect(q, x0, y0, x1, y1, ch, opts.paintTarget === 'room' ? opts.roomTheme : undefined));
     },
-    [opts, editQuest]
+    [opts, editQuest, refuses]
   );
 
   const handleMoveEntity = useCallback(
@@ -523,97 +507,6 @@ export function EditorApp() {
     if (redo()) showToast('Redo');
   }, [redo, showToast]);
 
-  // Global keyboard shortcuts
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (modal) return;
-      if ((e.target as HTMLElement)?.closest('input, textarea, select')) return;
-
-      if (e.key === 'Escape') {
-        if (pickMode) {
-          setPickMode(null);
-          pickCbRef.current = null;
-          showToast('Pick cancelled');
-        } else if (selection.kind !== 'none') {
-          setSelection({ kind: 'none' });
-        } else {
-          setTool('select');
-        }
-        return;
-      }
-
-      if ((e.metaKey || e.ctrlKey) && e.code === 'KeyZ') {
-        e.preventDefault();
-        if (e.shiftKey) redoStep();
-        else undoStep();
-        return;
-      }
-      if ((e.metaKey || e.ctrlKey) && e.code === 'KeyY') {
-        e.preventDefault();
-        redoStep();
-        return;
-      }
-      if ((e.metaKey || e.ctrlKey) && e.code === 'KeyS') {
-        e.preventDefault();
-        savePackToLibrary();
-        return;
-      }
-      if ((e.metaKey || e.ctrlKey) && e.code === 'KeyD') {
-        e.preventDefault();
-        handleDuplicateSelection();
-        return;
-      }
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-
-      const map: Record<string, () => void> = {
-        KeyV: () => setTool('select'),
-        KeyB: () => setTool('paint'),
-        KeyR: () => setTool('rect'),
-        KeyS: () => setTool('shape'),
-        KeyG: () => setTool('fill'),
-        KeyE: () => setTool('erase'),
-        KeyI: () => setTool('eyedropper'),
-        KeyD: () => setTool('door'),
-        KeyM: () => setTool('monster'),
-        KeyC: () => setTool('chest'),
-        KeyH: () => setTool('trader'),
-        KeyL: () => setCastShown((v) => !v),
-        KeyF: () => setTool('furniture'),
-        KeyT: () => setTool('trap'),
-        KeyP: () => setTool('prop'),
-        KeyO: () => setTool('terrain'),
-        KeyW: () => setTool('piece'),
-        KeyK: () => setTool('key'),
-        KeyX: () => setTool('exit'),
-        KeyN: () => setTool('companion'),
-        KeyU: () => setTool('triggerSpawn'),
-        BracketLeft: () => patchOpts({ brushSize: Math.max(1, opts.brushSize - 1) as 1 | 2 | 3 }),
-        BracketRight: () => patchOpts({ brushSize: Math.min(3, opts.brushSize + 1) as 1 | 2 | 3 }),
-        Digit0: () => {
-          blueprintRef.current?.fit();
-          viewport3dRef.current?.wholeMap();
-        },
-        Digit1: () => { setTool('start'); patchOpts({ startIndex: 0 }); },
-        Digit2: () => { setTool('start'); patchOpts({ startIndex: 1 }); },
-        Digit3: () => { setTool('start'); patchOpts({ startIndex: 2 }); },
-        Digit4: () => { setTool('start'); patchOpts({ startIndex: 3 }); },
-        KeyQ: () => {
-          if (selection.kind === 'furniture') editQuest((q) => rotateFurniture(q, selection.index));
-          else patchOpts({ furnitureW: opts.furnitureH, furnitureH: opts.furnitureW, furnitureRot: ((opts.furnitureRot + 1) % 4) as 0 | 1 | 2 | 3 });
-        },
-        Delete: deleteSelection,
-        Backspace: deleteSelection,
-      };
-      const fn = map[e.code];
-      if (fn) {
-        e.preventDefault();
-        fn();
-      }
-    };
-    addEventListener('keydown', onKey);
-    return () => removeEventListener('keydown', onKey);
-  }, [modal, pickMode, undoStep, redoStep, savePackToLibrary, handleDuplicateSelection, deleteSelection, patchOpts, selection, opts.brushSize, opts.furnitureW, opts.furnitureH, opts.furnitureRot, editQuest, showToast]);
-
   // Debug handle
   useEffect(() => {
     const api = {
@@ -650,7 +543,8 @@ export function EditorApp() {
     window.addEventListener('pointerup', onUp);
   };
 
-  const openPack = (next: ScenarioPack) => {
+  const openPack = (next: ScenarioPack, why = 'Before opening another') => {
+    studio.keepVersion(why);
     editPack(() => next);
     show(0);
   };
@@ -679,6 +573,7 @@ export function EditorApp() {
 
   const deleteChapter = (idx: number) => {
     if (pack.chapters.length <= 1) return;
+    studio.keepVersion('Before deleting a chapter');
     const chapters = pack.chapters.filter((_, i) => i !== idx).map((c, i) => ({ ...c, quest: { ...c.quest, order: i } }));
     editPack((p) => ({ ...p, chapters }));
     show(Math.min(idx, chapters.length - 1));
@@ -699,6 +594,7 @@ export function EditorApp() {
   const handleLoadTemplate = (ch: ScenarioChapter, mode: 'replace' | 'add') => {
     const at = mode === 'add' ? pack.chapters.length : safeChapterIndex;
     const id = ensureUniqueId(ch.quest.id, pack.chapters.filter((_, i) => i !== at).map((c) => c.quest.id));
+    if (mode === 'replace') studio.keepVersion('Before loading a template');
     const loaded: ScenarioChapter = { ...ch, quest: { ...ch.quest, id, order: mode === 'add' ? at : ch.quest.order } };
     editPack((p) => ({ ...p, chapters: [...p.chapters.slice(0, at), loaded, ...p.chapters.slice(at + 1)] }));
     show(at);
@@ -710,12 +606,6 @@ export function EditorApp() {
     showToast(done ? 'Applied quick fix' : 'Nothing here can be fixed automatically: please change it by hand.');
   };
 
-  /** On a narrow screen: back to the plan, to see or pick something on it. */
-  const showMap = () => {
-    if (!narrow()) return;
-    setPane('map');
-    setViewMode('2d');
-  };
   const focusTile = (x: number, y: number) => {
     showMap();
     blueprintRef.current?.focusTile(x, y);
@@ -749,6 +639,121 @@ export function EditorApp() {
     }
     setModal('balance');
   };
+
+  /** Shows something where it is. */
+  const goTo = (sel: Selection, at?: [number, number]) => {
+    selectAndInspect(sel);
+    if (at) focusTile(...at);
+  };
+  const [saving, setSaving] = useState<Fragment | null>(null);
+  const openPieces = (piece: Fragment | null) => {
+    setSaving(piece);
+    setModal('pieces');
+  };
+  const pickTool = (t: ToolId) => {
+    setTool(t);
+    studio.dropHeld();
+  };
+  const start = (i: 0 | 1 | 2 | 3) => {
+    pickTool('start');
+    patchOpts({ startIndex: i });
+  };
+  const view = (vm: ViewMode) => {
+    setViewMode(vm);
+    if (vm !== 'split') setPane(vm === '2d' ? 'map' : '3d');
+  };
+  const cancel = () => {
+    if (pickMode) {
+      setPickMode(null);
+      pickCbRef.current = null;
+      showToast('Pick cancelled');
+    } else if (studio.dropHeld() || blueprintRef.current?.cancel()) return;
+    else if (selection.kind !== 'none') setSelection({ kind: 'none' });
+    else setTool('select');
+  };
+  const tools = Object.fromEntries(COMMAND_IDS.filter((id): id is `tool.${ToolId}` => id.startsWith('tool.')).map((id) => [id, () => pickTool(id.slice(5) as ToolId)])) as Record<`tool.${ToolId}`, () => void>;
+  // What every command of shortcuts.ts does
+  const actions: Actions = {
+    ...tools,
+    start1: () => start(0),
+    start2: () => start(1),
+    start3: () => start(2),
+    start4: () => start(3),
+    brushSmaller: () => patchOpts({ brushSize: Math.max(1, opts.brushSize - 1) as 1 | 2 | 3 }),
+    brushLarger: () => patchOpts({ brushSize: Math.min(3, opts.brushSize + 1) as 1 | 2 | 3 }),
+    undo: undoStep,
+    redo: redoStep,
+    cut: studio.cut,
+    copy: () => !getSelection()?.toString() && studio.copy(),
+    paste: studio.paste,
+    duplicate: studio.duplicate,
+    delete: studio.remove,
+    rotate: () => {
+      if (!studio.turn('right')) patchOpts({ furnitureW: opts.furnitureH, furnitureH: opts.furnitureW, furnitureRot: ((opts.furnitureRot + 1) % 4) as 0 | 1 | 2 | 3 });
+    },
+    mirror: () => studio.turn('mirror'),
+    place: () => studio.putDown(),
+    replace: () => setModal('replace'),
+    pieces: () => openPieces(null),
+    savePiece: () => {
+      const piece = studio.piece();
+      if (piece) openPieces(piece);
+      else showToast('Select an area, a room or some objects first.');
+    },
+    cancel,
+    selectAll: studio.selectAll,
+    selectAlike: studio.selectAlike,
+    selectRoom: studio.selectInside,
+    nudgeLeft: () => studio.nudge(-1, 0),
+    nudgeRight: () => studio.nudge(1, 0),
+    nudgeUp: () => studio.nudge(0, -1),
+    nudgeDown: () => studio.nudge(0, 1),
+    leapLeft: () => studio.nudge(-5, 0),
+    leapRight: () => studio.nudge(5, 0),
+    leapUp: () => studio.nudge(0, -5),
+    leapDown: () => studio.nudge(0, 5),
+    turnMap: () => studio.turnMap('right'),
+    mirrorMap: () => studio.turnMap('mirror'),
+    crop: studio.crop,
+    wallOff: studio.wallOff,
+    doorsRound: studio.doorsRound,
+    clearObjects: studio.clearObjects,
+    palette: () => setModal('palette'),
+    help: () => setModal('help'),
+    outline: () => {
+      setInspectorTab('outline');
+      setPane('edit');
+    },
+    fit: () => {
+      blueprintRef.current?.fit();
+      viewport3dRef.current?.wholeMap();
+    },
+    zoomIn: () => blueprintRef.current?.zoomStep(1.22),
+    zoomOut: () => blueprintRef.current?.zoomStep(0.82),
+    zoomSelection: () => {
+      const box = boundsOf(chapter.quest, selection);
+      if (!box) return false;
+      showMap();
+      blueprintRef.current?.zoomTo(box);
+    },
+    cast: () => setCastShown((v) => !v),
+    minimap: studio.toggleMinimap,
+    view2d: () => view('2d'),
+    viewSplit: () => view('split'),
+    view3d: () => view('3d'),
+    save: savePackToLibrary,
+    versions: () => setModal('versions'),
+    library: () => setModal('library'),
+    templates: () => setModal('templates'),
+    io: () => setModal('io'),
+    balance: tryOpenBalance,
+    playtest: () => tryOpenPlaytest(),
+    addChapter,
+    nextChapter: () => (safeChapterIndex < pack.chapters.length - 1 ? show(safeChapterIndex + 1) : false),
+    previousChapter: () => (safeChapterIndex > 0 ? show(safeChapterIndex - 1) : false),
+  };
+  useShortcuts(actions, !modal);
+  const run = (id: CommandId) => void actions[id]();
 
   return (
     <div className="ed-shell" data-pane={pane}>
@@ -785,12 +790,17 @@ export function EditorApp() {
         <div className="ed-divider" />
 
         <div className="ed-topbar-group">
-          <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" disabled={!canUndo(hist)} onClick={undoStep} title={`Undo (${hist.past.length}) · Ctrl/Cmd+Z`}>
+          <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" disabled={!canUndo(hist)} onClick={undoStep} title={`${titleOf('undo')} · ${hist.past.length}`} aria-label="Undo">
             <EdIcon name="undo" size={13} />
           </button>
-          <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" disabled={!canRedo(hist)} onClick={redoStep} title={`Redo (${hist.future.length}) · Ctrl/Cmd+Shift+Z`}>
+          <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" disabled={!canRedo(hist)} onClick={redoStep} title={`${titleOf('redo')} · ${hist.future.length}`} aria-label="Redo">
             <EdIcon name="redo" size={13} />
           </button>
+          {(['versions', 'palette', 'help'] as const).map((id) => (
+            <button key={id} type="button" className="ed-btn ed-btn-sm ed-btn-icon" onClick={() => run(id)} title={titleOf(id)} aria-label={COMMANDS[id].label}>
+              <EdIcon name={COMMANDS[id].icon ?? 'help'} size={13} />
+            </button>
+          ))}
         </div>
 
         <button
@@ -837,8 +847,9 @@ export function EditorApp() {
           quality={quality}
           cacheEpoch={cacheEpoch}
           hidePreview={modal === 'playtest'}
-          onTool={setTool}
+          onTool={pickTool}
           onOpts={patchOpts}
+          mapPanel={<MapToolPanel tool={tool} doorsOpen={studio.doorsOpen} onDoorsOpen={studio.setDoorsOpen} run={run} />}
           onNewBridge={() => {
             setSelection({ kind: 'none' });
             patchOpts({ pieceType: 'bridge' });
@@ -862,6 +873,7 @@ export function EditorApp() {
                   reachability={reachability}
                   cast={mapCast}
                   pickMode={pickMode}
+                  work={work}
                   onToggleLayer={(k) => setLayers((prev) => ({ ...prev, [k]: !prev[k] }))}
                   onSelect={selectAndInspect}
                   onPickEdge={handlePickEdge}
@@ -881,6 +893,7 @@ export function EditorApp() {
                   onStrokeEnd={endStroke}
                   onEyedrop={handleEyedrop}
                 />
+                <HeldBar studio={studio} />
               </div>
             )}
 
@@ -952,6 +965,27 @@ export function EditorApp() {
               onFocusTile={focusTile}
             />
           }
+          run={run}
+          onJoinRooms={studio.joinRooms}
+          outliner={
+            <Outliner
+              q={chapter.quest}
+              issues={issues}
+              selection={selection}
+              studio={studio}
+              onSelect={setSelection}
+              onFocusTile={focusTile}
+              onRename={(ref, id) => {
+                let reason: string | undefined;
+                editThisChapter((c) => {
+                  const res = renameObject(c, ref, id);
+                  reason = res.reason;
+                  return res.chapter ?? c;
+                });
+                if (reason) showToast(reason);
+              }}
+            />
+          }
           onTab={setInspectorTab}
           edit={editQuest}
           editChapter={editThisChapter}
@@ -959,8 +993,8 @@ export function EditorApp() {
           chapters={{ onSelect: show, onAdd: addChapter, onDuplicate: duplicateChapter, onDelete: deleteChapter, onMove: moveChapter }}
           tools={{
             onSelect: selectAndInspect,
-            onDuplicate: handleDuplicateSelection,
-            onDelete: deleteSelection,
+            onDuplicate: studio.duplicate,
+            onDelete: studio.remove,
             onShowEvents: () => setInspectorTab('events'),
             onFocusTile: focusTile,
             onPickTriggerSpawn: (id) => {
@@ -1011,7 +1045,7 @@ export function EditorApp() {
           pack={pack}
           chapter={chapter}
           onImportPack={(imported) => {
-            openPack(imported);
+            openPack(imported, 'Before an import');
           }}
           onToast={showToast}
           onClose={() => setModal(null)}
@@ -1063,6 +1097,51 @@ export function EditorApp() {
           initialFinds={playtestCfg?.finds ?? true}
           onClose={() => setModal(null)}
         />
+      )}
+
+      {modal === 'palette' && (
+        <CommandPalette
+          pack={pack}
+          chapterIndex={safeChapterIndex}
+          run={run}
+          onChapter={show}
+          onGoTo={goTo}
+          onMonster={(monsterType) => {
+            pickTool('monster');
+            patchOpts({ monsterType });
+            showMap();
+          }}
+          onClose={() => setModal(null)}
+        />
+      )}
+      {modal === 'help' && <HelpDialog onClose={() => setModal(null)} />}
+      {modal === 'pieces' && <PiecesDialog saving={saving} onTake={(f) => studio.hold(f)} onToast={showToast} onClose={() => setModal(null)} />}
+      {modal === 'replace' && (
+        <ReplaceDialog
+          q={chapter.quest}
+          selection={selection}
+          onReplace={(what, from, to, sel, said) => {
+            studio.keepVersion('Before a replacement');
+            if (editQuest((q) => replaceType(q, what, from, to, sel))) showToast(said);
+          }}
+          onClose={() => setModal(null)}
+        />
+      )}
+      {modal === 'versions' && (
+        <VersionsDialog
+          hist={hist}
+          onJump={jump}
+          onRestore={(old, name) => {
+            openPack(old, 'Before going back to a version');
+            setModal(null);
+            showToast(`Back to “${name}”; undo returns to where you were.`);
+          }}
+          onToast={showToast}
+          onClose={() => setModal(null)}
+        />
+      )}
+      {studio.menu && (
+        <ContextMenu q={chapter.quest} at={studio.menu} selection={selection} canPick={(ref) => !work.shut(ref.kind)} onSelect={selectAndInspect} run={run} onClose={studio.closeMenu} />
       )}
 
       {toast && <div className="ed-toast" role="status">{toast}</div>}

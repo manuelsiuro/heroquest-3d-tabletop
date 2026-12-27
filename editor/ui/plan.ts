@@ -5,7 +5,7 @@ import type { QuestDef } from '../../src/engine/types';
 import { TERRAIN_CATALOG, THEME_CATALOG } from '../core/catalog';
 import { regionAt } from '../core/digging';
 import { isRoomChar, mapSize } from '../core/grid';
-import { ALL_ROWS } from '../core/objects';
+import { ALL_ROWS, type AnyKind } from '../core/objects';
 import { terrainMapFromQuest } from '../core/terrain';
 
 /** Draws floors, walls, terrain, doors and objects at the canvas's origin, `z` pixels a tile. */
@@ -68,6 +68,17 @@ export function drawPlan(ctx: CanvasRenderingContext2D, q: QuestDef, z: number) 
         ctx.fillStyle = '#120f0c';
         ctx.fillText(short.slice(0, 2), (tiles[0][0] + 0.5) * z, (tiles[0][1] + 0.5) * z);
       }
+    }
+}
+
+/** Objects as plain dots: all there is to see of them from far off. */
+export function drawSpecks(ctx: CanvasRenderingContext2D, q: QuestDef, z: number, shown: (kind: AnyKind, x: number, y: number) => boolean) {
+  for (const [kind, row] of ALL_ROWS)
+    for (const o of row.list(q)) {
+      const tiles = kind === 'door' ? row.tiles(o).slice(0, 1) : row.tiles(o);
+      if (!tiles.length) continue;
+      ctx.fillStyle = row.mark(o).color;
+      for (const [x, y] of tiles) if (shown(kind, x, y)) ctx.fillRect((x + 0.15) * z, (y + 0.15) * z, z * 0.7, z * 0.7);
     }
 }
 

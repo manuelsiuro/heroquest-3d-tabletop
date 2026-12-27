@@ -53,11 +53,14 @@ const monsterLine = ({ stats, threat }: MonsterMeta): string =>
   `Body ${stats.body} · A${stats.atk} D${stats.def}${stats.ranged ? ` R${stats.ranged.range}` : ''} · strength ${num(threat)}`;
 
 /** A scrolling list that builds only the rows in view. */
-function WindowedList<T extends { id: string }>({ items, rowHeight: drawn, current, style, children }: {
+export function WindowedList<T extends { id: string }>({ items, rowHeight: drawn, current, filter = items, empty = 'Nothing matches these filters.', style, children }: {
   items: readonly T[];
   /** At the 16px root. */
   rowHeight: number;
   current?: string;
+  /** What the list was made for: when it changes, the list scrolls back. Default: any new list. */
+  filter?: unknown;
+  empty?: string;
   style?: CSSProperties;
   children(item: T): ReactNode;
 }) {
@@ -75,7 +78,7 @@ function WindowedList<T extends { id: string }>({ items, rowHeight: drawn, curre
   useEffect(() => {
     const at = items.findIndex((i) => i.id === current);
     box.current!.scrollTop = Math.max(0, (at - 1) * rowHeight);
-  }, [items]);
+  }, [filter]);
   const from = Math.max(0, Math.floor(top / rowHeight) - 3);
   const to = Math.min(items.length, Math.ceil((top + height) / rowHeight) + 3);
   return (
@@ -87,7 +90,7 @@ function WindowedList<T extends { id: string }>({ items, rowHeight: drawn, curre
           </div>
         ))}
       </div>
-      {items.length === 0 && <div className="ed-hint">Nothing matches these filters.</div>}
+      {items.length === 0 && <div className="ed-hint">{empty}</div>}
     </div>
   );
 }

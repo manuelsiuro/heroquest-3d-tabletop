@@ -1,4 +1,4 @@
-// Right tabbed Inspector dock: Inspect | Quest | Events | Cast | Scenario.
+// Right tabbed Inspector dock: Inspect | Outline | Quest | Events | Cast | Scenario.
 
 import type { ReactNode } from 'react';
 import { moveCompanion, moveExit, moveStart } from '../core/ops';
@@ -8,19 +8,23 @@ import { DoorCard } from './inspector/DoorCard';
 import { EventsTab } from './inspector/EventsTab';
 import type { EditQuest, InspectorTools } from './inspector/fields';
 import { NoneCard, RoomCard, TileCard } from './inspector/mapCards';
+import { AreaCard, ManyCard, RoomTools, type RunCommand } from './inspector/ManyCard';
 import { MonsterCard } from './inspector/MonsterCard';
 import { FurnitureCard, KeyCard, MarkerCard, PieceCard, PropCard, TraderCard, TrapCard, TriggerCard } from './inspector/objectCards';
 import { QuestTab } from './inspector/QuestTab';
 import { ScenarioTab, type ScenarioTabProps } from './inspector/ScenarioTab';
 import { SidequestCard } from './inspector/SidequestCard';
 
-const TABS = ['inspect', 'quest', 'events', 'cast', 'scenario'] as const;
+const TABS = ['inspect', 'outline', 'quest', 'events', 'cast', 'scenario'] as const;
 export type InspectorTab = (typeof TABS)[number];
 
 interface InspectorProps extends ScenarioTabProps {
   selection: Selection;
   tab: InspectorTab;
   castPanel: ReactNode;
+  outliner: ReactNode;
+  run: RunCommand;
+  onJoinRooms(from: string, into: string): void;
   edit: EditQuest;
   tools: InspectorTools;
   onTab(t: InspectorTab): void;
@@ -40,7 +44,7 @@ const CARDS = {
   trigger: TriggerCard,
 };
 
-function InspectTab({ pack, chapterIndex, selection, edit, tools }: InspectorProps) {
+function InspectTab({ pack, chapterIndex, selection, edit, tools, run, onJoinRooms }: InspectorProps) {
   const q = pack.chapters[chapterIndex].quest;
   switch (selection.kind) {
     case 'none':
@@ -48,7 +52,16 @@ function InspectTab({ pack, chapterIndex, selection, edit, tools }: InspectorPro
     case 'tile':
       return <TileCard q={q} x={selection.x} y={selection.y} tools={tools} />;
     case 'room':
-      return <RoomCard key={selection.letter} q={q} letter={selection.letter} edit={edit} tools={tools} />;
+      return (
+        <>
+          <RoomCard key={selection.letter} q={q} letter={selection.letter} edit={edit} tools={tools} />
+          <RoomTools q={q} letter={selection.letter} run={run} onJoin={(into) => onJoinRooms(selection.letter, into)} />
+        </>
+      );
+    case 'many':
+      return <ManyCard q={q} selection={selection} run={run} onSelect={tools.onSelect} />;
+    case 'area':
+      return <AreaCard q={q} selection={selection} run={run} onSelect={tools.onSelect} />;
     case 'start':
       return <MarkerCard key={selection.index} title={`Hero Start #${selection.index + 1}`} q={q} at={q.start[selection.index]} onMove={(x, y) => edit((q) => moveStart(q, selection.index, x, y))} />;
     case 'exit':
@@ -77,6 +90,7 @@ export function InspectorPanel(props: InspectorProps) {
       </div>
       <div className="ed-inspector-scroll" key={chapterIndex}>
         {tab === 'inspect' && <InspectTab {...props} />}
+        {tab === 'outline' && props.outliner}
         {tab === 'quest' && <QuestTab q={q} edit={edit} />}
         {tab === 'events' && <EventsTab q={q} edit={edit} tools={tools} />}
         {tab === 'cast' && props.castPanel}

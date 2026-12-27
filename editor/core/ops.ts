@@ -875,9 +875,10 @@ export function entityAtTile(q: QuestDef, x: number, y: number): Selection {
   return { kind: 'none' };
 }
 
-export function eraseAtTile(q: QuestDef, x: number, y: number): QuestDef {
+/** `keep` names what is locked against erasing. */
+export function eraseAtTile(q: QuestDef, x: number, y: number, keep: (what: Selection['kind'] | 'terrain') => boolean = () => false): QuestDef {
   // Skip hero start tiles so entities stacked under a start can still be erased
-  const hit = entitiesAtTile(q, x, y).find((s) => s.kind !== 'start');
+  const hit = entitiesAtTile(q, x, y).find((s) => s.kind !== 'start' && !keep(s.kind));
   if (hit) {
     switch (hit.kind) {
       case 'monster':
@@ -914,7 +915,7 @@ export function eraseAtTile(q: QuestDef, x: number, y: number): QuestDef {
       }
     }
   }
-  return clearTerrainOnTiles(q, [[x, y]]);
+  return keep('terrain') ? q : clearTerrainOnTiles(q, [[x, y]]);
 }
 
 export function removeSelection(q: QuestDef, sel: Selection): QuestDef {

@@ -17,7 +17,7 @@ import type { PartyPreset, ScenarioChapter, ScenarioPack } from '../core/types';
 import { runBalanceSimulation, type SimulationReport } from '../runtime/simulator';
 import { EdIcon } from './icons';
 
-function Dialog({
+export function Dialog({
   title,
   wide,
   onClose,
