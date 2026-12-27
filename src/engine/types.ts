@@ -192,7 +192,7 @@ export type XpReason = 'kill' | 'assist' | 'secret' | 'chest' | 'door' | 'seal' 
  * floor to floor of the run and starts again with a new delve.
  */
 export interface HeroGrowth {
-  /** The run it belongs to (delveRun in engine/growth.ts). */
+  /** The run it belongs to (delveRun in content/delve/spec.ts). */
   run: string;
   xp: number;
   /** 1 to MAX_LEVEL. */

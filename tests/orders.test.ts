@@ -215,9 +215,9 @@ describe('orders', () => {
     const s = createGame(QUESTS[5], freshParty(), 1, { hunt: 9 });
     s.hunt!.got = { ember: 1 };
     s.loot.push({ id: 'l1', x: 1, y: 1, gold: 5, items: [], trophies: ['ember'] });
-    expect(trophyWords('ember', s, { held: {}, filled: [], goal: 'emberheart_orb' })).toBe(`Left behind: Ember heart. 2 of 3 for ${t('item.emberheart_orb.name')}.`);
-    expect(trophyWords('bone', s, { held: {}, filled: [], goal: 'emberheart_orb' })).toBe('Left behind: Grave bone.');
-    expect(trophyWords('ember', s)).toBe('Left behind: Ember heart.');
+    expect(trophyWords('ember', s, { held: {}, filled: [], goal: 'emberheart_orb' })).toBe(`Trophy left: Ember heart. 2 of 3 for ${t('item.emberheart_orb.name')}.`);
+    expect(trophyWords('bone', s, { held: {}, filled: [], goal: 'emberheart_orb' })).toBe('Trophy left: Grave bone.');
+    expect(trophyWords('ember', s)).toBe('Trophy left: Ember heart.');
   });
 });
 

@@ -41,6 +41,8 @@ Forty years ago Varnhold died in one night. Its king did not. He lent to everybo
 
 The epilogue then goes from place to place: the ledger, Aldith, Wendle, Pell, Lastlight, the Sisters, Alderwick, the road, the four. It pays off what the company did, and says without reproach what it did not.
 
+**The next Reckoning.** A company that has given its last word may begin again, harder. The heroes remember (their bonds, their talks by the fire, what they learnt); the vale does not, and every fact above starts afresh. The account has fallen due once more: whatever became of the ledger, there is another one below. The letter at the gate says no more than that, and nobody explains it.
+
 The vale's own quests (wolves, kilns, Sisters, barrow, pass, beacon) can be played before or beside it. The beacon leads to Ralf and joins the two.
 
 **The trade in people:** Corwen Oilcoat (*Manteau-ciré*), bounty hunter in an oiled coat, finds them; he leads the raid on the kilns. Dorgan Hidewhip buys them and keeps them in the old mine. Two men, two quests; each dies once.
@@ -92,6 +94,19 @@ A quest's master who can speak says one line when first seen (`foe.<id>.line`), 
 Varnhold, Alderwick, Thornwood and people's names stay. Harrow Vale / val de Harrow; Lastlight / Dernière-Lueur; the Ashgate / la Porte de Cendre; the Bellfield / le Clos de la Cloche; the Nine Sisters / les Neuf Sœurs; the Crown (hill) / la Couronne; the beacon / le fanal; the Mantle / le Manteau; Greymuzzle / Museau-Gris; Dorgan Hidewhip / Fouet-de-cuir; Isolde Scorchsilk / Soie-brûlée; Aldous Greatcoat / Grand-manteau; Balgrun Runeshoulder / Épaules-de-runes; Gulliver Croak / Coasse.
 
 Terms: round / manche; turn / tour; tile / case; draught / breuvage de soin (potion: the finds); vault / caveau (cryptes: only the old crypts); Ash Tide / Marée de cendre; block / blocage; class skill / compétence; talent / talent; helm / heaume; ledger / registre; settled / acquitté.
+
+One word for one thing, on labels as in help and tips:
+
+- **chapter / chapitre**: one of the story's ten, numbered. **Quest / quête**: any of them, the vale's too.
+- **level / niveau**; **talent**, of a **path / voie** (its last one asks for two others: no name on screen); **grade / qualité**: Humble / modeste, Honest / honnête, Fine / remarquable, Renowned / illustre, Peerless / hors pair (never "great finds").
+- **bond / lien**, of a pair / **duo**, by **ranks / rangs**; a **talk / veillée** at the **campfire / feu de camp**.
+- **logbook / carnet de route** (one company: its story, **promises / promesses**, what it **heard / ouï-dire**); **collection / collection** (all of them); **deed / exploit**.
+- **guard / garde**; blows **together / ensemble**; **hold / entrave** (to hold / entraver), which a boss then **resists / résiste**; a boss's two **acts / actes** and its **great move / grand coup**.
+- **trophy / trophée**, in the **pouch / bourse aux trophées**; **fitting / ferrure**; **order / commande**; to **break down / démonter**.
+- **Reckoning / échéance**: each time the account falls due and the story begins again, said so wherever it first appears; **oath / serment**, sworn / prêté, laid down / on y renonce.
+- **wound / blessure**: what stays after a quest until it is tended; what a blow takes is Body / points de Corps.
+
+*De Hanne*, never *d’Hanne*; *Thornwood* takes no article.
 
 ## Tu and vous
 

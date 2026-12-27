@@ -6,16 +6,19 @@ import { HEROES } from '../src/content/heroes';
 import { delveId } from '../src/content/delve/spec';
 import { questById, QUESTS } from '../src/content/quests';
 import { SKILL } from '../src/content/skills';
+import { SPELLS } from '../src/content/spells';
 import { WORLD_QUESTS } from '../src/content/world/quests';
 import { foePlans } from '../src/engine/ai';
 import { canRetrain, choose, finishQuest, learners, newCampaign, retrain, retrainCost, risen, type Campaign } from '../src/engine/campaign';
 import { damageMonster, resolveAttack, type AttackOpts } from '../src/engine/combat';
 import { heroActor, monsterActor } from '../src/engine/ctx';
+import { castSpell } from '../src/engine/effects';
 import { choicesDue, gainOptions, nextChoice, openTalents, talentDice, talentNeeds, talentPierce, wordsMind } from '../src/engine/growth';
 import { maxMana } from '../src/engine/mana';
 import { win } from '../src/engine/outcome';
 import { disarmable } from '../src/engine/queries';
 import { createGame } from '../src/engine/state';
+import { disarmer } from '../src/engine/travel';
 import { heroAtk, heroSpeed } from '../src/engine/stats';
 import { HERO_ORDER, TALENTS, type HeroClass, type PartyHero, type TalentId } from '../src/engine/types';
 import { mendCampaign, mendGame } from '../src/game/saveCheck';
@@ -277,6 +280,11 @@ describe('the ranger', () => {
     h.trapKits = 0;
     s.traps = [{ id: 't1', type: 'pit', x: 1, y: 2, found: true, spent: false }];
     expect(disarmable(s, h)).toEqual(['t1']);
+    // the player is told so, with the runesmith gone too
+    expect(disarmer(s)?.id).toBe('runesmith');
+    hero(s, 'runesmith').escaped = true;
+    for (const o of s.heroes) o.trapKits = 0;
+    expect(disarmer(s)?.id).toBe('ranger');
     expect(hero(ok(s, { a: 'disarm', trap: 't1' }).state, 'ranger').trapKits).toBe(0);
     h.talents = [];
     expect(disarmable(s, h)).toEqual([]);
@@ -321,6 +329,27 @@ describe('the arcanist', () => {
     const again = foe(s, 0, 3, 3, 1);
     strike(s, 'arcanist', again);
     expect(near.body).toBe(9 - TALENT.wildDamage);
+  });
+
+  it('Wildfire in a burst: a foe the fire has felled is not struck again, nor spreads it again', () => {
+    const s = learnt('arcanist', 'wildfire');
+    s.heroes.forEach((h) => (h.escaped = h.id !== 'arcanist'));
+    const h = place(s, 'arcanist', 1, 1);
+    h.schools = ['ember', 'frost'];
+    h.mana = 9;
+    const first = foe(s, 0, 3, 3, 1);
+    const second = foe(s, 1, 3, 4, TALENT.wildDamage);
+    const spell = SPELLS.ember_burst;
+    const ctx = ctxOf(s);
+    for (let tries = 0; first.alive && tries < 50; tries++) {
+      second.body = TALENT.wildDamage;
+      second.alive = true;
+      ctx.ev.length = 0;
+      castSpell(ctx, h, spell, undefined, 3, 3);
+    }
+    expect(second.alive).toBe(false);
+    const fell = ctx.ev.findIndex((e) => e.t === 'death' && e.who.kind === 'monster' && e.who.id === second.id);
+    expect(ctx.ev.slice(fell).some((e) => e.t === 'attack' && e.to.kind === 'monster' && e.to.id === second.id)).toBe(false);
   });
 
   it('Heavy Words take a die from what would shake a spell off', () => {

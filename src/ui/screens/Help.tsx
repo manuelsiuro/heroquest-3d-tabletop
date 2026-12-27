@@ -245,6 +245,7 @@ function Heroes() {
 function Company() {
   return (
     <>
+      <Section title={t('logbook.title')} body={t('help.logbook.body')} />
       <Section title={t('help.talents.title')} body={t('help.talents.body', { max: MAX_LEVEL, levels: CAMPAIGN.talentLevels.filter((l) => l <= MAX_LEVEL).join(', '), needs: CAPSTONE_NEEDS })} />
       <div className="mb-4 grid gap-2 sm:grid-cols-2">
         {HERO_ORDER.map((cls) => (
@@ -273,6 +274,9 @@ function Company() {
           </li>
         ))}
       </ul>
+      <Section title={t('help.runes.title')} body={t('help.runes.body')} />
+      <Section title={t('journal.title')} body={t('help.journal.body')} />
+      <Section title={t('daily.title')} body={t('help.daily.body')} />
       <Section title={t('help.reckoning.title')} body={t('help.reckoning.body', { purse: RECKONING.purse, level: MAX_LEVEL, every: RECKONING.levelEvery, max: CAMPAIGN.maxLevel })} />
       <Section title={t('help.oaths.title')} body={t('help.oaths.body')} />
       <ul className="mb-4 grid gap-2 sm:grid-cols-2">
@@ -282,10 +286,6 @@ function Company() {
           </li>
         ))}
       </ul>
-      <Section title={t('help.runes.title')} body={t('help.runes.body')} />
-      <Section title={t('logbook.title')} body={t('help.logbook.body')} />
-      <Section title={t('journal.title')} body={t('help.journal.body')} />
-      <Section title={t('daily.title')} body={t('help.daily.body')} />
     </>
   );
 }
