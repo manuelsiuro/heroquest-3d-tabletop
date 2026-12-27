@@ -264,6 +264,7 @@ export const en = {
   'shop.twoHanded': 'Two-handed weapon',
   'shop.carried': 'Carried: {n}',
   'market.intro': 'Each hero trades with their own purse. The goods change after every quest won.',
+  'market.canPay': '{heroes} can pay.',
   'market.traders': 'Traders',
   'market.buy': 'Buy',
   'market.sell': 'Sell',
@@ -1886,7 +1887,7 @@ export const en = {
   'road.ford.b.ok': 'A longer day. Good herbs grow up there.',
   'road.kicker': 'Between two quests',
   'road.leave': 'Walk on',
-  'road.on': 'On to the next quest',
+  'road.on': 'Go on',
   'road.chance': '{n}%:',
   'road.cost.gold': 'Costs {n} gold',
   'road.cost.draught': 'Costs a draught',
@@ -2922,7 +2923,7 @@ export const en = {
   'omen.when': 'Falls at the end of this round.|Falls in {n} rounds.',
   'omen.break': 'Breaks if it loses {n} more Body.',
   'omen.target': 'Aimed at {hero}.',
-  'omen.next': 'At {n} Body, it changes its ways.',
+  'omen.next': 'At {n} Body, its great move changes.',
   'omen.hold': 'A hold takes its walk or the move it prepares, not its turn.',
   'omen.steady': 'Was held: resists every hold this round.|Was held: resists every hold for {n} rounds.',
   'omen.steadyShort': 'Resists holds',
@@ -3993,7 +3994,7 @@ export const en = {
   'talk.odo.bones.on': 'Of course. The light.',
   // (end of the meetings)
   'campaign.where': 'It begins at: {place}',
-  'campaign.travel': 'Travel there',
+  'campaign.travel': 'Go by the map',
   // ---- end of travel
 } as const;
 

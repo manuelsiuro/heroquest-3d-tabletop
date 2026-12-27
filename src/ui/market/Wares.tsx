@@ -86,6 +86,8 @@ function BuyRow({ buyer, offer, busy, onBuy }: { buyer: Buyer; offer: Offer; bus
   const { goods } = offer;
   const why = buyError(h, offer);
   const cost = offerCost(h, offer);
+  // each hero has a purse of their own: whose would do
+  const richer = why === 'shop.tooPoor' ? buyer.party.filter((p) => !buyError(p, offer)) : [];
   const supply = 'item' in goods && !isGear(goods) ? (goods.item as ConsumableId) : null;
   const n = supply && consumableCount(h, supply);
   const name = t(goodsKey(goods));
@@ -113,6 +115,7 @@ function BuyRow({ buyer, offer, busy, onBuy }: { buyer: Buyer; offer: Offer; bus
       {Boolean(n) && <Note>{t('shop.carried', { n: n! })}</Note>}
       {'item' in goods && why !== 'shop.owned' && <TradeIn h={h} item={goods.item} />}
       {why && why !== 'shop.owned' && <Note tone="text-[#ff9c86] italic">{t(noKit ? 'shop.noKitNeeded' : why)}</Note>}
+      {richer.length > 0 && <Note>{t('market.canPay', { n: richer.length, heroes: richer.map((p) => t(`hero.${p.cls}.name`)).join(', ') })}</Note>}
     </Row>
   );
 }

@@ -70,9 +70,11 @@ export function FolkNames({ state: s, world, onPick }: { state: GameState; world
     let n = 0;
     let free = freeBox(all.current!, 4);
     const place = () => {
+      // (a last frame may come between leaving the village and the clean-up)
+      if (!all.current) return;
       frame = requestAnimationFrame(place);
       // the bars seldom move
-      if (n++ % 20 === 0) free = freeBox(all.current!, 4);
+      if (n++ % 20 === 0) free = freeBox(all.current, 4);
       const names = people.flatMap((p, i) => {
         const at = world.current?.screenOf(p.key);
         return at ? [{ id: p.key, x: at.x, y: at.y, w: widths[i], rank: i }] : [];

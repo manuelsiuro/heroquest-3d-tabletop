@@ -13,6 +13,7 @@ import { CampfireButton } from '../camp/Campfire';
 import { ChoicesButton } from '../camp/ChoicesButton';
 import { QuestChips, QuestList } from '../camp/QuestPicker';
 import { QuestSheet } from '../camp/QuestSheet';
+import { untried } from '../camp/untried';
 import { inFieldOrDialog, useWindowKeys } from '../components/hooks';
 import { Icon } from '../forge/icons';
 import { ScreenHeader } from '../forge/screen';
@@ -46,6 +47,7 @@ export function CampaignScreen(props: {
 }) {
   useLang();
   const c = props.campaign;
+  const fresh = untried(c);
   const unlocked = unlockedQuests(c);
   const firstOpen = QUESTS.find((q) => !c.completed.includes(q.id))?.id ?? QUESTS[QUESTS.length - 1].id;
   const [sel, setSel] = useState(firstOpen);
@@ -77,19 +79,23 @@ export function CampaignScreen(props: {
   const tools = (
     // (a narrow phone has no room for all four beside the title: two by two)
     <div className={`pointer-events-auto flex gap-2 ${sideways ? '' : 'max-[430px]:grid max-[430px]:grid-cols-2'}`} style={{ paddingTop: 'calc(var(--safe-top) + 12px)' }}>
-      {sideways && (
+      {sideways && !fresh && (
         <button className="f-btn" onClick={() => props.onMarket()}>
           <Icon name="coin" size={18} />
           {t('campaign.market')}
         </button>
       )}
-      {sideways && <SpellBookButton icon campaign={c} onChange={props.onCampaign} />}
-      {sideways && <CampfireButton icon campaign={c} onChange={props.onCampaign} />}
-      <button className={`f-btn ${sideways ? 'f-btn-icon' : 'max-sm:w-[2.875rem] max-sm:!px-0'}`} onClick={() => props.onVale()} aria-label={t('vale.camp')} title={t('vale.camp')}>
-        <Icon name="boots" size={18} />
-        {!sideways && <span className="max-sm:hidden">{t('vale.camp')}</span>}
-      </button>
-      <LogButton {...props.log} />
+      {sideways && !fresh && <SpellBookButton icon campaign={c} onChange={props.onCampaign} />}
+      {sideways && !fresh && <CampfireButton icon campaign={c} onChange={props.onCampaign} />}
+      {!fresh && (
+        <>
+          <button className={`f-btn ${sideways ? 'f-btn-icon' : 'max-sm:w-[2.875rem] max-sm:!px-0'}`} onClick={() => props.onVale()} aria-label={t('vale.camp')} title={t('vale.camp')}>
+            <Icon name="boots" size={18} />
+            {!sideways && <span className="max-sm:hidden">{t('vale.camp')}</span>}
+          </button>
+          <LogButton {...props.log} />
+        </>
+      )}
       <button className="f-btn f-btn-icon" onClick={props.onHelp} aria-label={t('menu.help')}>
         <Icon name="book" size={20} />
       </button>

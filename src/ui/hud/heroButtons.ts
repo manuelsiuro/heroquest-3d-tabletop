@@ -1,5 +1,6 @@
 // What a hero can do now, as the buttons of the action bar.
 import { HEROES } from '../../content/heroes';
+import { QUESTS } from '../../content/quests';
 import {
   adjacentDoors,
   attackTargets,
@@ -29,6 +30,7 @@ import { BELT_ITEMS, type GameState, type HeroSkillId, type HeroState } from '..
 import { t } from '../../i18n';
 import { guardTip, interactTip, skillDesc } from '../contentText';
 import type { IconName } from '../forge/icons';
+import { guardMoment } from './Coach';
 import { keyOf } from './keys';
 import { manaLine } from './Mana';
 
@@ -170,9 +172,10 @@ export function heroButtons(s: GameState, h: HeroState, canUndo: boolean): Btn[]
       code: keyOf('guard'),
       enabled: guardBlock(s, h) == null,
       reason: guardBlock(s, h),
-      show: true,
-      // nothing within reach and foes about: the action is not lost
-      primary: acting && strikes === 0 && foesInSight(s),
+      // the first quest keeps it for its first foe: one new thing at a time
+      show: s.questId !== QUESTS[0].id || foesInSight(s) || s.monsters.some((m) => !m.alive),
+      // the steps walked, nothing within reach and foes about: the action is not lost
+      primary: guardMoment(s),
     },
     {
       id: 'spells',

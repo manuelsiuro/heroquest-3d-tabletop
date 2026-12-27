@@ -70,9 +70,10 @@ export function BondsGained({ before, after }: { before: Campaign; after: Campai
   });
   if (!gained.length) return null;
   return (
-    <ul className="flex flex-wrap justify-center gap-1.5" aria-label={t('result.bonds')}>
+    <ul className="flex flex-wrap items-center justify-center gap-1.5" aria-label={t('result.bonds')}>
+      <li className="f-kicker !text-[0.66rem]" aria-hidden="true">{t('result.bonds')}</li>
       {gained.map((b) => (
-        <li key={b.pair} className={`f-socket flex items-center gap-1.5 px-3 py-1.5 text-[0.78rem] ${b.waits ? 'text-[#ffcf7a]' : 'text-[#cdbb98]'}`} title={b.waits && t('result.bond.up')}>
+        <li key={b.pair} className={`f-socket is-small flex items-center gap-1.5 px-3 py-1.5 text-[0.78rem] ${b.waits ? 'text-[#ffcf7a]' : 'text-[#cdbb98]'}`} title={b.waits && t('result.bond.up')}>
           <Icon name={b.waits ? 'flame' : 'heart'} size={13} label={b.waits && t('result.bond.up')} />
           {pairName(b.pair)} <span className="f-num">+{b.n}</span>
         </li>
