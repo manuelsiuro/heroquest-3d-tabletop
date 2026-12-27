@@ -1,7 +1,7 @@
 // The Events tab: triggers and side quests.
 
-import type { QuestDef, SidequestKind, TriggerDef, TriggerWhen } from '../../../src/engine/types';
-import { MONSTER_CATALOG, SIDEQUEST_KINDS, SIDEQUEST_LABELS } from '../../core/catalog';
+import { SIDEQUEST_KINDS, type QuestDef, type SidequestKind, type TriggerDef, type TriggerWhen } from '../../../src/engine/types';
+import { MONSTER_CATALOG, SIDEQUEST_LABELS } from '../../core/catalog';
 import { addSidequest, addTrigger, moveTriggerSpawn, removeTrigger, removeTriggerSpawn, updateTrigger, updateTriggerSpawn } from '../../core/ops';
 import { EdIcon } from '../icons';
 import { SidequestCard } from './SidequestCard';

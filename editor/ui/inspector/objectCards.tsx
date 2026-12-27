@@ -1,9 +1,9 @@
 // The Inspector's cards for the other things on the map.
 
 import { questDepth } from '../../../src/content/depth';
-import { TRADERS } from '../../../src/content/traders';
-import type { QuestDef } from '../../../src/engine/types';
-import { FURNITURE_CATALOG, goodsLabel, KEY_CATALOG, KEY_COLORS, PIECE_CATALOG, PIECE_TYPES, PROP_CATALOG, TRADER_CATALOG, TRADER_IDS, traderDeals, TRAP_CATALOG } from '../../core/catalog';
+import { TRADER_IDS, TRADERS } from '../../../src/content/traders';
+import { KEY_COLORS, PIECE_TYPES, type QuestDef } from '../../../src/engine/types';
+import { FURNITURE_CATALOG, goodsLabel, KEY_CATALOG, PIECE_CATALOG, PROP_CATALOG, TRADER_CATALOG, traderDeals, TRAP_CATALOG } from '../../core/catalog';
 import { moveFurniture, moveKey, movePiece, moveProp, moveTrader, moveTrap, rotateFurniture, updateFurniture, updateKey, updatePiece, updateProp, updateTrader, updateTrap } from '../../core/ops';
 import { ALL_FURNITURE, ALL_TRAPS } from '../../../src/scenario/pack';
 import { EdIcon } from '../icons';

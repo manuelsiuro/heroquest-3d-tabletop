@@ -1,6 +1,7 @@
 // The tool palettes that make floor: painting and filling, and the ready room shapes.
 
-import { ROOM_SHAPE_LABELS, ROOM_SHAPES } from '../core/catalog';
+import { ROOM_SHAPES } from '../../src/engine/types';
+import { ROOM_SHAPE_LABELS } from '../core/catalog';
 import { nextFreeRoomLetter, usedRoomLetters } from '../core/grid';
 import type { PaintTarget } from '../core/types';
 import { isOpenAir } from '../runtime/previewCatalog';

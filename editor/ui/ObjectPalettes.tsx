@@ -1,19 +1,17 @@
 // The tool palettes for what stands in the rooms: doors, foes, chests, furniture and the rest.
 
+import { TRADER_IDS } from '../../src/content/traders';
+import { CHEST_KINDS, KEY_COLORS, PIECE_TYPES } from '../../src/engine/types';
 import { ALL_FURNITURE, ALL_PROPS, ALL_TRAPS } from '../../src/scenario/pack';
 import {
   CHEST_KIND_LABELS,
-  CHEST_KINDS,
   DOOR_PRESET_CATALOG,
   FURNITURE_CATALOG,
   KEY_CATALOG,
-  KEY_COLORS,
   PIECE_CATALOG,
-  PIECE_TYPES,
   PROP_CATALOG,
   TERRAIN_CATALOG,
   TRADER_CATALOG,
-  TRADER_IDS,
   traderDeals,
   TRAP_CATALOG,
 } from '../core/catalog';

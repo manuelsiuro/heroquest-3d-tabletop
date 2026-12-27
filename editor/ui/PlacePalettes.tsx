@@ -2,10 +2,10 @@
 
 import type { ToolOptions } from '../core/types';
 import { SCENERY_MAX } from '../../src/scenario/pack';
-import { FOLK_CATALOG, FOLK_IDS, SCENERY_CATALOG } from '../core/catalog';
+import { FOLK_CATALOG, SCENERY_CATALOG } from '../core/catalog';
 import { turned } from '../core/places';
 import { SCENERY, type SceneryDef } from '../../src/engine/types';
-import { folkFigure, type FolkId } from '../../src/content/world/folk';
+import { FOLK_IDS, folkFigure, type FolkId } from '../../src/content/world/folk';
 import { isOpenAir } from '../runtime/previewCatalog';
 import { rem } from '../../src/ui/forge/rem';
 import { EdIcon } from './icons';

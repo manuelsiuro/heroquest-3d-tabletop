@@ -3,7 +3,7 @@
 
 import { uiScale } from '../../src/ui/forge/rem';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import type { HabitatId } from '../../src/content/bestiary/habitats';
+import { HABITAT_IDS, type HabitatId } from '../../src/content/bestiary/habitats';
 import type { FindId } from '../../src/content/finds/finds';
 import { figureKind, isCreature } from '../../src/content/monsters';
 import type { MonsterType } from '../../src/engine/types';
@@ -14,7 +14,6 @@ import {
   filterMonsters,
   FIND_CATALOG,
   FIND_CATEGORY_LABELS,
-  HABITAT_IDS,
   HABITAT_LABELS,
   MONSTER_CATALOG,
   type FindCategory,

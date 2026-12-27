@@ -1,8 +1,8 @@
 // What the Inspector's cards share: how they change the quest, and their small form controls.
 
 import { useId, useState, type ReactNode } from 'react';
-import type { ConsumableId, KeyColor, QuestDef } from '../../../src/engine/types';
-import { CONSUMABLE_IDS, consumableLabel, KEY_CATALOG, KEY_COLORS } from '../../core/catalog';
+import { KEY_COLORS, type ConsumableId, type KeyColor, type QuestDef } from '../../../src/engine/types';
+import { CONSUMABLE_IDS, consumableLabel, KEY_CATALOG } from '../../core/catalog';
 import { mapSize } from '../../core/grid';
 import type { Selection } from '../../core/types';
 import { EdIcon } from '../icons';

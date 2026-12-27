@@ -1,8 +1,8 @@
 // The Inspector's card for a chest.
 
 import { useState } from 'react';
-import type { ValuableId } from '../../../src/engine/types';
-import { CHEST_KIND_LABELS, CHEST_KINDS, FIND_CATALOG, goodsLabel, VALUABLES } from '../../core/catalog';
+import { CHEST_KINDS, VALUABLES, type ValuableId } from '../../../src/engine/types';
+import { CHEST_KIND_LABELS, FIND_CATALOG, goodsLabel } from '../../core/catalog';
 import { moveChest, updateChest } from '../../core/ops';
 import { FindPicker, FindRow } from '../Pickers';
 import { EdIcon } from '../icons';

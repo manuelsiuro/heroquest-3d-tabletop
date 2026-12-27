@@ -1,8 +1,8 @@
 // The Inspector's cards for what the open air has: a villager, a piece of scenery.
 
-import type { FolkId } from '../../../src/content/world/folk';
+import { FOLK_IDS, type FolkId } from '../../../src/content/world/folk';
 import { SCENERY } from '../../../src/engine/types';
-import { FOLK_CATALOG, FOLK_IDS, SCENERY_CATALOG } from '../../core/catalog';
+import { FOLK_CATALOG, SCENERY_CATALOG } from '../../core/catalog';
 import { factChoices } from '../../core/conditions';
 import { badScenery, moveFolk, moveScenery, rotateScenery, updateFolk, updateScenery } from '../../core/places';
 import { setFolkName } from '../../core/talks';

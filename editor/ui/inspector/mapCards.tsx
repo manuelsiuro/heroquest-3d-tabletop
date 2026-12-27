@@ -1,7 +1,8 @@
 // The Inspector's cards when no object is selected: the map, a tile, a room.
 
 import { useState } from 'react';
-import { ROOM_SHAPE_LABELS, ROOM_SHAPES, THEME_CATALOG } from '../../core/catalog';
+import { ROOM_SHAPES } from '../../../src/engine/types';
+import { ROOM_SHAPE_LABELS, THEME_CATALOG } from '../../core/catalog';
 import { isRoomChar, renameRoomLetter, usedRoomLetters } from '../../core/grid';
 import { isOpenAir } from '../../runtime/previewCatalog';
 import { ALL_THEMES } from '../../../src/scenario/pack';

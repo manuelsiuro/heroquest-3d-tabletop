@@ -8,20 +8,11 @@ import { questDepth } from '../../src/content/depth';
 import { FINDS, FIND_IDS, type FindId } from '../../src/content/finds/finds';
 import { slotOf, type FindSlot } from '../../src/content/finds/powers';
 import { MONSTERS, type MonsterDef } from '../../src/content/monsters';
-import { SOLID_PIECE } from '../../src/content/pieces';
-import { CAPTIVES, SIDE_RELICS } from '../../src/content/sidequests';
-import { TRADERS, TRADER_IDS, type Trade, type TraderId } from '../../src/content/traders';
+import { TRADERS, type Trade, type TraderId } from '../../src/content/traders';
 import { FOLK_HOME, FOLK_IDS, type FolkId } from '../../src/content/world/folk';
 import {
   BELT_ITEMS,
-  CHEST_KINDS,
-  ELITE_TRAITS,
-  KEY_COLORS,
   OPEN_AIR,
-  PIECE_TYPES,
-  ROOM_SHAPES,
-  SIDEQUEST_KINDS,
-  VALUABLES,
   type Biome,
   type ChestKind,
   type ConsumableId,
@@ -48,48 +39,44 @@ import type { DoorPreset } from './types';
 import type { LocaleText } from '../../src/scenario/pack';
 
 export interface BiomeMeta {
-  id: Biome;
   label: string;
   stone: string;
-  trim: string;
   accent: string;
   summary: string;
 }
 
 export const BIOME_CATALOG: Record<Biome, BiomeMeta> = {
-  gate: { id: 'gate', label: 'Ashgate', stone: BIOME_DEFS.gate.stone, trim: BIOME_DEFS.gate.trim, accent: '#ff9a4a', summary: 'Ruined watchtower & dust' },
-  catacomb: { id: 'catacomb', label: 'Catacomb', stone: BIOME_DEFS.catacomb.stone, trim: BIOME_DEFS.catacomb.trim, accent: '#9aa4ae', summary: 'Cold ossuaries & rubble' },
-  mine: { id: 'mine', label: 'Mine', stone: BIOME_DEFS.mine.stone, trim: BIOME_DEFS.mine.trim, accent: '#d8a55a', summary: 'Timber props & mine shafts' },
-  forge: { id: 'forge', label: 'Forge', stone: BIOME_DEFS.forge.stone, trim: BIOME_DEFS.forge.trim, accent: '#ff6a2a', summary: 'Soot, embers & furnace glow' },
-  flooded: { id: 'flooded', label: 'Flooded', stone: BIOME_DEFS.flooded.stone, trim: BIOME_DEFS.flooded.trim, accent: '#56a3b5', summary: 'Mossy halls & standing water' },
-  throne: { id: 'throne', label: 'Throne', stone: BIOME_DEFS.throne.stone, trim: BIOME_DEFS.throne.trim, accent: '#e05a3a', summary: 'Marble & royal ash courts' },
-  graveyard: { id: 'graveyard', label: 'Graveyard', stone: BIOME_DEFS.graveyard.stone, trim: BIOME_DEFS.graveyard.trim, accent: '#9cb0d4', summary: 'Open night sky & broken walls' },
-  cavern: { id: 'cavern', label: 'Cavern', stone: BIOME_DEFS.cavern.stone, trim: BIOME_DEFS.cavern.trim, accent: '#79b8a0', summary: 'Raw rock walls & deep chasms' },
-  sunken: { id: 'sunken', label: 'Sunken', stone: BIOME_DEFS.sunken.stone, trim: BIOME_DEFS.sunken.trim, accent: '#4f8da8', summary: 'Drowned quarter & black tide' },
-  ruin: { id: 'ruin', label: 'Ruin', stone: BIOME_DEFS.ruin.stone, trim: BIOME_DEFS.ruin.trim, accent: '#c9a66b', summary: 'Monumental collapsing hall' },
-  village: { id: 'village', label: 'Village', stone: BIOME_DEFS.village.stone, trim: BIOME_DEFS.village.trim, accent: '#c8b06a', summary: 'Open air: meadow, lanes & houses' },
-  forest: { id: 'forest', label: 'Forest', stone: BIOME_DEFS.forest.stone, trim: BIOME_DEFS.forest.trim, accent: '#6f9a55', summary: 'Open air: trees for walls' },
-  peaks: { id: 'peaks', label: 'Peaks', stone: BIOME_DEFS.peaks.stone, trim: BIOME_DEFS.peaks.trim, accent: '#b9c8d8', summary: 'Open air: cliffs & snow' },
-  streets: { id: 'streets', label: 'Streets', stone: BIOME_DEFS.streets.stone, trim: BIOME_DEFS.streets.trim, accent: '#b8a888', summary: 'Open air: a dead city, broken houses' },
+  gate: { label: 'Ashgate', stone: BIOME_DEFS.gate.stone, accent: '#ff9a4a', summary: 'Ruined watchtower & dust' },
+  catacomb: { label: 'Catacomb', stone: BIOME_DEFS.catacomb.stone, accent: '#9aa4ae', summary: 'Cold ossuaries & rubble' },
+  mine: { label: 'Mine', stone: BIOME_DEFS.mine.stone, accent: '#d8a55a', summary: 'Timber props & mine shafts' },
+  forge: { label: 'Forge', stone: BIOME_DEFS.forge.stone, accent: '#ff6a2a', summary: 'Soot, embers & furnace glow' },
+  flooded: { label: 'Flooded', stone: BIOME_DEFS.flooded.stone, accent: '#56a3b5', summary: 'Mossy halls & standing water' },
+  throne: { label: 'Throne', stone: BIOME_DEFS.throne.stone, accent: '#e05a3a', summary: 'Marble & royal ash courts' },
+  graveyard: { label: 'Graveyard', stone: BIOME_DEFS.graveyard.stone, accent: '#9cb0d4', summary: 'Open night sky & broken walls' },
+  cavern: { label: 'Cavern', stone: BIOME_DEFS.cavern.stone, accent: '#79b8a0', summary: 'Raw rock walls & deep chasms' },
+  sunken: { label: 'Sunken', stone: BIOME_DEFS.sunken.stone, accent: '#4f8da8', summary: 'Drowned quarter & black tide' },
+  ruin: { label: 'Ruin', stone: BIOME_DEFS.ruin.stone, accent: '#c9a66b', summary: 'Monumental collapsing hall' },
+  village: { label: 'Village', stone: BIOME_DEFS.village.stone, accent: '#c8b06a', summary: 'Open air: meadow, lanes & houses' },
+  forest: { label: 'Forest', stone: BIOME_DEFS.forest.stone, accent: '#6f9a55', summary: 'Open air: trees for walls' },
+  peaks: { label: 'Peaks', stone: BIOME_DEFS.peaks.stone, accent: '#b9c8d8', summary: 'Open air: cliffs & snow' },
+  streets: { label: 'Streets', stone: BIOME_DEFS.streets.stone, accent: '#b8a888', summary: 'Open air: a dead city, broken houses' },
 };
 
 export interface ThemeMeta {
-  id: Theme;
   label: string;
   fill: string;
   stroke: string;
-  glyph: string;
 }
 
 export const THEME_CATALOG: Record<Theme, ThemeMeta> = {
-  hall: { id: 'hall', label: 'Hall', fill: '#352e27', stroke: '#877664', glyph: 'H' },
-  crypt: { id: 'crypt', label: 'Crypt', fill: '#272c33', stroke: '#6c7c91', glyph: 'C' },
-  library: { id: 'library', label: 'Library', fill: '#332822', stroke: '#a0724d', glyph: 'L' },
-  forge: { id: 'forge', label: 'Forge', fill: '#3a221b', stroke: '#cc5d32', glyph: 'F' },
-  flooded: { id: 'flooded', label: 'Flooded', fill: '#1f3138', stroke: '#4c8ca1', glyph: 'W' },
-  shrine: { id: 'shrine', label: 'Shrine', fill: '#332d1e', stroke: '#c9a653', glyph: 'S' },
-  cell: { id: 'cell', label: 'Cell', fill: '#2b2625', stroke: '#7a6966', glyph: 'P' },
-  throne: { id: 'throne', label: 'Throne', fill: '#392227', stroke: '#ba4f60', glyph: 'T' },
+  hall: { label: 'Hall', fill: '#352e27', stroke: '#877664' },
+  crypt: { label: 'Crypt', fill: '#272c33', stroke: '#6c7c91' },
+  library: { label: 'Library', fill: '#332822', stroke: '#a0724d' },
+  forge: { label: 'Forge', fill: '#3a221b', stroke: '#cc5d32' },
+  flooded: { label: 'Flooded', fill: '#1f3138', stroke: '#4c8ca1' },
+  shrine: { label: 'Shrine', fill: '#332d1e', stroke: '#c9a653' },
+  cell: { label: 'Cell', fill: '#2b2625', stroke: '#7a6966' },
+  throne: { label: 'Throne', fill: '#392227', stroke: '#ba4f60' },
 };
 
 export interface MonsterMeta {
@@ -284,18 +271,17 @@ export const filterFinds = (text: string, category: FindCategory | '', tier: num
 // ---------------------------------------------------------------- traders
 
 export interface TraderMeta {
-  id: TraderId;
   label: string;
   short: string;
   color: string;
 }
 
 export const TRADER_CATALOG: Record<TraderId, TraderMeta> = {
-  smith: { id: 'smith', label: 'Smith', short: 'Sm', color: '#c98a4b' },
-  apothecary: { id: 'apothecary', label: 'Apothecary', short: 'Ap', color: '#6fb58a' },
-  jeweller: { id: 'jeweller', label: 'Jeweller', short: 'Jw', color: '#7fb0e6' },
-  scribe: { id: 'scribe', label: 'Scribe', short: 'Sc', color: '#b79be0' },
-  peddler: { id: 'peddler', label: 'Peddler', short: 'Pe', color: '#d9c07a' },
+  smith: { label: 'Smith', short: 'Sm', color: '#c98a4b' },
+  apothecary: { label: 'Apothecary', short: 'Ap', color: '#6fb58a' },
+  jeweller: { label: 'Jeweller', short: 'Jw', color: '#7fb0e6' },
+  scribe: { label: 'Scribe', short: 'Sc', color: '#b79be0' },
+  peddler: { label: 'Peddler', short: 'Pe', color: '#d9c07a' },
 };
 
 const TRADE_LABELS: Record<Trade, string> = {
@@ -321,7 +307,6 @@ export function goodsLabel(g: Goods): string {
 // ---------------------------------------------------------------- villagers & scenery
 
 export interface FolkMeta {
-  id: FolkId;
   label: string;
   title: string;
   /** Where the game's own quests have them. */
@@ -335,12 +320,11 @@ const FOLK_COLORS = ['#c9a66b', '#e0955a', '#b8b0d8', '#9cbf7a', '#a8806a', '#e8
 export const FOLK_CATALOG = Object.fromEntries(
   FOLK_IDS.map((id, i): [FolkId, FolkMeta] => {
     const label = EN[`folk.${id}.name`];
-    return [id, { id, label, title: EN[`folk.${id}.title`], home: FOLK_HOME[id] === 'alderwick' ? 'Alderwick' : 'Lastlight', short: initials(label), color: FOLK_COLORS[i] }];
+    return [id, { label, title: EN[`folk.${id}.title`], home: FOLK_HOME[id] === 'alderwick' ? 'Alderwick' : 'Lastlight', short: initials(label), color: FOLK_COLORS[i] }];
   })
 ) as Record<FolkId, FolkMeta>;
 
 export interface SceneryMeta {
-  id: SceneryKind;
   label: string;
   short: string;
   color: string;
@@ -351,20 +335,19 @@ export interface SceneryMeta {
 }
 
 export const SCENERY_CATALOG: Record<SceneryKind, SceneryMeta> = {
-  cottage: { id: 'cottage', label: 'Cottage', short: 'CTG', color: '#b8925a', desc: 'Daub walls, a thatched roof and a smoking chimney', size: [3, 3], min: [2, 2] },
-  inn: { id: 'inn', label: 'Inn', short: 'INN', color: '#d09a4e', desc: 'Two floors, a sign over the door, casks and a bench', size: [5, 3], min: [4, 2] },
-  chapel: { id: 'chapel', label: 'Chapel', short: 'CHP', color: '#a9a69c', desc: 'Stone under slate, with a bell over the front', size: [4, 4], min: [3, 3] },
-  smithy: { id: 'smithy', label: 'Smithy', short: 'SMY', color: '#cc6d3e', desc: 'An open forge that lights the ground before it', size: [4, 3], min: [3, 3] },
-  menhir: { id: 'menhir', label: 'Standing Stone', short: 'STN', color: '#8d9484', desc: 'A tall mossy stone', size: [1, 1], min: [1, 1] },
-  tent: { id: 'tent', label: 'Tent', short: 'TNT', color: '#b8a878', desc: 'Patched canvas on a pole', size: [2, 2], min: [2, 2] },
-  kiln: { id: 'kiln', label: 'Charcoal Kiln', short: 'KLN', color: '#8f6a4a', desc: 'An earth mound, smoking and glowing at its mouth', size: [2, 2], min: [2, 2] },
-  beacon: { id: 'beacon', label: 'Beacon', short: 'BCN', color: '#9c9589', desc: 'A round stone tower with an iron basket', size: [2, 2], min: [2, 2] },
-  cart: { id: 'cart', label: 'Cart', short: 'CRT', color: '#96734a', desc: 'Two wheels and a load of sacks', size: [1, 1], min: [1, 1] },
-  cairn: { id: 'cairn', label: 'Cairn', short: 'CRN', color: '#8a8478', desc: 'A heap of flat stones', size: [1, 1], min: [1, 1] },
+  cottage: { label: 'Cottage', short: 'CTG', color: '#b8925a', desc: 'Daub walls, a thatched roof and a smoking chimney', size: [3, 3], min: [2, 2] },
+  inn: { label: 'Inn', short: 'INN', color: '#d09a4e', desc: 'Two floors, a sign over the door, casks and a bench', size: [5, 3], min: [4, 2] },
+  chapel: { label: 'Chapel', short: 'CHP', color: '#a9a69c', desc: 'Stone under slate, with a bell over the front', size: [4, 4], min: [3, 3] },
+  smithy: { label: 'Smithy', short: 'SMY', color: '#cc6d3e', desc: 'An open forge that lights the ground before it', size: [4, 3], min: [3, 3] },
+  menhir: { label: 'Standing Stone', short: 'STN', color: '#8d9484', desc: 'A tall mossy stone', size: [1, 1], min: [1, 1] },
+  tent: { label: 'Tent', short: 'TNT', color: '#b8a878', desc: 'Patched canvas on a pole', size: [2, 2], min: [2, 2] },
+  kiln: { label: 'Charcoal Kiln', short: 'KLN', color: '#8f6a4a', desc: 'An earth mound, smoking and glowing at its mouth', size: [2, 2], min: [2, 2] },
+  beacon: { label: 'Beacon', short: 'BCN', color: '#9c9589', desc: 'A round stone tower with an iron basket', size: [2, 2], min: [2, 2] },
+  cart: { label: 'Cart', short: 'CRT', color: '#96734a', desc: 'Two wheels and a load of sacks', size: [1, 1], min: [1, 1] },
+  cairn: { label: 'Cairn', short: 'CRN', color: '#8a8478', desc: 'A heap of flat stones', size: [1, 1], min: [1, 1] },
 };
 
 export interface FurnitureMeta {
-  id: FurnitureType;
   label: string;
   short: string;
   defaultW: number;
@@ -373,22 +356,22 @@ export interface FurnitureMeta {
 }
 
 export const FURNITURE_CATALOG: Record<FurnitureType, FurnitureMeta> = {
-  table: { id: 'table', label: 'Table', short: 'TBL', defaultW: 2, defaultH: 1, color: '#8a623f' },
-  bookcase: { id: 'bookcase', label: 'Bookcase', short: 'BKS', defaultW: 2, defaultH: 1, color: '#754f34' },
-  altar: { id: 'altar', label: 'Altar', short: 'ALT', defaultW: 1, defaultH: 1, color: '#9c9284' },
-  sarcophagus: { id: 'sarcophagus', label: 'Sarcophagus', short: 'SRC', defaultW: 2, defaultH: 1, color: '#8f9399' },
-  throne: { id: 'throne', label: 'Throne', short: 'THR', defaultW: 1, defaultH: 1, color: '#a84f48' },
-  weapon_rack: { id: 'weapon_rack', label: 'Weapon Rack', short: 'RCK', defaultW: 2, defaultH: 1, color: '#7d6e60' },
-  alchemy_bench: { id: 'alchemy_bench', label: 'Alchemy Bench', short: 'ALC', defaultW: 2, defaultH: 1, color: '#5c8a7a' },
-  cage: { id: 'cage', label: 'Cage', short: 'CAG', defaultW: 1, defaultH: 1, color: '#6b6f75' },
-  brazier: { id: 'brazier', label: 'Brazier', short: 'BRZ', defaultW: 1, defaultH: 1, color: '#e8833a' },
-  pillar: { id: 'pillar', label: 'Pillar', short: 'PIL', defaultW: 1, defaultH: 1, color: '#9c9589' },
-  rubble: { id: 'rubble', label: 'Rubble Pile', short: 'RBL', defaultW: 1, defaultH: 1, color: '#756e65' },
-  well: { id: 'well', label: 'Well', short: 'WLL', defaultW: 1, defaultH: 1, color: '#5b8294' },
-  fountain: { id: 'fountain', label: 'Fountain', short: 'FNT', defaultW: 1, defaultH: 1, color: '#5fa0b8' },
-  broken_statue: { id: 'broken_statue', label: 'Broken Statue', short: 'BST', defaultW: 1, defaultH: 1, color: '#8f897e' },
-  candelabrum: { id: 'candelabrum', label: 'Candelabrum', short: 'CND', defaultW: 1, defaultH: 1, color: '#e0b35e' },
-  crate_stack: { id: 'crate_stack', label: 'Crate Stack', short: 'CRT', defaultW: 1, defaultH: 1, color: '#8c6943' },
+  table: { label: 'Table', short: 'TBL', defaultW: 2, defaultH: 1, color: '#8a623f' },
+  bookcase: { label: 'Bookcase', short: 'BKS', defaultW: 2, defaultH: 1, color: '#754f34' },
+  altar: { label: 'Altar', short: 'ALT', defaultW: 1, defaultH: 1, color: '#9c9284' },
+  sarcophagus: { label: 'Sarcophagus', short: 'SRC', defaultW: 2, defaultH: 1, color: '#8f9399' },
+  throne: { label: 'Throne', short: 'THR', defaultW: 1, defaultH: 1, color: '#a84f48' },
+  weapon_rack: { label: 'Weapon Rack', short: 'RCK', defaultW: 2, defaultH: 1, color: '#7d6e60' },
+  alchemy_bench: { label: 'Alchemy Bench', short: 'ALC', defaultW: 2, defaultH: 1, color: '#5c8a7a' },
+  cage: { label: 'Cage', short: 'CAG', defaultW: 1, defaultH: 1, color: '#6b6f75' },
+  brazier: { label: 'Brazier', short: 'BRZ', defaultW: 1, defaultH: 1, color: '#e8833a' },
+  pillar: { label: 'Pillar', short: 'PIL', defaultW: 1, defaultH: 1, color: '#9c9589' },
+  rubble: { label: 'Rubble Pile', short: 'RBL', defaultW: 1, defaultH: 1, color: '#756e65' },
+  well: { label: 'Well', short: 'WLL', defaultW: 1, defaultH: 1, color: '#5b8294' },
+  fountain: { label: 'Fountain', short: 'FNT', defaultW: 1, defaultH: 1, color: '#5fa0b8' },
+  broken_statue: { label: 'Broken Statue', short: 'BST', defaultW: 1, defaultH: 1, color: '#8f897e' },
+  candelabrum: { label: 'Candelabrum', short: 'CND', defaultW: 1, defaultH: 1, color: '#e0b35e' },
+  crate_stack: { label: 'Crate Stack', short: 'CRT', defaultW: 1, defaultH: 1, color: '#8c6943' },
 };
 
 export const TERRAIN_CATALOG: Record<Terrain, { label: string; color: string; stroke: string; short: string; desc: string }> = {
@@ -411,14 +394,14 @@ export const PROP_CATALOG: Record<PropType, { label: string; short: string; colo
   shrine: { label: 'Shrine', short: '†', color: '#e8cf80' },
 };
 
-export const PIECE_CATALOG: Record<PieceType, { label: string; short: string; color: string; solid: boolean; desc: string }> = {
-  barrel: { label: 'Powder Barrel', short: 'B', color: '#d96b38', solid: SOLID_PIECE.barrel, desc: 'Explodes in 1-tile radius' },
-  chandelier: { label: 'Chandelier', short: '¤', color: '#f0c464', solid: SOLID_PIECE.chandelier, desc: 'Drops onto cross of tiles' },
-  lever: { label: 'Lever', short: '/', color: '#c9a66b', solid: SOLID_PIECE.lever, desc: 'Operates a portcullis (d<n>)' },
-  statue: { label: 'Statue', short: '&', color: '#b0a695', solid: SOLID_PIECE.statue, desc: 'Topples into room or rift' },
-  bridge: { label: 'Bridge', short: '=', color: '#a87d4e', solid: SOLID_PIECE.bridge, desc: 'Spans chasm tiles (click tiles)' },
-  runestone: { label: 'Rune Stone', short: 'ᚱ', color: '#6fd4d4', solid: SOLID_PIECE.runestone, desc: 'Unseals a rune door' },
-  sconce: { label: 'Sconce', short: 'ı', color: '#e8a258', solid: SOLID_PIECE.sconce, desc: 'Wall switch for rune door' },
+export const PIECE_CATALOG: Record<PieceType, { label: string; short: string; color: string; desc: string }> = {
+  barrel: { label: 'Powder Barrel', short: 'B', color: '#d96b38', desc: 'Explodes in 1-tile radius' },
+  chandelier: { label: 'Chandelier', short: '¤', color: '#f0c464', desc: 'Drops onto cross of tiles' },
+  lever: { label: 'Lever', short: '/', color: '#c9a66b', desc: 'Operates a portcullis (d<n>)' },
+  statue: { label: 'Statue', short: '&', color: '#b0a695', desc: 'Topples into room or rift' },
+  bridge: { label: 'Bridge', short: '=', color: '#a87d4e', desc: 'Spans chasm tiles (click tiles)' },
+  runestone: { label: 'Rune Stone', short: 'ᚱ', color: '#6fd4d4', desc: 'Unseals a rune door' },
+  sconce: { label: 'Sconce', short: 'ı', color: '#e8a258', desc: 'Wall switch for rune door' },
 };
 
 export const KEY_CATALOG: Record<KeyColor, { label: string; color: string; short: string }> = {
@@ -471,23 +454,6 @@ export const consumableLabel = (id: ConsumableId): string =>
     .split('_')
     .map((p) => p[0].toUpperCase() + p.slice(1))
     .join(' ');
-
-
-export {
-  CHEST_KINDS,
-  ELITE_TRAITS,
-  KEY_COLORS,
-  PIECE_TYPES,
-  ROOM_SHAPES,
-  SIDEQUEST_KINDS,
-  VALUABLES,
-  SIDE_RELICS,
-  CAPTIVES,
-  HABITAT_IDS,
-  TRADER_IDS,
-  FOLK_IDS,
-};
-export type { RoomShape };
 
 export const ROOM_SHAPE_LABELS: Record<RoomShape, string> = {
   rect: 'Rectangle',
