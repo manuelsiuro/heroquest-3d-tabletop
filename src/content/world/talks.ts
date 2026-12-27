@@ -8,16 +8,20 @@
 // The company's choices: `stone:given|sold` (the ring's heartstone), `wendle:told|spared` (what he did in the
 // bellfield), `book:burned|kept` (Pell's), `aldith:truth|kind` (how her brother died). On the way to the last:
 // `tally:seen` (the keeper knows the Mantle's wage tally) and `page:read` (its line in the drowned ledger).
+// What one hero alone could say to them: `gate:told` (Brannoc made the gate Hanne shut), `watch:relieved` (Kaela
+// took her watch), `chair:told` (Quill knows Maelis again).
 // The last choice, once the king has fallen (engine/ending.ts): `ledger:burned|read|kept`; `page:saved`: one page was not in the fire.
 // `oakes:known`: where the inn's lanterns came from. `late:<folk>`: a choice made after the forge went cold.
 // What the logbook writes of them, and of what is `heard`: ./log.ts.
 
-import type { ConsumableId } from '../../engine/types';
+import type { ConsumableId, HeroClass } from '../../engine/types';
 import { LEDGER_WAYS } from '../ending';
 import type { Condition, FolkId } from './folk';
 
 export interface Reply {
   id: string;
+  /** Only this hero can say it: their portrait stands beside it. */
+  hero?: HeroClass;
   when?: Condition;
   facts?: string[];
   /** Gold the company is paid (engine/talk.ts `pledge` grows it with the level), or the hero pays. */
@@ -86,17 +90,20 @@ const ahead = (folk: FolkId, from: string): Reply[] =>
 const hints = (from: string) => about(...CHAPTERS.slice(CHAPTERS.indexOf(from)).map((q) => `ahead.${q}`));
 
 const EAST: Reply[] = [{ id: 'east', when: { not: ['won:ashgate'] }, facts: ['heard:reeve.east'], to: 'east' }, { id: 'east', when: { has: ['won:ashgate'], not: ['won:throne'] }, to: 'east.back' }];
-const KEEPER: Reply[] = [...ahead('keeper', 'ashgate'), ...need('flour'), { id: 'king', to: 'king' }, { id: 'others', when: { has: ['won:lanterns'] }, to: 'others' }, BYE];
+/** Said once, by the one hero it is about. */
+const byOne = (hero: HeroClass, id: string, has: string[], fact: string): Reply => ({ id, hero, when: { has, not: [fact] }, facts: [fact], to: id });
+const HANNE: Reply[] = [byOne('runesmith', 'gate', ['won:ashgate'], 'gate:told'), byOne('sellsword', 'watch', ['won:bellfield', 'gate:told'], 'watch:relieved')];
+const KEEPER: Reply[] = [...ahead('keeper', 'ashgate'), ...need('flour'), { id: 'king', to: 'king' }, { id: 'others', when: { has: ['won:lanterns'] }, to: 'others' }, ...HANNE, BYE];
 const PELL: Reply[] = [{ id: 'king', to: 'king' }, ...asIt('wendle', 'wendle', ['told', 'spared']), BYE];
 const WENDLE: Reply[] = [...need('names'), { id: 'king', to: 'king' }, ...asIt('stone', 'stone', ['given', 'sold']), BYE];
-const ODO: Reply[] = [...ahead('odo', 'galleries'), ...need('supper'), { id: 'king', to: 'king' }, ...asIt('pell', 'book', ['burned', 'kept']), BYE];
+const ODO: Reply[] = [...ahead('odo', 'galleries'), ...need('supper'), { id: 'king', to: 'king' }, ...asIt('pell', 'book', ['burned', 'kept']), { id: 'columns', hero: 'runesmith', when: { has: ['won:fallinghall'] }, to: 'columns' }, BYE];
 /** The page about her brother: brought back to him, unless it lay in the ledger when that was burned. */
 const CRANE: Reply[] = [
   ...asIt('crane', 'aldith', ['truth']),
   { id: 'crane', when: { has: ['aldith:kind', 'ledger:burned'], not: ['page:saved'] }, to: 'crane.ash' },
   { id: 'crane', when: { has: ['aldith:kind'] }, to: 'crane.kind' },
 ];
-const QUILL: Reply[] = [{ id: 'ledger', when: { not: ['won:throne'] }, facts: ['oakes:known'], to: 'ledger' }, { id: 'ledger', when: { has: ['won:throne'], not: LEDGER_WAYS.map((way) => `ledger:${way}`) }, facts: ['oakes:known'], to: 'ledger.closed' }, ...asIt('ledger', 'ledger', [...LEDGER_WAYS]).map((r) => ({ ...r, facts: ['oakes:known'] })), { id: 'king', to: 'king' }, ...CRANE, BYE];
+const QUILL: Reply[] = [{ id: 'ledger', when: { not: ['won:throne'] }, facts: ['oakes:known'], to: 'ledger' }, { id: 'ledger', when: { has: ['won:throne'], not: LEDGER_WAYS.map((way) => `ledger:${way}`) }, facts: ['oakes:known'], to: 'ledger.closed' }, ...asIt('ledger', 'ledger', [...LEDGER_WAYS]).map((r) => ({ ...r, facts: ['oakes:known'] })), { id: 'king', to: 'king' }, ...CRANE, byOne('arcanist', 'chair', [], 'chair:told'), BYE];
 const TAM: Reply[] = [{ id: 'news', facts: ['heard:innkeeper.news'], to: 'news' }, { id: 'lanterns', when: { has: ['oakes:known'] }, facts: ['heard:innkeeper.lanterns'], to: 'lanterns' }, BYE];
 const ROUND: Reply[] = [{ id: 'round', cost: 10, facts: ['met:innkeeper', 'know:barrow'], to: 'rumour' }, ...TAM];
 const SORLEY: Reply[] = [{ id: 'shrine', facts: ['heard:priest.shrine'], to: 'shrine' }, ...asIt('aldith', 'aldith', ['truth', 'kind']), BYE];
@@ -148,7 +155,8 @@ export const TALKS: Record<FolkId, TalkNode[]> = {
     news('shepherd', 'grass', ['won:cinders'], ['won:throne']),
     news('shepherd', 'dog', ['won:ashgate'], ['won:cinders']),
     news('shepherd', 'blankets', ['paid:flour']),
-    ...errand('wolves', 80),
+    ...errand('wolves', 80, { chat: [{ id: 'track', hero: 'ranger', to: 'track' }] }),
+    ...about('track'),
     heardOf('shepherd', 'wolf', { has: ['road:wolf'] }),
     { id: 'after', when: { has: ['won:crown'] }, replies: [BYE] },
     { id: 'idle', replies: [{ id: 'pass', facts: ['heard:shepherd.pass'], to: 'pass' }, BYE] },
@@ -158,7 +166,8 @@ export const TALKS: Record<FolkId, TalkNode[]> = {
     news('burner', 'end', ['won:throne']),
     news('burner', 'forge', ['won:cinders'], ['won:throne']),
     news('burner', 'cages', ['won:cartographer'], ['won:cinders']),
-    ...errand('burners', 60, { items: ['fire_flask', 'fire_flask', 'lantern_oil'] }),
+    ...errand('burners', 60, { items: ['fire_flask', 'fire_flask', 'lantern_oil'], chat: [{ id: 'coat', hero: 'ranger', to: 'coat' }] }),
+    ...about('coat'),
     { id: 'supper', when: { has: ['take:supper', 'won:burners'], not: ['won:supper'] }, replies: [{ id: 'five', facts: ['won:supper'] }] },
     heardOf('burner', 'bird', { has: ['paid:burners'] }, ['know:hermit']),
     { id: 'idle', replies: [BYE] },
@@ -230,7 +239,7 @@ export const TALKS: Record<FolkId, TalkNode[]> = {
     { id: 'bowls', when: { has: ['won:ashgate'] }, replies: KEEPER },
     { id: 'idle', replies: KEEPER },
     { id: 'others', sub: true, replies: [...asIt('wendle', 'wendle', ['told', 'spared']), ...asIt('pell', 'book', ['burned', 'kept']), BACK] },
-    ...about('king', 'wendle.told', 'wendle.spared', 'pell.burned', 'pell.kept', 'after.truth', 'after.kind', 'after.plain'),
+    ...about('king', 'wendle.told', 'wendle.spared', 'pell.burned', 'pell.kept', 'after.truth', 'after.kind', 'after.plain', 'gate', 'watch'),
     ...hints('ashgate'),
   ],
   pell: [
@@ -245,7 +254,8 @@ export const TALKS: Record<FolkId, TalkNode[]> = {
     { id: 'idle.kept', when: { has: ['book:kept'] }, replies: PELL },
     { id: 'idle', replies: [{ id: 'book', to: 'book' }, ...PELL] },
     // the book that read itself aloud through him: into the fire, or one page of it learnt properly
-    { id: 'book', when: { not: ['book:burned', 'book:kept', 'won:throne'] }, sub: true, replies: [{ id: 'burn', facts: ['book:burned'], to: 'burned' }, ...inTime('pell', 'keep', 'book:kept', 'kept'), { id: 'think' }] },
+    { id: 'book', when: { not: ['book:burned', 'book:kept', 'won:throne'] }, sub: true, replies: [{ id: 'burn', facts: ['book:burned'], to: 'burned' }, ...inTime('pell', 'keep', 'book:kept', 'kept'), { id: 'look', hero: 'arcanist', to: 'book.look' }, { id: 'think' }] },
+    { id: 'book.look', sub: true, replies: [{ id: 'choose', to: 'book' }, BYE] },
     ...about('burned', 'kept', 'king', 'wendle.told', 'wendle.spared'),
   ],
   wendle: [
@@ -269,7 +279,7 @@ export const TALKS: Record<FolkId, TalkNode[]> = {
     { id: 'hall', when: { has: ['won:fallinghall'] }, replies: ODO },
     { id: 'river', when: { has: ['won:sunken'] }, replies: ODO },
     { id: 'idle', replies: ODO },
-    ...about('king', 'pell.burned', 'pell.kept'),
+    ...about('king', 'pell.burned', 'pell.kept', 'columns'),
     ...hints('galleries'),
   ],
   archivist: [
@@ -280,6 +290,6 @@ export const TALKS: Record<FolkId, TalkNode[]> = {
     { id: 'page.two', sub: true, replies: [BYE] },
     { id: 'end', when: { has: ['won:throne'] }, replies: QUILL },
     { id: 'idle', replies: QUILL },
-    ...about('ledger', 'ledger.closed', ...LEDGER_WAYS.map((way) => `ledger.${way}`), 'king', 'crane.truth', 'crane.kind', 'crane.ash'),
+    ...about('ledger', 'ledger.closed', ...LEDGER_WAYS.map((way) => `ledger.${way}`), 'king', 'crane.truth', 'crane.kind', 'crane.ash', 'chair'),
   ],
 };

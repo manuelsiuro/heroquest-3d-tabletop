@@ -227,5 +227,5 @@ describe('the puzzles', () => {
 });
 
 it('the bot plays a chapter with every past', () => {
-  for (const past of Object.values(PASTS)) expect(playQuest('archive', freshParty(), 2, 60, undefined, past).state.phase).toMatch(/won|lost/);
+  for (const facts of Object.values(PASTS)) expect(playQuest('archive', freshParty(), 2, 60, undefined, { facts }).state.phase).toMatch(/won|lost/);
 });

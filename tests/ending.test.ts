@@ -1,5 +1,6 @@
 // The end of the campaign: the last choice, the epilogue made from the company's facts, and its words.
 import { beforeEach, describe, expect, it } from 'vitest';
+import { PAIR_IDS } from '../src/content/bonds';
 import { EPILOGUE, FULL_PURSE, LEDGER_VOICE, LEDGER_WAYS, OPENING, type LedgerWay } from '../src/content/ending';
 import { QUESTS } from '../src/content/quests';
 import { MEETINGS } from '../src/content/world/meetings';
@@ -91,7 +92,7 @@ describe('the epilogue', () => {
   it('only asks for facts that something in the game gives', () => {
     const talks = Object.values(TALKS).flat().flatMap((n) => n.replies.flatMap((r) => r.facts ?? []));
     const marks = Object.values(MEETINGS).flatMap((m) => [...m.a.ok, ...m.b.ok]).flatMap((e) => (e[0] === 'mark' ? [`road:${e[1]}`] : []));
-    const given = new Set([...talks, ...marks, ...WORKS.map((w) => `built:${w.id}`), ...[...WORLD_QUESTS.keys()].map((id) => id.replace('vale.', 'won:')), ...LEDGER_WAYS.map((w) => `ledger:${w}`), 'purse:full']);
+    const given = new Set([...talks, ...marks, ...WORKS.map((w) => `built:${w.id}`), ...[...WORLD_QUESTS.keys()].map((id) => id.replace('vale.', 'won:')), ...LEDGER_WAYS.map((w) => `ledger:${w}`), 'purse:full', ...PAIR_IDS.map((p) => `bond:${p}`)]);
     expect(NAMED.filter((f) => !given.has(f))).toEqual([]);
   });
 
@@ -107,6 +108,8 @@ describe('the epilogue', () => {
     rich.party[0].gold = FULL_PURSE;
     const kaela = (c: Campaign) => epilogue(endingFacts(c)).at(-1)!.heroes[0].line;
     expect([kaela(settled('read')), kaela(rich)]).toEqual(['epilogue.heroes.kaela', 'epilogue.heroes.kaela_rich']);
+    // two who had their last talk by the fire
+    expect(kaela({ ...rich, bonds: { points: {}, told: { 'sellsword.ranger.3': ['1'] } } })).toBe('epilogue.heroes.kaela_linnet');
   });
 
   it('is short enough for a small screen, in both languages', () => {

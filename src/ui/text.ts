@@ -1,5 +1,6 @@
 import { hasKey, t } from '../i18n';
 import type { Actor, GameState, MonsterState } from '../engine/types';
+import { heroesOf, type PairId } from '../content/bonds';
 import { parseDelveId } from '../content/delve/spec';
 import { parseWorldId, wildKind } from '../content/world/ids';
 import { questById } from '../content/quests';
@@ -22,6 +23,12 @@ export function tr(r: TextRef): string {
 export const chapterName = (order: number): string => (order ? t('campaign.chapter', { n: order }) : t('campaign.prologue'));
 
 export const heroName = (id: string): TextRef => ref(`hero.${id}.name`);
+
+/** Two heroes, by their names. */
+export function pairName(p: PairId): string {
+  const [a, b] = heroesOf(p);
+  return t('fire.pair', { a: t(`hero.${a}.name`), b: t(`hero.${b}.name`) });
+}
 
 /** An ambush has the words of its kind, told for the land it happens on; one to break through, the land's own. */
 function writtenText(id: string, part: 'title' | 'brief' | 'goal'): TextRef {

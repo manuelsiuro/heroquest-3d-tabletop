@@ -16,6 +16,7 @@ import { CACHE_GOLD, CARDS, scaleTreasureGold } from '../content/treasure';
 import { foundGold, herbHeal } from '../content/trinkets';
 import { TALENT, XP } from '../content/growth';
 import { cheb, inside } from './board';
+import { countBonds } from './bonds';
 import { takeCache } from './chests';
 import { damageHero, damageMonster, explodeBarrel, heal, resolveAttack } from './combat';
 import { heroActor, monsterActor, type Ctx } from './ctx';
@@ -91,6 +92,7 @@ export function runStep(state: GameState, fn: (ctx: Ctx) => string | null | void
   if (!err) {
     settle(ctx);
     if (s.echoes) meetSeen(ctx);
+    countBonds(ctx);
   }
   setWorking(s, false);
   if (err) return { state, events: [], error: err };

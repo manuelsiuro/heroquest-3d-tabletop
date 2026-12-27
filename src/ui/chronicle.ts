@@ -330,6 +330,7 @@ const LINES: { [T in Exclude<GameEvent['t'], Untold>]: (e: Extract<GameEvent, { 
   skill: (e, { push }) => push(ref('log.skill', { hero: heroName(e.hero), skill: ref(`skill.${e.skill}.name`) }), 'magic'),
   down: (e, { push }) => push(ref('log.down', { hero: heroName(e.hero), n: e.rounds }), 'danger'),
   raise: (e, { push }) => push(e.by ? ref('log.raise', { hero: heroName(e.hero), by: heroName(e.by) }) : ref('log.carried', { hero: heroName(e.hero) }), 'victory'),
+  bond: (e, { push }) => push(ref(`log.bond.${e.how}`, { hero: heroName(e.hero), friend: heroName(e.friend), n: e.n }), 'magic'),
   pinned: (e, { push, mon }) => push(ref('log.pinned', { monster: mon(e.id) }), 'combat'),
   phase(e, { push, s }) {
     // a new round shows as a heading in the chronicle, not as a line

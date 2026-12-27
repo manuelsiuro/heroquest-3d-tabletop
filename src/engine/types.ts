@@ -11,6 +11,7 @@ import type { TraderId } from '../content/traders';
 import type { HeroFinds } from '../content/finds/sum';
 import type { Condition, FolkId } from '../content/world/folk';
 import type { TalkNode } from '../content/world/talks';
+import type { QuestBonds } from './bonds';
 
 export type Dir = 0 | 1 | 2 | 3; // N E S W
 export const DX = [0, 1, 0, -1] as const;
@@ -961,6 +962,8 @@ export interface GameState {
   facts?: string[];
   /** What of that is felt on this board, and its puzzles (ids of content/world/echoes.ts): settled as the game begins. */
   echoes?: string[];
+  /** What the company's heroes are to each other (engine/bonds.ts; absent: a company that knows of no bonds). */
+  bonds?: QuestBonds;
   /** The watch of the day the company came in (World.watch): the light of an open-air board. */
   hour?: number;
   /** Developer-tool switches (dev server only; never set in normal play). */
@@ -1050,6 +1053,8 @@ export type GameEvent =
   | { t: 'down'; hero: HeroClass; rounds: number }
   /** A downed hero stands again on (x, y), with `body` Body: helped up `by` an ally, or carried out of a won quest. */
   | { t: 'raise'; hero: HeroClass; by?: HeroClass; body: number; x: number; y: number }
+  /** `friend`'s bond with `hero` shows (content/bonds.ts): `n` more Body as they help them up, or less lost to the blow just struck. */
+  | { t: 'bond'; hero: HeroClass; friend: HeroClass; how: 'raise' | 'ease'; n: number }
   /** The company sets out together behind `hero`. */
   | { t: 'travel'; hero: HeroClass }
   | { t: 'frozen'; id: string }

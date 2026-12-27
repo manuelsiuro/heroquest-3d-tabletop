@@ -300,6 +300,11 @@ describe('the mark over a villager', () => {
 
   it('tells a reward before the rest, and nothing from someone with no words', () => {
     expect(unheard(TALKS.reeve, ['met:reeve', 'won:wolves', 'heard:reeve.gate', 'won:pass', 'take:pass'])).toBe('reward');
+    // what one hero alone has to say is unheard while they are there to say it
+    const heard = ['met:keeper', 'won:ashgate', 'won:flour', 'paid:flour', 'heard:keeper.ahead.lanterns'];
+    expect(unheard(TALKS.keeper, heard)).toBe('news');
+    expect(unheard(TALKS.keeper, heard, ['sellsword', 'ranger'])).toBeNull();
+    expect(unheard(TALKS.keeper, [...heard, 'gate:told'])).toBeNull();
     expect(unheard([], [])).toBeNull();
   });
 });

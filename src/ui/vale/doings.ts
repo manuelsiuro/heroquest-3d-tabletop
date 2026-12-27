@@ -27,6 +27,8 @@ export function doingsAt(
     trade(): void;
     /** The campaign moves on, with a word and a sound for it. */
     change(next: Campaign, words: string, sound?: string, find?: FindId): void;
+    /** The same, after a night's sleep. */
+    sleep(next: Campaign, words: string): void;
   }
 ): DoingProps[] {
   const { here, walking, trip, again, board } = o;
@@ -56,7 +58,7 @@ export function doingsAt(
         { icon: 'speech', label: t('vale.visit', { place: t(`place.${sel}.name`) }), onClick: () => act.play(board!) },
         { icon: 'coin', label: t('vale.traders'), note: t('vale.traders.desc'), onClick: act.trade },
         { icon: 'bag', label: t('vale.buyFood'), note: meal === 'vale.foodFull' ? t(meal) : undefined, cost: village.meal, disabled: meal !== null, onClick: () => act.change(buyFood(c), t('vale.food', { n: w.food + 1, max: VALE.maxFood }), 'buy') },
-        { icon: 'candle', label: t(`vale.${roof}`), note: t(`vale.${roof}.desc`), cost: bed.cost, disabled: canSleep(c) !== null, onClick: () => act.change(sleepAtInn(c), t(`vale.done.${roof}`)) },
+        { icon: 'candle', label: t(`vale.${roof}`), note: t(`vale.${roof}.desc`), cost: bed.cost, disabled: canSleep(c) !== null, onClick: () => act.sleep(sleepAtInn(c), t(`vale.done.${roof}`)) },
       );
       const work = workHere(c);
       if (work) doings.push({ icon: 'shield', label: t(`vale.work.${work.id}`), note: t(`vale.work.${work.id}.desc`), cost: work.cost, disabled: gold < work.cost, onClick: () => haveBuilt(work.id) });
@@ -70,7 +72,7 @@ export function doingsAt(
       else doings.splice(board ? 1 : 0, 0, it);
     }
     if (!village) {
-      const rest = { icon: 'flame' as const, label: t('vale.rest'), note: t('vale.rest.desc'), onClick: () => act.change(makeCamp(c), t('vale.done.rest')) };
+      const rest = { icon: 'flame' as const, label: t('vale.rest'), note: t('vale.rest.desc'), onClick: () => act.sleep(makeCamp(c), t('vale.done.rest')) };
       if (doings[0]?.disabled) doings.unshift(rest);
       else doings.push(rest);
     }

@@ -18,7 +18,7 @@ import { menuStage, useMenuStage, useShort } from '../stage/menuStage';
 import type { QuestEnd } from './game/useQuestPlay';
 import { JournalScreen } from './Journal';
 import { FindsGained } from './results/FindsGained';
-import { BookGains, CompanyFeats, LevelGained } from './results/parts';
+import { BondsGained, BookGains, CompanyFeats, LevelGained } from './results/parts';
 
 /**
  * Back in the vault with the company: they cheer a victory; a defeat is met in silence. A trinket
@@ -192,6 +192,7 @@ export function Results({
                 </div>
               </>
             ) : null}
+            {end.won && <BondsGained before={before} after={campaign} />}
             <CompanyFeats end={end} party={campaign.party} ownGold={day !== undefined} tall={tall} sideways={sideways} />
           </div>
         </div>

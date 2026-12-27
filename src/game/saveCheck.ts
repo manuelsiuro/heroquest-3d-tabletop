@@ -5,8 +5,10 @@
 
 import { maxMana } from '../engine/mana';
 import { BLESSING_IDS } from '../content/blessings';
+import { BOND_DEEDS, PAIR_IDS } from '../content/bonds';
 import { EVENT_CARDS } from '../content/events';
 import { FINDS, type FindId } from '../content/finds/finds';
+import { FIRE_IDS, FIRESIDE, type FireId } from '../content/fireside';
 import { ownsFind } from '../engine/finds/carry';
 import { FIND_SLOTS } from '../content/finds/powers';
 import { classTalents, MAX_LEVEL } from '../content/growth';
@@ -20,6 +22,7 @@ import { CARDS } from '../content/treasure';
 import { MEETING_IDS } from '../content/world/meetings';
 import { PLACE_IDS, TRACKS } from '../content/world/places';
 import { boardFor } from '../engine/board';
+import type { Bonds, QuestBonds } from '../engine/bonds';
 import { echoed } from '../engine/echoes';
 import { risen, type Campaign, type LogDates } from '../engine/campaign';
 import type { ScenarioRun } from '../scenario/run';
@@ -124,6 +127,25 @@ function mendLog(v: unknown): LogDates | undefined {
   return { lines, read: Math.min(lines.length, count(v.read)) };
 }
 
+/** The talks that are over keep the lines they had: one that is no longer written is left out. */
+function mendBonds(v: unknown): Bonds | undefined {
+  if (!isRaw(v)) return undefined;
+  const said = (id: FireId, lines: unknown) => {
+    const { lines: first, ask, end = [] } = FIRESIDE[id];
+    return known([...first, ...(ask ? [...ask.a, ...ask.b] : []), ...end].map(([, line]) => line).concat(ask ? ['a', 'b'] : []), lines);
+  };
+  const told = Object.fromEntries(FIRE_IDS.filter((id) => isRaw(v.told) && Array.isArray(v.told[id])).map((id) => [id, said(id, (v.told as Raw)[id])]));
+  const fell = known(HERO_ORDER, v.fell);
+  return { points: counts(v.points, PAIR_IDS), told, ...(fell.length ? { fell } : {}) };
+}
+
+/** A quest's own record of the bonds; one that makes no sense is dropped: the quest goes on without. */
+function mendQuestBonds(v: unknown): QuestBonds | undefined {
+  if (!isRaw(v) || !isRaw(v.rank) || !isRaw(v.done)) return undefined;
+  const done = Object.fromEntries(Object.entries(v.done).filter(([p]) => oneOf(PAIR_IDS, p)).map(([p, d]) => [p, counts(d, BOND_DEEDS)]));
+  return { rank: counts(v.rank, PAIR_IDS), done, eased: known(PAIR_IDS, v.eased) };
+}
+
 const isQuest = (id: string): boolean => {
   try {
     return Boolean(questById(id));
@@ -160,6 +182,7 @@ export function mendCampaign(raw: unknown): Campaign | null {
   if (c.roads !== undefined) c.roads = known(ROAD_IDS, c.roads);
   if (c.world !== undefined) put(c, 'world', mendWorld(c.world));
   if (c.log !== undefined) put(c, 'log', mendLog(c.log));
+  if (c.bonds !== undefined) put(c, 'bonds', mendBonds(c.bonds));
   if (c.past !== undefined) c.past = count(c.past);
   // (a company from before the campaign's levels: they come from what it won, and their choices wait)
   return risen(c);
@@ -231,5 +254,8 @@ export function mendGame(s: GameState): GameState {
     delete (h as unknown as Raw).usedSpells;
   }
   const cards = (pile: unknown[], pack: readonly unknown[]) => pile.filter((i): i is number => isNum(i) && i in pack);
-  return { ...s, heroes, ...(s.echoes && { echoes: strings(s.echoes) }), ...(s.facts && { facts: strings(s.facts) }), deck: cards(s.deck, CARDS), events: cards(s.events, EVENT_CARDS) };
+  const out = { ...s, heroes, deck: cards(s.deck, CARDS), events: cards(s.events, EVENT_CARDS) };
+  for (const k of ['facts', 'echoes'] as const) if (s[k] !== undefined) out[k] = strings(s[k]);
+  if (s.bonds !== undefined) put(out, 'bonds', mendQuestBonds(s.bonds));
+  return out;
 }

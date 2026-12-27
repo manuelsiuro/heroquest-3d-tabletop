@@ -11,6 +11,7 @@ import { noFinds } from '../content/finds/sum';
 import { QUESTS } from '../content/quests';
 import { castQuest } from './casting';
 import { Board, boardFor, DIR_OF, EDGE_OPEN, pieceTiles } from './board';
+import type { QuestBonds } from './bonds';
 import { echoed, echoIds, unmet } from './echoes';
 import { raised, raiseWall, startGrowth } from './growth';
 import { doorIndex } from './reach';
@@ -39,7 +40,7 @@ export function freshParty(): PartyHero[] {
 export const freshTurn = (): HeroTurn => ({ rolled: null, moveLeft: 0, moveBonus: 0, acted: false, done: false, cleave: 0, kills: 0 });
 
 /** A new game of a quest for `party`, fully determined by `seed` and, in the campaign's own chapters, by what the company did before (`facts`). */
-export function createGame(written: QuestDef, party: PartyHero[], seed: number, opts?: { difficulty?: Difficulty; mutators?: DelveMutator[]; blessing?: BlessingId; facts?: readonly string[]; hour?: number }): GameState {
+export function createGame(written: QuestDef, party: PartyHero[], seed: number, opts?: { difficulty?: Difficulty; mutators?: DelveMutator[]; blessing?: BlessingId; facts?: readonly string[]; hour?: number; bonds?: QuestBonds }): GameState {
   const diff = difficultyOf(opts?.difficulty);
   const diffDef = DIFFICULTY_DEFS[diff];
   const muts = opts?.mutators?.length ? [...new Set(opts.mutators)] : undefined;
@@ -105,6 +106,7 @@ export function createGame(written: QuestDef, party: PartyHero[], seed: number, 
     ...(echoes.length || quest.world || quest.folk?.length || quest.talks ? { facts: unmet(opts?.facts ?? []) } : {}),
     ...(echoes.length ? { echoes } : {}),
     ...(quest.world ? { hour: opts?.hour ?? 1 } : {}),
+    ...(opts?.bonds && !quest.peaceful ? { bonds: structuredClone(opts.bonds) } : {}),
   };
   s.deck = treasureDeck(s);
   s.events = shuffledEvents(s, quest);
