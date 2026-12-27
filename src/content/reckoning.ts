@@ -81,8 +81,8 @@ export interface Answer {
 /** For the second, the third and the fourth. */
 const ANSWERS: readonly Answer[] = [
   { atk: [5.3, 4.2], body: [4.2, 3.6], bossAtk: [2, 1], bossBody: [10, 14], finale: { atk: 3, body: 1, king: 26 }, elites: [0.3, 0.25], room: [4.5, 2.6], more: [1.3, 0.1], named: 0.4, depth: 1 },
-  { atk: [5.7, 4.5], body: [5, 4], bossAtk: [2, 1], bossBody: [12, 17], finale: { atk: 3.7, body: 2, king: 34 }, elites: [0.35, 0.3], room: [4.8, 2.7], more: [1.4, 0.15], named: 0.5, depth: 2 },
-  { atk: [6.1, 4.8], body: [5.4, 4.3], bossAtk: [2, 2], bossBody: [14, 20], finale: { atk: 4, body: 2.2, king: 38 }, elites: [0.4, 0.35], room: [5, 2.8], more: [1.6, 0.2], named: 0.6, depth: 2 },
+  { atk: [5.7, 4.2], body: [5, 4], bossAtk: [2, 1], bossBody: [12, 17], finale: { atk: 4.5, body: 2.8, king: 39 }, elites: [0.35, 0.3], room: [4.8, 2.5], more: [1.4, 0.05], named: 0.5, depth: 2 },
+  { atk: [6.1, 4.8], body: [5.4, 4.3], bossAtk: [2, 2], bossBody: [14, 20], finale: { atk: 5, body: 3.4, king: 45 }, elites: [0.4, 0.35], room: [5, 2.6], more: [1.6, 0.1], named: 0.6, depth: 2 },
 ];
 
 export const cycleOf = (a: Again): number => a.cycle ?? 1;

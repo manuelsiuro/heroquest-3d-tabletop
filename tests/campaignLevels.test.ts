@@ -155,7 +155,7 @@ describe('old saves', () => {
     Object.assign(raw.party[0], { level: 99, rises: ['body', 'luck'] });
     const c = mendCampaign(raw)!;
     expect(of1(c, 'ranger').talents).toEqual(['keen_eye']);
-    expect(c.party[0]).toMatchObject({ level: MAX_LEVEL, rises: ['body'] });
+    expect(c.party[0]).toMatchObject({ level: CAMPAIGN.maxLevel, rises: ['body'] });
   });
 
   it('a quest under way opens and goes on as it was', () => {
