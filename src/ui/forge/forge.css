@@ -611,6 +611,18 @@
     background: radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--grade) 38%, transparent), transparent 72%), #15110e;
     box-shadow: 0 0 9px color-mix(in srgb, var(--grade) 55%, transparent);
   }
+  /* a relic that has woken: its light breathes (and it bears a spark); one not found yet: its outline */
+  .f-graded.is-awake {
+    background: radial-gradient(ellipse at 50% 45%, rgba(255, 214, 120, 0.42), transparent 74%), #15110e;
+    box-shadow: 0 0 10px rgba(255, 205, 100, 0.75), 0 0 0 1px #ffe0a0;
+    animation: f-awake 3.2s ease-in-out infinite alternate;
+  }
+  .f-graded.is-unknown img {
+    filter: brightness(0) drop-shadow(0 0 1px #b8a78a) drop-shadow(0 0 1px #b8a78a);
+  }
+  .f-graded.is-unknown .f-grade-frame {
+    opacity: 0.45;
+  }
   /* a great find on the results screen: it lands, and a light passes over it once */
   .find-lands {
     animation: find-lands 0.55s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
@@ -619,6 +631,11 @@
     background:
       radial-gradient(90% 120% at 0% 50%, color-mix(in srgb, var(--grade) 24%, transparent), transparent 70%),
       var(--tex-iron, none) 0 0 / 256px #17120f;
+  }
+}
+@keyframes f-awake {
+  to {
+    box-shadow: 0 0 18px rgba(255, 215, 120, 0.95), 0 0 0 1px #fff0c0;
   }
 }
 @keyframes find-lands {
@@ -743,6 +760,12 @@
   margin-left: -7px;
   background: #d9c08c;
   clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+[data-under="true"] > .hero-bubble::after {
+  top: auto;
+  bottom: 100%;
+  background: #f1e2bd;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 /* a level, struck on a glowing medal */
 .f-level {

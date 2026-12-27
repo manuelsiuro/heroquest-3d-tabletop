@@ -12,12 +12,14 @@ import { lootDepth, questDepth } from '../content/depth';
 import { answerAt, answerOf, isLesson, luckOf, type Again } from '../content/reckoning';
 import { isDelve } from '../content/delve/spec';
 import type { FindId } from '../content/finds/finds';
+import { isRelic } from '../content/finds/legends';
 import { DELVE_ANSWER, findsBorne, hardenAgain, hardenFloor, hardenQuest } from '../content/elites';
 import { isCreature } from '../content/monsters';
 import type { Rand } from '../lib/draw';
 import { hashStr, rng } from '../lib/math';
 import { boardOf, furnitureTiles } from './board';
 import { isRune, ownsFind } from './finds/carry';
+import { leanOf } from './finds/sets';
 import { rationed, traderStock } from './market';
 import type { ChestDef, MonsterPlacement, MonsterType, PartyHero, QuestDef, TraderState } from './types';
 
@@ -55,13 +57,14 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
   const luck = luckOf(again);
   const met = new Set<FindId>(q.chests.flatMap((c) => c.finds ?? []));
   if (q.prize && q.prize !== 'random') met.add(q.prize);
+  const lean = leanOf(party);
   const draw = () => {
-    const id = drawFind(riches, r, met, luck);
+    const id = drawFind(riches, r, met, luck, lean);
     met.add(id);
     return id;
   };
-  // a rune the whole company knows makes way for another find, and in a later Reckoning whatever it has already
-  const known = (id: FindId) => (isRune(id) ? party.every((h) => ownsFind(h, id)) : answer !== null && party.some((h) => ownsFind(h, id)));
+  // a rune the whole company knows makes way for another find, and so does a relic it has (there is one of each); in a later Reckoning, whatever it has already
+  const known = (id: FindId) => lean.never.has(id) || (isRune(id) ? party.every((h) => ownsFind(h, id)) : answer !== null && party.some((h) => ownsFind(h, id)));
   const fresh = (id: FindId) => (known(id) ? draw() : id);
 
   const monsters = q.monsters.map((m) => ({ ...m }));
@@ -104,13 +107,13 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
   const chests = q.chests.map((c): ChestDef => {
     if (c.finds) return { ...c, finds: c.finds.map(fresh) };
     if (!written || c.relic || isLesson(q, again)) return c.bounty ? { ...c, finds: [draw()] } : c;
-    const id = c.bounty ? draw() : chestFind(c.kind ?? 'small', riches, r, met, luck);
+    const id = c.bounty ? draw() : chestFind(c.kind ?? 'small', riches, r, met, luck, lean);
     if (id) met.add(id);
     return id ? { ...c, finds: [id] } : c;
   });
 
   const prize = q.prize === 'random' ? draw() : q.prize ? fresh(q.prize) : null;
-  return { monsters, chests, habitats, wanderer: written ? localOf(q.wanderer, CASTING.wanderer, monsters, r) : q.wanderer, prize, traders: tradersOf(q, riches, r, again) };
+  return { monsters, chests, habitats, wanderer: written ? localOf(q.wanderer, CASTING.wanderer, monsters, r) : q.wanderer, prize, traders: tradersOf(q, riches, r, again, new Set([...lean.never, ...met])) };
 }
 
 /** The habitats of a quest with as many others that suit its setting: which of them hold the rooms is drawn from both. */
@@ -146,7 +149,8 @@ function localOf(type: MonsterType, harder: number, monsters: readonly MonsterPl
   return kinds.length ? kinds[Math.floor(r() * kinds.length)] : type;
 }
 
-const tradersOf = (q: QuestDef, depth: number, r: Rand, again: Again): TraderState[] =>
-  (q.traders ?? []).map((t, i) => ({ ...t, id: `v${i + 1}`, stock: rationed(traderStock(t.trader, depth, r), again) }));
+/** (No relic the company has, or may find here.) */
+const tradersOf = (q: QuestDef, depth: number, r: Rand, again: Again, not: ReadonlySet<FindId>): TraderState[] =>
+  (q.traders ?? []).map((t, i) => ({ ...t, id: `v${i + 1}`, stock: rationed(traderStock(t.trader, depth, r), again).filter((o) => !('find' in o.goods && isRelic(o.goods.find) && not.has(o.goods.find))) }));
 
 // the editor marks them, and shows them apart from what is drawn

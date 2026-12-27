@@ -27,7 +27,7 @@ import { errandTitle, errandWords, storyOver } from '../vale/Errands';
 const TABS = ['tales', 'promises', 'leads'] as const;
 type Tab = (typeof TABS)[number];
 
-const KIND_ICON: Record<TaleKind, IconName> = { chapter: 'flame', victory: 'swords', choice: 'hand', kept: 'heart', meeting: 'speech', work: 'shield', echo: 'forward', back: 'skull', bond: 'flame' };
+const KIND_ICON: Record<TaleKind, IconName> = { chapter: 'flame', victory: 'swords', choice: 'hand', kept: 'heart', meeting: 'speech', work: 'shield', echo: 'forward', back: 'skull', bond: 'flame', relic: 'spark' };
 
 /** The words of a fact's line (`won:flour`: `tale.won.flour`). */
 const wordsOf = (kind: 'tale' | 'todo', fact: string) => t(`${kind}.${fact.replaceAll(':', '.')}`);

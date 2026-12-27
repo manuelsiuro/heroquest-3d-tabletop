@@ -316,6 +316,10 @@ const LINES: { [T in Exclude<GameEvent['t'], Untold>]: (e: Extract<GameEvent, { 
   findUse: (e, { push }) => push(ref('log.find.use', { hero: heroName(e.hero), item: ref(`item.${e.id}.name`) }), 'magic'),
   findFoe: (e, { push, mon }) => push(ref(`log.find.${e.stat}`, { monster: mon(e.id), n: e.n }), 'magic'),
   findSave: (e, { push }) => push(e.id ? ref('log.find.save', { hero: heroName(e.hero), item: ref(`item.${e.id}.name`) }) : ref('log.find.slip', { hero: heroName(e.hero) }), 'magic'),
+  relicWake(e, { push }) {
+    push(ref('log.relic.wake', { hero: heroName(e.hero), item: ref(`item.${e.id}.name`) }), 'victory');
+    push(ref(`tale.woke.${e.id}`), 'victory');
+  },
   warp: (e, { push }) => push(ref('log.find.warp', { hero: heroName(e.hero) }), 'magic'),
   ail: (e, { push }) => push(ref(`log.ail.${e.ail}`, { hero: heroName(e.hero) }), 'danger'),
   trait: (e, { push, mon }) => push(ref(`log.trait.${e.trait}`, { monster: mon(e.id), n: e.n ?? 1, ...(e.hero ? { hero: heroName(e.hero) } : {}) }), e.trait === 'dodge' || e.trait === 'split' ? 'combat' : 'danger'),

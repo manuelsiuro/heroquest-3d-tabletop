@@ -11,6 +11,8 @@ import { CRIT_BONUS, dropChance, LOOT } from '../../content/loot';
 import { HABITATS, HABITAT_IDS, LORD_IDS, NAMED } from '../../content/bestiary/habitats';
 import { FIND_IDS } from '../../content/finds/finds';
 import { GRADES } from '../../content/finds/grades';
+import { RELIC_IDS } from '../../content/finds/legends';
+import { SET_IDS, setRule } from '../../content/finds/sets';
 import { MONSTERS } from '../../content/monsters';
 import { ORDER_IDS } from '../../content/orders';
 import { TRADER_IDS } from '../../content/traders';
@@ -359,6 +361,8 @@ function Finds() {
         ))}
       </ul>
       <Section title={t('help.wear.title')} body={t('help.wear.body')} />
+      <Section title={t('help.relics.title')} body={t('help.relics.body', { n: RELIC_IDS.length })} />
+      <Section title={t('help.sets.title')} body={t('help.sets.body', { n: SET_IDS.length, shared: SET_IDS.filter((id) => setRule(id).shared).map((id) => t(`set.${id}.name`)).join(', ') })} />
       <Section title={t('help.gems.title')} body={t('help.gems.body')} />
       <Section
         title={t('help.orders.title')}

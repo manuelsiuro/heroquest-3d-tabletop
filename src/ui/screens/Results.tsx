@@ -4,6 +4,7 @@ import { cycleOf, cyclePay, oathPay, questPay } from '../../content/reckoning';
 import { questById } from '../../content/quests';
 import { parseDelveId } from '../../content/delve/spec';
 import { findsGained, pendingOffer, type Campaign } from '../../engine/campaign';
+import { wokenSince } from '../../engine/finds/deeds';
 import { deedsFelt } from '../../engine/echoes';
 import type { TrinketId } from '../../engine/types';
 import type { Written } from '../../game/book';
@@ -18,6 +19,7 @@ import { menuStage, useMenuStage, useShort } from '../stage/menuStage';
 import type { QuestEnd } from './game/useQuestPlay';
 import { JournalScreen } from './Journal';
 import { FindsGained } from './results/FindsGained';
+import { RelicsWoken } from './results/RelicsWoken';
 import { TrophiesGained } from './results/TrophiesGained';
 import { BondsGained, BookGains, CompanyFeats, LevelGained } from './results/parts';
 
@@ -170,6 +172,7 @@ export function Results({
           </div>
           <div className={half}>
             {end.won && !custom && <LevelGained before={before.party} after={campaign.party} />}
+            {end.won && !custom && <RelicsWoken woken={wokenSince(before.party, end.state.heroes)} />}
             {onCampaign && <FindsGained finds={finds} prize={prize} campaign={campaign} before={before.party} onCampaign={onCampaign} />}
             {end.won && !custom && <TrophiesGained end={end.state} campaign={campaign} />}
             {deeds.length > 0 && (
@@ -233,7 +236,7 @@ export function Results({
       </section>
       {reading && (
         <div ref={journal} className="anim-screen pointer-events-auto absolute inset-0">
-          <JournalScreen met={written?.newFoes} back={t('journal.back')} onBack={() => setReading(false)} />
+          <JournalScreen met={written?.newFoes} party={campaign.party} back={t('journal.back')} onBack={() => setReading(false)} />
         </div>
       )}
       {offer && !chosen && (

@@ -11,8 +11,11 @@ import { BOSS, type MoveId, moveOf, MOVES } from '../content/bosses';
 import { MAX_WOUNDS } from '../content/difficulty';
 import { EVENT_CARDS } from '../content/events';
 import { FINDS, type FindId } from '../content/finds/finds';
+import { isRelic, RELICS } from '../content/finds/legends';
+import { findsHeld } from '../content/finds/sum';
 import { FIRE_IDS, FIRESIDE, type FireId } from '../content/fireside';
 import { ownsFind } from '../engine/finds/carry';
+import { linkSets } from '../engine/finds/sets';
 import { FIND_SLOTS } from '../content/finds/powers';
 import { CAMPAIGN, classTalents, MAX_LEVEL } from '../content/growth';
 import { LEDGER_WAYS } from '../content/ending';
@@ -85,6 +88,8 @@ function mendHero(h: PartyHero & Raw, fresh: PartyHero) {
     pack: list(f.pack).filter((p): p is PartyHero['finds']['pack'][number] => isRaw(p) && isFind(p.id) && FINDS[p.id].kind === 'use' && isNum(p.left) && p.left > 0),
   };
   if (f.fresh !== undefined) put(h.finds, 'fresh', Array.isArray(f.fresh) ? f.fresh.filter(isFind).filter((id) => ownsFind(h, id)) : undefined);
+  const deeds = Object.entries(isRaw(f.deeds) ? f.deeds : {}).flatMap(([id, n]) => (isRelic(id) && isNum(n) && n > 0 && findsHeld(h).includes(id) ? [[id, Math.min(Math.floor(n), RELICS[id].n)]] : []));
+  if (f.deeds !== undefined) put(h.finds, 'deeds', deeds.length ? Object.fromEntries(deeds) : undefined);
 
   const schools = known(SCHOOLS, h.schools);
   h.schools = schools.length === HEROES[h.cls].defaultSchools.length ? schools : fresh.schools;
@@ -224,6 +229,7 @@ export function mendCampaign(raw: unknown): Campaign | null {
   const order = [...new Set([...saved.map((h) => h.cls), ...HERO_ORDER])];
   const fresh = freshParty();
   c.party = order.map((cls) => heroOf(cls, fresh.find((h) => h.cls === cls)!));
+  linkSets(c.party);
   c.completed = [...new Set(strings(raw.completed))].filter((id) => QUESTS.some((q) => q.id === id));
   c.started = isNum(raw.started) ? raw.started : 0;
   const m = isRaw(raw.market) ? raw.market : {};
@@ -323,6 +329,7 @@ export function mendGame(s: GameState): GameState {
     delete (h as unknown as Raw).usedSpells;
     if (h.guard && !isNum(h.guard.at)) delete h.guard;
   }
+  linkSets(heroes);
   const cards = (pile: unknown[], pack: readonly unknown[]) => pile.filter((i): i is number => isNum(i) && i in pack);
   const out = { ...s, heroes, monsters: s.monsters.map((m) => mendBoss(m, s)), deck: cards(s.deck, CARDS), events: cards(s.events, EVENT_CARDS) };
   for (const k of ['facts', 'echoes'] as const) if (s[k] !== undefined) out[k] = strings(s[k]);

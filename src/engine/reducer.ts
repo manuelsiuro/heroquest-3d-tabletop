@@ -4,6 +4,7 @@
 // they share sit below, in combat, spawn, outcome, loot and world (see ctx.ts for the layers).
 
 import { giveFind, shedFind, wearFind } from './finds/carry';
+import { countDeeds } from './finds/deeds';
 import { canUseFind, findTargets, useRule } from './finds/targets';
 import { useFind } from './finds/use';
 import { DREAD } from '../content/dread';
@@ -92,6 +93,7 @@ export function runStep(state: GameState, fn: (ctx: Ctx) => string | null | void
   const err = fn(ctx);
   if (!err) {
     settle(ctx);
+    countDeeds(ctx);
     if (s.echoes) meetSeen(ctx);
     countBonds(ctx);
   }

@@ -221,7 +221,7 @@ export function FindRow({ id }: { id: FindId }) {
         <span className="ed-row-title">
           <span className="ed-ellipsis">{f.label}</span>
           <GradeBadge grade={gradeOf(id)} />
-          <span className="ed-palette-card-meta">{FIND_CATEGORY_LABELS[f.category]}</span>
+          <span className="ed-palette-card-meta">{[FIND_CATEGORY_LABELS[f.category], f.relic && 'Relic', f.set].filter(Boolean).join(' · ')}</span>
         </span>
         <span className="ed-find-rule">{findText(id)}</span>
       </span>

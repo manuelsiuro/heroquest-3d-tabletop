@@ -37,7 +37,7 @@ import { step } from '../src/engine/reducer';
 import { skillTargets } from '../src/engine/skills';
 import { canCast, heroSpells, spellTargets } from '../src/engine/spells';
 import { createGame } from '../src/engine/state';
-import { folkNear, greeting, nodeOf, replies, speakers, talksOf } from '../src/engine/talk';
+import { folkNear, greeting, nodeOf, replies, speakers, talkFacts, talksOf } from '../src/engine/talk';
 import { tradersNear } from '../src/engine/trade';
 import { omenTiles } from '../src/engine/traits/omens';
 import { canTravel } from '../src/engine/travel';
@@ -84,7 +84,7 @@ function legalActions(s: GameState, r: Rand): Action[][] {
   ]));
   add(folkNear(s, b, h).flatMap((f) => {
     const nodes = talksOf(questOf(s), f.id);
-    const facts = s.facts ?? [];
+    const facts = talkFacts(s);
     const first = greeting(nodes, facts);
     if (!first) return [];
     // their first words, and what these lead to

@@ -4,17 +4,19 @@ import { BLESSING } from '../content/blessings';
 import { consumableTable } from '../content/chests';
 import { lootDepth } from '../content/depth';
 import { LOOT, dropChance } from '../content/loot';
-import { FIND_LOOT, findTable } from '../content/finds/placing';
+import { isRelic } from '../content/finds/legends';
+import { FIND_LOOT, findTable, tableFor } from '../content/finds/placing';
 import type { FindId } from '../content/finds/finds';
 import { foundGold } from '../content/trinkets';
 import { isNamed, TROPHY, trophyOf, type TrophyId } from '../content/trophies';
 import type { Ctx } from './ctx';
 import { gainFind } from './finds/carry';
+import { leanOf } from './finds/sets';
 import { addConsumable } from './party';
 import { plusParts } from './pouch';
 import { nearestHero } from './queries';
 import { hash, int, next, weighted } from './rng';
-import { ConsumableId, HeroState, MonsterState } from './types';
+import { ConsumableId, GameState, HeroState, MonsterState } from './types';
 
 /** Leaves a pile of loot on a tile (merged into one already there). */
 export function placeLoot(ctx: Ctx, i: number, gold: number, items: ConsumableId[], from: string, finds: FindId[] = [], trophy?: TrophyId) {
@@ -49,6 +51,10 @@ function trophyFrom({ s }: Ctx, m: MonsterState, sure: boolean): TrophyId | unde
   return trophyOf(m.type);
 }
 
+/** The relics that lie somewhere on the board, or wait as its prize: no foe carries a second one. */
+const relicsAbout = (s: GameState): ReadonlySet<FindId> =>
+  new Set([...s.chests.flatMap((c) => c.finds ?? []), ...s.loot.flatMap((l) => l.finds ?? []), ...s.traders.flatMap((t) => t.stock.flatMap((o) => ('find' in o.goods ? [o.goods.find] : []))), ...(s.prize ? [s.prize] : [])].filter(isRelic));
+
 /** A slain monster may leave gold, a consumable and a find on its tile (see content/loot.ts). A boss, a named foe or an elite always leaves something; a foe called up by another, nothing. */
 export function rollDrop(ctx: Ctx, m: MonsterState) {
   const { s } = ctx;
@@ -67,7 +73,7 @@ export function rollDrop(ctx: Ctx, m: MonsterState) {
   const depth = lootDepth(ctx.q, s);
   if (sure || next(s) < LOOT.itemChance) items.push(weighted(s, consumableTable(depth)));
   const leaves = m.boss || named || next(s) < (m.elite ? FIND_LOOT.elite : FIND_LOOT.foe);
-  placeLoot(ctx, m.y * ctx.b.w + m.x, gold, items, m.id, leaves ? [weighted(s, findTable(depth))] : [], trophyFrom(ctx, m, sure));
+  placeLoot(ctx, m.y * ctx.b.w + m.x, gold, items, m.id, leaves ? [weighted(s, tableFor(findTable(depth), leanOf(s.heroes), relicsAbout(s)))] : [], trophyFrom(ctx, m, sure));
   // a blow after the quest was already won (a blast hitting several foes): nothing is left behind
   if (s.phase === 'won') gatherAll(ctx);
 }

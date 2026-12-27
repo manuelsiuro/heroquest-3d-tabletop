@@ -8,6 +8,7 @@ import { ROAD_GOLD_GROWTH, roadOption, type RoadChoice, type RoadEffect, type Ro
 import type { BlessingId } from '../content/blessings';
 import { campDepth, companyGets, companyGold, companyPays, roadRng, type Campaign } from './campaign';
 import { markNew, receiveFind } from './finds/carry';
+import { leanOf } from './finds/sets';
 import { addConsumable, withHero } from './party';
 import { int, next } from './rng';
 import type { ConsumableId, HeroClass } from './types';
@@ -78,7 +79,7 @@ const EFFECTS: Record<RoadEffect[0], Does> = {
     return c;
   },
   find: (c, _e, r, gains) => {
-    const id = drawFind(campDepth(c), () => next(r), new Set());
+    const id = drawFind(campDepth(c), () => next(r), new Set(), 0, leanOf(c.party));
     const hero = c.party[int(r, c.party.length)].cls;
     gains.push({ t: 'find', id, hero });
     return withHero(c, hero, (h) => {

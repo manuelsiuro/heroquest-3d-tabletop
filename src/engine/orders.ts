@@ -3,6 +3,9 @@
 
 import { gradeOf, isGreat } from '../content/finds/grades';
 import type { FindId } from '../content/finds/finds';
+import { isRelic } from '../content/finds/legends';
+import { setOf, setRule } from '../content/finds/sets';
+import { findsHeld } from '../content/finds/sum';
 import { QUESTS } from '../content/quests';
 import { cycleOf } from '../content/reckoning';
 import { ORDERS, ORDER_IDS, orderPrice, type OrderId } from '../content/orders';
@@ -77,9 +80,13 @@ export const openOrders = (c: Campaign): OrderId[] => ORDER_IDS.filter((id) => !
 /** The finds a hero carries and does not wear that the smith can take apart, each once (a rune is no thing). */
 export const breakable = (h: PartyHero): FindId[] => [...new Set([...h.finds.spare, ...h.finds.pack.map((p) => p.id)])].filter((id) => !isRune(id));
 
-/** What to warn of before a find is broken down (text keys): it is great, or somebody would be better off wearing it. */
-export function breakWarnings(party: readonly PartyHero[], id: FindId): Array<'great' | 'better'> {
-  return [...(isGreat(id) ? (['great'] as const) : []), ...(bestFor(party, id).gain > 0.01 ? (['better'] as const) : [])];
+export type BreakWarning = 'great' | 'better' | 'relic' | 'set';
+
+/** What to warn of before a find is broken down (text keys): it is great, somebody would be better off wearing it, it is a relic, or the company has another piece of its set. */
+export function breakWarnings(party: readonly PartyHero[], id: FindId): BreakWarning[] {
+  const set = setOf(id);
+  const held = party.flatMap(findsHeld);
+  return [...(isGreat(id) ? (['great'] as const) : []), ...(bestFor(party, id).gain > 0.01 ? (['better'] as const) : []), ...(isRelic(id) ? (['relic'] as const) : []), ...(set && setRule(set).pieces.some((p) => p !== id && held.includes(p)) ? (['set'] as const) : [])];
 }
 
 /** The smith takes one find apart: its fittings go to the pouch. */

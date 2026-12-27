@@ -2,6 +2,7 @@
 // wound on the wearer meets. Only a power that asks for a die draws one.
 
 import { type FindId } from '../../content/finds/finds';
+import { isSet } from '../../content/finds/sets';
 import { activePowers, findSum } from '../../content/finds/sum';
 import { TALENT } from '../../content/growth';
 import { TOGETHER } from '../../content/guard';
@@ -75,6 +76,7 @@ export function findWound(ctx: Ctx, h: HeroState, m: MonsterState, mayHold: bool
 
 /** A saver not yet spent on this floor: the find and the Body it leaves. */
 export function findSaver(h: HeroState): { id: FindId; body: number } | null {
-  for (const { id, powers } of activePowers(h)) if (powers.saver && !h.finds.saved?.includes(id)) return { id, body: powers.saver };
+  // (no set holds one)
+  for (const { id, powers } of activePowers(h)) if (powers.saver && !isSet(id) && !h.finds.saved?.includes(id)) return { id, body: powers.saver };
   return null;
 }

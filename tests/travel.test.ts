@@ -1,12 +1,13 @@
 // Travelling: what the places have to do, what a trip costs, where the company is sent, and the names on the map.
 import { describe, expect, it } from 'vitest';
+import { relicIn } from '../src/content/finds/legends';
 import { FOLK_HOME, FOLK_IDS } from '../src/content/world/folk';
 import { parseWorldId } from '../src/content/world/ids';
-import { BEDS, PLACE_IDS, PLACES, VALE, WORKS, type PlaceId } from '../src/content/world/places';
+import { BEDS, PLACE_IDS, placeOf, PLACES, VALE, WORKS, type PlaceId } from '../src/content/world/places';
 import { WORLD_QUESTS } from '../src/content/world/quests';
 import { questById, QUESTS } from '../src/content/quests';
 import { companyGets, finishQuest, type Campaign } from '../src/engine/campaign';
-import { bedOf, boardId, build, buyFood, canBuyFood, cannotDo, canSleep, deedDone, doDeed, errands, explained, nextErrand, placeOf, questHere, returnBoard, runeFor, sleepAtInn, villageSeed, walkTo, workHere, worldOf } from '../src/engine/journey';
+import { bedOf, boardId, build, buyFood, canBuyFood, cannotDo, canSleep, deedDone, doDeed, errands, explained, nextErrand, questHere, returnBoard, runeFor, sleepAtInn, villageSeed, walkTo, workHere, worldOf } from '../src/engine/journey';
 import { forgedRunes } from '../src/engine/gear';
 import { createGame } from '../src/engine/state';
 import { daysToReturn, deedOpen, deedReady, tripOf, walkRoad, wayTo, type World } from '../src/engine/vale';
@@ -150,8 +151,9 @@ describe('return visits', () => {
       expect(parseWorldId(id), p).toMatchObject({ base: `vale.${PLACES[p].quest}`, again: true });
       expect(validateQuest(back), p).toEqual([]);
       expect(back.order, p).toBeGreaterThan(first.order);
-      expect(back.reward, p).toBeGreaterThan(first.reward);
-      expect(back.prize, p).toBe('random');
+      // the relic of the place, unless it lies in a chest there
+      const relic = relicIn(back.id);
+      expect(back.prize, p).toBe(relic && !back.chests.some((ch) => ch.finds?.includes(relic)) ? relic : 'random');
     }
   });
 

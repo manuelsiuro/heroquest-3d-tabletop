@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useState } from 'react';
 import { FINDS, type FindId } from '../../content/finds/finds';
 import { FIND_SLOTS, slotOf, type FindSlot } from '../../content/finds/powers';
+import { isAwake } from '../../content/finds/sum';
 import { isRune, newFinds, wearable } from '../../engine/finds/carry';
 import type { HeroClass, PartyHero } from '../../engine/types';
 import { t } from '../../i18n';
@@ -34,10 +35,10 @@ const BTN = 'f-btn shrink-0 !min-h-11 !px-3 !text-[0.8rem]';
 export const hasFinds = ({ finds: f }: Pick<PartyHero, 'finds'>): boolean => Boolean(f.spare.length || f.pack.length || Object.keys(f.worn).length);
 
 /** One find: its picture, its name (`note` after it), what it does, and what can be done with it. */
-function Row({ id, note, fresh, lines, why, children }: { id: FindId; note?: string; fresh?: boolean; lines: React.ReactNode; why?: string; children?: React.ReactNode }) {
+function Row({ id, note, fresh, awake, lines, why, children }: { id: FindId; note?: string; fresh?: boolean; awake?: boolean; lines: React.ReactNode; why?: string; children?: React.ReactNode }) {
   return (
     <li className="flex items-start gap-2.5">
-      <FindArt id={id} size={44} />
+      <FindArt id={id} size={44} awake={awake} />
       <div className="min-w-0 flex-1">
         <p className="font-display text-[0.86rem] leading-tight font-bold text-[#f0dcb4]">
           {t(`item.${id}.name`)} {note && <span className="f-num text-[0.78rem] text-[#e8c27a]">{note}</span>} {fresh && <NewMark />}
@@ -59,6 +60,8 @@ export interface FindRow {
   note: string;
   /** Not looked at yet. */
   fresh: boolean;
+  /** A relic that has woken. */
+  awake: boolean;
   /** What its card says. */
   lines: React.ReactNode;
   why?: string;
@@ -113,7 +116,8 @@ export function findRows({ h, party, others, free, on, use }: FindsProps, order:
     group: 'worn',
     id: f.worn[slot]!,
     fresh: fresh.has(f.worn[slot]!),
-    lines: <FindLines id={f.worn[slot]!} />,
+    awake: isAwake(h, f.worn[slot]!),
+    lines: <FindLines id={f.worn[slot]!} party={party} />,
     note: t(`find.slot.${slot}`),
     actions: (
       <button className={BTN} disabled={!free} onClick={() => on.shed(h.cls, slot)}>
@@ -129,6 +133,7 @@ export function findRows({ h, party, others, free, on, use }: FindsProps, order:
       group: 'pack',
       id: p.id,
       fresh: fresh.has(p.id),
+      awake: false,
       lines: <FindLines id={p.id} />,
       note: packNote(p.id, p.left, p.ready),
       why: err && err !== 'err.findResting' ? t(err) : undefined,
@@ -151,6 +156,7 @@ export function findRows({ h, party, others, free, on, use }: FindsProps, order:
       group: 'spare',
       id,
       fresh: fresh.has(id),
+      awake: isAwake(h, id),
       lines: <FindLines id={id} h={h} party={party} />,
       note: t(`find.slot.${slotOf(FINDS[id])!}`),
       why: can ? undefined : t('err.findForbidden'),
@@ -197,7 +203,7 @@ export function Finds(props: FindsProps) {
               {group !== 'worn' && <Kicker>{t(`find.${group}`)}</Kicker>}
               <ul className="grid gap-2.5">
                 {list.map((r) => (
-                  <Row key={r.key} id={r.id} note={r.note} fresh={r.fresh} lines={r.lines} why={r.why}>
+                  <Row key={r.key} id={r.id} note={r.note} fresh={r.fresh} awake={r.awake} lines={r.lines} why={r.why}>
                     {r.actions}
                   </Row>
                 ))}

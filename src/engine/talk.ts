@@ -2,11 +2,13 @@
 // data (content/world/talks.ts); an answer may add facts the vale remembers, pay the company or
 // hand something over.
 
+import { RELIC_IDS } from '../content/finds/legends';
 import { ERRANDS, TALKS, type Reply, type TalkNode } from '../content/world/talks';
 import { FOLK_HOME, FOLK_IDS, type FolkId } from '../content/world/folk';
 import { PLACE_IDS, PLACES, type PlaceId } from '../content/world/places';
 import type { Board } from './board';
 import type { Ctx } from './ctx';
+import { ownsFind } from './finds/carry';
 import { addConsumable } from './party';
 import { holds } from './folk';
 import { folkOf, heroById, onBoard, questOf, touching } from './queries';
@@ -27,9 +29,12 @@ export const nodeOf = (nodes: readonly TalkNode[], id: string): TalkNode | undef
 /** The heroes who are there to speak. */
 export const speakers = (s: GameState): HeroClass[] => s.heroes.filter(onBoard).map((h) => h.id);
 
-/** The answers the company may give now; one that is a single hero's, only with them there (`here`). */
+/** What a talk goes by: what the company did and heard, and the relics it has (`relic:<id>`): nobody sends it after those. */
+export const talkFacts = (s: GameState): string[] => [...(s.facts ?? []), ...RELIC_IDS.filter((id) => s.heroes.some((h) => ownsFind(h, id))).map((id) => `relic:${id}`)];
+
+/** The answers the company may give now, of several alike the first; one that is a single hero's, only with them there (`here`). */
 export const replies = (node: TalkNode, facts: readonly string[], here: readonly HeroClass[] = HERO_ORDER): Reply[] =>
-  node.replies.filter((r) => holds(r.when, facts) && (!r.hero || here.includes(r.hero)));
+  node.replies.filter((r) => holds(r.when, facts) && (!r.hero || here.includes(r.hero))).filter((r, i, all) => all.findIndex((x) => x.id === r.id) === i);
 
 /** What a villager has for the company that it has not heard yet: thanks to collect, work to take on, or news. */
 export type Unheard = 'reward' | 'work' | 'news';
@@ -54,7 +59,7 @@ export function unheard(nodes: readonly TalkNode[], facts: readonly string[], he
 }
 
 /** The same for a villager on this quest's board. */
-export const unheardFrom = (s: GameState, folk: FolkId): Unheard | null => unheard(talksOf(questOf(s), folk), s.facts ?? [], speakers(s));
+export const unheardFrom = (s: GameState, folk: FolkId): Unheard | null => unheard(talksOf(questOf(s), folk), talkFacts(s), speakers(s));
 
 /** Something the vale's people wait for: a quest or an errand promised to someone, or thanks due for one done. */
 interface Owed {
@@ -97,8 +102,9 @@ export function talkTo(ctx: Ctx, who: HeroClass, folk: FolkId, node: string, rep
   const h = heroById(s, who);
   if (!h || !folkNear(s, b, h).some((f) => f.id === folk)) return 'err.noFolk';
   const facts = s.facts ?? [];
+  const now = talkFacts(s);
   const said = nodeOf(talksOf(q, folk), node);
-  const r = said && holds(said.when, facts) ? replies(said, facts, speakers(s)).find((x) => x.id === reply) : undefined;
+  const r = said && holds(said.when, now) ? replies(said, now, speakers(s)).find((x) => x.id === reply) : undefined;
   if (!r) return 'err.noFolk';
   const gold = r.gold ? pledge(r.gold, q.order) : 0;
   if (r.cost && h.gold < r.cost) return 'shop.tooPoor';

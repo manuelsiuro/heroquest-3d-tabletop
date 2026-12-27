@@ -77,7 +77,7 @@ export const CINDERS: QuestDef = {
   ],
   chests: [
     { x: 23, y: 1, gold: 60, finds: ['smiths_brand'] },
-    { x: 2, y: 15, gold: 120, items: ['draught'], kind: 'strongbox', locked: true, valuables: ['gilt_chalice'], bounty: true },
+    { x: 2, y: 15, gold: 120, items: ['draught'], kind: 'strongbox', locked: true, valuables: ['gilt_chalice'], finds: ['hellvein_blade'] },
     { x: 23, y: 7, gold: 50, trap: 2, kind: 'trapped' },
     { id: 'crown_chest', x: 21, y: 15, gold: 100, relic: 'ember_crown' },
   ],

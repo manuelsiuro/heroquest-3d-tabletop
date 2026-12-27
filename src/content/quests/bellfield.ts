@@ -63,7 +63,7 @@ export const BELLFIELD: QuestDef = {
   chests: [
     { id: 'clapper_chest', x: 22, y: 2, gold: 60, relic: 'silver_clapper' },
     { x: 4, y: 4, gold: 50, items: ['draught'] },
-    { x: 15, y: 8, gold: 40, items: ['holy_water'], kind: 'ornate', valuables: ['garnet'] },
+    { x: 15, y: 8, gold: 40, items: ['holy_water'], kind: 'ornate', valuables: ['garnet'], finds: ['bellbreaker'] },
   ],
   furniture: [
     { type: 'altar', x: 3, y: 1 },

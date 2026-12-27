@@ -16,6 +16,7 @@ import { nextChoice } from '../src/engine/growth';
 import { worldOf } from '../src/engine/journey';
 import { campBuy, campStock } from '../src/engine/market';
 import { huntOf, openOrders, pouchOf } from '../src/engine/orders';
+import { linkSets } from '../src/engine/finds/sets';
 import { trophiesLeft } from '../src/engine/pouch';
 import { beginAgain, CAMPAIGN_FATE, goldLeft, HERO_FATE, layDown, mayBeginAgain } from '../src/engine/reckoning';
 import { boardOfState } from '../src/engine/queries';
@@ -37,6 +38,7 @@ const json = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 function ended(more: Partial<Campaign> = {}): Campaign {
   const c = newCampaign(undefined, 'grimdark');
   const party = kitFor(10, 1).map((h) => ({ ...h, gold: 450, wounds: 1 }));
+  linkSets(party);
   return settleLedger({
     ...c,
     party,
@@ -119,12 +121,12 @@ describe('setting out again', () => {
   });
 
   it('keeps the pouch and every order open; a chapter leaves its trophies once more, and no more than that', () => {
-    const pouch: Campaign['pouch'] = { held: { bone: 3, fitting: 2 }, filled: ['yewsong'], goal: 'worldheart_orb', road: TROPHY.road };
+    const pouch: Campaign['pouch'] = { held: { bone: 3, fitting: 2 }, filled: ['tidefork'], goal: 'grudge_orb', road: TROPHY.road };
     const c = ended({ pouch });
     expect(huntOf(c, 'ashgate')).toBe(0);
     const next = beginAgain(c, [], NOW);
     expect(next.pouch).toEqual(pouch);
-    expect(openOrders(next)).toEqual(ORDER_IDS.filter((id) => id !== 'yewsong'));
+    expect(openOrders(next)).toEqual(ORDER_IDS.filter((id) => id !== 'tidefork'));
     expect(huntOf(next, 'ashgate')).toBe(TROPHY.quest);
     const end = { ...createGame(questById('ashgate'), next.party, 1, { cycle: next.cycle, hunt: huntOf(next, 'ashgate') }), phase: 'won' as const };
     const won = finishQuest(next, end, 0);

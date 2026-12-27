@@ -205,7 +205,8 @@ describe('how hard they are', () => {
     let [won, falls, rounds, n] = [0, 0, 0, 0];
     for (const land of WILDS)
       for (const level of [1, 3, 5, 7, 9])
-        for (let seed = 1; seed <= 6; seed++, n++) {
+        // (the first dozen are easier than most: 24 come out as a hundred do)
+        for (let seed = 1; seed <= 24; seed++, n++) {
           const { state } = playQuest(idOf(kind, seed, level, land), kitFor(level, seed), seed);
           if (state.phase === 'won') won++;
           falls += state.heroes.reduce((sum, h) => sum + (h.falls ?? 0), 0);

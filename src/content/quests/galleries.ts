@@ -72,7 +72,7 @@ export const GALLERIES: QuestDef = {
   chests: [
     { x: 22, y: 1, gold: 60, items: ['draught', 'mana_vial'], valuables: ['jade_idol'] },
     { x: 4, y: 11, gold: 60, kind: 'pile' },
-    { x: 17, y: 8, gold: 80, items: ['fire_flask'], trap: 1, kind: 'trapped', bounty: true },
+    { x: 17, y: 8, gold: 80, items: ['fire_flask'], trap: 1, kind: 'trapped', finds: ['rampart_shield'] },
   ],
   furniture: [
     { type: 'rubble', x: 7, y: 5 },

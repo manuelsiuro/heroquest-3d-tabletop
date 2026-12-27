@@ -1098,6 +1098,19 @@ export class World {
     return this.cam.screenOf(TMP.copy(f.rig.root.position).setY(f.rig.root.position.y + f.rig.height + 0.12), clientWidth, clientHeight);
   }
 
+  /** Where a figure's words go, in the canvas's CSS pixels: `y` over its head and over any sign it bears, `under` at its feet; null when out of view. */
+  speechOf(key: FigureKey): { x: number; y: number; under: number } | null {
+    const head = this.screenOf(key);
+    if (!head) return null;
+    const { clientWidth, clientHeight } = this.renderer.domElement;
+    const { root, height } = this.figs.get(key)!.rig;
+    const under = this.cam.directionOf(root.position, clientWidth, clientHeight).y;
+    const sign = this.omens.heightOver(key.slice(key.indexOf(':') + 1));
+    if (!sign) return { ...head, under };
+    const foot = TMP.copy(root.position).setY(root.position.y + height + 0.12);
+    return { x: head.x, y: this.cam.directionOf(this.cam.raise(foot, sign), clientWidth, clientHeight).y, under };
+  }
+
   /** A tile's middle in the canvas's CSS pixels, outside it when out of view. */
   tileOnScreen(x: number, y: number): { x: number; y: number } | null {
     if (!this.alive) return null;

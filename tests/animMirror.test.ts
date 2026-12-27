@@ -5,6 +5,7 @@
 // few steps, single actions tried on the side (searches, pieces, belt items, spells, a lost quest);
 // for each step the copy advanced through the table must match the state the step led to in
 // everything the copy tracks. A difference is a fog or a sighting wrong mid-animation.
+import { isRelic } from '../src/content/finds/legends';
 import { FINDS, FIND_IDS } from '../src/content/finds/finds';
 import { findTargets } from '../src/engine/finds/targets';
 import { describe, expect, it } from 'vitest';
@@ -202,6 +203,11 @@ describe("the animator's copy of the state follows the rules", () => {
         if (tg !== undefined) acts.push({ a: 'useFind', find, ...(rule.use.aim === 'tile' ? { x: +tg % w, y: Math.floor(+tg / w) } : { target: tg }) });
       }
       let s = got.state;
+      if (isRelic(find)) {
+        const r = dev.devStep(s, dev.wakeRelic(who, find));
+        drift.push(...check(`${find} wakes`, s, r));
+        s = r.state;
+      }
       for (const act of acts) {
         const r = step(s, act);
         if (r.error) continue;

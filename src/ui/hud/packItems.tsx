@@ -24,9 +24,9 @@ export function packItems(h: HeroState, belt: BeltRow[], finds: Parameters<typeo
   const eq = h.equipment;
   const found = findRows(finds, order).map((f): PackItem => ({
     key: f.key,
-    art: <FindArt id={f.id} size={52} />,
+    art: <FindArt id={f.id} size={52} awake={f.awake} />,
     name: t(`item.${f.id}.name`),
-    spoken: t(`grade.${gradeOf(f.id)}`),
+    spoken: f.awake ? `${t(`grade.${gradeOf(f.id)}`)}, ${t('relic.awake')}` : t(`grade.${gradeOf(f.id)}`),
     fresh: f.fresh,
     find: f.id,
     note: f.group === 'spare' ? `${f.note} · ${t('find.spare')}` : f.note,

@@ -187,7 +187,7 @@ const WOLVES: QuestDef = {
     { type: 'dusk_jackal', x: 25, y: 3, fixed: true },
   ],
   chests: [
-    { x: 25, y: 2, gold: 45, items: ['draught'], bounty: true },
+    { x: 25, y: 2, gold: 45, items: ['draught'], finds: ['shepherds_cast'] },
     { x: 5, y: 3, gold: 30, kind: 'pile' },
     { x: 24, y: 13, gold: 35, items: ['smoke_bomb'] },
   ],
@@ -520,7 +520,7 @@ const CROWN: QuestDef = {
   ],
   objective: { kind: 'slay', target: 'mantle' },
   wanderer: 'ashcoat_wolf',
-  prize: 'random',
+  prize: 'moonhowl_medal',
   reward: 90,
 };
 
@@ -584,7 +584,7 @@ const BARROW: QuestDef = {
   terrain: [{ type: 'dark', x: 6, y: 4, w: 2, h: 2 }],
   objective: { kind: 'retrieve', relic: 'thane_torc' },
   wanderer: 'skeleton',
-  prize: 'random',
+  prize: 'unblinking_ring',
   reward: 60,
 };
 

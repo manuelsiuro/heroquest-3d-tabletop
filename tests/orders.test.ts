@@ -3,6 +3,8 @@ import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FINDS, type FindId } from '../src/content/finds/finds';
 import { GRADES, gradeOf } from '../src/content/finds/grades';
+import { isRelic } from '../src/content/finds/legends';
+import { setOf } from '../src/content/finds/sets';
 import { MONSTERS } from '../src/content/monsters';
 import { ORDER_IDS, ORDERS, orderPrice, ordersOf } from '../src/content/orders';
 import { QUESTS } from '../src/content/quests';
@@ -158,6 +160,7 @@ describe('orders', () => {
       const { trader, chapters, parts } = ORDERS[id];
       expect(FINDS[id].kind, id).toBe('worn');
       expect(TRADERS[trader].finds, id).toBeGreaterThan(0);
+      expect(isRelic(id), id).toBe(false);
       expect(parts.fitting, id).toBeGreaterThan(0);
       expect(partsIn(parts) - parts.fitting!, id).toBeGreaterThanOrEqual(2);
       expect(chapters, id).toBeLessThan(QUESTS.length);
@@ -172,12 +175,12 @@ describe('orders', () => {
   });
 
   it('say why one cannot be made', () => {
-    expect(cannotOrder(chapter(0, { held: FULL }, 900), 'yewsong')).toBe('order.later');
+    expect(cannotOrder(chapter(0, { held: FULL }, 900), 'tidefork')).toBe('order.later');
     expect(ordersIn(chapter(4), 'dawnwing_blade')).toBe(2);
-    expect(cannotOrder(chapter(1, {}, 900), 'yewsong')).toBe('order.missing');
-    expect(cannotOrder(chapter(1, { held: FULL }, 0), 'yewsong')).toBe('shop.tooPoor');
-    expect(cannotOrder(chapter(1, { held: FULL, filled: ['yewsong'] }, 900), 'yewsong')).toBe('order.made');
-    expect(cannotOrder(chapter(1, { held: FULL }, 900), 'yewsong')).toBeNull();
+    expect(cannotOrder(chapter(1, {}, 900), 'tidefork')).toBe('order.missing');
+    expect(cannotOrder(chapter(1, { held: FULL }, 0), 'tidefork')).toBe('shop.tooPoor');
+    expect(cannotOrder(chapter(1, { held: FULL, filled: ['tidefork'] }, 900), 'tidefork')).toBe('order.made');
+    expect(cannotOrder(chapter(1, { held: FULL }, 900), 'tidefork')).toBeNull();
     // a scenario's company counts what it won before
     expect(cannotOrder({ ...chapter(0, { held: FULL }, 900), past: 9 }, 'threefold_doom')).toBeNull();
   });
@@ -194,7 +197,7 @@ describe('orders', () => {
     expect(fillOrder(next, 'dawnwing_blade', 'ranger')).toBe(next);
     expect(openOrders(next)).not.toContain('dawnwing_blade');
     // another goal stays, and it can be let go
-    expect(pouchOf(fillOrder(setGoal(c, 'yewsong'), 'dawnwing_blade', 'ranger')).goal).toBe('yewsong');
+    expect(pouchOf(fillOrder(setGoal(c, 'tidefork'), 'dawnwing_blade', 'ranger')).goal).toBe('tidefork');
     expect(pouchOf(setGoal(c, null)).goal).toBeUndefined();
   });
 
@@ -218,6 +221,8 @@ describe('orders', () => {
   });
 });
 
+it('some are for pieces of sets', () => expect(ORDER_IDS.filter((id) => setOf(id))).toEqual(['tidefork', 'gatebreaker']));
+
 describe('finds broken down', () => {
   const withFinds = (worn: FindId, spare: FindId[]): Campaign => {
     const c = chapter(2);
@@ -234,15 +239,18 @@ describe('finds broken down', () => {
     const next = breakDown(c, cls, 'cellar_fang');
     expect(pouchOf(next).held).toEqual({ fitting: fittingsOf(1) });
     expect(next.party[0].finds.spare).toEqual(['cellar_fang', 'orrery_rune']);
-    for (const id of ['hellvein_blade', 'orrery_rune', 'yewsong'] as const) expect(breakDown(c, cls, id)).toBe(c);
+    for (const id of ['hellvein_blade', 'orrery_rune', 'tidefork'] as const) expect(breakDown(c, cls, id)).toBe(c);
     for (const g of GRADES.slice(1)) expect(fittingsOf(g)).toBeGreaterThanOrEqual(fittingsOf((g - 1) as 1));
   });
 
   it('warn of a great find, and of one somebody would wear', () => {
     const c = withFinds('hellvein_blade', ['worldheart_orb']);
-    expect(breakWarnings(c.party, 'worldheart_orb')).toEqual(['great', 'better']);
+    expect(breakWarnings(c.party, 'worldheart_orb')).toEqual(['great', 'better', 'relic']);
     const worse = { ...c.party[0], finds: { worn: { weapon: 'hellvein_blade' as const }, spare: ['cellar_fang' as const], pack: [] } };
     expect(breakWarnings([worse], 'cellar_fang')).toEqual([]);
+    // a piece of a set is worth a word once the company has another
+    const piece = (...spare: FindId[]) => breakWarnings([{ ...worse, finds: { ...worse.finds, spare } }], 'gatebreaker').includes('set');
+    expect([piece('gatebreaker'), piece('gatebreaker', 'rampart_shield')]).toEqual([false, true]);
   });
 });
 
@@ -250,10 +258,10 @@ describe('saves', () => {
   it('a campaign without a pouch opens, and one with junk in it is mended', () => {
     const plainOne = JSON.parse(JSON.stringify(chapter(3))) as Campaign;
     expect(mendCampaign(plainOne)!.pouch).toBeUndefined();
-    const sound = { ...plainOne, pouch: { held: { bone: 2, fitting: 1 }, filled: ['yewsong'], goal: 'gnarlbow', delve: { run: 'long-3-5', n: 2 }, road: 1 } };
+    const sound = { ...plainOne, pouch: { held: { bone: 2, fitting: 1 }, filled: ['tidefork'], goal: 'gnarlbow', delve: { run: 'long-3-5', n: 2 }, road: 1 } };
     expect(mendCampaign(sound)!.pouch).toEqual(sound.pouch);
-    const junk = { ...plainOne, pouch: { held: { bone: -3, tooth: 4, claw: 'x', ember: 2.7 }, filled: ['yewsong', 'yewsong', 'gone'], goal: 'yewsong', delve: 5, road: 'x' } };
-    expect(mendCampaign(junk)!.pouch).toEqual({ held: { bone: 0, ember: 2 }, filled: ['yewsong'] });
+    const junk = { ...plainOne, pouch: { held: { bone: -3, tooth: 4, claw: 'x', ember: 2.7 }, filled: ['tidefork', 'tidefork', 'gone'], goal: 'tidefork', delve: 5, road: 'x' } };
+    expect(mendCampaign(junk)!.pouch).toEqual({ held: { bone: 0, ember: 2 }, filled: ['tidefork'] });
     expect(mendCampaign({ ...plainOne, pouch: 7 })!.pouch).toBeUndefined();
   });
 

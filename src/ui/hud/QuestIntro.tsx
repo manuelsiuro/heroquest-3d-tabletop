@@ -2,6 +2,7 @@ import { t, useLang } from '../../i18n';
 import { useVoice } from '../../game/voice';
 import { chapterName, questT, questText } from '../text';
 import { QUESTS, questById } from '../../content/quests';
+import { relicIn } from '../../content/finds/legends';
 import { runeInChest } from '../../content/finds/placing';
 import { isDelve } from '../../content/delve/spec';
 import { isWorld } from '../../content/world/ids';
@@ -23,6 +24,9 @@ export function QuestIntro({ questId, state, onBegin }: { questId: string; state
   // a delve floor's rune, unless the company knew it and something else took its place
   const inChest = runeInChest({ rune: q.rune, chests: state.chests }) ? q.rune! : null;
   const prize = inChest ?? state.prize;
+  // the quest's own relic, unless the company has it
+  const own = relicIn(questId);
+  const relic = own && state.chests.some((c) => c.finds?.includes(own)) ? own : null;
   const deeds = deedsFelt(state).length;
   return (
     <Modal
@@ -58,6 +62,15 @@ export function QuestIntro({ questId, state, onBegin }: { questId: string; state
             <p className="min-w-0 flex-1 text-[0.95rem]">
               <span className="font-[family-name:var(--font-display)] text-[0.8rem] font-bold tracking-[0.12em] text-[#7a2a0c] uppercase">{t(isRune(prize) ? 'find.slot.rune' : 'result.prize')} · </span>
               {t(`item.${prize}.name`)}, {t(inChest ? 'intro.prize.chest' : 'intro.prize.goal')}. {findText(prize)}
+            </p>
+          </div>
+        )}
+        {relic && (
+          <div className="mt-3 flex items-start gap-2.5">
+            <FindArt id={relic} size={44} />
+            <p className="min-w-0 flex-1 text-[0.95rem]">
+              <span className="font-[family-name:var(--font-display)] text-[0.8rem] font-bold tracking-[0.12em] text-[#7a2a0c] uppercase">{t('relic.kicker')} · </span>
+              {t(`item.${relic}.name`)}, {t('intro.relic')}. {t(`legend.${relic}`)}
             </p>
           </div>
         )}

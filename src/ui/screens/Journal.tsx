@@ -4,10 +4,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { DEED_IDS } from '../../content/deeds';
 import { FIND_IDS, type FindId } from '../../content/finds/finds';
 import { gradeOf } from '../../content/finds/grades';
+import { isAwake } from '../../content/finds/sum';
 import { MONSTERS } from '../../content/monsters';
 import { leavesAlways, trophyOf } from '../../content/trophies';
 import { QUESTS } from '../../content/quests';
-import type { MonsterType } from '../../engine/types';
+import type { MonsterType, PartyHero } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { kindsIn, loadBook, slainIn, type Book } from '../../game/book';
 import { useSettings } from '../../game/settings';
@@ -21,6 +22,7 @@ import { FindArt, PartArt } from '../forge/itemArt';
 import { partName } from '../orders/parts';
 import { ScreenHeader, StatSocket } from '../forge/screen';
 import { FindLines } from '../finds/FindLines';
+import { RelicShelf, SetShelf } from './journal/shelves';
 import { useMenuStage, useShort } from '../stage/menuStage';
 import { cap, questT } from '../text';
 
@@ -162,7 +164,31 @@ function Foes({ book, met }: { book: Book; met: readonly MonsterType[] }) {
   );
 }
 
-function Finds({ book }: { book: Book }) {
+const VIEWS = ['all', 'sets', 'relics'] as const;
+type View = (typeof VIEWS)[number];
+
+/** Every find brought home, or by its set, or the relics alone. */
+function Finds({ book, party }: { book: Book; party: readonly PartyHero[] }) {
+  const [view, setView] = useState<View>('all');
+  const found = useMemo(() => new Set(book.finds), [book]);
+  return (
+    <>
+      <div className="mb-2.5 flex shrink-0 gap-1.5" role="group" aria-label={t('find.show')}>
+        {VIEWS.map((v) => (
+          <button key={v} className={`f-choice min-h-11 flex-1 px-2 text-center font-display text-[0.8rem] font-bold sm:flex-none sm:px-5 ${v === view ? 'is-on' : ''}`} aria-pressed={v === view} onClick={() => { audio.play('click'); setView(v); }}>
+            {t(`journal.show.${v}`)}
+          </button>
+        ))}
+      </div>
+      {view === 'all' && <EveryFind book={book} party={party} />}
+      {view === 'sets' && <SetShelf found={found} party={party} />}
+      {view === 'relics' && <RelicShelf found={found} party={party} />}
+    </>
+  );
+}
+
+function EveryFind({ book, party }: { book: Book; party: readonly PartyHero[] }) {
+  const awake = (id: FindId) => party.some((h) => isAwake(h, id));
   const known = useMemo(() => FIND_IDS.filter((id) => book.finds.includes(id)), [book]);
   const [sel, setSel] = useState<FindId | null>(known[0] ?? null);
   if (!sel) return <Nothing text={t('journal.noFinds')} />;
@@ -175,7 +201,7 @@ function Finds({ book }: { book: Book }) {
             {known.map((id) => (
               <li key={id}>
                 <button className={`f-choice flex aspect-square w-full items-center justify-center p-0 ${id === sel ? 'is-on' : ''}`} aria-pressed={id === sel} aria-label={t('grade.named', { item: t(`item.${id}.name`), grade: t(`grade.${gradeOf(id)}`) })} title={t(`item.${id}.name`)} onClick={() => { audio.play('click'); setSel(id); }}>
-                  <FindArt id={id} size={46} />
+                  <FindArt id={id} size={46} awake={awake(id)} />
                 </button>
               </li>
             ))}
@@ -183,11 +209,11 @@ function Finds({ book }: { book: Book }) {
         </>
       }
       page={
-        <article className="f-socket flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4 py-4 text-center">
-          <FindArt id={sel} size={150} />
+        <article className="f-socket scroll-y flex min-h-0 flex-1 flex-col items-center gap-3 px-4 py-4 text-center">
+          <FindArt id={sel} size={96} awake={awake(sel)} />
           <h2 className="f-title text-[1.15rem] leading-tight">{t(`item.${sel}.name`)}</h2>
           <div className="flex max-w-sm flex-col items-center gap-2">
-            <FindLines id={sel} />
+            <FindLines key={sel} id={sel} party={party} />
           </div>
         </article>
       }
@@ -280,8 +306,8 @@ function Progress({ n, of, text }: { n: number; of: number; text: string }) {
   );
 }
 
-/** `met`: the creatures just met, marked new, the first of them open; `back`: where its back button leads, when it is not the menu. */
-export function JournalScreen({ onBack, met = [], back }: { onBack(): void; met?: readonly MonsterType[]; back?: string }) {
+/** `met`: the creatures just met, marked new, the first of them open; `party`: the company of the campaign, whose sets and deeds are shown; `back`: where its back button leads, when it is not the menu. */
+export function JournalScreen({ onBack, met = [], party = [], back }: { onBack(): void; met?: readonly MonsterType[]; party?: readonly PartyHero[]; back?: string }) {
   useLang();
   useMenuStage('gate');
   const short = useShort();
@@ -303,7 +329,7 @@ export function JournalScreen({ onBack, met = [], back }: { onBack(): void; met?
       </div>
       <div className="relative mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col px-4 pt-3" style={{ paddingBottom: 'calc(var(--safe-bottom) + 12px)' }}>
         {tab === 'foes' && <Foes book={book} met={met} />}
-        {tab === 'finds' && <Finds book={book} />}
+        {tab === 'finds' && <Finds book={book} party={party} />}
         {tab === 'deeds' && <Deeds book={book} />}
         {tab === 'records' && <Records book={book} />}
       </div>

@@ -169,6 +169,11 @@ export class OmenMarks {
     }
   }
 
+  /** How high the sign over this figure stands (0: it has none in sight). */
+  heightOver(id: string): number {
+    return this.labels.get(id)?.sprite.visible ? (SIGN * H) / W : 0;
+  }
+
   /** The move of this boss is over (it fell, or broke): its marks go before the state says so. */
   drop(id: string) {
     if (this.shown.some((sign) => sign.id === id)) this.set(this.shown.filter((sign) => sign.id !== id));

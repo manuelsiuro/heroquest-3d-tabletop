@@ -6,7 +6,9 @@ import { CATALOGUE } from '../../src/content/catalogue';
 import { tierOf, tierWeight } from '../../src/content/bestiary/haunting';
 import { questDepth } from '../../src/content/depth';
 import { FINDS, FIND_IDS, type FindId } from '../../src/content/finds/finds';
+import { isRelic } from '../../src/content/finds/legends';
 import { slotOf, type FindSlot } from '../../src/content/finds/powers';
+import { setOf } from '../../src/content/finds/sets';
 import { MONSTERS, type MonsterDef } from '../../src/content/monsters';
 import { TRADERS, type Trade, type TraderId } from '../../src/content/traders';
 import { FOLK_HOME, FOLK_IDS, type FolkId } from '../../src/content/world/folk';
@@ -245,18 +247,26 @@ export interface FindMeta {
   labelFr: string;
   tier: number;
   category: FindCategory;
+  /** A relic, which lies in one quest and is never found twice (content/finds/legends.ts); the set it is a piece of. */
+  relic: boolean;
+  set: string;
   search: string;
 }
 
 export const FIND_LIST: readonly FindMeta[] = FIND_IDS.map((id): FindMeta => {
   const name = nameOf(id, id);
+  const relic = isRelic(id);
+  const inSet = setOf(id);
+  const set = inSet ? EN[`set.${inSet}.name`] : '';
   return {
     id,
     label: name.en,
     labelFr: name.fr,
     tier: tierOf(id),
+    relic,
+    set,
     category: slotOf(FINDS[id]) ?? 'use',
-    search: foldText(`${name.en} ${name.fr} ${id.replace(/_/g, ' ')}`),
+    search: foldText(`${name.en} ${name.fr} ${id.replace(/_/g, ' ')} ${relic ? 'relic' : ''} ${set}`),
   };
 }).sort((a, b) => a.tier - b.tier || a.label.localeCompare(b.label));
 

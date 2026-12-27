@@ -17,10 +17,19 @@ export const FIND_LOOT = {
   elite: 0.4,
   /** However lucky a company is, no more often than this is a find a great one. */
   luckMost: 0.9,
+  /** Of the finds drawn for a company that has begun a set, at least this share are among its missing pieces (all its sets together). */
+  set: 0.15,
 };
 
 /** The tier from which a find is a great one (content/finds/grades.ts). */
 export const GREAT_TIER = 4;
+
+/** What a company's own finds mean for a draw (engine/finds/sets.ts): those never drawn for it, and those it leans toward. */
+export interface Lean {
+  never: ReadonlySet<FindId>;
+  toward: ReadonlySet<FindId>;
+}
+const NO_LEAN: Lean = { never: new Set(), toward: new Set() };
 
 type Group = 'arms' | 'jewels' | 'used' | 'gem';
 const groupOf = (id: FindId): Group | 'rune' => {
@@ -52,12 +61,22 @@ export function findTable(depth: number, from: ChestKind | 'any' = 'any'): Array
   return out;
 }
 
+/** A table as it is for a company: without what it is never given (nor what was `met`), and leaning toward the sets it has begun, as far as the table holds their pieces. */
+export function tableFor(table: Array<[FindId, number]>, { never, toward }: Lean, met?: ReadonlySet<FindId>): Array<[FindId, number]> {
+  const rows = table.filter(([id]) => !never.has(id) && !met?.has(id));
+  const wanted = rows.filter(([id]) => toward.has(id));
+  if (!wanted.length) return rows;
+  const sum = (list: Array<[FindId, number]>) => list.reduce((n, [, w]) => n + w, 0);
+  const lacks = (FIND_LOOT.set * sum(rows) - sum(wanted)) / (1 - FIND_LOOT.set);
+  const more = Math.max(0, Math.round(lacks / wanted.length));
+  return rows.map(([id, w]) => [id, toward.has(id) ? w + more : w]);
+}
+
 /**
- * A find from a table (none of those `met`). `luck`: how much likelier than the table has it a great one
+ * A find from a company's table (tableFor). `luck`: how much likelier than the table has it a great one
  * is (0.25: a quarter), up to nine times in ten.
  */
-function pickFind(table: Array<[FindId, number]>, r: Rand, met: ReadonlySet<FindId>, luck: number): FindId {
-  const left = table.filter(([id]) => !met.has(id));
+function pickFind(left: Array<[FindId, number]>, r: Rand, luck: number): FindId {
   if (!luck) return pick(r, left);
   const weight = (rows: typeof left) => rows.reduce((n, [, w]) => n + w, 0);
   const great = left.filter(([id]) => tierOf(id) >= GREAT_TIER);
@@ -68,13 +87,13 @@ function pickFind(table: Array<[FindId, number]>, r: Rand, met: ReadonlySet<Find
 }
 
 /** The find a chest of this kind holds at a depth, if any (none of those `met`). */
-export function chestFind(kind: ChestKind, depth: number, r: Rand, met: ReadonlySet<FindId>, luck = 0): FindId | null {
+export function chestFind(kind: ChestKind, depth: number, r: Rand, met: ReadonlySet<FindId>, luck = 0, lean = NO_LEAN): FindId | null {
   if (r() >= FIND_LOOT.chest[kind] + FIND_LOOT.perDepth * depth) return null;
-  return pickFind(findTable(depth, kind), r, met, luck);
+  return pickFind(tableFor(findTable(depth, kind), lean, met), r, luck);
 }
 
 /** A find of a depth or a little better, of any kind but a rune (none of those `met`). */
-export const drawFind = (depth: number, r: Rand, met: ReadonlySet<FindId>, luck = 0): FindId => pickFind(findTable(depth + 1), r, met, luck);
+export const drawFind = (depth: number, r: Rand, met: ReadonlySet<FindId>, luck = 0, lean = NO_LEAN): FindId => pickFind(tableFor(findTable(depth + 1), lean, met), r, luck);
 
 const RUNES = FIND_IDS.filter((id) => groupOf(id) === 'rune');
 

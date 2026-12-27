@@ -74,7 +74,7 @@ export const CARTOGRAPHER: QuestDef = {
   chests: [
     { x: 22, y: 1, gold: 60, kind: 'rack', gear: true },
     { x: 20, y: 16, gold: 120, items: ['draught'], finds: ['surveyors_chart'] },
-    { x: 8, y: 8, gold: 50, trap: 1, kind: 'trapped' },
+    { x: 8, y: 8, gold: 50, trap: 1, kind: 'trapped', finds: ['yewsong'] },
   ],
   furniture: [
     { type: 'weapon_rack', x: 16, y: 1, w: 2 },

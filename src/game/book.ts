@@ -5,12 +5,13 @@ import { DEED_IDS, DEEDS, type DeedFacts, type DeedId } from '../content/deeds';
 import { isWorld } from '../content/world/ids';
 import { parseDelveId } from '../content/delve/spec';
 import { FINDS, type FindId } from '../content/finds/finds';
+import { findsHeld } from '../content/finds/sum';
 import { MONSTERS } from '../content/monsters';
 import { QUESTS } from '../content/quests';
 import type { Campaign } from '../engine/campaign';
 import { dailyScore } from '../engine/daily';
 import type { Tally } from '../engine/tally';
-import type { GameState, MonsterType, PartyHero } from '../engine/types';
+import type { GameState, MonsterType } from '../engine/types';
 import { isRaw } from './saveCheck';
 import { KEYS, readJSON, writeJSON } from './storage';
 
@@ -68,7 +69,6 @@ export function earnDeed(id: DeedId, now: number) {
   if (b.deeds[id] === undefined) saveBook({ ...b, deeds: { ...b.deeds, [id]: now } });
 }
 
-const findsOf = (party: readonly PartyHero[]): FindId[] => party.flatMap(({ finds }) => [...Object.values(finds.worn), ...finds.spare, ...finds.pack.map((p) => p.id)]);
 export const slainIn = (b: Book): number => Object.values(b.foes).reduce((n, k) => n + k, 0);
 export const kindsIn = (b: Book): number => Object.values(b.foes).filter((n) => n > 0).length;
 
@@ -97,7 +97,7 @@ export function writeQuest(book: Book, end: GameState, tl: Tally, campaign: Camp
   }
   for (const [type, n] of Object.entries(tl.felled) as Array<[MonsterType, number]>) b.foes[type] = (b.foes[type] ?? 0) + n;
   // a loss brings nothing home, and today's company only borrows what it wears
-  const newFinds = won && !opts.day ? [...new Set(findsOf(end.heroes))].filter((id) => !b.finds.includes(id)) : [];
+  const newFinds = won && !opts.day ? [...new Set(end.heroes.flatMap(findsHeld))].filter((id) => !b.finds.includes(id)) : [];
   b.finds.push(...newFinds);
   b.bosses += tl.bosses;
 

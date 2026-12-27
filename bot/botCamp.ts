@@ -4,7 +4,10 @@
 
 import { FINDS, type FindId } from '../src/content/finds/finds';
 import { gradeOf } from '../src/content/finds/grades';
-import { FIND_SLOTS, type UseStep } from '../src/content/finds/powers';
+import { isRelic } from '../src/content/finds/legends';
+import { FIND_SLOTS, slotOf, type UseStep } from '../src/content/finds/powers';
+import { SET_IDS, setOf, setRule } from '../src/content/finds/sets';
+import { findsHeld } from '../src/content/finds/sum';
 import { ADVICE, type Build } from '../src/content/growth';
 import { ITEMS } from '../src/content/items';
 import { ORDERS, orderPrice, type OrderId } from '../src/content/orders';
@@ -15,6 +18,7 @@ import { bless, campDepth, canBless, campGive, campWear, choose, forgeUpgrade, h
 import { advised, nextChoice } from '../src/engine/growth';
 import { cannotChoose, chooseRoad } from '../src/engine/road';
 import { isRune, wearable } from '../src/engine/finds/carry';
+import { linkSets } from '../src/engine/finds/sets';
 import { bestFor, wearGain, wearing, worth } from '../src/engine/finds/worth';
 import { canForge, forgeCost, forged, unequip, wearFree, type ForgeKind, type GearSlot } from '../src/engine/gear';
 import { bargainOf, campBuy, campSell, campStock, offerCost, sellable, sellPrice, type CampOffer } from '../src/engine/market';
@@ -24,21 +28,65 @@ import type { ConsumableId, Goods, HeroClass, PartyHero } from '../src/engine/ty
 /** The traders who stay at the camp. */
 const CAMP: TraderId[] = TRADER_IDS.filter((id) => id !== 'peddler');
 
+/** Changes of gear at one go, at most: two pieces of a set go on one after the other, the first perhaps for the worse. */
+export const MOST_CHANGES = 80;
+
+interface Move {
+  from: HeroClass;
+  to: HeroClass;
+  find: FindId;
+}
+
 /** The change of hands that helps most: a carried find somebody is better off wearing. Null when none is. */
-export function bestWear(party: readonly PartyHero[]): { from: HeroClass; to: HeroClass; find: FindId } | null {
-  let best: { from: HeroClass; to: HeroClass; find: FindId } | null = null;
+export function bestWear(party: readonly PartyHero[]): Move | null {
+  let best: Move | null = null;
   let most = 0.01;
   const base = new Map(party.map((h) => [h.cls, worth(h)]));
   for (const from of party)
     for (const find of new Set(from.finds.spare))
       for (const to of party) {
         if (!wearable(to.cls, find) || (from !== to && isRune(find))) continue;
-        const gain = worth(wearing(to, find)) - base.get(to.cls)!;
+        const dressed = wearing(to, find, from);
+        // (a shared set is worth something to the others too)
+        const gain = shares(to, dressed) ? partyGain(party, [{ from: from.cls, to: to.cls, find }]) : worth(dressed) - base.get(to.cls)!;
         if (gain > most) {
           most = gain;
           best = { from: from.cls, to: to.cls, find };
         }
       }
+  return pairOf(party, most) ?? best;
+}
+
+const sharedWorn = ({ finds }: PartyHero): string => Object.values(finds.worn).filter((id) => SHARED.has(id)).join();
+const SHARED: ReadonlySet<FindId> = new Set(SET_IDS.map(setRule).flatMap((s) => (s.shared ? s.pieces : [])));
+const shares = (a: PartyHero, b: PartyHero): boolean => sharedWorn(a) !== sharedWorn(b);
+
+/** What the whole company gains by some changes of gear. */
+function partyGain(party: readonly PartyHero[], moves: readonly Move[]): number {
+  const all = (p: readonly PartyHero[]) => p.reduce((n, h) => n + worth(h), 0);
+  const next = party.map((h) => ({ ...h, finds: { ...h.finds } }));
+  for (const { from, to, find } of moves) {
+    const i = next.findIndex((h) => h.cls === to);
+    next[i] = wearing(next[i], find, party.find((h) => h.cls === from));
+  }
+  linkSets(next);
+  return all(next) - all(party);
+}
+
+/** Two pieces of a set in the bags, that are worth more together than any one change: the first of the two to put on. */
+function pairOf(party: readonly PartyHero[], most: number): Move | null {
+  let best: Move | null = null;
+  for (const set of SET_IDS) {
+    const moves = setRule(set).pieces.flatMap((find) => party.filter((from) => from.finds.spare.includes(find)).flatMap((from) => party.filter((to) => wearable(to.cls, find)).map((to): Move => ({ from: from.cls, to: to.cls, find }))));
+    for (const a of moves)
+      for (const b of moves) {
+        if (a.find >= b.find || (a.to !== b.to && !setRule(set).shared) || (a.to === b.to && slotOf(FINDS[a.find]) === slotOf(FINDS[b.find]))) continue;
+        const gain = partyGain(party, [a, b]);
+        if (gain <= most) continue;
+        most = gain;
+        best = a;
+      }
+  }
   return best;
 }
 
@@ -49,15 +97,18 @@ const PLAYED: ReadonlySet<UseStep[0]> = new Set([
 ]);
 
 /** What a hero has no use for: finds nobody is better off with (the party is dressed), valuables, and gear a find stands in for. */
-export function useless(h: PartyHero): Goods[] {
+export function useless(h: PartyHero, party: readonly PartyHero[] = [h]): Goods[] {
   const out: Goods[] = [];
+  const held = new Set(party.flatMap(findsHeld));
+  // a relic, and a set begun, may be of use yet
+  const kept = (id: FindId) => isRelic(id) || Boolean(setOf(id) && setRule(setOf(id)!).pieces.filter((p) => held.has(p)).length >= 2);
   const now = worth(h);
   for (const { goods, n } of sellable(h)) {
     let sell = false;
     if ('valuable' in goods) sell = true;
     else if ('find' in goods) {
       const r = FINDS[goods.find];
-      sell = r.kind !== 'use' || !r.use.steps.some((st) => PLAYED.has(st[0]));
+      sell = r.kind === 'use' ? !r.use.steps.some((st) => PLAYED.has(st[0])) : !kept(goods.find);
     } else {
       const { slot } = ITEMS[goods.item];
       sell = slot !== 'consumable' && worth(unequip(h, slot as GearSlot)) >= now;
@@ -104,7 +155,11 @@ export const noLog = (): CampLog => ({ sold: 0, gear: 0, finds: 0, supplies: 0 }
 
 /** Everybody wears what suits them best. */
 function dress(c: Campaign): Campaign {
-  for (let w = bestWear(c.party); w; w = bestWear(c.party)) c = campWear(campGive(c, w.from, w.to, w.find), w.to, w.find);
+  for (let k = 0; k < MOST_CHANGES; k++) {
+    const w = bestWear(c.party);
+    if (!w) break;
+    c = campWear(campGive(c, w.from, w.to, w.find), w.to, w.find);
+  }
   return c;
 }
 
@@ -125,7 +180,7 @@ const hunted = (c: Campaign, traders: TraderId[]): OrderId[] =>
 function breakForOrders(c: Campaign, traders: TraderId[]): Campaign {
   for (;;) {
     const short = hunted(c, traders).some((id) => needsOf(id, pouchOf(c).held).some((x) => x.have < x.need) && orderPrice(id) <= gold(c) && worthIt(bestFor(c.party, id).gain, orderPrice(id)));
-    const spare = !short ? [] : c.party.flatMap((h) => useless(h).flatMap((g) => ('find' in g && breakable(h).includes(g.find) ? [{ cls: h.cls, id: g.find }] : [])));
+    const spare = !short ? [] : c.party.flatMap((h) => useless(h, c.party).flatMap((g) => ('find' in g && breakable(h).includes(g.find) ? [{ cls: h.cls, id: g.find }] : [])));
     if (!spare.length) return c;
     const { cls, id } = spare.reduce((a, b) => (gradeOf(b.id) < gradeOf(a.id) ? b : a));
     c = breakDown(c, cls, id);
@@ -164,7 +219,7 @@ export function campTurn(c: Campaign, log: CampLog = noLog(), stop: Stop = { tra
     c = dress(c);
     if (stop.traders.includes('smith')) c = breakForOrders(c, stop.traders);
     for (const h of c.party)
-      for (const goods of useless(h)) {
+      for (const goods of useless(h, c.party)) {
         const best = stop.traders.reduce((a, t) => (sellPrice(h, t, goods) > sellPrice(h, a, goods) ? t : a));
         c = campSell(c, h.cls, best, goods);
       }

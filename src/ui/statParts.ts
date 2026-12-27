@@ -1,4 +1,5 @@
 // The inventory's stat breakdown: where each point of a fighting stat comes from.
+import { isSet } from '../content/finds/sets';
 import type { StatPart } from '../engine/stats';
 import type { Gain } from '../engine/types';
 import { t } from '../i18n';
@@ -30,9 +31,9 @@ function partLabel(p: StatPart): string {
     case 'ail.slow':
       return t(p.from);
     default:
-      // a delve hero's talent, else an item or a trinket
+      // a delve hero's talent, else a set, an item or a trinket
       if (isTalent(p.from as Gain)) return t(`talent.${p.from}`);
-      return t(`item.${p.from}.name`);
+      return t(isSet(p.from) ? `set.${p.from}.name` : `item.${p.from}.name`);
   }
 }
 

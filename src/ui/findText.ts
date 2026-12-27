@@ -17,7 +17,7 @@ export function powerText([k, v]: PowerPart): string {
   return t(v < 0 ? `power.${k}.less` : `power.${k}`, { n: Math.abs(v), most: TOGETHER.most });
 }
 
-const powerLines = (p: Powers): string[] => (Object.entries(p) as PowerPart[]).map(powerText);
+export const powerLines = (p: Powers): string[] => (Object.entries(p) as PowerPart[]).map(powerText);
 
 function stepText(st: UseStep): string {
   switch (st[0]) {

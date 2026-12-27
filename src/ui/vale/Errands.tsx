@@ -1,10 +1,10 @@
 // What waits for the company: the campaign's next chapter, and the promises it made.
 import { questById } from '../../content/quests';
-import { PLACES, type PlaceId } from '../../content/world/places';
+import { placeOf, PLACES, type PlaceId } from '../../content/world/places';
 import { ERRANDS } from '../../content/world/talks';
 import type { Campaign } from '../../engine/campaign';
 import { ledgerWaits } from '../../engine/ending';
-import { placeOf, type Errand } from '../../engine/journey';
+import type { Errand } from '../../engine/journey';
 import { t } from '../../i18n';
 import { Icon, type IconName } from '../forge/icons';
 import { TraderPortrait } from '../market/Trader';

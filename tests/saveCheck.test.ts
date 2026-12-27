@@ -5,13 +5,14 @@ import { campDepth, companyGold, finishQuest, learners, newCampaign, type Campai
 import { wayTo } from '../src/engine/vale';
 import { worldOf } from '../src/engine/journey';
 import { campStock, sellable } from '../src/engine/market';
+import { linkSets } from '../src/engine/finds/sets';
 import { heroSpeed } from '../src/engine/stats';
 import { step } from '../src/engine/reducer';
 import { heroSpells } from '../src/engine/spells';
 import { createGame } from '../src/engine/state';
 import type { GameState } from '../src/engine/types';
 import { kindsIn, loadBook, slainIn } from '../src/game/book';
-import { mendCampaign, soundGame } from '../src/game/saveCheck';
+import { mendCampaign, mendGame, soundGame } from '../src/game/saveCheck';
 import { mergeSettings } from '../src/game/settings';
 import { rng } from '../src/lib/math';
 import { kitFor } from '../bot/bot';
@@ -27,7 +28,9 @@ beforeEach(() => {
 });
 
 const campaign = (n: number): Campaign => {
-  const c = { ...newCampaign(), started: 5, party: kitFor(n, n), completed: QUESTS.slice(0, n).map((q) => q.id) };
+  const party = kitFor(n, n);
+  linkSets(party);
+  const c = { ...newCampaign(), started: 5, party, completed: QUESTS.slice(0, n).map((q) => q.id) };
   return JSON.parse(JSON.stringify({ ...c, world: { ...worldOf(c), at: 'mill' } })) as Campaign;
 };
 const game = (id: string, n = 5): GameState => JSON.parse(JSON.stringify(createGame(questById(id), kitFor(n, n), n))) as GameState;
@@ -153,6 +156,38 @@ describe('a damaged save', () => {
     const log = [good, { ...good, id: 2, text: null }, { ...good, id: 3, text: { p: {} } }, null];
     mem.set(st.KEYS.quest, JSON.stringify({ state: game('ashgate'), savedAt: 1, log }));
     expect(st.loadQuest()!.log).toEqual([good]);
+  });
+});
+
+describe('the relics and sets of a save', () => {
+  it('an old campaign has no deeds, and its shared sets work from the first look', () => {
+    const c = JSON.parse(JSON.stringify(newCampaign()));
+    c.party[0].finds.worn = { amulet: 'kindred_tear' };
+    c.party[1].finds.worn = { amulet: 'vowkeeper_medal' };
+    const m = mendCampaign(c)!;
+    expect(m.party[0].finds).toMatchObject({ kin: ['vowkeeper_medal'] });
+    expect(m.party[1].finds).toMatchObject({ kin: ['kindred_tear'] });
+    expect(m.party.some((h) => 'deeds' in h.finds)).toBe(false);
+    expect(mendCampaign(JSON.parse(JSON.stringify(m)))).toEqual(m);
+  });
+
+  it('deeds that make no sense are dropped or held to what is needed', () => {
+    const c = JSON.parse(JSON.stringify(newCampaign()));
+    c.party[0].finds = { worn: {}, spare: ['oathblade', 'bellbreaker', 'yewsong'], pack: [], deeds: { oathblade: 99, bellbreaker: 'x', yewsong: 2.6, threethroat: 2, spoon: 1 }, kin: 'no' };
+    expect(mendCampaign(c)!.party[0].finds).toMatchObject({ deeds: { oathblade: 3, yewsong: 2 } });
+    expect(mendCampaign(c)!.party[0].finds.kin).toBeUndefined();
+  });
+
+  it('a quest under way from before them goes on', () => {
+    const s = game('lanterns');
+    for (const h of s.heroes) delete h.finds.kin;
+    expect(soundGame(s)).toBe(true);
+    expect(step(s, { a: 'roll' }).error).toBeUndefined();
+    // the pieces of a shared set worn in it count from then on
+    for (const h of s.heroes) h.finds.worn = {};
+    s.heroes[0].finds.worn = { amulet: 'kindred_tear' };
+    s.heroes[1].finds.worn = { amulet: 'vowkeeper_medal' };
+    expect(mendGame(s).heroes.map((h) => h.finds.kin)).toEqual([['vowkeeper_medal'], ['kindred_tear'], ['kindred_tear', 'vowkeeper_medal'], ['kindred_tear', 'vowkeeper_medal']]);
   });
 });
 
