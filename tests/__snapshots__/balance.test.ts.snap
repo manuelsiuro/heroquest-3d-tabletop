@@ -35,7 +35,7 @@ exports[`every quest is winnable and the curve rises > a seeded playthrough of t
     "y": 2,
   },
   {
-    "a": "end",
+    "a": "guard",
   },
   {
     "a": "roll",
@@ -107,7 +107,7 @@ exports[`every quest is winnable and the curve rises > a seeded playthrough of t
     "y": 2,
   },
   {
-    "a": "end",
+    "a": "guard",
   },
   {
     "a": "roll",

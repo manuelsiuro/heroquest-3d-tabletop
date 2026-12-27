@@ -1,12 +1,12 @@
 import { maxMana } from '../../engine/mana';
 import { canCast, heroSpells, spellTargets } from '../../engine/spells';
-import { activeHero, adjacentDoors, attackTargets, boardOfState, canAct, canSearchTraps, canSearchTreasure, foesInSight, visibleOf } from '../../engine/queries';
-import { guardBlock } from '../../engine/guard';
+import { activeHero, adjacentDoors, boardOfState, canAct, canSearchTraps, canSearchTreasure, visibleOf } from '../../engine/queries';
 import { canTravel, disarmer } from '../../engine/travel';
 import type { GameEvent, GameState } from '../../engine/types';
 import { keyLabel, t, useLang } from '../../i18n';
 import { updateSettings } from '../../game/settings';
 import { Icon } from '../forge/icons';
+import { mayGuard } from '../screens/game/leftUndone';
 import { keyOf } from './keys';
 import { MANA } from '../../content/spells';
 
@@ -57,7 +57,7 @@ export function advanceCoach(c: CoachState, e: GameEvent): CoachState {
 export function guardMoment(s: GameState): boolean {
   if (s.phase !== 'heroes') return false;
   const h = activeHero(s);
-  return !guardBlock(s, h) && foesInSight(s) && h.turn.rolled != null && h.turn.moveLeft === 0 && !attackTargets(s, h).length;
+  return h.turn.rolled != null && h.turn.moveLeft === 0 && mayGuard(s, h);
 }
 
 /** The tutorial tip that fits the moment, or null. Tips retire once the player has done the thing. */

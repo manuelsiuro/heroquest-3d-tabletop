@@ -114,8 +114,8 @@ describe('the foes of a written quest', () => {
   });
 
   it('are about as hard to beat as those they replace at first, and harder the deeper the campaign goes', () => {
-    /** At most so many times as hard, in any game and on average, by depth (the heroes' levels are met too: HARDENED). */
-    const MOST = [[1.8, 1.5], [6, 4.4], [8.5, 7]];
+    /** At most so many times as hard, in any game and on average, by depth (the heroes’ levels, guard and shared blows are met too: HARDENED). */
+    const MOST = [[1.8, 1.5], [6.5, 5.2], [9.5, 7]];
     const means = [0, 1, 2].map((): number[] => []);
     const loose = (q: QuestDef, ms: MonsterPlacement[]) => {
       const rooms = new Map<string, MonsterPlacement[]>();
