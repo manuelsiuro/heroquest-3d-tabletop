@@ -9,7 +9,7 @@ import { type FloorKind, ROOM_THEMES } from '../biomes';
 import { BOARD_RENDER_ORDER } from '../models/kit';
 import type { BoardPlan } from './boardPlan';
 import { atlas, floorSet, type Mark, MARKS, marksMaterial, waterMaterial } from './environ';
-import { tileToWorld } from './tiles';
+import { indexToWorld, tileToWorld } from './tiles';
 
 /** The board draws first (BOARD_RENDER_ORDER, models/kit.ts): floor, then what lies on it, then pits cut through both. */
 const FLOOR_ORDER = BOARD_RENDER_ORDER;
@@ -141,7 +141,7 @@ export function layMarks(plan: BoardPlan, slots: FloorSlots) {
     }
     const cellsOf = MARKS[kind];
     const s = 0.55 + r() * 0.4;
-    const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
+    const p = indexToWorld(b, i);
     const room = (0.97 - s) / 2;
     placed.push({ x: p.x + (r() - 0.5) * 2 * room, z: p.z + (r() - 0.5) * 2 * room, rot: r() * Math.PI * 2, s, cell: cellsOf[Math.floor(r() * cellsOf.length)], tile: i });
   }
@@ -176,7 +176,7 @@ export function layWater(plan: BoardPlan): THREE.MeshStandardMaterial | null {
   const quads: THREE.BufferGeometry[] = [];
   for (const i of plan.tiles) {
     if (plan.regionOf(i) < 0 || !ROOM_THEMES[plan.themeAt(i)].water) continue;
-    const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
+    const p = indexToWorld(b, i);
     const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     g.translate(p.x, 0.03, p.z);
     const pos = g.attributes.position;

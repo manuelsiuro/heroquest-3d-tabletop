@@ -14,6 +14,9 @@ export interface Area {
 export const tileToWorld = (b: { w: number; h: number }, x: number, y: number) =>
   new THREE.Vector3(x - (b.w - 1) / 2, 0, y - (b.h - 1) / 2);
 
+/** The middle of tile `i`. */
+export const indexToWorld = (b: { w: number; h: number }, i: number) => tileToWorld(b, i % b.w, Math.floor(i / b.w));
+
 /** A fixed, scattered turn (0..6.28 rad) for something lying on tile `i`; `mul` picks another scatter. */
 export const tileYaw = (i: number, mul = 2654435761) => ((i * mul) % 628) / 100;
 
