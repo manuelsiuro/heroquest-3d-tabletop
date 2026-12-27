@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { damageHero } from '../src/engine/combat';
 import { HERO_ORDER } from '../src/engine/types';
-import { BARKS, barkMoment, createBarker, type Bark, type BarkMoment } from '../src/ui/barks';
+import { BARKS, barkMoment, bossesInSight, createBarker, type Bark, type BarkMoment } from '../src/ui/barks';
 import { en } from '../src/i18n/en';
 import { ASHGATE, THRONE } from './fixtures/quests';
 import { ctxOf, hero, sandbox } from './helpers';
@@ -57,5 +57,9 @@ describe('barks', () => {
     s.explored.fill(1);
     for (let k = 0; k < 2; k++) b.hear({ t: 'phase', phase: 'heroes', round: 2 }, s);
     expect(said.map((x) => [x.foe, x.key])).toEqual([[king.id, 'foe.throne.line']]);
+    // nor does he say it over when the quest is taken up again before him
+    const again = createBarker((x) => said.push(x), () => 0, () => 0, bossesInSight(s));
+    again.hear({ t: 'phase', phase: 'heroes', round: 3 }, s);
+    expect(said).toHaveLength(1);
   });
 });

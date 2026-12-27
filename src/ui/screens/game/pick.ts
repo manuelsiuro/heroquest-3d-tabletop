@@ -90,7 +90,10 @@ export function pickOutcome(s: GameState, mode: Mode, targets: string[], p: Pick
     const id = p.figure.slice(5) as HeroClass;
     if (heroById(s, id).downed !== undefined) {
       if (interactTargets(s, hh).some((t) => t.id === id)) return { dispatch: { a: 'interact', id } };
-      return tileId != null ? (travelPick(s, hh, tileId) ?? { toast: 'hud.reachFallen' }) : null;
+      if (tileId == null) return null;
+      // a lit tile is one to walk to, whoever lies on it
+      if (reachable(s, hh.id).has(tileId)) return { dispatch: { a: 'move', x: tileId % b.w, y: Math.floor(tileId / b.w) } };
+      return travelPick(s, hh, tileId) ?? { toast: 'hud.reachFallen' };
     }
     if (id !== s.active) return { dispatch: { a: 'select', hero: id } };
   }

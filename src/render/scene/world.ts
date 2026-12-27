@@ -149,6 +149,8 @@ export class World {
   private hemi = new THREE.HemisphereLight(0x8a7560, 0x120e14, 0.5);
   /** Tile highlights (built per quest). */
   private overlay: TileOverlay | null = null;
+  /** The tiles marked as within reach (see pick). */
+  private reach = new Set<number>();
   /** Shared-context 3D dice tray overlay (rendered right after post-processing). */
   private diceTray: DiceTray | null = null;
   private diceAnchor: (() => DOMRect | null) | null = null;
@@ -1027,7 +1029,8 @@ export class World {
   // ---------------------------------------------------------------- overlays
 
   setHighlights(h: Highlights) {
-    this.overlay?.set(h, this.usable);
+    this.reach = new Set(h.reach);
+    this.overlay?.set({ ...h, reach: this.reach }, this.usable);
   }
 
   /** What the foes in sight mean to do, over their heads (none: an empty list). */
@@ -1213,7 +1216,7 @@ export class World {
     NDC.set(((cx - rect.left) / Math.max(1, rect.width)) * 2 - 1, -((cy - rect.top) / Math.max(1, rect.height)) * 2 + 1);
     RAY.setFromCamera(NDC, this.camera);
     // figures first (cheap sphere tests)
-    const fig = this.figs.pick(RAY.ray);
+    let fig = this.figs.pick(RAY.ray);
     const best = fig?.along ?? Infinity;
     out.figure = fig?.key ?? null;
     // doors: skip expensive mesh traversal during mouse hover unless clicking
@@ -1233,6 +1236,16 @@ export class World {
       const x = Math.round(p.x + (this.b.w - 1) / 2);
       const y = Math.round(p.z + (this.b.h - 1) / 2);
       if (x >= 0 && y >= 0 && x < this.b.w && y < this.b.h) out.tile = y * this.b.w + x;
+    }
+    // the edge of a foe's base, or the ground under a tall or floating one, stands for the foe
+    if (!fig && !out.door && out.tile != null) {
+      fig = this.figs.foeOn(out.tile % this.b.w, Math.floor(out.tile / this.b.w));
+      out.figure = fig?.key ?? null;
+    }
+    // a tile in reach just behind a hero's head: the tap means the tile, above all if it is the hero whose turn it is
+    if (fig?.key.startsWith('hero:') && out.tile != null && (fig.f === this.figs.active() || fig.edge > 0.72) && out.tile !== fig.f.y * this.b.w + fig.f.x && this.reach.has(out.tile)) {
+      out.figure = null;
+      return out;
     }
     if (fig) out.tile = fig.f.y * this.b.w + fig.f.x;
     return out;

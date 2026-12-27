@@ -632,7 +632,7 @@ function forgeOutside(ctx: OutsideCtx): OutsideDressing {
     new THREE.MeshStandardMaterial({
       color: '#4a1204',
       emissive: new THREE.Color('#ff5a14'),
-      emissiveIntensity: 1.9,
+      emissiveIntensity: 1.5,
       roughness: 0.3,
       metalness: 0.0,
     }),
@@ -646,21 +646,13 @@ function forgeOutside(ctx: OutsideCtx): OutsideDressing {
     }),
   );
 
-  // Recessed molten plane underneath fissure gaps (chunk-safe: instanced quads on rock tiles when chunked)
-  if (!area) {
-    const plane = k.inst('magma-plane', k.geo(groundPlane(b, -0.09, 8, 12)), magmaMat, 1, () => {});
-    if (plane) {
-      plane.userData.noAO = true;
-      plane.renderOrder = UNDER_ORDER;
-    }
-  } else {
-    const qGeo = k.geo(new THREE.PlaneGeometry(1.02, 1.02).rotateX(-Math.PI / 2));
-    const qMesh = k.inst('magma-tiles', qGeo, magmaMat, rockTiles.length, (o, idx) => {
-      const i = rockTiles[idx];
-      const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
-      o.position.set(p.x, -0.09, p.z);
-    });
-    if (qMesh) qMesh.userData.noAO = true;
+  // Recessed molten ground under the fissure gaps: a quad per slab, so none shines past them or through the rooms' floors
+  const molten = k.inst('magma-tiles', k.geo(new THREE.PlaneGeometry(1.02, 1.02).rotateX(-Math.PI / 2)), magmaMat, list.length, (o, i) => {
+    o.position.set(list[i].x, -0.09, list[i].z);
+  });
+  if (molten) {
+    molten.userData.noAO = true;
+    molten.renderOrder = UNDER_ORDER;
   }
 
   // Basalt slabs with cracks/fissures carved by leaving gaps & varied sizing

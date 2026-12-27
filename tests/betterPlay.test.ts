@@ -92,6 +92,17 @@ describe('walking together', () => {
     hero(rolled, 'sellsword').turn.moveLeft = 8;
     expect(tap(rolled)).toEqual({ dispatch: { a: 'move', x: 1, y: 4 } });
   });
+
+  it('a tap on a fallen hero in reach walks there, where they can be helped up', () => {
+    const s = ok(calm(), { a: 'roll' }).state;
+    s.traps = [];
+    hero(s, 'sellsword').turn.moveLeft = 8;
+    Object.assign(hero(s, 'arcanist'), { x: 1, y: 4, body: 0, alive: false, downed: s.round + 2 });
+    const move = { a: 'move', x: 1, y: 4 } as const;
+    expect(pickOutcome(s, null, [], { figure: 'hero:arcanist', door: null, tile: tile(s, 1, 4) })).toEqual({ dispatch: move });
+    const there = ok(s, move).state;
+    expect(interactTargets(there, hero(there, 'sellsword')).map((t) => t.id)).toContain('arcanist');
+  });
 });
 
 describe('a hero at 0 Body', () => {

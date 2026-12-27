@@ -67,7 +67,7 @@ export class CameraRig {
     const { aspect, fov } = this.camera;
     if (aspect < 1) {
       const across = Math.min(seen.max.x - seen.min.x, 8) + 1.6;
-      const dist = THREE.MathUtils.clamp(across / 2 / (Math.tan(THREE.MathUtils.degToRad(fov / 2)) * aspect), 10.5, 14.5);
+      const dist = THREE.MathUtils.clamp(across / 2 / (Math.tan(THREE.MathUtils.degToRad(fov / 2)) * aspect), 10.5, 12.6);
       this.camera.position.set(mid.x, dist * Math.cos(UPRIGHT_POLAR), mid.z + dist * Math.sin(UPRIGHT_POLAR));
     } else this.camera.position.set(mid.x, 8.6, mid.z + 7.4);
     this.controls.update();

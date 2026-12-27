@@ -48,7 +48,7 @@ import { HeroCards } from '../hud/HeroCards';
 import { Chronicle } from '../hud/Chronicle';
 import { TopBar } from '../hud/TopBar';
 import { voice } from '../../game/voice';
-import { barkMs, createBarker, type Bark } from '../barks';
+import { barkMs, bossesInSight, createBarker, type Bark } from '../barks';
 import { Bubble } from '../hud/Bubble';
 import { advanceCoach, Coach, coachDone, coachTip, CoachState } from '../hud/Coach';
 import { Banner, BannerState } from '../hud/Banner';
@@ -147,7 +147,7 @@ export function Game(props: {
   settingsRef.current = settings;
   /** A dungeon event card drawn or a room's surprise, shown a few seconds while the step plays on. */
   const [bark, setBark] = useTransient<Bark>((b) => barkMs(t(b.key)));
-  const [barker] = useState(() => createBarker((b) => settingsRef.current.voices && setBark(b)));
+  const [barker] = useState(() => createBarker((b) => settingsRef.current.voices && setBark(b), undefined, undefined, props.resume ? bossesInSight(props.start) : []));
   const [eventCard, setEventCard] = useTransient<EventCardState>(() => (settingsRef.current.fast ? 2600 : 3800));
   /** The Ash Tide as a playing step has moved it so far (null: as the state has it). */
   const [liveDread, setLiveDread] = useState<number | null>(null);

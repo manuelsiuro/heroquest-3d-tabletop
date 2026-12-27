@@ -67,11 +67,17 @@ export function barkMoment(e: GameEvent, s: GameState, met: ReadonlySet<string>)
   }
 }
 
-/** Keeps the time between two lines and the bosses already greeted. */
-export function createBarker(say: (b: Bark) => void, clock: () => number = () => performance.now(), chance: () => number = Math.random) {
+/** The bosses in sight in a quest taken up again: they have had their word. */
+export const bossesInSight = (s: GameState) => {
+  const vis = visibleOf(s);
+  return s.monsters.filter((m) => m.boss && monsterVisible(s, vis, m)).map((m) => m.id);
+};
+
+/** Keeps the time between two lines and the bosses already greeted (`greeted`: before the quest was taken up again). */
+export function createBarker(say: (b: Bark) => void, clock: () => number = () => performance.now(), chance: () => number = Math.random, greeted: readonly string[] = []) {
   let last = -Infinity;
   let id = 0;
-  const met = new Set<string>();
+  const met = new Set(greeted);
   const speak = (moment: BarkMoment, hero: HeroClass) => {
     const rule: { lines: number; chance: number; urgent?: boolean } = BARKS[moment];
     if ((!rule.urgent && clock() - last < QUIET) || chance() >= rule.chance) return;

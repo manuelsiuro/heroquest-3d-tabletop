@@ -167,16 +167,19 @@ export const setActiveSlot = (slot: number): number => {
   return s;
 };
 
-// ---------------------------------------------------------------- two tabs on one slot
+// ---------------------------------------------------------------- two tabs on one game
 
 /**
- * What this tab last read or wrote under a key of its slot. When something else is stored there now,
- * another tab has played the slot since: this one's writes are held back (`ours`) until the player
+ * What this tab last read or wrote under a key of its slot, or of today's vault. When something else is
+ * stored there now, another tab has played it since: this one's writes are held back (`ours`) until the player
  * says which progress to keep.
  */
 const kept = new Map<string, { ours: string | null; disk: string | null }>();
 let keptOf: Storage | null = null;
-const otherTabListeners = new Set<() => void>();
+/** What two tabs may both play: the slot's campaign and quest, or today's vault. */
+export type Shared = 'slot' | 'daily';
+const sharedKeys = (what: Shared): string[] => (what === 'daily' ? [KEYS.daily] : Object.values(slotKeys(getActiveSlot())));
+const otherTabListeners = new Set<(what: Shared) => void>();
 
 /** This tab goes on from what is stored under these keys. */
 function goOnFrom(...keys: string[]) {
@@ -194,12 +197,12 @@ const playedElsewhere = (key: string): boolean => {
   return k !== undefined && readRaw(key) !== k.disk;
 };
 
-/** Writes (null: removes) a key of a slot, unless another tab has written it since this one did. */
-function writeSlot(key: string, value: unknown): boolean {
+/** Writes (null: removes) such a key, unless another tab has written it since this one did. */
+function writeShared(key: string, value: unknown): boolean {
   if (held(key)) return true;
   if (playedElsewhere(key)) {
     kept.get(key)!.ours = value === null ? null : JSON.stringify(value);
-    otherTabListeners.forEach((f) => f());
+    otherTabListeners.forEach((f) => f(key === KEYS.daily ? 'daily' : 'slot'));
     return false;
   }
   if (value === null) remove(key);
@@ -208,11 +211,10 @@ function writeSlot(key: string, value: unknown): boolean {
   return stored;
 }
 
-/** `fn` runs when another tab changes the slot this one plays, and when a write of this one is held back for it. */
-export function onOtherTab(fn: () => void): () => void {
+/** `fn` runs when another tab changes the slot this one plays or today's vault, and when a write of this one is held back for it. */
+export function onOtherTab(fn: (what: Shared) => void): () => void {
   const on = (e: StorageEvent) => {
-    const { campaign, quest } = slotKeys(getActiveSlot());
-    if ([campaign, quest].some((key) => (e.key === null || e.key === key) && playedElsewhere(key))) fn();
+    for (const what of ['slot', 'daily'] as const) if (sharedKeys(what).some((key) => (e.key === null || e.key === key) && playedElsewhere(key))) fn(what);
   };
   otherTabListeners.add(fn);
   window.addEventListener('storage', on);
@@ -222,15 +224,15 @@ export function onOtherTab(fn: () => void): () => void {
   };
 }
 
-/** Goes on with the progress as another tab left it: its campaign (loadQuest has its quest). */
+/** Goes on with the slot as another tab left it: its campaign (loadQuest has its quest; loadDaily, today's vault). */
 export function takeTheirs(): Campaign | null {
-  goOnFrom(...Object.values(slotKeys(getActiveSlot())));
+  goOnFrom(...sharedKeys('slot'));
   return loadCampaign();
 }
 
 /** Puts this tab's progress back over the other tab's. */
-export function keepOurs() {
-  for (const key of Object.values(slotKeys(getActiveSlot()))) {
+export function keepOurs(what: Shared = 'slot') {
+  for (const key of sharedKeys(what)) {
     if (!playedElsewhere(key)) continue;
     restoreRaw(key, kept.get(key)!.ours);
     goOnFrom(key);
@@ -245,7 +247,7 @@ export const loadCampaign = (slot = getActiveSlot()): Campaign | null => {
   goOnFrom(slotKeys(slot).campaign);
   return readCampaign(slot);
 };
-export const saveCampaign = (c: Campaign, slot = getActiveSlot()) => writeSlot(slotKeys(slot).campaign, c);
+export const saveCampaign = (c: Campaign, slot = getActiveSlot()) => writeShared(slotKeys(slot).campaign, c);
 
 /** The generation of whatever makes a quest's board from its id (nothing: it is a written quest). */
 const madeBy = (questId: string): Pick<QuestSave, 'delveGen' | 'wildGen'> =>
@@ -285,8 +287,8 @@ function readQuest(key: string): QuestSave | null {
   return q;
 }
 const marked = (q: QuestSave): QuestSave => ({ ...q, ...madeBy(q.state.questId) });
-export const saveQuest = (q: QuestSave, slot = getActiveSlot()) => writeSlot(slotKeys(slot).quest, marked(q));
-export const clearQuest = (slot = getActiveSlot()) => void writeSlot(slotKeys(slot).quest, null);
+export const saveQuest = (q: QuestSave, slot = getActiveSlot()) => writeShared(slotKeys(slot).quest, marked(q));
+export const clearQuest = (slot = getActiveSlot()) => void writeShared(slotKeys(slot).quest, null);
 
 /** Where a game under way is kept: the slot's quest, or today's vault. */
 export interface QuestStore {
@@ -294,9 +296,10 @@ export interface QuestStore {
   clear(): void;
 }
 export const SLOT_STORE: QuestStore = { save: (q) => void saveQuest(q), clear: () => clearQuest() };
-export const dailyStore = (day: string): QuestStore => ({ save: (q) => void writeJSON(KEYS.daily, marked({ ...q, day })), clear: () => remove(KEYS.daily) });
-/** Today's vault under way (another day's is over). */
+export const dailyStore = (day: string): QuestStore => ({ save: (q) => void writeShared(KEYS.daily, marked({ ...q, day })), clear: () => void writeShared(KEYS.daily, null) });
+/** Today's vault under way (another day's is over), for this tab to go on from. */
 export const loadDaily = (day: string): QuestSave | null => {
+  goOnFrom(KEYS.daily);
   const q = readQuest(KEYS.daily);
   return q?.day === day ? q : null;
 };

@@ -232,7 +232,8 @@ export function ValeScreen(props: {
   };
 
   // ---------------------------------------------------------------- the panel
-  const here = sel === w.at;
+  // (on the road the campaign may be there already: the company on the map is not, nor can anything be done)
+  const here = !walking && sel === w.at;
   const place = PLACES[sel];
   const won = wonAt(w, sel);
   const again = returnBoard(c, sel);
@@ -250,7 +251,7 @@ export function ValeScreen(props: {
 
   /** What can be done here, the thing to do first at the head. */
   const doings: Array<Omit<Parameters<typeof Doing>[0], 'main' | 'button'>> = [];
-  if (!here) doings.push({ icon: 'boots', label: walking ? t('vale.walking') : t('vale.go'), note: trip || w.ambush || w.meeting ? undefined : t('vale.noRoad'), disabled: !trip || walking, onClick: () => void setOut() });
+  if (!here) doings.push({ icon: 'boots', label: walking ? t('vale.walking') : t('vale.go'), note: walking || trip || w.ambush || w.meeting ? undefined : t('vale.noRoad'), disabled: !trip || walking, onClick: () => void setOut() });
   else {
     if (village) {
       const meal = canBuyFood(c);
