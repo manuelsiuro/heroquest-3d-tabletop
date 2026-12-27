@@ -7,7 +7,7 @@ import type { BiomeDef } from '../biomes';
 import type { LightAnchor, Quality } from '../types';
 import type { CutawayUniforms } from './cutaway';
 import type { FogOfWar } from './fog';
-import { terrainTiles } from './tiles';
+import { type Area, terrainTiles } from './tiles';
 
 export interface OutsideDressing {
   group: THREE.Group;
@@ -31,8 +31,8 @@ export interface OutsideCtx {
   /** The board's scratch object and colour, shared so the rock makes no objects of its own. */
   dummy: THREE.Object3D;
   tint: THREE.Color;
-  /** Chunk bounds when built on a chunked board (inline type to avoid import cycle with board.ts). */
-  area?: { x0: number; y0: number; x1: number; y1: number };
+  /** The chunk's bounds, on a chunked board. */
+  area?: Area;
   /** The board's camera cutaway: what stands tall gives way to the view. */
   cut: CutawayUniforms;
   open: OpenGround;

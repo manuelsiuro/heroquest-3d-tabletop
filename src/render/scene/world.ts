@@ -300,8 +300,11 @@ export class World {
     const seed = s.questId.length * 31 + b.w * 7;
     // a delve floor's pillars stand as carved columns (a written quest's board stays as it was)
     const columns = isDelve(this.q.id);
-    this.chunked = isBig(b) ? new ChunkedBoard(b, this.fog, this.quality, seed, this.q.biome, BUILDINGS[this.q.id] ?? '', columns) : null;
-    this.boardMeshes = this.chunked ?? buildBoardMeshes(b, this.fog, this.quality, seed, this.q.biome, BUILDINGS[this.q.id] ?? '', undefined, columns, undefined, biome.open ? openGround(this.q, biome.glow) : undefined);
+    const buildings = BUILDINGS[this.q.id] ?? '';
+    this.chunked = isBig(b) ? new ChunkedBoard(b, this.fog, this.quality, seed, this.q.biome, buildings, columns) : null;
+    this.boardMeshes =
+      this.chunked ??
+      buildBoardMeshes({ b, fog: this.fog, quality: this.quality, seed, biomeId: this.q.biome, buildings, columns, open: biome.open ? openGround(this.q, biome.glow) : undefined });
     this.level.add(this.boardMeshes.group);
     this.boardMeshes.setExplored((i) => this.reveal || this.fog.explored(i));
     // a big board's air fills a window that follows the view (see followView), not the whole board

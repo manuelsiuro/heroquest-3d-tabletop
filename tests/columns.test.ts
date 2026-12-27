@@ -3,7 +3,7 @@ import { shapeMask } from '../src/content/delve/roomShapes';
 import { delveId } from '../src/content/delve/spec';
 import { questById, QUESTS } from '../src/content/quests';
 import { boardOf, type Board } from '../src/engine/board';
-import { columnRoom } from '../src/render/scene/board';
+import { columnRoom } from '../src/render/scene/boardPlan';
 
 /** A board of one room (region 1) shaped by a mask, with a ring of rock round it. */
 function roomBoard(mask: Uint8Array, w: number, h: number): Board {

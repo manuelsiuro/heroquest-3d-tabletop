@@ -3,6 +3,14 @@
 import * as THREE from 'three';
 import type { QuestDef } from '../../engine/types';
 
+/** A rectangle of tiles, `x1` and `y1` excluded. */
+export interface Area {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
 export const tileToWorld = (b: { w: number; h: number }, x: number, y: number) =>
   new THREE.Vector3(x - (b.w - 1) / 2, 0, y - (b.h - 1) / 2);
 

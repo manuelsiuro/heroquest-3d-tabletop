@@ -21,8 +21,21 @@ export function createCutawayUniforms(): CutawayUniforms {
   };
 }
 
+/** Per frame: the walls between the camera and its target give way. */
+export function aimCutaway(u: CutawayUniforms, camera: THREE.Camera, target: THREE.Vector3, enabled: boolean) {
+  const dx = camera.position.x - target.x;
+  const dy = camera.position.y - target.y;
+  const dz = camera.position.z - target.z;
+  // how steep the view is: top-down views need no cutaway
+  const flat = Math.hypot(dx, dz) / Math.max(0.001, Math.sqrt(dx * dx + dy * dy + dz * dz));
+  u.uCam.value.set(camera.position.x, camera.position.z);
+  u.uTarget.value.set(target.x, target.z);
+  u.uAmount.value = enabled ? THREE.MathUtils.smoothstep(flat, 0.25, 0.6) : 0;
+}
+
 /** The shader's cut factor, on the CPU (keep the two in step). */
 export function cutFactor(u: CutawayUniforms, x: number, z: number): number {
+  if (u.uAmount.value === 0) return 0;
   let tx = u.uCam.value.x - u.uTarget.value.x;
   let tz = u.uCam.value.y - u.uTarget.value.y;
   const len = Math.hypot(tx, tz) || 1;
