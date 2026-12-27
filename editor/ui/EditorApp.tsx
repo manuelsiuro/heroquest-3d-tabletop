@@ -9,7 +9,7 @@ import { chapterTitle } from '../core/conditions';
 import { MONSTER_CATALOG, SCENERY_CATALOG } from '../core/catalog';
 import { folkLabel } from '../core/talks';
 import { factsBefore } from '../core/facts';
-import { moveFolk, moveScenery, placeFolk, placeScenery } from '../core/places';
+import { moveScenery, placeFolk, placeScenery } from '../core/places';
 import {
   createBlankScenario,
   floodFillTile,
@@ -27,18 +27,7 @@ import {
   addTriggerSpawn,
   entitiesAtTile,
   eraseAtTile,
-  moveChest,
-  moveCompanion,
-  moveExit,
-  moveFurniture,
-  moveKey,
-  moveMonster,
-  movePiece,
-  moveProp,
-  moveSidequest,
-  moveStart,
-  moveTrader,
-  moveTrap,
+  moveEntity,
   placeChest,
   placeFurniture,
   placeKey,
@@ -469,49 +458,16 @@ export function EditorApp() {
 
   const houseDrag = useRef<{ key: string; from: QuestDef } | null>(null);
   const handleMoveEntity = useCallback(
-    (sel: Selection, x: number, y: number, moveOpts?: { coalesceKey?: string }) => {
-      const ck = moveOpts?.coalesceKey ?? `move:${sel.kind}:${'index' in sel ? sel.index : 0}`;
+    (sel: Selection, x: number, y: number, stroke: string) =>
       editQuest((q) => {
-        switch (sel.kind) {
-          case 'monster':
-            return moveMonster(q, sel.index, x, y);
-          case 'chest':
-            return moveChest(q, sel.index, x, y);
-          case 'trader':
-            return moveTrader(q, sel.index, x, y);
-          case 'folk':
-            return moveFolk(q, sel.index, x, y);
-          case 'scenery': {
-            // from where the drag began: what it passes over on its way stays as it was
-            if (houseDrag.current?.key !== ck) houseDrag.current = { key: ck, from: q };
-            const { from } = houseDrag.current;
-            const moved = moveScenery(from, sel.index, x, y);
-            const home = from.scenery?.[sel.index];
-            return moved === from && (home?.x !== x || home.y !== y) ? q : moved;
-          }
-          case 'furniture':
-            return moveFurniture(q, sel.index, x, y);
-          case 'trap':
-            return moveTrap(q, sel.index, x, y);
-          case 'prop':
-            return moveProp(q, sel.index, x, y);
-          case 'piece':
-            return movePiece(q, sel.index, x, y);
-          case 'key':
-            return moveKey(q, sel.index, x, y);
-          case 'sidequest':
-            return moveSidequest(q, sel.index, x, y);
-          case 'start':
-            return moveStart(q, sel.index, x, y);
-          case 'exit':
-            return moveExit(q, x, y);
-          case 'companion':
-            return moveCompanion(q, x, y);
-          default:
-            return q;
-        }
-      }, ck);
-    },
+        if (sel.kind !== 'scenery') return moveEntity(q, sel, x, y);
+        // from where the drag began: what it passes over on its way stays as it was
+        if (houseDrag.current?.key !== stroke) houseDrag.current = { key: stroke, from: q };
+        const { from } = houseDrag.current;
+        const moved = moveScenery(from, sel.index, x, y);
+        const home = from.scenery?.[sel.index];
+        return moved === from && (home?.x !== x || home.y !== y) ? q : moved;
+      }, stroke),
     [editQuest]
   );
 
@@ -983,7 +939,7 @@ export function EditorApp() {
                   who={who}
                   fitKey={fitKey}
                   tool={tool}
-                  toolOpts={opts}
+                  opts={opts}
                   selection={selection}
                   layers={layers}
                   reachability={reachability}
@@ -994,15 +950,14 @@ export function EditorApp() {
                   onToggleLayer={(k) => setLayers((prev) => ({ ...prev, [k]: !prev[k] }))}
                   onSelect={selectAndInspect}
                   onPickEdge={handlePickEdge}
-                  onPickTarget={(target) => {
+                  onPick={(target) => {
                     pickCbRef.current?.(target);
                     pickCbRef.current = null;
                     pickBackRef.current = null;
                     setPickMode(null);
                   }}
                   onCancelPick={cancelPick}
-                  onTileDown={(x, y, o) => applyToolAt(x, y, o.coalesceKey, o.rightClick)}
-                  onTileDrag={(x, y, o) => applyToolAt(x, y, o.coalesceKey, Boolean(o.rightClick))}
+                  onTile={(x, y, { erase, stroke }) => applyToolAt(x, y, stroke, erase)}
                   onRectCommit={handleRectCommit}
                   onMoveEntity={handleMoveEntity}
                   onStrokeEnd={endStroke}

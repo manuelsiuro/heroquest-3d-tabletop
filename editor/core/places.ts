@@ -45,11 +45,6 @@ export function updateFolk(q: QuestDef, index: number, patch: Partial<FolkDef>):
 
 export const moveFolk = (q: QuestDef, index: number, x: number, y: number): QuestDef => (isValidFloorTile(q, x, y) ? updateFolk(q, index, { x, y }) : q);
 
-export function removeFolk(q: QuestDef, index: number): QuestDef {
-  const folk = (q.folk ?? []).filter((_, i) => i !== index);
-  return { ...q, folk: folk.length ? folk : undefined };
-}
-
 // ---------------------------------------------------------------- peace
 
 /** A peaceful place is left, not won: its objective is the way out. */

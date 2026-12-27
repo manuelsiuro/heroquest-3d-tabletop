@@ -2,13 +2,12 @@
 
 import { FURNITURE_CATALOG, MONSTER_CATALOG, PIECE_CATALOG, TERRAIN_CATALOG, THEME_CATALOG, TRADER_CATALOG, TRAP_CATALOG } from './catalog';
 import { mapSize } from './grid';
-import { inArea, KINDS, rebuild, refKey, type Tile } from './objects';
+import { inArea, KINDS, rebuild, refKey } from './objects';
 import { objectsOf } from './selecting';
-import { compressTerrainRects, terrainMapFromQuest } from './terrain';
+import { terrainMapFromQuest, tileOf, withTerrain, type PaintableTerrain } from './terrain';
 import { PAINTABLE_TERRAINS, type ObjectKind, type Selection } from './types';
 import { ALL_FURNITURE, ALL_THEMES, ALL_TRAPS } from '../../src/scenario/pack';
 import type { QuestDef, Theme } from '../../src/engine/types';
-import type { PaintableTerrain } from './terrain';
 
 export const REPLACEABLE = ['monster', 'furniture', 'trap', 'trader', 'piece', 'terrain', 'theme'] as const;
 export type Replaceable = (typeof REPLACEABLE)[number];
@@ -48,7 +47,7 @@ export function presentIn(q: QuestDef, what: Replaceable, sel: Selection | null)
   const count = new Map<string, number>();
   const add = (id: string) => count.set(id, (count.get(id) ?? 0) + 1);
   if (what === 'terrain') {
-    for (const [k, type] of terrainMapFromQuest(q)) if (scope.tile(...(k.split(',').map(Number) as Tile))) add(type);
+    for (const [k, type] of terrainMapFromQuest(q)) if (scope.tile(...tileOf(k))) add(type);
   } else if (what === 'theme') {
     for (const letter of new Set(q.map.join(''))) if (q.themes[letter] && scope.room(letter)) add(q.themes[letter]);
   } else {
@@ -69,8 +68,8 @@ export function replaceType(q: QuestDef, what: Replaceable, from: string, to: st
   if (what === 'terrain') {
     const { w, h } = mapSize(q);
     const ground = terrainMapFromQuest(q);
-    for (const [k, type] of ground) if (type === from && scope.tile(...(k.split(',').map(Number) as Tile))) ground.set(k, to as PaintableTerrain);
-    return { ...q, terrain: compressTerrainRects(ground, w, h) };
+    for (const [k, type] of ground) if (type === from && scope.tile(...tileOf(k))) ground.set(k, to as PaintableTerrain);
+    return withTerrain(q, ground, w, h);
   }
   const key = typeKey(what);
   return rebuild(q, (kind, o, i) => {

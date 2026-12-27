@@ -12,6 +12,8 @@ function terrainBounds(q: QuestDef): { w: number; h: number } {
 export type PaintableTerrain = Exclude<Terrain, 'bridge'>;
 
 const tileKey = (x: number, y: number) => `${x},${y}`;
+/** The tile a key of the terrain's map names. */
+export const tileOf = (key: string) => key.split(',').map(Number) as [number, number];
 
 export function terrainMapFromQuest(q: QuestDef): Map<string, PaintableTerrain> {
   const out = new Map<string, PaintableTerrain>();
@@ -69,6 +71,12 @@ export function compressTerrainRects(
   return out;
 }
 
+/** The quest with this terrain, on w×h tiles, and no other. */
+export function withTerrain(q: QuestDef, tiles: Map<string, PaintableTerrain>, w: number, h: number): QuestDef {
+  const rects = compressTerrainRects(tiles, w, h);
+  return { ...q, terrain: rects.length ? rects : undefined };
+}
+
 export function paintTerrainTile(
   q: QuestDef,
   x: number,
@@ -95,9 +103,7 @@ export function paintTerrainTile(
       else map.set(k, type);
     }
   }
-  if (!changed) return q;
-  const rects = compressTerrainRects(map, w, h);
-  return { ...q, terrain: rects.length ? rects : undefined };
+  return changed ? withTerrain(q, map, w, h) : q;
 }
 
 export function clearTerrainOnTiles(q: QuestDef, coords: Array<[number, number]>): QuestDef {
@@ -107,7 +113,12 @@ export function clearTerrainOnTiles(q: QuestDef, coords: Array<[number, number]>
   for (const [x, y] of coords) {
     if (map.delete(tileKey(x, y))) changed = true;
   }
-  if (!changed) return q;
-  const rects = compressTerrainRects(map, w, h);
-  return { ...q, terrain: rects.length ? rects : undefined };
+  return changed ? withTerrain(q, map, w, h) : q;
+}
+
+/** Clears the chasms among some tiles: a bridge laid over one is what is walked on there. */
+export function clearChasms(q: QuestDef, coords: Array<[number, number]>): QuestDef {
+  const map = terrainMapFromQuest(q);
+  const under = coords.filter(([x, y]) => map.get(tileKey(x, y)) === 'chasm');
+  return under.length ? clearTerrainOnTiles(q, under) : q;
 }
