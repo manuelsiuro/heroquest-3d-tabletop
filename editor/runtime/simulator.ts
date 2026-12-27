@@ -2,9 +2,12 @@
 
 import { noFinds } from '../../src/content/finds/sum';
 import { HERO_ORDER, type GameState, type HeroClass, type PartyHero } from '../../src/engine/types';
+import { createGame } from '../../src/engine/state';
 import { kitFor, playQuest } from '../../tests/bot';
 import type { PartyPreset, ScenarioChapter } from '../core/types';
+import { mapSize } from '../core/grid';
 import { registerEditorQuest } from './questRegistry';
+import { addTrace, noTrace, traceGame, type Trace } from './trace';
 
 export interface SeedRunResult {
   seed: number;
@@ -100,6 +103,8 @@ export async function runBalanceSimulation(
     runs: number;
     startSeed?: number;
     maxRounds?: number;
+    /** Told once at the end, of all the games played. */
+    onTrace?(trace: Trace, games: number): void;
     onProgress?(done: number, total: number, partial: SimulationReport): void;
     signal?: AbortSignal;
   }
@@ -109,6 +114,7 @@ export async function runBalanceSimulation(
   const maxRounds = Math.max(5, Math.min(200, Math.floor(opts.maxRounds ?? 60)));
   const results: SeedRunResult[] = [];
   let aborted = false;
+  const trace = noTrace();
   for (let i = 0; i < total; i++) {
     if (opts.signal?.aborted) {
       aborted = true;
@@ -120,7 +126,9 @@ export async function runBalanceSimulation(
     const reg = registerEditorQuest(chapter);
     let s: GameState;
     try {
-      s = playQuest(reg.questId, party, seed, maxRounds).state;
+      const run = playQuest(reg.questId, party, seed, maxRounds);
+      s = run.state;
+      addTrace(trace, traceGame(createGame(reg.quest, party, seed), run.events, mapSize(reg.quest).w));
     } finally {
       reg.dispose();
     }
@@ -144,5 +152,6 @@ export async function runBalanceSimulation(
     // Yield to browser event loop between runs so progress updates smoothly
     await new Promise((r) => setTimeout(r, 0));
   }
+  if (results.length) opts.onTrace?.(trace, results.length);
   return summarize(results, aborted);
 }

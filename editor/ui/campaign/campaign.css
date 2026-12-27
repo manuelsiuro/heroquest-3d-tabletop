@@ -1,0 +1,744 @@
+/* The campaign studio (.ed-studio), the heatmap's bar and the playtest's setup. Sizes in rem, as in editor.css. */
+
+.ed-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ed-studio {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  background: var(--ed-bg);
+  color: var(--ed-text);
+  font: 0.8125rem/1.45 var(--ed-ui);
+}
+
+.ed-studio-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: calc(0.625rem + env(safe-area-inset-top)) 1.25rem 0.5rem;
+  background: #100f0d;
+}
+
+.ed-studio-head h2 {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ed-studio-tabs {
+  flex: none;
+  display: flex;
+  gap: 0.25rem;
+  padding: 0 1.25rem;
+  background: #100f0d;
+  border-bottom: 1px solid var(--ed-line-strong);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ed-studio-tabs .ed-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex: none;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.8125rem;
+  text-transform: none;
+}
+
+.ed-studio-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
+  scrollbar-width: thin;
+  scrollbar-color: var(--ed-line-strong) transparent;
+}
+
+/* children of a scrolling column keep their height */
+.ed-studio-body > * {
+  flex: none;
+}
+
+.ed-studio :focus-visible,
+.ed-heatbar :focus-visible {
+  outline: 2px solid var(--ed-accent-hi);
+  outline-offset: 2px;
+}
+
+.ed-studio h2:focus {
+  outline: none;
+}
+
+.ed-studio p {
+  margin: 0;
+}
+
+.ed-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ed-accent-hi);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+.ed-notes,
+.ed-checks {
+  list-style: none;
+  margin: 0.375rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.ed-note {
+  display: flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  color: var(--ed-text-2);
+}
+
+.ed-note > svg {
+  align-self: center;
+}
+
+.ed-note.is-error > svg {
+  color: var(--ed-fail);
+}
+
+.ed-note.is-warning > svg {
+  color: var(--ed-warn);
+}
+
+.ed-note.is-ok > svg {
+  color: var(--ed-ok);
+}
+
+.ed-pick {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1.75rem;
+  cursor: pointer;
+}
+
+/* ---------------------------------------------------------- Board */
+
+.ed-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.ed-board-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.ed-board-side {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.ed-line {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ed-chapter {
+  position: relative;
+  padding: 0 0 0.875rem 2.75rem;
+}
+
+/* the line the chapters hang on */
+.ed-chapter::before {
+  content: '';
+  position: absolute;
+  left: 0.9375rem;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--ed-line-strong);
+}
+
+.ed-chapter:first-child::before {
+  top: 1rem;
+}
+
+.ed-chapter:last-child::before {
+  bottom: auto;
+  height: 1rem;
+}
+
+.ed-chapter-knot {
+  position: absolute;
+  left: 0;
+  top: 0.75rem;
+  width: 2rem;
+  height: 2rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid var(--ed-brass);
+  background: var(--ed-bg);
+  color: var(--ed-brass);
+  font-weight: 700;
+}
+
+/* a chapter that may be passed over stands off the line */
+.ed-chapter.is-branch {
+  padding-left: 5.5rem;
+}
+
+.ed-chapter.is-branch .ed-chapter-knot {
+  left: 2.75rem;
+  border-color: var(--ed-info);
+  color: var(--ed-info);
+}
+
+.ed-chapter.is-branch::after {
+  content: '';
+  position: absolute;
+  left: 0.9375rem;
+  top: 0;
+  width: 1.8125rem;
+  height: 1.75rem;
+  border: solid var(--ed-info);
+  border-width: 0 0 2px 2px;
+  border-bottom-left-radius: 1rem;
+}
+
+.ed-chapter-card {
+  display: grid;
+  grid-template-columns: auto 9.5rem minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.625rem;
+  border: 1px solid var(--ed-line);
+  border-radius: 0.5rem;
+  background: var(--ed-surface);
+}
+
+.ed-chapter.is-current .ed-chapter-card {
+  border-color: var(--ed-accent);
+}
+
+.ed-chapter.is-held .ed-chapter-card {
+  opacity: 0.5;
+}
+
+.ed-chapter.is-drop-before .ed-chapter-card {
+  box-shadow: 0 -0.5rem 0 -0.25rem var(--ed-accent);
+}
+
+.ed-chapter.is-drop-after .ed-chapter-card {
+  box-shadow: 0 0.5rem 0 -0.25rem var(--ed-accent);
+}
+
+.ed-chapter-grip {
+  align-self: stretch;
+  width: 1.75rem;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 0.375rem;
+  background: none;
+  color: var(--ed-text-3);
+  cursor: grab;
+  touch-action: none;
+}
+
+.ed-chapter-grip:hover {
+  background: var(--ed-surface-3);
+  color: var(--ed-text);
+}
+
+.ed-chapter-map {
+  height: 5.5rem;
+  padding: 0.25rem;
+  border: 1px solid var(--ed-line);
+  border-radius: 0.375rem;
+  background: #0b0a09;
+  cursor: pointer;
+}
+
+.ed-chapter-map:hover {
+  border-color: var(--ed-line-strong);
+}
+
+.ed-minimap {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ed-chapter-body h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.ed-chapter-line {
+  color: var(--ed-text-2);
+}
+
+.ed-chapter-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 1rem;
+  margin: 0.25rem 0 0.375rem;
+}
+
+.ed-chapter-facts div {
+  display: flex;
+  gap: 0.3125rem;
+}
+
+.ed-chapter-facts dt {
+  color: var(--ed-text-3);
+}
+
+.ed-chapter-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.ed-chapter-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.ed-chapter-tags button {
+  border: 0;
+  height: auto;
+  min-height: 1.25rem;
+  text-align: left;
+  white-space: normal;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.ed-chapter-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.ed-chapter-level {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.ed-chapter-level select {
+  width: 3.75rem;
+}
+
+.ed-chapter-buttons {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.ed-condition,
+.ed-chapter-fault {
+  grid-column: 1 / -1;
+}
+
+.ed-condition {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 0.625rem;
+  border-top: 1px solid var(--ed-line);
+}
+
+.ed-condition-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.ed-condition-side .ed-select,
+.ed-condition-side .ed-input {
+  width: 16rem;
+}
+
+.ed-condition-side .ed-badge button {
+  display: inline-flex;
+  padding: 0.125rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* ---------------------------------------------------------- Curves and reports */
+
+.ed-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.ed-tiles div {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--ed-line);
+  border-radius: 0.5rem;
+  background: var(--ed-surface);
+}
+
+.ed-tiles dt {
+  color: var(--ed-text-3);
+  font-size: 0.75rem;
+}
+
+.ed-tiles dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.ed-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
+  gap: 0.75rem;
+}
+
+.ed-chart {
+  margin: 0;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--ed-line);
+  border-radius: 0.5rem;
+  background: var(--ed-surface);
+}
+
+.ed-chart figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+}
+
+.ed-chart figcaption span {
+  color: var(--ed-text-3);
+}
+
+.ed-chart output {
+  flex-basis: 100%;
+  color: var(--ed-text-2);
+}
+
+.ed-chart svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.ed-chart text {
+  fill: var(--ed-text-3);
+  font-size: 13px;
+}
+
+.ed-chart text.ed-chart-value {
+  fill: var(--ed-text);
+  font-size: 14px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.ed-chart g:focus {
+  outline: none;
+}
+
+.ed-chart g:focus-visible circle {
+  stroke: var(--ed-text);
+}
+
+.ed-chart-grid {
+  stroke: var(--ed-line);
+}
+
+.ed-chart-hair {
+  stroke: var(--ed-line-strong);
+}
+
+.ed-chart-line {
+  fill: none;
+  stroke: var(--ed-accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.ed-chart-dot {
+  fill: var(--ed-accent);
+  stroke: var(--ed-surface);
+  stroke-width: 2;
+}
+
+.ed-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--ed-line);
+  border-radius: 0.5rem;
+}
+
+.ed-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.ed-table th,
+.ed-table td {
+  padding: 0.375rem 0.625rem;
+  text-align: left;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.ed-table thead th {
+  color: var(--ed-text-3);
+  background: var(--ed-surface);
+}
+
+.ed-table tbody tr {
+  border-top: 1px solid var(--ed-line);
+}
+
+.ed-table tr.is-current {
+  background: var(--ed-accent-soft);
+}
+
+.ed-sim-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.ed-sim-form fieldset,
+.ed-setup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ed-sim-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.ed-sim-numbers .ed-field {
+  width: 7.5rem;
+}
+
+.ed-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.ed-progress progress {
+  flex: 1 1 auto;
+  height: 0.5rem;
+  accent-color: var(--ed-accent);
+}
+
+.ed-report {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.ed-tune {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr) auto;
+  gap: 0.5rem 0.75rem;
+  align-items: start;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--ed-line);
+}
+
+.ed-tune > .ed-badge {
+  justify-self: start;
+}
+
+.ed-tune-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+/* ---------------------------------------------------------- Publish check */
+
+.ed-publish-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.9375rem;
+}
+
+.ed-check-row {
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--ed-line);
+}
+
+.ed-check-row h3 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ed-text);
+}
+
+.ed-check-item {
+  display: block;
+  margin-left: 1.25rem !important;
+  color: var(--ed-text-2);
+}
+
+.ed-check-item.is-error {
+  color: var(--ed-fail);
+}
+
+/* ---------------------------------------------------------- Heatmap, playtest */
+
+.ed-heatbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.3125rem 0.625rem;
+  border-top: 1px solid var(--ed-line);
+  background: var(--ed-surface);
+}
+
+.ed-heatbar i {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 2px;
+}
+
+.ed-setup {
+  flex-direction: column;
+}
+
+.ed-setup .ed-btn {
+  align-self: flex-start;
+}
+
+.ed-setup-seed {
+  width: 8rem;
+}
+
+.ed-tale {
+  text-align: center;
+  white-space: pre-line;
+}
+
+.ed-tale p {
+  max-width: 38rem;
+  margin: 0.5rem auto;
+}
+
+@media (max-width: 1100px) {
+  .ed-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ed-board-side {
+    position: static;
+  }
+}
+
+@media (max-width: 760px) {
+  .ed-studio-head {
+    padding-inline: 0.75rem;
+  }
+  .ed-studio-tabs {
+    padding: 0 0.5rem;
+  }
+  .ed-studio-body {
+    padding-inline: 0.75rem;
+  }
+  .ed-studio .ed-btn,
+  .ed-heatbar .ed-btn,
+  .ed-studio .ed-tab {
+    min-height: 2.375rem;
+  }
+  .ed-studio .ed-btn-icon {
+    min-width: 2.375rem;
+  }
+  .ed-pick {
+    min-height: 2.375rem;
+  }
+  .ed-chapter {
+    padding-left: 2.25rem;
+  }
+  .ed-chapter-knot {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+  .ed-chapter::before,
+  .ed-chapter.is-branch::after {
+    left: 0.8125rem;
+  }
+  .ed-chapter.is-branch {
+    padding-left: 3.5rem;
+  }
+  .ed-chapter.is-branch .ed-chapter-knot {
+    left: 1.375rem;
+  }
+  .ed-chapter.is-branch::after {
+    width: 0.625rem;
+  }
+  .ed-chapter-card {
+    grid-template-columns: auto 5.5rem minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+  .ed-chapter-map {
+    height: 4.5rem;
+    align-self: start;
+  }
+  .ed-chapter-side {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .ed-tune {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

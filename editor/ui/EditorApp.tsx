@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { QuestDef } from '../../src/engine/types';
 import { castOf } from '../core/cast';
+import * as chaptersOf from '../core/chapters';
+import { chapterTitle } from '../core/conditions';
 import { MONSTER_CATALOG } from '../core/catalog';
 import {
-  createBlankChapter,
   createBlankScenario,
   ensureUniqueId,
   floodFillTile,
@@ -78,12 +79,18 @@ import {
 } from '../core/types';
 import { applyQuickFix, computeReachability, diagnoseChapter } from '../core/validate';
 import { BlueprintCanvas, type BlueprintHandle } from './BlueprintCanvas';
+import type { PlaytestRun } from '../runtime/playtestRun';
+import type { Trace } from '../runtime/trace';
+import { CampaignStudio, type StudioTab } from './campaign/CampaignStudio';
+import { useCampaignSim } from './campaign/useCampaignSim';
 import { CastPanel } from './CastPanel';
+import { HeatBar, heatOf, type HeatKind } from './HeatBar';
 import { EdIcon, type EdIconName } from './icons';
 import { InspectorPanel, type InspectorTab } from './InspectorPanel';
 import { BalanceModal, ImportExportModal, LibraryModal, TemplatesModal } from './Modals';
 import { PlaytestModal } from './PlaytestModal';
 import { StoryWorkspace } from './story/StoryWorkspace';
+import { PlaytestSetup } from './PlaytestSetup';
 import { ToolPalette } from './ToolPalette';
 import { usePackHistory } from './usePackHistory';
 import { ValidationDrawer } from './ValidationDrawer';
@@ -123,7 +130,7 @@ const INITIAL_OPTS: ToolOptions = {
 
 const STORAGE_FULL = 'Not saved: the browser’s storage is full or blocked.';
 
-type ActiveModal = null | 'io' | 'templates' | 'library' | 'balance' | 'playtest' | 'story';
+type ActiveModal = null | 'io' | 'templates' | 'library' | 'balance' | 'playtest' | 'setup' | 'campaign' | 'story';
 
 function isSelectionValid(q: QuestDef, sel: Selection): boolean {
   switch (sel.kind) {
@@ -195,8 +202,18 @@ export function EditorApp() {
   const [showFog, setShowFog] = useState<boolean>(initialPrefs.showFog ?? false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [modal, setModal] = useState<ActiveModal>(null);
-  const [playtestCfg, setPlaytestCfg] = useState<{ seed: number; preset: PartyPreset; finds: boolean } | null>(null);
   const [storyAt, setStoryAt] = useState<StoryPlace>({ tab: 'talks' });
+  const [playtestCfg, setPlaytestCfg] = useState<{ seed: number; preset: PartyPreset; finds: boolean; run?: PlaytestRun } | null>(null);
+  const [studioTab, setStudioTab] = useState<StudioTab>('board');
+  /** The answers a simulated company gives in conversations (the facts they add). */
+  const [said, setSaid] = useState<string[]>([]);
+  /** What the simulated games did on each map, by quest id, and the map they were played on. */
+  const [heats, setHeats] = useState<Record<string, { quest: QuestDef; trace: Trace; games: number }>>({});
+  const [heatKind, setHeatKind] = useState<HeatKind | null>(null);
+  const [playWhole, setPlayWhole] = useState(false);
+  const sim = useCampaignSim(([report]) =>
+    setHeats((prev) => ({ ...prev, ...Object.fromEntries(report.chapters.flatMap((c, i) => (c.games ? [[report.pack.chapters[i].quest.id, { quest: report.pack.chapters[i].quest, trace: c.trace, games: c.games }]] : []))) })),
+  );
   const [castSeed, setCastSeed] = useState(1);
   const [castShown, setCastShown] = useState(false);
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
@@ -660,44 +677,27 @@ export function EditorApp() {
 
   // Chapter management
   const addChapter = () => {
-    const id = ensureUniqueId(`chapter_${pack.chapters.length + 1}`, pack.chapters.map((c) => c.quest.id));
-    const ch = createBlankChapter(id, pack.chapters.length);
-    editPack((p) => ({ ...p, chapters: [...pack.chapters, ch] }));
+    editPack(chaptersOf.addChapter);
     show(pack.chapters.length);
-    showToast(`Added chapter "${id}"`);
+    showToast(`Added chapter ${pack.chapters.length + 1}`);
   };
-
   const duplicateChapter = (idx: number) => {
-    const src = pack.chapters[idx];
-    const id = ensureUniqueId(`${src.quest.id}_copy`, pack.chapters.map((c) => c.quest.id));
-    const copy: ScenarioChapter = structuredClone(src);
-    copy.quest.id = id;
-    copy.i18n.title.en = `${src.i18n.title.en} (Copy)`;
-    const chapters = pack.chapters.slice();
-    chapters.splice(idx + 1, 0, copy);
-    const normalized = chapters.map((c, i) => ({ ...c, quest: { ...c.quest, order: i } }));
-    editPack((p) => ({ ...p, chapters: normalized }));
+    editPack((p) => chaptersOf.duplicateChapter(p, idx));
     show(idx + 1);
   };
-
   const deleteChapter = (idx: number) => {
-    if (pack.chapters.length <= 1) return;
-    const chapters = pack.chapters.filter((_, i) => i !== idx).map((c, i) => ({ ...c, quest: { ...c.quest, order: i } }));
-    editPack((p) => ({ ...p, chapters }));
-    show(Math.min(idx, chapters.length - 1));
-    showToast('Deleted chapter');
+    if (!editPack((p) => chaptersOf.deleteChapter(p, idx))) return;
+    if (idx <= safeChapterIndex) show(Math.max(0, safeChapterIndex - 1));
+    showToast(`Deleted "${chapterTitle(pack.chapters[idx])}": Undo brings it back`);
   };
-
-  const moveChapter = (idx: number, dir: -1 | 1) => {
-    const target = idx + dir;
-    if (target < 0 || target >= pack.chapters.length) return;
-    const chapters = pack.chapters.slice();
-    const [item] = chapters.splice(idx, 1);
-    chapters.splice(target, 0, item);
-    const normalized = chapters.map((c, i) => ({ ...c, quest: { ...c.quest, order: i } }));
-    editPack((p) => ({ ...p, chapters: normalized }));
-    show(target);
+  const moveChapterTo = (from: number, to: number) => {
+    if (!editPack((p) => chaptersOf.moveChapter(p, from, to))) return;
+    // the chapter on screen stays there, wherever it went
+    const order = pack.chapters.map((_, i) => i).filter((i) => i !== from);
+    order.splice(to, 0, from);
+    show(order.indexOf(safeChapterIndex));
   };
+  const chapterActions = { onSelect: show, onAdd: addChapter, onDuplicate: duplicateChapter, onDelete: deleteChapter, onMoveTo: moveChapterTo };
 
   const handleLoadTemplate = (ch: ScenarioChapter, mode: 'replace' | 'add') => {
     const at = mode === 'add' ? pack.chapters.length : safeChapterIndex;
@@ -741,6 +741,43 @@ export function EditorApp() {
   const { w: mapW, h: mapH } = mapSize(chapter.quest);
   const fitKey = `${pack.id}:${safeChapterIndex}:${mapW}x${mapH}`;
 
+  const measured = heats[chapter.quest.id];
+  // a map of another size has other tiles
+  const heat = measured && mapSize(measured.quest).w === mapW && mapSize(measured.quest).h === mapH ? measured : null;
+  const heatShown = useMemo(() => (heat && heatKind ? heatOf(heat.trace, heatKind) : null), [heat, heatKind]);
+
+  /** Chapter `i` with what is wrong with its map, or null when it can be played. */
+  const faultOf = (i: number) => (diagnoseChapter(pack.chapters[i], pack).some((x) => x.severity === 'error') ? `Chapter ${i + 1} has errors: mend them before playing.` : null);
+  const openSetup = (i: number, whole: boolean) => {
+    const fault = pack.chapters.map((_, k) => (k === i || (whole && k > i) ? faultOf(k) : null)).find(Boolean);
+    if (fault) return showToast(fault);
+    if (i !== safeChapterIndex) show(i);
+    setPlayWhole(whole);
+    setModal('setup');
+  };
+  const startSetup = (seed: number, run: PlaytestRun) => {
+    setPlaytestCfg({ seed, preset: pack.partyPreset, finds: true, run });
+    setModal('playtest');
+  };
+  const openStudio = (tab: StudioTab) => {
+    setStudioTab(tab);
+    setModal('campaign');
+  };
+  const closeStudio = useCallback(() => setModal(null), []);
+  const studioHistory = useMemo(() => ({ canUndo: canUndo(hist), canRedo: canRedo(hist), undo: undoStep, redo: redoStep }), [hist, undoStep, redoStep]);
+  /** Out of the studio, to a chapter's map and what is to be seen on it. */
+  const openChapter = (i: number, issue?: EditorIssue) => {
+    setModal(null);
+    if (i !== safeChapterIndex) show(i);
+    showMap();
+    if (!issue) return;
+    // once the chapter's map is on screen
+    setTimeout(() => {
+      if (issue.selection) selectAndInspect(issue.selection);
+      if (issue.tile) blueprintRef.current?.focusTile(...issue.tile);
+    }, 0);
+  };
+
   const tryOpenPlaytest = (seed = 42, preset: PartyPreset = pack.partyPreset, finds = true) => {
     if (errorCount > 0) {
       setDrawerOpen(true);
@@ -773,6 +810,9 @@ export function EditorApp() {
         </div>
 
         <div className="ed-topbar-group">
+          <button type="button" className="ed-btn ed-btn-sm" onClick={() => openStudio(studioTab)} title="The whole campaign: chapters, curves, simulation, publish check">
+            <EdIcon name="campaign" size={13} /> Campaign
+          </button>
           <button type="button" className="ed-btn ed-btn-sm" onClick={() => setModal('library')} title="Scenario Library">
             <EdIcon name="library" size={13} /> Library
           </button>
@@ -838,6 +878,9 @@ export function EditorApp() {
         >
           <EdIcon name="play" size={12} /> Playtest
         </button>
+        <button type="button" className="ed-btn" title="Play from a tile, with the company of the chapters before, or to the end of the campaign" onClick={() => openSetup(safeChapterIndex, false)}>
+          Play from…
+        </button>
       </header>
 
       {/* Main Workspace */}
@@ -874,6 +917,7 @@ export function EditorApp() {
                   layers={layers}
                   reachability={reachability}
                   cast={mapCast}
+                  heat={heatShown}
                   pickMode={pickMode}
                   onToggleLayer={(k) => setLayers((prev) => ({ ...prev, [k]: !prev[k] }))}
                   onSelect={selectAndInspect}
@@ -939,6 +983,8 @@ export function EditorApp() {
             )}
           </div>
 
+          {heat && viewMode !== '3d' && <HeatBar trace={heat.trace} games={heat.games} stale={heat.quest !== chapter.quest} kind={heatKind} onKind={setHeatKind} />}
+
           <ValidationDrawer
             issues={issues}
             open={drawerOpen}
@@ -969,7 +1015,7 @@ export function EditorApp() {
           edit={editQuest}
           editChapter={editThisChapter}
           editPack={editPack}
-          chapters={{ onSelect: show, onAdd: addChapter, onDuplicate: duplicateChapter, onDelete: deleteChapter, onMove: moveChapter }}
+          chapters={chapterActions}
           onStory={openStory}
           tools={{
             onSelect: selectAndInspect,
@@ -1066,6 +1112,7 @@ export function EditorApp() {
           chapter={chapter}
           defaultPreset={pack.partyPreset}
           onPlaytestSeed={tryOpenPlaytest}
+          onTrace={(trace, games) => setHeats((prev) => ({ ...prev, [chapter.quest.id]: { quest: chapter.quest, trace, games } }))}
           onClose={() => setModal(null)}
         />
       )}
@@ -1088,10 +1135,62 @@ export function EditorApp() {
       {modal === 'playtest' && (
         <PlaytestModal
           chapter={chapter}
+          run={playtestCfg?.run}
           defaultPreset={playtestCfg?.preset ?? pack.partyPreset}
           initialSeed={playtestCfg?.seed ?? 42}
           initialFinds={playtestCfg?.finds ?? true}
           onClose={() => setModal(null)}
+        />
+      )}
+
+      {modal === 'setup' && (
+        <PlaytestSetup
+          pack={pack}
+          chapter={safeChapterIndex}
+          tile={selection.kind === 'tile' ? [selection.x, selection.y] : null}
+          said={said}
+          whole={playWhole}
+          onPickTile={() => {
+            setModal(null);
+            showMap();
+            pickCbRef.current = (target) => {
+              if (target.kind !== 'tile') return;
+              setSelection(target);
+              setModal('setup');
+            };
+            setPickMode('tile');
+          }}
+          onStart={startSetup}
+          onClose={() => setModal(null)}
+        />
+      )}
+      {modal === 'campaign' && (
+        <CampaignStudio
+          pack={pack}
+          current={safeChapterIndex}
+          tab={studioTab}
+          sim={sim}
+          said={said}
+          chapters={chapterActions}
+          history={studioHistory}
+          editPack={editPack}
+          editChapter={editChapter}
+          onTab={setStudioTab}
+          onSaid={setSaid}
+          onOpen={openChapter}
+          onHeat={(i) => {
+            setHeatKind('body');
+            if (viewMode === '3d') setViewMode('2d');
+            openChapter(i);
+          }}
+          onPlay={(i) => openSetup(i, true)}
+          onPackTexts={() => {
+            setModal(null);
+            setInspectorTab('scenario');
+            if (narrow()) setPane('edit');
+          }}
+          onToast={showToast}
+          onClose={closeStudio}
         />
       )}
 
