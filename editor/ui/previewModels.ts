@@ -2,11 +2,12 @@
 
 import * as THREE from 'three';
 import { shapeMask } from '../../src/content/delve/roomShapes';
+import { folkFigure } from '../../src/content/world/folk';
 import type { Biome } from '../../src/engine/types';
 import { atlas, floorSet, rockMaterial, wallSet, waterMaterial } from '../../src/render/scene/environ';
 import { BIOME_DEFS, ROOM_THEMES, floorKindOf, wallScaleOf, wallStyleOf, type RoomTheme } from '../../src/render/biomes';
 import { wallMaterial } from '../../src/render/materials';
-import { createCaptiveRig, createCompanionRig, createHeroRig, createMonsterRig, createTraderRig, loadFigures, monsterFigures } from '../../src/render/models';
+import { createCaptiveRig, createCompanionRig, createFolkRig, createHeroRig, createMonsterRig, createTraderRig, loadFigures, monsterFigures } from '../../src/render/models';
 import { createChestKind } from '../../src/render/models/treasure';
 import { createKey, createRunestone, createSconce, createSecretSign, createWorkedDoor, type SwitchPiece, type WorkedDoor } from '../../src/render/models/doorworks';
 import { createFurniture } from '../../src/render/models/furniture';
@@ -25,9 +26,11 @@ import {
   type LeverProp,
   type StatueProp,
 } from '../../src/render/models/setpieces';
+import { building, BUILDING_MATS } from '../../src/render/models/buildings';
+import { createWaymark } from '../../src/render/models/waymark';
 import { createTerrainLayer } from '../../src/render/models/terrainTiles';
 import { WALL_HEIGHT, WALL_THICKNESS, type AltarProp, type ChestProp, type DoorProp, type Prop, type Quality, type Rig } from '../../src/render/types';
-import type { PreviewSpec } from '../runtime/previewCatalog';
+import { isOpenAir, type PreviewSpec } from '../runtime/previewCatalog';
 
 /** A model on show, and the parts the preview's buttons work. */
 export interface BuiltPreview extends Prop {
@@ -293,12 +296,25 @@ function piecePreview(type: Extract<PreviewSpec, { kind: 'piece' }>['type'], qua
   }
 }
 
+/** A house or a stone as the open-air boards build it, made small if its plot is wide. */
+function sceneryPreview(def: Extract<PreviewSpec, { kind: 'scenery' }>['def'], seed: number): BuiltPreview {
+  const root = new THREE.Group();
+  const { parts, lights } = building(def, seed);
+  for (const [mat, geo] of parts) mesh(root, geo, BUILDING_MATS[mat](), 0, 0, 0);
+  const size = Math.min(1, 2.4 / Math.max(def.w, def.h));
+  root.scale.setScalar(size);
+  const [l] = lights;
+  const light = l && { position: new THREE.Vector3(l.x, l.y, l.z).multiplyScalar(size), color: l.color, intensity: l.intensity * 0.5, flicker: l.fire ? 0.3 : 0 };
+  return group([], { light }, root, [...parts.values()]);
+}
+
 /** Figures come from files: only they are waited for. */
 export function buildPreview(spec: PreviewSpec, look: PreviewLook): BuiltPreview | Promise<BuiltPreview> {
   const { quality } = look;
   switch (spec.kind) {
     case 'surface':
-      return spec.target === 'rock' ? rockPreview(spec.biome) : surfacePreview(spec.biome, spec.target === 'corridor' ? 'corridor' : spec.theme, look.walls);
+      // no walls stand about open ground
+      return spec.target === 'rock' ? rockPreview(spec.biome) : surfacePreview(spec.biome, spec.target === 'room' ? spec.theme : 'corridor', look.walls && !isOpenAir(spec.biome));
     case 'shape':
       return shapePreview(spec, look.walls);
     case 'door':
@@ -310,6 +326,10 @@ export function buildPreview(spec: PreviewSpec, look: PreviewLook): BuiltPreview
       return figure(spec.hero, () => createHeroRig(spec.hero, { seed: 1, quality }));
     case 'trader':
       return figure(spec.trader, () => createTraderRig(spec.trader, { seed: 1, quality }));
+    case 'folk':
+      return figure(folkFigure(spec.folk), () => createFolkRig(spec.folk, { seed: 1, quality }));
+    case 'scenery':
+      return sceneryPreview(spec.def, look.variant);
     case 'companion':
       return figure(look.npc, () => (look.npc === 'captive' ? createCaptiveRig : createCompanionRig)({ seed: 1, quality }));
     case 'chest': {
@@ -344,6 +364,6 @@ export function buildPreview(spec: PreviewSpec, look: PreviewLook): BuiltPreview
       return group([key]);
     }
     case 'exit':
-      return group([createStairs()]);
+      return group([spec.open ? createWaymark() : createStairs()]);
   }
 }

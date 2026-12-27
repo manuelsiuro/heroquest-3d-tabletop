@@ -23,6 +23,7 @@ export function PlaytestModal({
   defaultPreset,
   initialSeed = 42,
   initialFinds = true,
+  facts,
   onClose,
 }: {
   chapter: ScenarioChapter;
@@ -30,11 +31,14 @@ export function PlaytestModal({
   initialSeed?: number;
   /** The heroes keep the finds of their kit, as in the balance simulator. */
   initialFinds?: boolean;
+  /** What the company may know from the chapters before this one. */
+  facts: readonly string[];
   onClose(): void;
 }) {
   const [preset, setPreset] = useState<PartyPreset>(defaultPreset);
   const [seed, setSeed] = useState(initialSeed);
   const [finds, setFinds] = useState(initialFinds);
+  const [knows, setKnows] = useState(true);
   const [runKey, setRunKey] = useState(0);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -109,7 +113,7 @@ export function PlaytestModal({
     regRef.current = reg;
     const begin = async () => {
       const party = partyForPreset(preset, chapter.quest.order, seedRef.current, finds);
-      const game = createGame(reg.quest, party, seedRef.current);
+      const game = createGame(reg.quest, party, seedRef.current, { facts: knows ? [...facts] : [] });
       setStart(game);
       setCampaign({ ...newCampaign(), party });
       await loadFigures(gameFigures(game));
@@ -128,7 +132,7 @@ export function PlaytestModal({
       regRef.current = null;
       setSandbox(false);
     };
-  }, [chapter, preset, finds, runKey]);
+  }, [chapter, preset, finds, facts, knows, runKey]);
 
   const restart = () => {
     setRunKey((k) => k + 1);
@@ -176,6 +180,12 @@ export function PlaytestModal({
           Finds
           <input type="checkbox" checked={finds} onChange={(e) => setFinds(e.target.checked)} />
         </label>
+        {facts.length > 0 && (chapter.quest.folk || chapter.quest.talks) && (
+          <label className="ed-check" style={{ fontSize: '0.6875rem' }} title="On: every chapter before this one is won, and all that can be said there was said. Off: nothing was.">
+            Past known
+            <input type="checkbox" checked={knows} onChange={(e) => setKnows(e.target.checked)} />
+          </label>
+        )}
         <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: '0.6875rem', color: 'var(--ed-text-3)' }}>
           Seed
           <input

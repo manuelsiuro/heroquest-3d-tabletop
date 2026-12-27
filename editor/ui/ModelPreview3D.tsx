@@ -586,6 +586,21 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
           </>
         );
 
+      case 'folk':
+        return (
+          <>
+            <button type="button" className={`ed-btn ed-btn-sm ${walking ? 'is-on' : ''}`} onClick={() => { const n = !walking; setWalking(n); getB()?.rig?.setMoving(n); }}>Walk</button>
+            <button type="button" className="ed-btn ed-btn-sm" onClick={() => playClip('cheer')}>Cheer</button>
+          </>
+        );
+
+      case 'scenery':
+        return (
+          <button type="button" className="ed-btn ed-btn-sm" onClick={() => setVariantSeed((s) => (s % 5) + 1)}>
+            Var #{variantSeed}
+          </button>
+        );
+
       case 'chest':
         return (
           <>

@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import type { RoomShape, Theme } from '../../../src/engine/types';
 import { ROOM_SHAPE_LABELS, ROOM_SHAPES, THEME_CATALOG } from '../../core/catalog';
-import { renameRoomLetter, usedRoomLetters } from '../../core/grid';
+import { isRoomChar, renameRoomLetter, usedRoomLetters } from '../../core/grid';
+import { isOpenAir } from '../../runtime/previewCatalog';
 import { ALL_THEMES } from '../../core/types';
 import type { CardProps } from './fields';
 
@@ -12,7 +13,7 @@ export function NoneCard({ q, tools }: Omit<CardProps, 'index' | 'edit'>) {
     <div className="ed-card">
       <div className="ed-card-title">Nothing Selected</div>
       <div style={{ color: 'var(--ed-text-3)', fontSize: '0.75rem' }}>
-        Click any door, monster, chest, trader, furniture, trap, piece, or tile on the blueprint to inspect and edit its properties.
+        Click any door, monster, chest, trader, villager, house, furniture, trap, piece, or tile on the blueprint to inspect and edit its properties.
       </div>
       <div className="ed-section-label" style={{ marginTop: 4 }}>Rooms on Map</div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
@@ -34,12 +35,12 @@ export function NoneCard({ q, tools }: Omit<CardProps, 'index' | 'edit'>) {
 
 export function TileCard({ q, x, y, tools }: Omit<CardProps, 'index' | 'edit'> & { x: number; y: number }) {
   const ch = q.map[y]?.[x] ?? '#';
-  const isRoom = ch !== '#' && ch !== ' ' && ch !== '.';
+  const isRoom = isRoomChar(ch);
   return (
     <div className="ed-card">
       <div className="ed-card-head">
         <span className="ed-card-title">Tile ({x}, {y})</span>
-        <span className="ed-badge ed-badge-brass">{ch === '#' ? 'Rock' : ch === '.' ? 'Corridor' : `Room ${ch}`}</span>
+        <span className="ed-badge ed-badge-brass">{isRoom ? `Room ${ch}` : ch === ',' ? 'Path' : ch === '.' ? (isOpenAir(q.biome) ? 'Open ground' : 'Corridor') : 'Rock'}</span>
       </div>
       {isRoom && (
         <button type="button" className="ed-btn ed-btn-sm" onClick={() => tools.onSelect({ kind: 'room', letter: ch })}>

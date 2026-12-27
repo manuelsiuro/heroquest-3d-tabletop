@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { QuestDef } from '../../src/engine/types';
 import { castOf } from '../core/cast';
-import { MONSTER_CATALOG } from '../core/catalog';
+import { MONSTER_CATALOG, SCENERY_CATALOG } from '../core/catalog';
+import { factsBefore } from '../core/facts';
+import { moveFolk, moveScenery, placeFolk, placeScenery, rotateScenery } from '../core/places';
 import {
   createBlankChapter,
   createBlankScenario,
@@ -82,6 +84,7 @@ import { EdIcon, type EdIconName } from './icons';
 import { InspectorPanel, type InspectorTab } from './InspectorPanel';
 import { BalanceModal, ImportExportModal, LibraryModal, TemplatesModal } from './Modals';
 import { PlaytestModal } from './PlaytestModal';
+import { turnScenery } from './PlacePalettes';
 import { ToolPalette } from './ToolPalette';
 import { usePackHistory } from './usePackHistory';
 import { ValidationDrawer } from './ValidationDrawer';
@@ -101,9 +104,15 @@ const INITIAL_OPTS: ToolOptions = {
   monsterType: 'goblin',
   monsterBoss: false,
   monsterFixed: false,
+  monsterBand: '',
   chestGold: 50,
   chestBounty: false,
   traderType: 'smith',
+  folkId: 'innkeeper',
+  sceneryKind: 'cottage',
+  sceneryW: 3,
+  sceneryH: 3,
+  sceneryFace: 'S',
   furnitureType: 'table',
   furnitureW: 2,
   furnitureH: 1,
@@ -137,6 +146,10 @@ function isSelectionValid(q: QuestDef, sel: Selection): boolean {
       return sel.index >= 0 && sel.index < q.chests.length;
     case 'trader':
       return sel.index >= 0 && sel.index < (q.traders?.length ?? 0);
+    case 'folk':
+      return sel.index >= 0 && sel.index < (q.folk?.length ?? 0);
+    case 'scenery':
+      return sel.index >= 0 && sel.index < (q.scenery?.length ?? 0);
     case 'furniture':
       return sel.index >= 0 && sel.index < q.furniture.length;
     case 'trap':
@@ -243,7 +256,8 @@ export function EditorApp() {
     }
   }, [chapter.quest.triggers, opts.activeTriggerId]);
 
-  const issues = useMemo(() => diagnoseChapter(chapter), [chapter]);
+  const known = useMemo(() => factsBefore(pack.chapters, safeChapterIndex), [pack.chapters, safeChapterIndex]);
+  const issues = useMemo(() => diagnoseChapter(chapter, known), [chapter, known]);
   const cast = useMemo(() => (castShown || inspectorTab === 'cast' ? castOf(chapter.quest, castSeed) : null), [chapter.quest, castSeed, castShown, inspectorTab]);
   const mapCast = castShown ? cast : null;
   const reachability = useMemo(
@@ -323,7 +337,10 @@ export function EditorApp() {
       copy = res.selection;
       return res.quest;
     });
-    if (!done) return;
+    if (!done) {
+      if (selection.kind === 'folk' || selection.kind === 'scenery') showToast('No room for another one, or nobody left to place.');
+      return;
+    }
     selectAndInspect(copy);
     showToast('Duplicated');
   }, [editQuest, selection, selectAndInspect, showToast]);
@@ -358,7 +375,7 @@ export function EditorApp() {
         editQuest((q) => eraseAtTile(q, x, y), coalesceKey);
         return;
       }
-      const place = (kind: 'monster' | 'chest' | 'trader' | 'furniture' | 'trap' | 'prop' | 'piece' | 'key', put: (q: QuestDef) => { quest: QuestDef; index: number }) => {
+      const place = (kind: 'monster' | 'chest' | 'trader' | 'folk' | 'furniture' | 'trap' | 'prop' | 'piece' | 'key', put: (q: QuestDef) => { quest: QuestDef; index: number }) => {
         let index = -1;
         editQuest((q) => {
           const res = put(q);
@@ -388,7 +405,7 @@ export function EditorApp() {
           break;
         }
         case 'monster':
-          place('monster', (q) => placeMonster(q, x, y, opts.monsterType, { boss: opts.monsterBoss, key: opts.monsterKey, fixed: opts.monsterFixed }));
+          place('monster', (q) => placeMonster(q, x, y, opts.monsterType, { boss: opts.monsterBoss, key: opts.monsterKey, fixed: opts.monsterFixed, band: opts.monsterBand }));
           break;
         case 'chest':
           place('chest', (q) => placeChest(q, x, y, { gold: opts.chestGold, kind: opts.chestKind, bounty: opts.chestBounty }));
@@ -396,6 +413,20 @@ export function EditorApp() {
         case 'trader':
           place('trader', (q) => placeTrader(q, x, y, opts.traderType));
           break;
+        case 'folk':
+          place('folk', (q) => placeFolk(q, x, y, opts.folkId));
+          break;
+        case 'scenery': {
+          let index = -1;
+          editQuest((q) => {
+            const res = placeScenery(q, x, y, opts.sceneryKind, { w: opts.sceneryW, h: opts.sceneryH, face: opts.sceneryFace });
+            index = res?.index ?? -1;
+            return res?.quest ?? q;
+          });
+          if (index >= 0) selectAndInspect({ kind: 'scenery', index });
+          else showToast(`No room for a ${SCENERY_CATALOG[opts.sceneryKind].label.toLowerCase()} here: something stands in its way, or the map ends.`);
+          break;
+        }
         case 'furniture':
           place('furniture', (q) => placeFurniture(q, x, y, opts.furnitureType, { w: opts.furnitureW, h: opts.furnitureH, rot: opts.furnitureRot }));
           break;
@@ -469,6 +500,7 @@ export function EditorApp() {
     [opts, editQuest]
   );
 
+  const houseDrag = useRef<{ key: string; from: QuestDef } | null>(null);
   const handleMoveEntity = useCallback(
     (sel: Selection, x: number, y: number, moveOpts?: { coalesceKey?: string }) => {
       const ck = moveOpts?.coalesceKey ?? `move:${sel.kind}:${'index' in sel ? sel.index : 0}`;
@@ -480,6 +512,16 @@ export function EditorApp() {
             return moveChest(q, sel.index, x, y);
           case 'trader':
             return moveTrader(q, sel.index, x, y);
+          case 'folk':
+            return moveFolk(q, sel.index, x, y);
+          case 'scenery': {
+            // from where the drag began: what it passes over on its way stays as it was
+            if (houseDrag.current?.key !== ck) houseDrag.current = { key: ck, from: q };
+            const { from } = houseDrag.current;
+            const moved = moveScenery(from, sel.index, x, y);
+            const home = from.scenery?.[sel.index];
+            return moved === from && (home?.x !== x || home.y !== y) ? q : moved;
+          }
           case 'furniture':
             return moveFurniture(q, sel.index, x, y);
           case 'trap':
@@ -577,6 +619,8 @@ export function EditorApp() {
         KeyM: () => setTool('monster'),
         KeyC: () => setTool('chest'),
         KeyH: () => setTool('trader'),
+        KeyJ: () => setTool('folk'),
+        KeyY: () => setTool('scenery'),
         KeyL: () => setCastShown((v) => !v),
         KeyF: () => setTool('furniture'),
         KeyT: () => setTool('trap'),
@@ -599,6 +643,8 @@ export function EditorApp() {
         Digit4: () => { setTool('start'); patchOpts({ startIndex: 3 }); },
         KeyQ: () => {
           if (selection.kind === 'furniture') editQuest((q) => rotateFurniture(q, selection.index));
+          else if (selection.kind === 'scenery') editQuest((q) => rotateScenery(q, selection.index));
+          else if (tool === 'scenery') setOpts((o) => ({ ...o, ...turnScenery(o) }));
           else patchOpts({ furnitureW: opts.furnitureH, furnitureH: opts.furnitureW, furnitureRot: ((opts.furnitureRot + 1) % 4) as 0 | 1 | 2 | 3 });
         },
         Delete: deleteSelection,
@@ -612,7 +658,7 @@ export function EditorApp() {
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [modal, pickMode, undoStep, redoStep, savePackToLibrary, handleDuplicateSelection, deleteSelection, patchOpts, selection, opts.brushSize, opts.furnitureW, opts.furnitureH, opts.furnitureRot, editQuest, showToast]);
+  }, [modal, pickMode, undoStep, redoStep, savePackToLibrary, handleDuplicateSelection, deleteSelection, patchOpts, selection, opts.brushSize, opts.furnitureW, opts.furnitureH, opts.furnitureRot, tool, editQuest, showToast]);
 
   // Debug handle
   useEffect(() => {
@@ -1061,6 +1107,7 @@ export function EditorApp() {
           defaultPreset={playtestCfg?.preset ?? pack.partyPreset}
           initialSeed={playtestCfg?.seed ?? 42}
           initialFinds={playtestCfg?.finds ?? true}
+          facts={known}
           onClose={() => setModal(null)}
         />
       )}
