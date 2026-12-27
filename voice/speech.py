@@ -34,9 +34,15 @@ def model(path, kind='tts'):
 
 # ---------------------------------------------------------------- sound
 
+# words the model reads wrongly whatever the seed, spelt for it as they are said
+SPELT = {'gît': 'gi', 'battant': 'batant'}
+
+
 def spoken(text):
     """What is read aloud: typographic marks the model may trip on, made plain."""
     text = re.sub('[“”«»]', '', text.replace('’', "'"))
+    for word, as_said in SPELT.items():
+        text = re.sub(rf'\b{word}\b', as_said, text)
     return re.sub(r'\s+', ' ', text).strip()
 
 
@@ -160,7 +166,7 @@ def sounds(ws, lang):
             w = re.sub('(ai|ei|é|è|ê)', 'e', w)
             w = plain(re.sub('e[nm](?=[^aeiouyn]|$)', 'an', w)).replace('h', '')
         else:
-            w = {'veil': 'vale', 'ore': 'or', 'steal': 'steel', 'knew': 'new', 'torque': 'torc', 'smolder': 'smoulder', 'draft': 'draught', 'to': 'two', 'too': 'two', 'suns': 'sons', 'scool': 'school'}.get(w, re.sub('ou(?=r(s|ed)?$)', 'o', re.sub('^kn', 'n', w)))
+            w = {'veil': 'vale', 'ore': 'or', 'steal': 'steel', 'knew': 'new', 'torque': 'torc', 'smolder': 'smoulder', 'draft': 'draught', 'weighed': 'wade', 'to': 'two', 'too': 'two', 'suns': 'sons', 'scool': 'school'}.get(w, re.sub('ou(?=r(s|ed)?$)', 'o', re.sub('^kn', 'n', w)))
             w = re.sub('(ei|ee|ea|ie)', 'i', plain(w))
             w = re.sub('e$', '', w)
         out.append(re.sub(r'(.)\1', r'\1', w))
@@ -171,7 +177,8 @@ NUMBERS = {'en': {'11': 'eleven', '9': 'nine', '8': 'eight', '3': 'three', '4': 
            'fr': {'11': 'onze', '9': 'neuf', '8': 'huit', '3': 'trois', '4': 'quatre', '2': 'deux', '31': 'trenteetun', '412': 'quatrecentdouze'}}
 
 
-SAME = {('l essieu', 'les cieux'), ('l essieu grince', 'les cieux grincent')}
+# pairs that sound alike, or so nearly that the listener cannot tell (« c’est en supplément »)
+SAME = {('en', 'un'), ('l essieu', 'les cieux'), ('l essieu grince', 'les cieux grincent')}
 
 
 def misheard(text, heard, lang):

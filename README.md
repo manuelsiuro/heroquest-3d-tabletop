@@ -396,11 +396,15 @@ venv/bin/hf download openai/whisper-large-v3-turbo --local-dir models/whisper
 npx tsx voice/lines.ts > voice/takes/lines.json      # --count: how much there is to say
 venv/bin/python voice/generate.py models audition    # samples of every voice: /dev/voices.html
 venv/bin/python voice/generate.py models lines       # every line; stop and start again at will
+venv/bin/python voice/generate.py models check       # all of them together: words, pace, voice, names
+venv/bin/python voice/generate.py models retake en/daily.won   # made again by the next `lines`
 npx tsx voice/pack.ts                                # the good ones into public/voice (--clear: none)
 ```
 
 After an edit to a text, run the last lines again: only what changed is made. `generate.py` lists the
 lines that still fail; they are not shipped.
+All the lines, in both languages, are about 2 h 35 of speech and 38 MB. None is fetched before it is
+played. A word the model reads wrongly whatever the seed is respelt for it in `SPELT` (`voice/speech.py`).
 
 ## Harrow Vale (the open air)
 
