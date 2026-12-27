@@ -203,6 +203,22 @@ export const SOUNDS: Readonly<Record<string, (k: Kit) => void>> = {
   raise({ tone }) {
     [262, 330, 392, 523].forEach((f, i) => tone(f, 0.55, { type: 'triangle', vol: 0.07, delay: i * 0.09, rev: 0.5 }));
   },
+  /** The company reaches a level: a low bell, and a chord opening over it. */
+  levelUp({ tone, hiss, duck }) {
+    duck(1.8);
+    tone(131, 1.8, { type: 'triangle', vol: 0.13, rev: 0.7 });
+    [262, 392, 523, 659].forEach((f, i) => tone(f, 1.3 - i * 0.12, { type: 'triangle', vol: 0.06, delay: 0.12 + i * 0.13, rev: 0.6 }));
+    hiss(1.1, { freq: 1800, sweep: 2.6, q: 2.5, vol: 0.04, attack: 0.35, rev: 0.6 });
+  },
+  /** Each hero takes what they chose, one after the other. */
+  levels({ tone, hiss, duck }) {
+    duck(1.4);
+    [392, 494, 587, 784].forEach((f, i) => {
+      tone(f, 0.7, { type: 'triangle', vol: 0.075, delay: i * 0.16, rev: 0.6 });
+      tone(f * 2, 0.5, { type: 'sine', vol: 0.025, delay: i * 0.16, rev: 0.7 });
+    });
+    hiss(0.9, { freq: 2600, sweep: 2, q: 3, vol: 0.05, attack: 0.2, rev: 0.5 });
+  },
   spell_ember({ tone, hiss }) {
     hiss(0.8, { freq: 400, sweep: 4, q: 0.8, vol: 0.22, rev: 0.3 });
     tone(90, 0.6, { type: 'sawtooth', vol: 0.1, slide: 1.6, filter: 900 });

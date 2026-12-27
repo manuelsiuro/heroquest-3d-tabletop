@@ -13,7 +13,7 @@ import { canRetrain, choose, finishQuest, learners, newCampaign, retrain, retrai
 import { damageMonster, resolveAttack, type AttackOpts } from '../src/engine/combat';
 import { heroActor, monsterActor } from '../src/engine/ctx';
 import { castSpell } from '../src/engine/effects';
-import { choicesDue, gainOptions, nextChoice, openTalents, talentDice, talentNeeds, talentPierce, wordsMind } from '../src/engine/growth';
+import { advised, choicesDue, gainOptions, nextChoice, openTalents, talentDice, talentNeeds, talentPierce, wordsMind } from '../src/engine/growth';
 import { maxMana } from '../src/engine/mana';
 import { win } from '../src/engine/outcome';
 import { disarmable } from '../src/engine/queries';
@@ -124,6 +124,19 @@ describe('paths', () => {
     expect(h.growth!.picks.filter((p) => p === 'mind')).toHaveLength(STAT_CAP_IN_ALL.mind! - 3);
     expect(h.growth!.picks.filter((p) => p === 'move')).toHaveLength(STAT_CAP_IN_ALL.move! - 2);
   });
+});
+
+it('a hesitating player is advised something the choice offers, at every level, until nothing is left', () => {
+  for (const cls of HERO_ORDER) {
+    let c = risen({ ...newCampaign(), past: MAX_LEVEL });
+    c = { ...c, party: c.party.map((h) => ({ ...h, level: CAMPAIGN.maxLevel })) };
+    const of = () => c.party.find((h) => h.cls === cls)!;
+    for (let next = nextChoice(of()); next; next = nextChoice(of())) {
+      expect(next.options).toContain(advised(of()));
+      c = choose(c, cls, advised(of())!);
+    }
+    expect(advised(of())).toBeNull();
+  }
 });
 
 describe('taking the choices back', () => {

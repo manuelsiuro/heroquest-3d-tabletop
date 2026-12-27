@@ -5,20 +5,21 @@
 import { FINDS, type FindId } from '../src/content/finds/finds';
 import { gradeOf } from '../src/content/finds/grades';
 import { FIND_SLOTS, type UseStep } from '../src/content/finds/powers';
+import { ADVICE, type Build } from '../src/content/growth';
 import { ITEMS } from '../src/content/items';
 import { ORDERS, orderPrice, type OrderId } from '../src/content/orders';
 import { TRADER_IDS, type TraderId } from '../src/content/traders';
 import { WOUND_HEAL_COST } from '../src/content/difficulty';
 import { ROAD_OPTIONS } from '../src/content/road';
 import { bless, campDepth, canBless, campGive, campWear, choose, forgeUpgrade, healWound, transferGold, type Campaign } from '../src/engine/campaign';
-import { nextChoice } from '../src/engine/growth';
+import { advised, nextChoice } from '../src/engine/growth';
 import { cannotChoose, chooseRoad } from '../src/engine/road';
 import { isRune, wearable } from '../src/engine/finds/carry';
 import { bestFor, wearGain, wearing, worth } from '../src/engine/finds/worth';
 import { canForge, forgeCost, forged, unequip, wearFree, type ForgeKind, type GearSlot } from '../src/engine/gear';
 import { bargainOf, campBuy, campSell, campStock, offerCost, sellable, sellPrice, type CampOffer } from '../src/engine/market';
 import { breakable, breakDown, cannotOrder, fillOrder, needsOf, openOrders, pouchOf } from '../src/engine/orders';
-import type { ConsumableId, Goods, HeroClass, PartyHero, RiseStat, TalentId } from '../src/engine/types';
+import type { ConsumableId, Goods, HeroClass, PartyHero } from '../src/engine/types';
 
 /** The traders who stay at the camp. */
 const CAMP: TraderId[] = TRADER_IDS.filter((id) => id !== 'peddler');
@@ -202,28 +203,14 @@ export function campTurn(c: Campaign, log: CampLog = noLog(), stop: Stop = { tra
   return c;
 }
 
-/** What the bot makes of a hero's levels: the talents, best first (a capstone waits for its path), and the stats in turn. */
-export interface Build {
-  talents: TalentId[];
-  rises: RiseStat[];
-}
-export const BUILDS: Record<HeroClass, Build> = {
-  sellsword: { talents: ['blood_rush', 'first_blood', 'reaping', 'hard_edge', 'iron_hide', 'last_stand', 'hold_the_line'], rises: ['body', 'body', 'body', 'move', 'move', 'mind', 'mind', 'mind'] },
-  runesmith: { talents: ['stoneward', 'field_medic', 'living_wall', 'wide_aegis', 'grudge', 'rune_breaker', 'cracked_plate'], rises: ['body', 'move', 'body', 'move', 'body', 'mind', 'mind', 'mind'] },
-  ranger: { talents: ['keen_eye', 'needle_point', 'second_arrow', 'steady_aim', 'fleetfoot', 'barbed_shot', 'pathfinder'], rises: ['body', 'body', 'move', 'body', 'mind', 'move', 'mind', 'mind'] },
-  arcanist: { talents: ['deep_well', 'afterburn', 'wildfire', 'cinder_step', 'echo', 'ash_robe', 'heavy_words'], rises: ['mind', 'body', 'mind', 'body', 'mind', 'body', 'move', 'move'] },
-};
 /** A blessing is bought once the company has this much left over. */
 const BLESSING_PURSE = 500;
 
-/** Every choice the levels left waiting, made as the hero's build has it. */
-export function makeChoices(c: Campaign, builds: Record<HeroClass, Build> = BUILDS): Campaign {
+/** Every choice the levels left waiting, made as advised. */
+export function makeChoices(c: Campaign, builds: Record<HeroClass, Build> = ADVICE): Campaign {
   for (const { cls } of c.party)
     for (let next = nextChoice(heroOf(c, cls)); next; next = nextChoice(heroOf(c, cls))) {
-      const { rises = [] } = heroOf(c, cls);
-      const { talents, rises: wanted } = builds[cls];
-      const gain = next.kind === 'talent' ? talents.find((id) => next!.options.some((o) => o === id)) : wanted.find((st, i) => i >= rises.length && next!.options.some((o) => o === st));
-      c = choose(c, cls, gain ?? next.options[0]);
+      c = choose(c, cls, advised(heroOf(c, cls), builds[cls])!);
     }
   return c;
 }

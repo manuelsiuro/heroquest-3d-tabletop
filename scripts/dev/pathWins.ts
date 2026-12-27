@@ -2,11 +2,11 @@
 // the kits of companies that far on, one class's choices made along each path, the others' as the bot
 // likes them. A path's row at level 9 or 10 has all four of its talents.
 // Usage: npx tsx scripts/dev/pathWins.ts [seeds=60] [quest orders=4,6,8,9] [class]
-import { TALENT_PATHS } from '../../src/content/growth';
+import { ADVICE, TALENT_PATHS, type Build } from '../../src/content/growth';
 import { QUESTS } from '../../src/content/quests';
 import { newCampaign, risen } from '../../src/engine/campaign';
 import { HERO_ORDER, type HeroClass, type PartyHero } from '../../src/engine/types';
-import { BUILDS, makeChoices, type Build } from '../../bot/botCamp';
+import { makeChoices } from '../../bot/botCamp';
 import { kitFor, playQuest } from '../../bot/bot';
 
 const seeds = Number(process.argv[2] ?? 60);
@@ -38,8 +38,8 @@ function row(name: string, builds: Record<HeroClass, Build>) {
 }
 
 console.log(`${''.padEnd(22)} ${orders.map((o) => QUESTS[o].id.slice(0, 9).padEnd(9)).join('   ')}`);
-row('(the bot’s)', BUILDS);
+row('(the bot’s)', ADVICE);
 for (const cls of HERO_ORDER) {
   if (only && cls !== only) continue;
-  for (const { id, talents: [a, b, c, top] } of TALENT_PATHS[cls]) row(`${cls} ${id}`, { ...BUILDS, [cls]: { ...BUILDS[cls], talents: [a, b, top, c] } });
+  for (const { id, talents: [a, b, c, top] } of TALENT_PATHS[cls]) row(`${cls} ${id}`, { ...ADVICE, [cls]: { ...ADVICE[cls], talents: [a, b, top, c] } });
 }
