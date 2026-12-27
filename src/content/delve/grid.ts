@@ -87,6 +87,9 @@ export interface Occupancy {
   doorway: Uint8Array;
 }
 
+/** Whether something may be put on tile i: nothing is there, and no door opens on it. */
+export const isClear = (o: Occupancy, i: number): boolean => !o.taken[i] && !o.doorway[i];
+
 /** What stands where on floor `q` (`W`×`H`). */
 export function occupancy(q: QuestDef, W: number, H: number): Occupancy {
   const o: Occupancy = { taken: new Uint8Array(W * H), solid: new Uint8Array(W * H), doorway: new Uint8Array(W * H) };
