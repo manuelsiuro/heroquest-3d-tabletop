@@ -208,6 +208,7 @@ const TUNE = { few: 5, hard: 0.6, easy: 0.97, deaths: 0.15, room: 0.25, top: 9 }
 export function tune(c: ScenarioChapter, r: ChapterReport, roomName: (room: string) => string, foeName: (type: MonsterType) => string): Tuning {
   const q = c.quest;
   if (r.reached < TUNE.few) return { verdict: 'few', advice: r.reached ? 'Too few companies played it to judge it.' : r.passed ? 'Always passed over: its condition never held with these answers.' : 'No company came this far.' };
+  if (q.peaceful) return { verdict: 'fair', advice: 'A peaceful place: nothing to win or lose here.' };
   // only a quest that draws from habitats hardens its foes with its level (engine/casting.ts)
   const levels = Boolean(q.habitats?.length) || q.world;
   const pct = (n: number) => `${Math.round(n * 100)}%`;

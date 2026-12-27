@@ -59,7 +59,7 @@ export function preflight(p: ScenarioPack, measured: ReadonlyArray<Measured | un
     check('texts', 'Everything is written in both languages', [...packTexts(p), ...each((c) => missingTexts(c))]),
     check('reach', 'Everything on the maps can be reached', each((c) => outOfReach(c.quest))),
     {
-      ...check('balance', 'The chapters are balanced', [...packStats(p).warnings.map((w): CheckItem => ({ severity: 'warning', ...w })), ...(measured ? each((_, i) => balance(measured[i])) : [])]),
+      ...check('balance', 'The chapters are balanced', [...packStats(p).warnings.map((w): CheckItem => ({ severity: 'warning', ...w })), ...(measured ? each((c, i) => (c.quest.peaceful ? [] : balance(measured[i]))) : [])]),
       ...(!measured && { pending: 'Run a simulation of the campaign to know how often each chapter is won.' }),
     },
     check('phone', 'It runs on a phone', each((c) => figures(c.quest))),

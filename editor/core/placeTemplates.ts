@@ -4,7 +4,7 @@
 
 import type { FolkId } from '../../src/content/world/folk';
 import type { QuestDef } from '../../src/engine/types';
-import { applyDraft } from './talks';
+import { applyDraft, setFolkName } from './talks';
 import { TALK_TEMPLATES } from './talkTemplates';
 import type { LocaleText, QuestLocalization, ScenarioChapter } from './types';
 
@@ -186,7 +186,7 @@ const STREETS: QuestDef = {
   ],
   themes: {},
   biome: 'streets',
-  habitats: ['crypts', 'tombs'],
+  habitats: ['crypts'],
   start: [[6, 1], [7, 1], [6, 2], [7, 2]],
   doors: [],
   monsters: [
@@ -232,6 +232,13 @@ const words = (title: LocaleText, brief: LocaleText, goal: LocaleText, more: Par
 /** The chapter with somebody's conversation, one of the ready ones. */
 const saying = (c: ScenarioChapter, folk: FolkId, template: string) => applyDraft(c, folk, TALK_TEMPLATES.find((t) => t.id === template)!.make(folk), 'replace');
 
+/** Who lives in the village: not the people of the vale they look like. */
+const VILLAGERS: ReadonlyArray<[folk: FolkId, talk: string, name: LocaleText, title: LocaleText]> = [
+  ['innkeeper', 'rumours', text('Bertha Loam', 'Berthe Limon'), text('Keeper of the Three Chimneys', 'Aubergiste des Trois Cheminées')],
+  ['reeve', 'quest', text('Maud Sallow', 'Maud Saulaie'), text('Reeve of Willowford', 'Baillive du Gué-aux-Saules')],
+  ['shepherd', 'greeting', text('Tam Reed', 'Tam Roseau'), text('Shepherd', 'Berger')],
+];
+
 export interface PlaceTemplate {
   label: string;
   desc: string;
@@ -242,7 +249,7 @@ export const PLACE_TEMPLATES: readonly PlaceTemplate[] = [
   {
     label: 'Village',
     desc: 'Peaceful: an inn, a smithy, three villagers and a trader',
-    chapter: ([['innkeeper', 'rumours'], ['reeve', 'quest'], ['shepherd', 'greeting']] as const).reduce((c, [folk, talk]) => saying(c, folk, talk), {
+    chapter: VILLAGERS.reduce((c, [folk, talk, name, title]) => setFolkName(setFolkName(saying(c, folk, talk), folk, 'name', name), folk, 'title', title), {
       quest: VILLAGE,
       i18n: words(
         text('Willowford', 'Le Gué-aux-Saules'),
