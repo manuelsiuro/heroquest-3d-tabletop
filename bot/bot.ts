@@ -229,10 +229,12 @@ export function heroTurn(run: BotRun) {
   if (run.state.phase === 'heroes') act(run, { a: 'end' });
 }
 
-/** What a company comes with: what it did in the vale, and what its heroes are to each other. */
+/** What a company comes with: what it did in the vale, and what its heroes are to each other; and what is left to hunt. */
 export interface Past {
   facts?: readonly string[];
   bonds?: QuestBonds;
+  /** The most trophies the quest may give (engine/orders.ts). */
+  hunt?: number;
 }
 
 export function playQuest(questId: string, party: PartyHero[], seed: number, maxRounds = 60, blessing?: BlessingId, past: Past = {}): BotRun {

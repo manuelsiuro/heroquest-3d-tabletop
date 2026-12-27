@@ -5,6 +5,7 @@
 import { questDepth } from '../../src/content/depth';
 import { newCampaign, resolvePendingTrinket, type Campaign } from '../../src/engine/campaign';
 import { afterScenarioChapter, chapterOf, hasCamp } from '../../src/scenario/run';
+import { huntOf } from '../../src/engine/orders';
 import { createGame } from '../../src/engine/state';
 import type { GameState, MonsterType, PartyHero } from '../../src/engine/types';
 import { kitFor, playQuest } from '../../bot/bot';
@@ -80,7 +81,7 @@ export function playCampaign(pack: ScenarioPack, o: CampaignOptions, seed: numbe
   const chapters: ChapterRun[] = [];
   let lostAt: number | null = null;
   for (let i = nextChapter(pack, [], []); i >= 0 && (o.until === undefined || i < o.until); i = nextChapter(pack, at.done, at.facts)) {
-    const run = playChapter(pack.chapters[i], i, at.company, o, seed);
+    const run = playChapter(pack, i, at.company, o, seed);
     chapters.push(run.chapter);
     if (!run.end) {
       lostAt = i;
@@ -91,7 +92,8 @@ export function playCampaign(pack: ScenarioPack, o: CampaignOptions, seed: numbe
   return { seed, chapters, lostAt, ...at };
 }
 
-function playChapter(c: ScenarioChapter, chapter: number, company: Campaign, o: CampaignOptions, seed: number) {
+function playChapter(pack: ScenarioPack, chapter: number, company: Campaign, o: CampaignOptions, seed: number) {
+  const c = pack.chapters[chapter];
   const trace = noTrace();
   const { w } = mapSize(c.quest);
   const out: ChapterRun = { chapter, tries: 0, won: false, first: { won: false, deaths: 0, rounds: 0 }, company, trace };
@@ -100,7 +102,7 @@ function playChapter(c: ScenarioChapter, chapter: number, company: Campaign, o: 
     while (out.tries < o.tries) {
       out.tries++;
       const dice = seed * 100 + out.tries;
-      const run = playQuest(reg.questId, company.party, dice, o.maxRounds, company.blessing);
+      const run = playQuest(reg.questId, company.party, dice, o.maxRounds, company.blessing, { hunt: hasCamp(pack) ? huntOf(company, reg.questId) : 0 });
       addTrace(trace, traceGame(createGame(reg.quest, company.party, dice, { blessing: company.blessing }), run.events, w));
       const won = run.state.phase === 'won';
       if (out.tries === 1) out.first = { won, deaths: run.state.heroes.filter((h) => !h.alive).length, rounds: run.state.round };

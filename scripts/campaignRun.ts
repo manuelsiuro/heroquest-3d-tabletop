@@ -8,6 +8,8 @@ import { writeFileSync } from 'node:fs';
 import { tierOf } from '../src/content/bestiary/haunting';
 import { QUESTS } from '../src/content/quests';
 import { finishQuest, newCampaign, pendingOffer, type Campaign } from '../src/engine/campaign';
+import { huntOf, pouchOf } from '../src/engine/orders';
+import { PART_IDS, type Parts } from '../src/content/trophies';
 import type { PartyHero } from '../src/engine/types';
 import { betweenQuests, findsOf, noLog } from '../bot/botCamp';
 import { playQuest } from '../bot/bot';
@@ -25,6 +27,13 @@ const rows = QUESTS.map(() => ({ played: 0, first: 0, tries: 0, deaths: 0, chest
 const holdings = rows.map(noHolding);
 const last = noHolding();
 let lost = 0;
+/** Trophies the quest brought, by kind; and at the campaigns' end, the orders made and what was left over. */
+const trophies = rows.map((): Parts => ({}));
+const filled = new Map<string, number>();
+const over: Parts = {};
+const count = (into: Parts, from: Parts) => {
+  for (const id of PART_IDS) if (from[id]) into[id] = (into[id] ?? 0) + from[id];
+};
 const purse = (p: readonly PartyHero[]) => p.reduce((t, h) => t + h.gold, 0);
 
 const hold = (row: typeof last, party: PartyHero[]) => {
@@ -45,7 +54,7 @@ for (let k = 1; k <= n; k++) {
     kits.push(c.party);
     hold(holdings[i], c.party);
     for (let attempt = 1; attempt <= TRIES; attempt++) {
-      const end = playQuest(q.id, c.party, k * 100 + attempt, 60, c.blessing).state;
+      const end = playQuest(q.id, c.party, k * 100 + attempt, 60, c.blessing, { hunt: huntOf(c, q.id) }).state;
       row.tries++;
       if (attempt === 1) {
         row.deaths += end.heroes.filter((h) => !h.alive).length;
@@ -54,6 +63,7 @@ for (let k = 1; k <= n; k++) {
       }
       if (end.phase !== 'won') continue;
       if (attempt === 1) row.first++;
+      count(trophies[i], end.hunt?.got ?? {});
       const before = findsOf(c.party).all.length;
       const gold = purse(c.party);
       c = finishQuest(c, end, q.reward, pendingOffer(end)?.options[0]);
@@ -67,6 +77,9 @@ for (let k = 1; k <= n; k++) {
     lost++;
     return false;
   });
+  const { held, filled: made } = pouchOf(c);
+  for (const id of made) filled.set(id, (filled.get(id) ?? 0) + 1);
+  count(over, held);
   if (c.completed.length === QUESTS.length) {
     kits.push(c.party);
     hold(last, c.party);
@@ -85,6 +98,9 @@ QUESTS.forEach((q, i) => {
   );
 });
 console.log(`${'(after)'.padEnd(40)}| ${' '.repeat(13)}${held(last)}`);
+const parts = (p: Parts) => PART_IDS.map((id) => `${id} ${((p[id] ?? 0) / n).toFixed(1)}`).join('  ');
+console.log(`\ntrophies a campaign brings, and leaves over\n${QUESTS.map((q, i) => `${q.id.padEnd(13)} ${parts(trophies[i])}`).join('\n')}\n${'(left over)'.padEnd(13)} ${parts(over)}`);
+console.log(`orders made: ${([...filled].reduce((t, [, k]) => t + k, 0) / n).toFixed(1)} (${[...filled].sort((a, b) => b[1] - a[1]).map(([id, k]) => `${id} ${Math.round((100 * k) / n)}%`).join(', ')})`);
 if (lost) console.log(`${lost} campaigns given up after ${TRIES} tries at a quest`);
 
 if (process.argv.includes('--kits')) {

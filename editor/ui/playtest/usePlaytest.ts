@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { newCampaign, type Campaign } from '../../../src/engine/campaign';
+import { huntOf } from '../../../src/engine/orders';
 import { createGame } from '../../../src/engine/state';
 import type { GameState } from '../../../src/engine/types';
+import { hasCamp } from '../../../src/scenario/run';
 import { setSandbox } from '../../../src/game/storage';
 import { gameFigures, loadFigures } from '../../../src/render/models';
 import { nextChapter } from '../../../src/scenario/nextChapter';
@@ -53,7 +55,7 @@ export function usePlaytest({ chapter: first, run, defaultPreset, initialSeed = 
     const registered = registerEditorQuest(leg.from ? { ...chapter, quest: startingAt(chapter.quest, leg.from) } : chapter);
     const begin = async () => {
       const campaign = leg.company ?? { ...newCampaign(), party: partyForPreset(preset, chapter.quest.order, seedNow.current, finds) };
-      const start = createGame(registered.quest, campaign.party, seedNow.current, { blessing: campaign.blessing, facts: run ? leg.facts : knows ? [...facts] : [] });
+      const start = createGame(registered.quest, campaign.party, seedNow.current, { blessing: campaign.blessing, hunt: run?.chain && hasCamp(run.chain) ? huntOf(campaign, registered.questId) : 0, facts: run ? leg.facts : knows ? [...facts] : [] });
       await loadFigures(gameFigures(start));
       if (!cancelled) setGame({ start, campaign });
     };

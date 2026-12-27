@@ -8,6 +8,7 @@ import type { BlessingId } from '../content/blessings';
 import type { FindId } from '../content/finds/finds';
 import type { FindSlot } from '../content/finds/powers';
 import type { TraderId } from '../content/traders';
+import type { Parts, TrophyId } from '../content/trophies';
 import type { HeroFinds } from '../content/finds/sum';
 import type { Condition, FolkId } from '../content/world/folk';
 import type { TalkNode } from '../content/world/talks';
@@ -841,6 +842,14 @@ export interface LootState {
   items: ConsumableId[];
   /** Finds it left (always one from a boss or a named foe). */
   finds?: FindId[];
+  trophies?: TrophyId[];
+}
+
+/** The trophies of a quest (content/trophies.ts): how many its foes may still leave, how many of those the ordinary ones, and what was picked up. */
+export interface HuntState {
+  left: number;
+  common: number;
+  got: Parts;
 }
 
 /** Where a side quest stands (the quest's SidequestDef of the same id). */
@@ -964,6 +973,8 @@ export interface GameState {
   echoes?: string[];
   /** What the company's heroes are to each other (engine/bonds.ts; absent: a company that knows of no bonds). */
   bonds?: QuestBonds;
+  /** Absent: this quest gives no trophies. */
+  hunt?: HuntState;
   /** The watch of the day the company came in (World.watch): the light of an open-air board. */
   hour?: number;
   /** Developer-tool switches (dev server only; never set in normal play). */
@@ -1100,10 +1111,11 @@ export type GameEvent =
   /**
    * A slain monster (`from`, a monster id) dropped loot; merged into a pile already there (same id,
    * new totals). `from` is 'event' for a pile a dungeon event left, 'room' for a room's cache.
+   * `left`: the trophy this drop added.
    */
-  | { t: 'loot'; id: string; x: number; y: number; gold: number; items: ConsumableId[]; from: string; finds?: FindId[] }
+  | { t: 'loot'; id: string; x: number; y: number; gold: number; items: ConsumableId[]; from: string; finds?: FindId[]; trophies?: TrophyId[]; left?: TrophyId }
   /** A hero picked loot up; `end` when it was gathered at victory. */
-  | { t: 'gather'; hero: HeroClass; id: string; gold: number; items: ConsumableId[]; finds?: FindId[]; end?: boolean }
+  | { t: 'gather'; hero: HeroClass; id: string; gold: number; items: ConsumableId[]; finds?: FindId[]; trophies?: TrophyId[]; end?: boolean }
   | { t: 'smoke'; x: number; y: number; r: number }
   | { t: 'smokeFade'; x: number; y: number }
   /** Tiles (y*w+x) whose terrain changed to `terrain` (null: plain again). */

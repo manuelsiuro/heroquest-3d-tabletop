@@ -1,6 +1,7 @@
 // The camp between two chapters of a scenario: the company, its traders, and where it goes next.
 import { useState } from 'react';
 import type { ScenarioPack } from '../../scenario/pack';
+import type { OrderId } from '../../content/orders';
 import { questDepth } from '../../content/depth';
 import { paidReward } from '../../content/difficulty';
 import { learners, type Campaign } from '../../engine/campaign';
@@ -15,6 +16,7 @@ import { ScreenHeader } from '../forge/screen';
 import { HeroPack } from '../market/HeroPack';
 import { HeroTabs } from '../market/HeroBar';
 import { SpellBookButton } from '../market/SpellBook';
+import { PouchChip } from '../orders/PouchChip';
 import { Market } from '../screens/Market';
 import { useMenuStage, useShort } from '../stage/menuStage';
 import { Waiting } from '../camp/Waiting';
@@ -22,14 +24,15 @@ import { said } from './words';
 
 export function ScenarioCamp({ pack, run, onChange, onStart, onBack }: { pack: ScenarioPack; run: ScenarioRun; onChange(c: Campaign): void; onStart(): void; onBack(): void }) {
   useLang();
-  const [market, setMarket] = useState(false);
+  /** The market is open; on an order, or not. */
+  const [market, setMarket] = useState<{ order?: OrderId } | null>(null);
   const [bags, setBags] = useState<HeroClass | null>(null);
   const [later, setLater] = useState(false);
   const tall = useMenuStage('company', { hero: null, wide: [-0.13, 0], tall: [0, -0.3] });
   const short = useShort() && !tall;
   const c = run.campaign;
   const next = pack.chapters[chapterOf(pack, run)];
-  if (market) return <Market campaign={c} away={false} depth={questDepth(next.quest)} onChange={onChange} onDone={() => setMarket(false)} />;
+  if (market) return <Market campaign={c} away={false} depth={questDepth(next.quest)} order={market.order} onChange={onChange} onDone={() => setMarket(null)} />;
 
   return (
     <div className="forge-ui pointer-events-none relative flex h-full w-full flex-col">
@@ -43,10 +46,11 @@ export function ScenarioCamp({ pack, run, onChange, onStart, onBack }: { pack: S
       >
         <div className={`flex min-w-0 flex-col items-center gap-3 ${tall ? 'order-2' : 'flex-1'}`}>
           {c.blessing && <BlessingChip id={c.blessing} />}
+          <PouchChip campaign={c} onOrders={(order) => setMarket({ order })} />
           <HeroTabs party={c.party} who={bags} onPick={setBags} size={tall || short ? 46 : 58} />
           <div className="pointer-events-auto flex flex-wrap justify-center gap-2">
             {later && learners(c).length > 0 && <ChoicesButton campaign={c} onClick={() => setLater(false)} />}
-            <button className="f-btn" onClick={() => setMarket(true)}>
+            <button className="f-btn" onClick={() => setMarket({})}>
               <Icon name="coin" size={18} />
               {t('campaign.market')}
             </button>

@@ -1,4 +1,4 @@
-// What a trader of the camp does besides trading: runes forged, a caster's focus, wounds tended,
+// What a trader of the camp does besides trading: runes forged, finds broken down, a caster's focus, wounds tended,
 // spell schools changed, a hero's levels chosen anew.
 import { useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
@@ -18,6 +18,7 @@ import { LevelUp } from '../camp/LevelUp';
 import { blessingRule } from '../camp/Road';
 import { Confirm } from '../components/Modal';
 import { Icon } from '../forge/icons';
+import { BreakDown } from '../orders/BreakDown';
 
 export type Service = NonNullable<TraderRule['services']>[number];
 
@@ -136,6 +137,7 @@ export function Services({ campaign, who, services, onChange }: { campaign: Camp
             onBuy={() => pay('buy', forgeUpgrade(campaign, who, kind))}
           />
         ))}
+      {services.includes('salvage') && <BreakDown key={who} campaign={campaign} who={who} onChange={onChange} />}
       {services.includes('heal') && (
         <ServiceRow title={t('wound.heal')} rule={h.wounds ? t('wound.badge', { n: h.wounds }) : t('wound.heal.desc')} cost={WOUND_HEAL_COST} why={canHealWound(h)} onBuy={() => pay('heal', healWound(campaign, who))} />
       )}

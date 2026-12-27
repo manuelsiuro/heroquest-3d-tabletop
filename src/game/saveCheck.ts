@@ -14,22 +14,25 @@ import { FIND_SLOTS } from '../content/finds/powers';
 import { classTalents, MAX_LEVEL } from '../content/growth';
 import { HEROES } from '../content/heroes';
 import { ITEMS } from '../content/items';
+import { ORDER_IDS } from '../content/orders';
 import { MONSTERS } from '../content/monsters';
 import { questById, QUESTS } from '../content/quests';
 import { ROAD_IDS } from '../content/road';
 import { SCHOOLS, SPELLS } from '../content/spells';
 import { CARDS } from '../content/treasure';
+import { PART_IDS, TROPHY, TROPHY_IDS } from '../content/trophies';
 import { MEETING_IDS } from '../content/world/meetings';
 import { PLACE_IDS, TRACKS } from '../content/world/places';
 import { boardFor } from '../engine/board';
 import type { Bonds, QuestBonds } from '../engine/bonds';
 import { echoed } from '../engine/echoes';
 import { risen, type Campaign, type LogDates } from '../engine/campaign';
+import type { Pouch } from '../engine/pouch';
 import type { ScenarioRun } from '../scenario/run';
 import { freshParty } from '../engine/state';
 import {
   BELT_ITEMS, DIFFICULTIES, GROWTH_STATS, HERO_ORDER, RISE_STATS, TALENTS, TRINKETS, VALUABLES,
-  type GameState, type HeroClass, type HeroGrowth, type PartyHero, type TrinketOffer, type WeaponId,
+  type GameState, type HeroClass, type HeroGrowth, type HuntState, type PartyHero, type TrinketOffer, type WeaponId,
 } from '../engine/types';
 import { newWorld, type World } from '../engine/vale';
 
@@ -146,6 +149,23 @@ function mendQuestBonds(v: unknown): QuestBonds | undefined {
   return { rank: counts(v.rank, PAIR_IDS), done, eased: known(PAIR_IDS, v.eased) };
 }
 
+/** An order that is no longer taken is forgotten; what it cost is not. */
+function mendPouch(v: unknown): Pouch | undefined {
+  if (!isRaw(v)) return undefined;
+  const filled = [...new Set(known(ORDER_IDS, v.filled))];
+  return {
+    held: counts(v.held, PART_IDS),
+    filled,
+    ...(oneOf(ORDER_IDS, v.goal) && !filled.includes(v.goal) ? { goal: v.goal } : {}),
+    ...(isRaw(v.delve) && typeof v.delve.run === 'string' ? { delve: { run: v.delve.run, n: count(v.delve.n) } } : {}),
+    ...(count(v.road) ? { road: count(v.road) } : {}),
+  };
+}
+
+/** A quest's own record of its trophies; one that makes no sense is dropped: its foes leave no more. */
+const mendHunt = (v: unknown): HuntState | undefined =>
+  isRaw(v) ? { left: Math.min(TROPHY.quest, count(v.left)), common: Math.min(TROPHY.common, count(v.common)), got: counts(v.got, TROPHY_IDS) } : undefined;
+
 const isQuest = (id: string): boolean => {
   try {
     return Boolean(questById(id));
@@ -183,6 +203,7 @@ export function mendCampaign(raw: unknown): Campaign | null {
   if (c.world !== undefined) put(c, 'world', mendWorld(c.world));
   if (c.log !== undefined) put(c, 'log', mendLog(c.log));
   if (c.bonds !== undefined) put(c, 'bonds', mendBonds(c.bonds));
+  if (c.pouch !== undefined) put(c, 'pouch', mendPouch(c.pouch));
   if (c.past !== undefined) c.past = count(c.past);
   // (a company from before the campaign's levels: they come from what it won, and their choices wait)
   return risen(c);
@@ -256,6 +277,8 @@ export function mendGame(s: GameState): GameState {
   const cards = (pile: unknown[], pack: readonly unknown[]) => pile.filter((i): i is number => isNum(i) && i in pack);
   const out = { ...s, heroes, deck: cards(s.deck, CARDS), events: cards(s.events, EVENT_CARDS) };
   for (const k of ['facts', 'echoes'] as const) if (s[k] !== undefined) out[k] = strings(s[k]);
+  if (s.hunt !== undefined) put(out, 'hunt', mendHunt(s.hunt));
+  out.loot = s.loot.map((l) => (l.trophies === undefined ? l : { ...l, trophies: known(TROPHY_IDS, l.trophies) }));
   if (s.bonds !== undefined) put(out, 'bonds', mendQuestBonds(s.bonds));
   return out;
 }

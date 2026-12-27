@@ -10,6 +10,7 @@ import { HABITATS, HABITAT_IDS, LORD_IDS, NAMED } from '../../content/bestiary/h
 import { FIND_IDS } from '../../content/finds/finds';
 import { GRADES } from '../../content/finds/grades';
 import { MONSTERS } from '../../content/monsters';
+import { ORDER_IDS } from '../../content/orders';
 import { TRADER_IDS } from '../../content/traders';
 import { VALE } from '../../content/world/places';
 import { MONSTER_TYPES } from '../../engine/types';
@@ -19,6 +20,7 @@ import { DREAD } from '../../content/dread';
 import { QUESTS } from '../../content/quests';
 import { EVENT_CARDS, EVENTS, ROOM, ROOM_WEIGHTS, type EventCardDef } from '../../content/events';
 import { TRINKET } from '../../content/trinkets';
+import { fittingsOf, PART_IDS, TROPHY } from '../../content/trophies';
 import { ELITE } from '../../content/elites';
 import { BELT_ITEMS, type BeltItem, type Biome, ELITE_TRAITS, HERO_ORDER, type MonsterType, PIECE_TYPES, TERRAINS, TRINKETS, type TrinketId } from '../../engine/types';
 import { useSettings } from '../../game/settings';
@@ -33,7 +35,8 @@ import { Icon } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';
 import { TraderPortrait, tradesOf } from '../market/Trader';
 import { GradeTag } from '../forge/grade';
-import { ItemArt } from '../forge/itemArt';
+import { ItemArt, PartArt } from '../forge/itemArt';
+import { partName } from '../orders/parts';
 import { SpellArt } from '../forge/spellArt';
 import { beltRule, eliteRule, eventDesc, eventIsGood, foeBehaviour, heroAbility, percent, pieceRule, placeRule, roomRule, skillDesc, spellDesc, terrainRule, trinketRule } from '../contentText';
 import { tr, questT } from '../text';
@@ -340,6 +343,28 @@ function Finds() {
       </ul>
       <Section title={t('help.wear.title')} body={t('help.wear.body')} />
       <Section title={t('help.gems.title')} body={t('help.gems.body')} />
+      <Section
+        title={t('help.orders.title')}
+        body={t('help.orders.body', {
+          chance: Math.round(TROPHY.chance * 100),
+          common: TROPHY.common,
+          delve: TROPHY.delve,
+          road: TROPHY.road,
+          n: ORDER_IDS.length,
+          fittings: GRADES.map(fittingsOf).join(', '),
+        })}
+      />
+      <ul className="mb-5 grid gap-2.5 sm:grid-cols-2">
+        {PART_IDS.map((id) => (
+          <li key={id} className="flex items-start gap-2.5">
+            <PartArt id={id} size={44} />
+            <p className="min-w-0 text-[0.88rem] leading-snug text-[#cdbb98]">
+              <span className="block font-bold text-[#f0dcb4]">{partName(id)}</span>
+              {t(`trophy.${id}.from`)}
+            </p>
+          </li>
+        ))}
+      </ul>
       <Section title={t('help.traders.title')} body={t('help.traders.body')} />
       <ul className="grid gap-2.5 sm:grid-cols-2">
         {TRADER_IDS.map((id) => {

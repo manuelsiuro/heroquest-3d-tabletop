@@ -7,6 +7,7 @@ import { moveKey } from '../content/bosses';
 import { questById } from '../content/quests';
 import { LEVEL_BODY, TALENT } from '../content/growth';
 import { TRINKET } from '../content/trinkets';
+import type { TrophyId } from '../content/trophies';
 import { foesAwake, monsterVisible, questOf, visibleOf } from '../engine/queries';
 import { BELT_ITEMS, type BeltItem, type Biome, type ConsumableId, type GameEvent, type GameState, type HeroClass, type ItemId, OPEN_AIR, type ValuableId } from '../engine/types';
 import { BELT_UI, EVENT_TOLD_BY_DESC, eventDescParams, eventIsGood, eventIsQuiet, gainKey, roomIsGood } from './contentText';
@@ -32,12 +33,13 @@ let nextId = Date.now() * 1000;
 const listed = (parts: TextRef[]): TextRef => (parts.length ? parts.reduce((acc, p) => ref('{a}{sep}{b}', { a: acc, sep: ', ', b: p })) : ref('misc.none'));
 
 /** "25 gold, Fire Flask, the relic": what a chest, a drop or a gathered pile held. */
-export function lootList({ gold, items, finds = [], valuables = [], gear, relic }: { gold: number; items: ConsumableId[]; finds?: FindId[]; valuables?: ValuableId[]; gear?: ItemId; relic?: string }): TextRef {
+export function lootList({ gold, items, finds = [], trophies = [], valuables = [], gear, relic }: { gold: number; items: ConsumableId[]; finds?: FindId[]; trophies?: readonly TrophyId[]; valuables?: ValuableId[]; gear?: ItemId; relic?: string }): TextRef {
   const parts: TextRef[] = [];
   if (gold) parts.push(ref('log.gold', { n: gold }));
   if (gear) parts.push(ref(`item.${gear}.name`));
   for (const it of items) parts.push(ref(`item.${it}.name`));
   for (const id of finds) parts.push(gradedName(id));
+  for (const id of trophies) parts.push(ref(`trophy.${id}`, { n: 1 }));
   for (const v of valuables) parts.push(ref(`valuable.${v}.name`));
   if (relic) parts.push(ref('log.relic', { relic: ref(`relic.${relic}`) }));
   return listed(parts);

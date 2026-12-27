@@ -11,6 +11,7 @@ import { ITEMS } from '../content/items';
 import { maxMana } from './mana';
 import { BEHAVIOUR, MONSTERS } from '../content/monsters';
 import { QUESTS } from '../content/quests';
+import { PART_IDS, type TrophyId } from '../content/trophies';
 import { PASTS } from '../content/world/echoes';
 import { risen, type Campaign } from './campaign';
 import { GearSlot, unequip, wearFree } from './gear';
@@ -18,6 +19,8 @@ import { heroAt, heroById, isFree, monsterAt, onBoard, terrainOf } from './queri
 import { damageMonster, makeOffer } from './combat';
 import type { Ctx } from './ctx';
 import { placeLoot } from './loot';
+import { pouchOf } from './orders';
+import { plusParts } from './pouch';
 import { passable } from './los';
 import { holdingWin, startCollapse, win } from './outcome';
 import { devSettleSidequest, sidequestSpot } from './sidequest';
@@ -193,6 +196,15 @@ export const dropLoot = (who: HeroClass) => (ctx: Ctx) => {
   return 'no free tile next to the hero';
 };
 
+/** A trophy of this kind falls at the hero's feet, as a slain foe's would (a quest that gives none starts to). */
+export const dropTrophy = (who: HeroClass, id: TrophyId) => (ctx: Ctx) => {
+  const { s, b } = ctx;
+  const h = heroById(s, who);
+  if (!onBoard(h)) return 'the hero is not on the board';
+  s.hunt ??= { left: 0, common: 0, got: {} };
+  placeLoot(ctx, h.y * b.w + h.x, 0, [], '', [], id);
+};
+
 export const setInvulnerable = (on: boolean) => (ctx: Ctx) => {
   ctx.s.dev = { ...ctx.s.dev, invulnerable: on };
 };
@@ -361,6 +373,12 @@ export const campaignGold = (c: Campaign, n: number): Campaign => ({
   ...c,
   party: c.party.map((p) => ({ ...p, gold: Math.max(0, p.gold + n) })),
 });
+
+/** So many more of every trophy, and of the fittings, in the pouch. */
+export const campaignParts = (c: Campaign, n: number): Campaign => {
+  const pouch = pouchOf(c);
+  return { ...c, pouch: { ...pouch, held: plusParts(pouch.held, Object.fromEntries(PART_IDS.map((id) => [id, n]))) } };
+};
 
 /** Every pair's bond at this rank, its talks still to be had. */
 export const campaignBonds = (c: Campaign, rank: number): Campaign => ({

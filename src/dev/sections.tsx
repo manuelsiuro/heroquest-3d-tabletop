@@ -398,6 +398,10 @@ export function CampaignSection(props: {
             <Btn onClick={() => camp((c) => dev.campaignGold(c, 100))}>+100 each</Btn>
             <Btn onClick={() => camp((c) => dev.campaignGold(c, 1000))}>+1000 each</Btn>
           </Row>
+          <Row label="Pouch">
+            <Btn onClick={() => camp((c) => dev.campaignParts(c, 1))}>+1 of every trophy</Btn>
+            <Btn onClick={() => camp((c) => dev.campaignParts(c, 5))}>+5 of every trophy</Btn>
+          </Row>
           <Row label="Bonds, all">
             {[0, ...BOND_RANKS].map((r) => (
               <Btn key={r} onClick={() => camp((c) => dev.campaignBonds(c, r))}>
