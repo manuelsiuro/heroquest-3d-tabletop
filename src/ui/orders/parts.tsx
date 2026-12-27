@@ -12,7 +12,7 @@ import { PartArt } from '../forge/itemArt';
 export const partName = (id: PartId, n = 1) => t(`trophy.${id}`, { n });
 
 /** "Ember hearts: 2 of 3". */
-export const needWords = ({ part, have, need }: { part: PartId; have: number; need: number }) => t('order.have', { what: partName(part, need), have, need });
+const needWords = ({ part, have, need }: { part: PartId; have: number; need: number }) => t('order.have', { what: partName(part, need), have, need });
 
 /** Every part an order takes, in one line of words. */
 export const orderWords = (id: OrderId, held: Parts) => needsOf(id, held).map(needWords).join(' · ');

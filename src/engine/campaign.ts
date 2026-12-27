@@ -152,7 +152,7 @@ export function finishQuest(c: Campaign, end: GameState, reward: number, pick?: 
   if (bonds) c = { ...c, bonds };
   if (c.pouch || end.hunt) c = { ...c, pouch: pouchAfter(c.pouch ?? emptyPouch(), end, firstWin(c, end.questId)) };
   // a walk through a village is no victory
-  if (!(isWorld(end.questId) && questById(end.questId).peaceful)) c = withDifficulty(c, difficultyOf(c.difficulty), easier(easiestOf(c) ?? effDiff, effDiff));
+  if (!isWalk(end.questId)) c = withDifficulty(c, difficultyOf(c.difficulty), easier(easiestOf(c) ?? effDiff, effDiff));
   if (isWorld(end.questId)) return risen(homeFromVale(c, end, party));
   // a delve floor is not a campaign quest: its gold and finds stay, the campaign's chapters do not move
   const completed = isDelve(end.questId) || c.completed.includes(end.questId) ? c.completed : [...c.completed, end.questId];
@@ -168,7 +168,10 @@ function wonBefore(c: Campaign, questId: string): boolean {
 }
 
 /** Whether winning this quest would be a first victory (a walk through a village is none). */
-export const firstWin = (c: Campaign, questId: string): boolean => !wonBefore(c, questId) && !questById(questId).peaceful;
+export const firstWin = (c: Campaign, questId: string): boolean => !wonBefore(c, questId) && !isWalk(questId);
+
+/** A walk through a village of the vale. (Only a place of the vale is looked up: a scenario's chapter may be off the list by the time it is counted.) */
+const isWalk = (questId: string): boolean => isWorld(questId) && Boolean(questById(questId).peaceful);
 
 /** Back on the vale's map. A walk through the village changes nothing but purses and promises: no new wares, and the company's blessing stays. */
 function homeFromVale(c: Campaign, end: GameState, party: PartyHero[]): Campaign {
