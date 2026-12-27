@@ -89,12 +89,7 @@ const cutFactorGlsl = (out: string) => `  vec2 toCam = normalize(uCam - uTarget)
  * (so caps and post tops ride down whole and sit on the stub), and the texture moves
  * with them so its bricks keep their size. All wall materials share one set of uniforms.
  */
-export function cutaway<M extends THREE.Material>(m: M, shared?: CutawayUniforms): M {
-  const u: CutawayUniforms = shared ?? {
-    uCam: { value: new THREE.Vector2() },
-    uTarget: { value: new THREE.Vector2() },
-    uAmount: { value: 1 },
-  };
+export function cutaway<M extends THREE.Material>(m: M, u: CutawayUniforms): M {
   m.userData.cutaway = u;
   onCompile(m, u, (shader) => {
     shader.vertexShader = shader.vertexShader
@@ -121,7 +116,6 @@ vec2 cutUv = vec2(uv.x, uv.y - cutDrop / ${WALL_HEIGHT.toFixed(3)});
 transformed.y -= cutDrop;`
       );
   });
-  // keep in step with cutFactor()
   // the patch is the same for every material and uniforms are bound per material,
   // so one program per base material type is enough
   m.customProgramCacheKey = () => 'cutaway2';
@@ -318,16 +312,36 @@ varying vec3 vDoorCutWorld;`;
 /** Where a lowered door is cut: proud of the wall's stub, so a way out in the near wall still reads as a door. */
 const DOOR_CUT_HEIGHT = 0.42;
 
-/** `top`: where the door is cut when its wall is down. */
-const doorCutClipGlsl = (top: number) => `{
-  vec2 dcToCam = normalize(uCam - uTarget);
+/** GLSL: how far the door's wall is down (`dcCut`) and the height it is cut at (`dcClipY`); `top`: that height when the wall is down. */
+const doorCutGlsl = (top: number) => `  vec2 dcToCam = normalize(uCam - uTarget);
   vec2 dcRel = vDoorCutWorld.xz - uTarget;
   float dcAhead = dot(dcRel, dcToCam);
   float dcSide = abs(dot(dcRel, vec2(-dcToCam.y, dcToCam.x)));
   float dcCut = smoothstep(0.05, 0.6, dcAhead) * (1.0 - smoothstep(6.0, 10.0, dcSide)) * uAmount;
-  float dcClipY = mix(${(WALL_HEIGHT + 0.45).toFixed(3)}, ${top.toFixed(3)}, dcCut);
+  float dcClipY = mix(${(WALL_HEIGHT + 0.45).toFixed(3)}, ${top.toFixed(3)}, dcCut);`;
+
+/** Nothing of the door shows above its cut. */
+const doorCutClipGlsl = (top: number) => `{
+${doorCutGlsl(top)}
   if (dcCut > 0.01 && vDoorCutWorld.y > dcClipY) discard;
 }`;
+
+/** Hands the fragment shader where each point of the door stands in the world. */
+function doorCutVertex(shader: THREE.WebGLProgramParametersWithUniforms) {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vDoorCutWorld;')
+    .replace(
+      '#include <project_vertex>',
+      `#include <project_vertex>
+{
+  vec4 dcp = vec4(transformed, 1.0);
+  #ifdef USE_INSTANCING
+  dcp = instanceMatrix * dcp;
+  #endif
+  vDoorCutWorld = (modelMatrix * dcp).xyz;
+}`
+    );
+}
 
 /**
  * Fragment-shader clipping cutaway for doors, worked doors and portcullises: instead of squashing
@@ -341,19 +355,7 @@ export function doorCutaway<M extends THREE.Material>(m: M, u: CutawayUniforms, 
   m.userData.cutaway = u;
   const prevKey = m.customProgramCacheKey?.bind(m);
   onCompile(m, u, (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vDoorCutWorld;')
-      .replace(
-        '#include <project_vertex>',
-        `#include <project_vertex>
-{
-  vec4 dcp = vec4(transformed, 1.0);
-  #ifdef USE_INSTANCING
-  dcp = instanceMatrix * dcp;
-  #endif
-  vDoorCutWorld = (modelMatrix * dcp).xyz;
-}`
-      );
+    doorCutVertex(shader);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${DOOR_CUT_DECLS}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${doorCutClipGlsl(top)}`)
@@ -361,12 +363,7 @@ export function doorCutaway<M extends THREE.Material>(m: M, u: CutawayUniforms, 
         '#include <opaque_fragment>',
         `#include <opaque_fragment>
 {
-  vec2 dcToCam = normalize(uCam - uTarget);
-  vec2 dcRel = vDoorCutWorld.xz - uTarget;
-  float dcAhead = dot(dcRel, dcToCam);
-  float dcSide = abs(dot(dcRel, vec2(-dcToCam.y, dcToCam.x)));
-  float dcCut = smoothstep(0.05, 0.6, dcAhead) * (1.0 - smoothstep(6.0, 10.0, dcSide)) * uAmount;
-  float dcClipY = mix(${(WALL_HEIGHT + 0.45).toFixed(3)}, ${top.toFixed(3)}, dcCut);
+${doorCutGlsl(top)}
   ${
     secret
       ? 'if (dcCut > 0.15 && vDoorCutWorld.y > dcClipY - 0.025) gl_FragColor.rgb *= 0.65;'
@@ -385,19 +382,7 @@ export function doorCutawayDepth(u: CutawayUniforms, secret = false): THREE.Mesh
   const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   m.userData.cutaway = u;
   onCompile(m, u, (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vDoorCutWorld;')
-      .replace(
-        '#include <project_vertex>',
-        `#include <project_vertex>
-{
-  vec4 dcp = vec4(transformed, 1.0);
-  #ifdef USE_INSTANCING
-  dcp = instanceMatrix * dcp;
-  #endif
-  vDoorCutWorld = (modelMatrix * dcp).xyz;
-}`
-      );
+    doorCutVertex(shader);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${DOOR_CUT_DECLS}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${doorCutClipGlsl(secret ? CUT_HEIGHT : DOOR_CUT_HEIGHT)}`);
