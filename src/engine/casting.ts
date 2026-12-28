@@ -13,7 +13,7 @@ import { answerAt, answerOf, isLesson, luckOf, type Again } from '../content/rec
 import { isDelve } from '../content/delve/spec';
 import type { FindId } from '../content/finds/finds';
 import { isRelic } from '../content/finds/legends';
-import { DELVE_ANSWER, findsBorne, hardenAgain, hardenFloor, hardenQuest, sharpness } from '../content/elites';
+import { DELVE_ANSWER, findsBorne, hardenAgain, hardenFloor, HARDENED, hardenQuest, sharpness } from '../content/elites';
 import { isCreature } from '../content/monsters';
 import type { Rand } from '../lib/draw';
 import { hashStr, rng } from '../lib/math';
@@ -97,7 +97,7 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
     hardenAgain(monsters, answer, q.order, r, sharpness(again));
   } else if (written && q.habitats?.length) hardenQuest(monsters.filter((m) => !isStoryFoe(m)), q.order, r, monsters.filter((m) => m.boss), sharpness(again));
   // a place of the vale is played at any time: all its foes answer how far the company has come
-  else if (q.world) hardenQuest(monsters.filter((m) => !m.boss), q.order, r, monsters.filter((m) => m.boss), sharpness(again));
+  else if (q.world) hardenQuest(monsters.filter((m) => !m.boss), q.order, r, monsters.filter((m) => m.boss), sharpness(again) * (HARDENED.vale[q.order] ?? 1));
   if (!written) {
     const borne = findsBorne(party);
     reinforce(q, monsters, borne * DELVE_ANSWER.more, r);

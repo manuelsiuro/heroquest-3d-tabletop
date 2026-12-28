@@ -9,23 +9,23 @@ import { findsOf } from '../bot/botCamp';
 /** (a multiple of the kits kept: each plays as often as the others) */
 const SEEDS = 168;
 
-/** The bot's least win rate per quest, with the kits of played campaigns (the finale is meant to be hard)... */
-const MIN_WIN: Partial<Record<string, number>> = { throne: 0.4 };
-/** ...and its most in the finale. */
-const FINALE_MAX = 0.75;
+/** The bot's least win rate, with the kits of played campaigns: whole campaigns win a chapter 96% of the time or more at the first try... */
+const MIN_WIN = 0.9;
+/** ...and the finale 66% (400 campaigns; ±3.6 here). */
+const FINALE = [0.56, 0.78] as const;
 
 describe('every quest is winnable and the curve rises', () => {
   const results = QUESTS.map((q) => ({ id: q.id, ...measureQuest(q, SEEDS) }));
 
   it.each(results.map((r) => [r.id, r] as const))('%s is won by the bot often enough', (_id, r) => {
-    expect(r.win).toBeGreaterThanOrEqual(MIN_WIN[r.id] ?? 0.85);
+    expect(r.win).toBeGreaterThanOrEqual(r.id === 'throne' ? FINALE[0] : MIN_WIN);
   });
 
   it('difficulty never drops by much from one quest to the next', () => {
     const score = results.map((r) => r.deaths + 4 * (1 - r.win));
     for (let i = 1; i < score.length; i++) expect(score[i], results[i].id).toBeGreaterThan(score[i - 1] - 0.35);
     expect(score[score.length - 1]).toBeGreaterThan(score[0] + 1);
-    expect(results[results.length - 1].win).toBeLessThanOrEqual(FINALE_MAX);
+    expect(results[results.length - 1].win).toBeLessThanOrEqual(FINALE[1]);
   });
 
   it('a seeded playthrough of the tutorial is stable', () => {
