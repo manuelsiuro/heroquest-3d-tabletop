@@ -19,6 +19,8 @@ export interface Lively {
   moves?: Record<string, Motion>;
   flames?: FlameSpec[];
   flameStyle?: FlameStyle;
+  /** A pit in the floor: the opening's width and depth, in tiles. The model goes below the floor. */
+  hole?: [number, number];
   light?: { at: [number, number, number]; color: number; intensity: number; flicker: number };
 }
 

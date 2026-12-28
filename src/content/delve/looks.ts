@@ -191,14 +191,22 @@ function placeDecor(d: Dressing, reg: number, room: Set<string>): DecorDef[] {
   const at = (i: number) => ({ x: i % b.w, y: Math.floor(i / b.w) });
   /** The sides of tile i with a wall (a door is none). */
   const walls = (i: number) => (occ.doorway[i] ? [] : [0, 1, 2, 3].filter((k) => b.region[i + DY[k] * b.w + DX[k]] !== reg));
+  const long = (m: SceneryModel) => m.place !== 'wall' && (m.w ?? 1) !== (m.d ?? 1);
+  /** The ways a long piece can lie on tile i: the tiles at both its ends are as clear as its own. */
+  const lies = (m: SceneryModel, i: number, ok: (i: number) => boolean) =>
+    [0, 1, 2, 3].filter((rot) => {
+      const k = (m.d ?? 1) > 1 ? rot : rot + 1;
+      return [k % 4, (k + 2) % 4].map((side) => i + DY[side] * b.w + DX[side]).every((j) => b.region[j] === reg && ok(j));
+    });
   const lay = (place: SceneryPlace, want: number, ok: (i: number) => boolean) => {
     // (corridors run far: what is seen in one part may come back in another)
     for (let n = 0, tries = 0; n < want && tries < want * 12; tries++) {
       const i = tiles[Math.floor(r() * tiles.length)];
       if (!ok(i)) continue;
-      const look = choose(d, theme, (m) => m.place === place, reg === 0 ? new Set() : room);
+      const look = choose(d, theme, (m) => m.place === place && (!long(m) || lies(m, i, ok).length > 0), reg === 0 ? new Set() : room);
       if (!look) return;
-      const sides = walls(i);
+      // (its back to a wall, where there is one)
+      const sides = long(look) ? lies(look, i, ok) : walls(i);
       const rot = sides.length ? sides[Math.floor(r() * sides.length)] : Math.floor(r() * 4);
       out.push({ look: look.id, ...at(i), ...(rot ? { rot: rot as 1 | 2 | 3 } : {}) });
       occ.taken[i] = 1;

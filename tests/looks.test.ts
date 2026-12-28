@@ -61,6 +61,25 @@ describe('the looks of a floor', () => {
     }
   });
 
+  it('lay a long piece where both its ends are on free floor', () => {
+    let seen = 0;
+    for (const q of floors) {
+      const b = buildBoard(q);
+      const taken = new Set(q.furniture.flatMap((f) => furnitureTiles(f).map(([x, y]) => y * b.w + x)));
+      for (const o of q.decor!) {
+        const m = sceneryPiece(o.look)!;
+        if (m.place === 'wall' || (m.w ?? 1) === (m.d ?? 1)) continue;
+        seen++;
+        const k = (o.rot ?? 0) + ((m.d ?? 1) > 1 ? 0 : 1);
+        for (const side of [k % 4, (k + 2) % 4]) {
+          const i = (o.y + DY[side]) * b.w + o.x + DX[side];
+          expect(b.region[i] === b.region[o.y * b.w + o.x] && !taken.has(i), `${q.id} ${o.look}`).toBe(true);
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(20);
+  });
+
   it('are many, and no more than a phone can hold', () => {
     for (const q of floors) {
       const n = questLooks(q).length;

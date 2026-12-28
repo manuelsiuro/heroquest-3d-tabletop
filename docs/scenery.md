@@ -1,6 +1,9 @@
-# New scenery for the vaults: the proposed list
+# New scenery for the vaults
 
-388 entries: 256 new things and 132 variants of what the game has. Nothing here is built yet.
+388 entries: 256 new things and 132 variants of what the game has. All of it is built and in the game.
+
+The Deep Vaults and the level editor use it; the ten campaign quests keep the look they had. Traps are `trap_<type>`
+and tools `tool_<type>` in `src/content/scenery/`; the grounds are drawn in code (`src/render/models/terrainMore.ts`).
 
 ## Why rooms feel the same
 
@@ -415,7 +418,7 @@ Look only: figures and rules ignore them. Several looks of each are drawn at ran
 |---|---|---|---|---|---|
 | `tapestry_hunt` | Hunt Tapestry | wall | hall, throne | variant of banner | A wide woven hunt, the stag's side torn away. |
 | `tapestry_burnt` | Burnt Tapestry | wall | hall, ruin | variant of banner | Only the top half left, its hem black. |
-| `banner_black` | Black Banner | wall | throne, cell | variant of banner | A long black pennant with a grey ash-tree. |
+| `banner_black` | Black Banner | wall | throne, cell | variant of banner | A long black pennant with a broken grey crown and falling ash. |
 | `pelt_wall` | Stretched Pelt | wall | hall, cavern |  | A hide laced to a wooden frame. |
 | `portrait_noble` | Slashed Portrait | wall | hall, throne |  | A stern lord in a gilt frame, cut from eye to chin. |
 | `portrait_empty` | Empty Frame | wall | hall, library |  | A heavy frame with nothing but a paler patch of wall. |
@@ -527,10 +530,10 @@ Today: pit, spears, fire glyph. The first ten are new looks for those three rule
 | `trap_alarm` | Alarm Bells | floor | gate, throne | **new rule** | A tripwire of bells: no wound, but monsters within 5 squares wake. |
 | `trap_frost` | Frost Rune | floor | crypt, sunken | **new rule** | Ice grips the boots: 1 damage and one action lost. |
 | `trap_boulder` | Rolling Stone | floor | ruin, mine | **new rule** | A stone ball rolls four squares in a line and hits all it meets, foes too. |
-| `trap_teleport` | Whirl Rune | floor | library, shrine | **new rule** | The hero is moved to another explored room. |
+| `trap_whirl` | Whirl Rune | floor | library, shrine | **new rule** | The hero is moved to another explored room. |
 | `trap_drain` | Hungry Rune | floor | library, shrine | **new rule** | Drinks mana instead of blood: a caster loses 2, anyone else 1 health. |
-| `trap_magnet` | Lodestone Plate | floor | forge | **new rule** | Pulls a hero in metal armour two squares and leaves them beside it. |
-| `trap_mimic_tile` | Snapping Floor | floor | cavern, crypt | **new rule** | A flagstone with teeth: 1 damage, and a foe rises there. |
+| `trap_lodestone` | Lodestone Plate | floor | forge | **new rule** | Drags every armoured hero near it to its side; the one who stepped on it loses their action. |
+| `trap_maw` | Snapping Floor | floor | cavern, crypt | **new rule** | A flagstone with teeth: 1 damage, and a foe rises there. |
 | `trap_ash` | Ash Spout | floor | forge, throne | **new rule** | A cloud of ash hides four squares for two rounds, for both sides. |
 
 ## T. Things to use (14)
@@ -539,20 +542,20 @@ New set pieces with an action, beside the barrel, lever, statue, chandelier and 
 
 | Id | Name | Size | Where | Kind | Description |
 |---|---|---|---|---|---|
-| `use_gong` | Bronze Gong | 1 tile | throne, gate | **new rule** | Strike it: every monster in the next room comes to you, and leaves its post. |
-| `use_oil_jar` | Oil Jar | 1 tile | forge, hall | **new rule** | Push it over: four squares of oil that any fire sets alight. |
-| `use_mirror` | Turning Mirror | 1 tile | library, shrine | **new rule** | Turn it to throw light into a dark room and uncover hidden foes there. |
-| `use_healing_font` | Clear Spring | 1 tile | shrine, cavern | **new rule** | One drink per floor: heals 2, for one hero only. |
-| `use_mana_crystal` | Humming Crystal | 1 tile | library, cavern | **new rule** | One touch per floor: gives back 3 mana. |
-| `use_valve` | Steam Valve | 1 tile | forge, flooded | **new rule** | Turn it: a line of steam scalds whoever stands in it. |
-| `use_bookstand` | Forbidden Book | 1 tile | library | **new rule** | Read it: shows part of the map, and raises the Ash Tide a little. |
-| `use_grindstone` | Whetstone | 1 tile | forge | **new rule** | Sharpen once: the hero's next attack rolls one more die. |
-| `use_cage_lever` | Beast Pen | 2 tiles | cell | **new rule** | Open it: a beast comes out that fights whoever is nearest. |
-| `use_offering` | Offering Stone | 1 tile | shrine | **new rule** | Leave 50 gold: a small blessing until the end of the floor. |
-| `use_ballista` | Loaded Ballista | 2 tiles | gate | **new rule** | One shot down a straight line, 4 dice against everything on it. |
-| `use_coffin` | Rattling Coffin | 2 tiles | crypt | **new rule** | Open it for a find, or for what was rattling. |
-| `use_bell_rope` | Bell Rope | 1 tile | graveyard, shrine | **new rule** | Ring it: the undead on the floor lose their next turn. Once. |
-| `use_ladder` | Rope Ladder | 1 tile | mine, ruin | **new rule** | Two of them on a floor join: climb one and come out at the other. |
+| `tool_gong` | Bronze Gong | 1 tile | throne, gate | **new rule** | Strike it: every foe within 10 squares wakes, but the noise costs each its next turn. |
+| `tool_oil_jar` | Oil Jar | 1 tile | forge, hall | **new rule** | Push it over: four squares of oil that any fire sets alight. |
+| `tool_mirror` | Turning Mirror | 1 tile | library, shrine | **new rule** | Turn it to throw light into a dark room and uncover hidden foes there. |
+| `tool_spring` | Clear Spring | 1 tile | shrine, cavern | **new rule** | One drink per floor: heals 2, for one hero only. |
+| `tool_mana_crystal` | Humming Crystal | 1 tile | library, cavern | **new rule** | One touch per floor: gives back 3 mana. |
+| `tool_valve` | Steam Valve | 1 tile | forge, flooded | **new rule** | Turn it: a line of steam scalds whoever stands in it. |
+| `tool_bookstand` | Forbidden Book | 1 tile | library | **new rule** | Read it: shows part of the map, and raises the Ash Tide a little. |
+| `tool_grindstone` | Whetstone | 1 tile | forge | **new rule** | Sharpen once: the hero's next attack rolls one more die. |
+| `tool_beast_pen` | Beast Pen | 1 tile | cell | **new rule** | Open it: a starved hound comes out and bites whoever is nearest, foe or hero. |
+| `tool_offering` | Offering Stone | 1 tile | shrine | **new rule** | Leave 50 gold: a small blessing until the end of the floor. |
+| `tool_ballista` | Loaded Ballista | 1 tile | gate | **new rule** | One shot down a straight line away from the hero, 4 dice against everything on it. |
+| `tool_coffin` | Rattling Coffin | 1 tile | crypt | **new rule** | Open it for gold, or for the skeleton that was rattling. |
+| `tool_bell_rope` | Bell Rope | 1 tile | graveyard, shrine | **new rule** | Ring it: the undead on the floor lose their next turn. Once. |
+| `tool_ladder` | Rope Ladder | 1 tile | mine, ruin | **new rule** | Two of them on a floor join: climb one and come out at the other. |
 
 ## U. Ground (8)
 
@@ -561,10 +564,10 @@ New ground beside water, rubble, chasm, embers and dark.
 | Id | Name | Size | Where | Kind | Description |
 |---|---|---|---|---|---|
 | `ground_mud` | Mud | floor | mine, graveyard | **new rule** | Costs 2 to enter like rubble; boot prints stay in it. |
-| `ground_ice` | Ice | floor | sunken, cavern | **new rule** | A figure that enters slides one more square the same way. |
+| `ground_ice` | Ice | floor | sunken, cavern | **new rule** | A hero who stops or turns on it slides one square further, once a turn. Foes keep their feet. |
 | `ground_brambles` | Brambles | floor | ruin, graveyard | **new rule** | Ends the move of whoever enters; fire clears it. |
 | `ground_web` | Thick Web | floor | cavern, crypt | **new rule** | Holds a figure until it breaks free; spiders cross it freely. |
 | `ground_bones` | Bone Field | floor | catacomb | **new rule** | Plain to walk, but noisy: sleeping foes near it wake. |
 | `ground_acid` | Acid Pool | floor | flooded, forge | **new rule** | 1 damage to enter, like embers, in glowing green. |
-| `ground_tall_grass` | Tall Grass | floor | ruin, graveyard | **new rule** | Hides whoever stands in it, as dark tiles do. |
-| `ground_lava` | Lava Flow | floor | forge, throne | variant of embers, light | A bright slow crust: the rule of embers with a stronger light. |
+| `ground_grass` | Tall Grass | floor | ruin, graveyard | **new rule** | Hides whoever stands in it, as dark tiles do. |
+| `ground_oil` | Spilled Oil | floor | forge, throne | **new rule** | Plain to walk on. Fire reaches it and all of it burns, then it is embers for a while. Only the oil jar spills it. |

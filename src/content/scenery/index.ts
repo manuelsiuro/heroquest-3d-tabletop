@@ -10,7 +10,7 @@ export interface SceneryModel {
   /** For the editor. */
   name: string;
   place: SceneryPlace;
-  /** Tiles along the wall behind it, and out into the room (default 1). */
+  /** Tiles along the wall behind it, and out into the room (default 1). What is for the eye only lies centred on its one tile, half over the next ones. */
   w?: number;
   d?: number;
   /** What it is a look of, whose rules it keeps: a FurnitureType, a TrapType, or a kind of door. None: it only stands there. `tool`: not placed yet. */
@@ -263,7 +263,7 @@ export const SCENERY_MODELS: readonly SceneryModel[] = [
   // On the floor (walked over)
   { id: 'rug_bear', name: 'Bearskin Rug', place: 'floor', where: 'hall throne' },
   { id: 'rug_burnt', name: 'Burnt Carpet', place: 'floor', where: 'ruin library' },
-  { id: 'runner_red', name: 'Red Runner', place: 'floor', where: 'throne shrine' },
+  { id: 'runner_red', name: 'Red Runner', place: 'floor', d: 2, where: 'throne shrine' },
   { id: 'mosaic_star', name: 'Star Mosaic', place: 'floor', where: 'throne ruin' },
   { id: 'mosaic_serpent', name: 'Serpent Mosaic', place: 'floor', where: 'flooded ruin' },
   { id: 'grate_floor', name: 'Floor Grate', place: 'floor', where: 'cell flooded' },
@@ -295,7 +295,7 @@ export const SCENERY_MODELS: readonly SceneryModel[] = [
   { id: 'glow_moss', name: 'Glowing Moss', place: 'floor', where: 'cavern flooded' },
   { id: 'small_crystals', name: 'Crystal Shoots', place: 'floor', where: 'cavern mine' },
   { id: 'ore_chips', name: 'Ore Chips', place: 'floor', where: 'mine' },
-  { id: 'rails_old', name: 'Old Rails', place: 'floor', where: 'mine' },
+  { id: 'rails_old', name: 'Old Rails', place: 'floor', d: 2, where: 'mine' },
   { id: 'coal_spill', name: 'Coal Spill', place: 'floor', where: 'mine forge' },
   { id: 'metal_shavings', name: 'Metal Shavings', place: 'floor', where: 'forge' },
   { id: 'oil_stain', name: 'Oil Stain', place: 'floor', where: 'forge mine' },
@@ -352,14 +352,14 @@ export const SCENERY_MODELS: readonly SceneryModel[] = [
   // Hanging overhead
   { id: 'hanging_cage', name: 'Hanging Cage', place: 'overhead', where: 'cell gate' },
   { id: 'hanging_lantern', name: 'Chain Lantern', place: 'overhead', where: 'corridor gate' },
-  { id: 'hanging_banners', name: 'Row of Pennants', place: 'overhead', where: 'hall throne' },
+  { id: 'hanging_banners', name: 'Row of Pennants', place: 'overhead', w: 2, where: 'hall throne' },
   { id: 'hanging_roots', name: 'Ceiling Roots', place: 'overhead', where: 'cavern crypt' },
   { id: 'stalactites', name: 'Stalactites', place: 'overhead', where: 'cavern' },
   { id: 'hanging_bones', name: 'Bone Chimes', place: 'overhead', where: 'cavern shrine' },
   { id: 'hanging_herbs', name: 'Drying Herbs', place: 'overhead', where: 'library hall' },
   { id: 'hanging_chains', name: 'Hoist Chains', place: 'overhead', where: 'forge mine' },
   { id: 'hanging_cocoons', name: 'Hanging Cocoons', place: 'overhead', where: 'cavern' },
-  { id: 'broken_beam', name: 'Broken Beam', place: 'overhead', where: 'mine ruin' },
+  { id: 'broken_beam', name: 'Broken Beam', place: 'overhead', w: 2, where: 'mine ruin' },
   { id: 'hanging_censer', name: 'Swinging Censer', place: 'overhead', where: 'shrine' },
   { id: 'hanging_crystal', name: 'Pendant Crystals', place: 'overhead', where: 'cavern mine' },
   // Doors
