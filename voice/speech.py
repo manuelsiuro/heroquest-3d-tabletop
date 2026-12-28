@@ -16,7 +16,8 @@ mx.set_cache_limit(256 * 1024 * 1024)
 
 NAMES = ('Varnhold Alderwick Ashgate Lastlight Harrow Thornwood Bellfield Aldith Ralf Crane Hanne Stave Cobb Wat Ashdown Perrin Sorley Tam Oakes '
          'Pell Oversleeve Wendle Odo Wren Quill Ashby Greymuzzle Dorgan Hidewhip Isolde Scorchsilk Aldous Greatcoat Balgrun Runeshoulder Gulliver Croak '
-         'Gorgath Nib Dolorath Harl Joss Dunstan Pip Farrow Corwen Corbin Hale Cendre Dernière-Lueur Museau-Gris Longues-manches').split()
+         'Gorgath Nib Dolorath Harl Joss Dunstan Pip Farrow Corwen Corbin Hale Cendre Dernière-Lueur Museau-Gris Longues-manches '
+         'Kaela Brannoc Sylwen Maelis Merrow Linnet Berin Marn Dray Corrie').split()
 
 
 @contextmanager
@@ -47,7 +48,9 @@ def spoken(text):
 
 
 def audio(gen):
-    return np.concatenate([np.asarray(r.audio, np.float32).reshape(-1) for r in gen])
+    """What was said (a short silence when the model says nothing: the check then finds the words missing)."""
+    parts = [np.asarray(r.audio, np.float32).reshape(-1) for r in gen]
+    return np.concatenate(parts) if parts else np.zeros(RATE // 2, np.float32)
 
 
 def quiet_runs(a, least, floor=0.008):
@@ -130,7 +133,7 @@ def measure(path, text):
     return {
         'seconds': round(secs, 2),
         'lufs': float(re.search(r'I:\s+(-?[\d.]+) LUFS', tail)[1]),
-        'peak': float(re.search(r'Peak:\s+(-?[\d.]+) dBFS', tail)[1]),
+        'peak': float(re.search(r'Peak:\s+(-?(?:[\d.]+|inf)) dBFS', tail)[1]),
         'clipped': int((np.abs(a) >= 0.999).sum()),
         'longest': round(max(gaps, default=0), 2),
         # trim() leaves a little quiet after the last sound: a voice still loud here was cut short
@@ -173,12 +176,14 @@ def sounds(ws, lang):
     return ''.join(out)
 
 
-NUMBERS = {'en': {'11': 'eleven', '9': 'nine', '8': 'eight', '3': 'three', '4': 'four', '2': 'two', '31': 'thirtyone', '412': 'fourhundredandtwelve', '40': 'forty'},
-           'fr': {'11': 'onze', '9': 'neuf', '8': 'huit', '3': 'trois', '4': 'quatre', '2': 'deux', '31': 'trenteetun', '412': 'quatrecentdouze'}}
+NUMBERS = {'en': {'11': 'eleven', '9': 'nine', '8': 'eight', '3': 'three', '4': 'four', '2': 'two', '31': 'thirtyone', '412': 'fourhundredandtwelve', '40': 'forty',
+                  '14': 'fourteen', '23': 'twentythree', '30': 'thirty', '45': 'fortyfive', '50': 'fifty', '70': 'seventy'},
+           'fr': {'11': 'onze', '9': 'neuf', '8': 'huit', '3': 'trois', '4': 'quatre', '2': 'deux', '31': 'trenteetun', '412': 'quatrecentdouze',
+                  '14': 'quatorze', '40': 'quarante', '23': 'vingttrois', '30': 'trente', '45': 'quarantecinq', '50': 'cinquante', '70': 'soixantedix'}}
 
 
 # pairs that sound alike, or so nearly that the listener cannot tell (« c’est en supplément »)
-SAME = {('en', 'un'), ('l essieu', 'les cieux'), ('l essieu grince', 'les cieux grincent')}
+SAME = {('papiers', 'papier'), ('en', 'un'), ('l essieu', 'les cieux'), ('l essieu grince', 'les cieux grincent')}
 
 
 def misheard(text, heard, lang):
