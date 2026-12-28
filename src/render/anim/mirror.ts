@@ -70,6 +70,10 @@ const unhide = (sh: GameState, id: string) => {
   const m = monsterById(sh, id);
   if (m) m.lurking = false;
 };
+/** Every foe that lurks no more after the batch, now (a noise or a light gave several away at once). */
+const surface = (sh: GameState, next: GameState) => {
+  for (const m of next.monsters) if (!m.lurking) unhide(sh, m.id);
+};
 
 /** Every hero's Mind as the step left it. */
 function syncMind(sh: GameState, next: GameState) {
@@ -146,7 +150,8 @@ export const MIRROR: { [K in GameEvent['t']]: Mirror<K> } = {
   pushed: (sh, e) => moveTo(sh, { kind: 'monster', id: e.id }, e.x, e.y),
   buff: null,
   // sprung where the hero stepped
-  trap: (sh, e) => {
+  trap: (sh, e, next) => {
+    if (e.trap === 'alarm') surface(sh, next);
     const h = heroById(sh, e.hero);
     const tr = h && sh.traps.find((t) => t.x === h.x && t.y === h.y && !t.spent);
     if (!tr) return;
@@ -369,6 +374,17 @@ export const MIRROR: { [K in GameEvent['t']]: Mirror<K> } = {
   omen: null,
   steady: null,
   blink: (sh, e) => moveTo(sh, { kind: 'monster', id: e.id }, e.x, e.y),
+  shift: (sh, e) => moveTo(sh, { kind: 'hero', id: e.hero }, e.x, e.y),
+  maul: (sh, e) => unhide(sh, e.target),
+  crack: null,
+  // a tool worked: spent (an oil jar is gone, a ladder stays), and what it shows is explored
+  tool: (sh, e, next) => {
+    const p = pieceById(sh, e.id);
+    const is = pieceById(next, e.id);
+    if (p && is) Object.assign(p, { on: is.on, gone: is.gone });
+    if (e.tool === 'mirror' || e.tool === 'bookstand') for (const i of e.tiles ?? []) sh.explored[i] = 1;
+    if (e.tool === 'mirror' || e.tool === 'bookstand' || e.tool === 'gong') surface(sh, next);
+  },
   drag: (sh, e) => moveTo(sh, { kind: 'hero', id: e.hero }, e.x, e.y),
   root: (sh, e) => {
     const h = heroById(sh, e.hero);

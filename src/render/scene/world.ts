@@ -878,6 +878,11 @@ export class World {
     this.shake(0.3);
   }
 
+  /** A tool of the room is worked: it moves, or is gone. */
+  workTool(id: string) {
+    this.pieces?.workTool(id);
+  }
+
   pullLever(id: string, on: boolean): Promise<void> {
     return this.pieces?.pullLever(id, on) ?? Promise.resolve();
   }

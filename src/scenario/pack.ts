@@ -1,7 +1,7 @@
 // A scenario pack: what the level editor writes and the game plays (no DOM, React or Three.js).
 
 import type { Condition } from '../content/world/folk';
-import type { FurnitureType, PropType, QuestDef, Theme, TrapType } from '../engine/types';
+import { TRAP_TYPES, type FurnitureType, type PropType, type QuestDef, type Theme, type TrapType } from '../engine/types';
 
 export interface LocaleText {
   en: string;
@@ -99,5 +99,5 @@ export const ALL_FURNITURE: readonly FurnitureType[] = [
   'fixture',
 ];
 
-export const ALL_TRAPS: readonly TrapType[] = ['pit', 'spear', 'glyph'];
+export const ALL_TRAPS: readonly TrapType[] = TRAP_TYPES;
 export const ALL_PROPS: readonly PropType[] = ['ward_altar', 'shrine'];

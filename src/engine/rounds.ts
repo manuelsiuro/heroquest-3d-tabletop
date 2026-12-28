@@ -15,6 +15,7 @@ import { activeHero, onBoard } from './queries';
 import { spawnNear } from './spawn';
 import { tideRound } from './tide';
 import { HeroState, TriggerWhen } from './types';
+import { bless } from './tools';
 import { updateVision } from './world';
 import { freshTurn } from './state';
 
@@ -84,6 +85,7 @@ export function startRound(ctx: Ctx) {
     delete h.guard;
   }
   raiseWall(s.heroes);
+  bless(ctx);
   manaRound(s.heroes);
   ctx.ev.push({ t: 'phase', phase: 'heroes', round: s.round });
   // an Ash Walker's step comes back

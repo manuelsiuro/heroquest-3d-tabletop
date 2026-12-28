@@ -6,7 +6,7 @@ import type { BlueprintScene } from './scene';
 import type { MapView } from './view';
 
 /** The strokes on a tile whose corner is at (px, py). */
-const TEXTURES: Record<PaintableTerrain, { from: number; draw(ctx: CanvasRenderingContext2D, px: number, py: number, z: number): void }> = {
+const TEXTURES: Partial<Record<PaintableTerrain, { from: number; draw(ctx: CanvasRenderingContext2D, px: number, py: number, z: number): void }>> = {
   chasm: {
     from: 0,
     draw(ctx, px, py, z) {
@@ -72,6 +72,14 @@ export function drawTerrain(ctx: CanvasRenderingContext2D, { terrain }: Blueprin
     ctx.fillStyle = TERRAIN_CATALOG[type].color;
     ctx.fillRect(x * z + 1, y * z + 1, z - 2, z - 2);
     const texture = TEXTURES[type];
-    if (z >= texture.from) texture.draw(ctx, x * z, y * z, z);
+    if (texture) {
+      if (z >= texture.from) texture.draw(ctx, x * z, y * z, z);
+    } else if (z >= 14) {
+      ctx.fillStyle = TERRAIN_CATALOG[type].stroke;
+      ctx.font = `${Math.round(z * 0.42)}px ui-monospace, monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(TERRAIN_CATALOG[type].short, (x + 0.5) * z, (y + 0.5) * z);
+    }
   }
 }

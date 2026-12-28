@@ -6,7 +6,9 @@
 
 import * as THREE from 'three';
 import type { Board } from '../../engine/board';
-import type { GameState, PieceState, PieceType } from '../../engine/types';
+import { TOOL_TYPES, type GameState, type PieceState, type PieceType, type ToolType } from '../../engine/types';
+import { ownModel } from '../../content/scenery';
+import { createScenery } from '../models/scenery';
 import { createBarrel, type BarrelProp } from '../models/barrel';
 import { createBonePile, type BonePileProp } from '../models/bonePile';
 import { createBridge, type BridgeProp } from '../models/bridge';
@@ -68,6 +70,19 @@ interface PieceKind {
   lit?: boolean;
 }
 
+/** A tool of the room: its model, open (its lid, its door, its wheel) once it was worked; an oil jar poured out is gone. */
+const TOOL_PIECE: PieceKind = {
+  place: 'room',
+  lit: true,
+  build: (p, q) => {
+    const made = createScenery(ownModel(p.type as ToolType), q) ?? createLever(q);
+    if ('setOpen' in made) made.setOpen(Boolean(p.on));
+    const prop: SetPiece = { root: made.root, light: made.light, update: (dt, t) => made.update?.(dt, t), dispose: () => made.dispose() };
+    prop.root.visible = !p.gone;
+    return { prop: Object.assign(prop, { work: () => 'setOpen' in made && made.setOpen(true) }), spent: Boolean(p.gone) };
+  },
+};
+
 /** Every piece type: a new one fails to compile until it is here. */
 const PIECES: { [T in PieceType]: PieceKind } = {
   barrel: {
@@ -111,6 +126,7 @@ const PIECES: { [T in PieceType]: PieceKind } = {
   // the Deep Vaults' switches of rune-sealed doors (a sconce hangs on its tile's wall: see build)
   runestone: { place: 'room', build: (p, q) => ({ prop: switchOf(createRunestone(q), p), spent: false }) },
   sconce: { place: 'room', build: (p, q) => ({ prop: switchOf(createSconce(q), p), spent: false }) },
+  ...(Object.fromEntries(TOOL_TYPES.map((t) => [t, TOOL_PIECE])) as Record<ToolType, PieceKind>),
 };
 
 function switchOf(sw: SwitchPiece, p: PieceState): SwitchPiece {
@@ -260,7 +276,7 @@ export class PieceLayer {
   /** Only what stands on explored ground shows. */
   gate() {
     const ex = (i: number) => this.host.explored(i);
-    for (const e of this.entries.values()) e.prop.root.visible = e.busy || e.tiles.some(ex);
+    for (const e of this.entries.values()) e.prop.root.visible = (e.busy || e.tiles.some(ex)) && !(e.type === 'oil_jar' && e.spent);
     for (const bp of this.bones.values()) bp.prop.root.visible = bp.busy || ex(bp.tile);
     for (const c of this.circles.values()) c.prop.root.visible = c.busy || ex(c.tile);
   }
@@ -319,6 +335,16 @@ export class PieceLayer {
     if (e.type !== 'bridge') return [e.x, e.y];
     const i = e.tiles[Math.floor(e.tiles.length / 2)];
     return [i % this.b.w, Math.floor(i / this.b.w)];
+  }
+
+  /** A tool is worked: what opens on it opens; a jar poured out is gone. */
+  workTool(id: string) {
+    const e = this.entries.get(id);
+    if (!e) return;
+    if (e.type === 'oil_jar') {
+      e.spent = true;
+      this.gate();
+    } else if (e.type !== 'ladder') (e.prop as SetPiece & { work?(): void }).work?.();
   }
 
   pullLever(id: string, on: boolean): Promise<void> {

@@ -80,9 +80,10 @@ export function afterBlow(ctx: Ctx, m: MonsterState, h: HeroState, before: numbe
 
 /**
  * Whether stepping onto (x, y) would do something besides moving the hero there (see knockBack).
- * The same list as what a step does in walk.ts: a new on-step effect goes in both.
+ * The same list as what a step does in walk.ts: a new on-step effect goes in both. `entering`: a
+ * room nobody has been in is no matter (whoever puts the hero there has them enter it).
  */
-export function eventful(ctx: Ctx, x: number, y: number): boolean {
+export function eventful(ctx: Ctx, x: number, y: number, entering = false): boolean {
   const { s, b, q } = ctx;
   const at = (p: { x: number; y: number }) => p.x === x && p.y === y;
   const room = b.region[y * b.w + x];
@@ -92,7 +93,7 @@ export function eventful(ctx: Ctx, x: number, y: number): boolean {
     s.loot.some(at) ||
     s.dropped.some(at) ||
     Boolean(q.exit && q.exit[0] === x && q.exit[1] === y) ||
-    (room > 0 && !s.entered.includes(room)) ||
+    (!entering && room > 0 && !s.entered.includes(room)) ||
     // a lurking ghoul next to it would burst out (walk.ts burstLurkers)
     s.monsters.some((m) => m.alive && m.lurking && cheb(m.x, m.y, x, y) <= 1)
   );

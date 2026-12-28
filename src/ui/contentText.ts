@@ -12,13 +12,14 @@ import { LOCK } from '../content/chests';
 import { TALENT } from '../content/growth';
 import { GUARD } from '../content/guard';
 import { ELITE } from '../content/elites';
-import { PIECE } from '../content/pieces';
+import { PIECE, TOOL } from '../content/pieces';
+import { TRAP, TRAPS } from '../content/traps';
 import { COLLAPSE } from '../content/collapse';
 import { QUESTS } from '../content/quests';
 import { EVENT_CARDS, EVENTS, ROOM, ROOM_WEIGHTS, type EventCardId } from '../content/events';
 import { DIFFICULTY_DEFS } from '../content/difficulty';
 import { TERRAIN } from '../content/terrain';
-import { TALENTS, type BeltItem, type Biome, type Difficulty, type EliteTrait, type Gain, type HeroClass, type HeroSkillId, type ItemId, type MonsterType, type PieceType, type RiseStat, type RoomKind, type SpellId, type TalentId, type Terrain, type TrinketId } from '../engine/types';
+import { TALENTS, TOOL_TYPES, type ToolType, type TrapType, type BeltItem, type Biome, type Difficulty, type EliteTrait, type Gain, type HeroClass, type HeroSkillId, type ItemId, type MonsterType, type PieceType, type RiseStat, type RoomKind, type SpellId, type TalentId, type Terrain, type TrinketId } from '../engine/types';
 import { getLang, hasKey, t, type Lang } from '../i18n';
 import type { FolkId } from '../content/world/folk';
 import type { Tone } from './chronicle';
@@ -218,10 +219,44 @@ export function eliteRule(trait: EliteTrait): string {
   return t(`tip.elite.${trait}`, { n });
 }
 
+/** What a trap does, its numbers from TRAPS and TRAP. */
+export function trapRule(type: TrapType): string {
+  const { damage = 0, dice = 0, ail } = TRAPS[type];
+  const more: Partial<Record<TrapType, Record<string, number>>> = {
+    alarm: { r: TRAP.alarmRange },
+    boulder: { r: TRAP.boulderRoll },
+    drain: { n: TRAP.drainMana, dmg: TRAP.drainHurt },
+    lodestone: { r: TRAP.pull },
+  };
+  return t(`help.trap.${type}`, { n: damage || dice || (ail?.[2] ?? 0), ...more[type] });
+}
+
+const isTool = (k: string): k is ToolType => (TOOL_TYPES as readonly string[]).includes(k);
+
+/** The numbers a tool's rule quotes, from TOOL. */
+const toolNumbers = (k: ToolType): Record<string, number | string> =>
+  ({
+    gong: { r: TOOL.gongRange },
+    oil_jar: { n: TOOL.oilTiles, dmg: TERRAIN.oilDamage },
+    mirror: {},
+    spring: { n: TOOL.springHeal },
+    mana_crystal: { n: TOOL.crystalMana },
+    valve: { r: TOOL.steamReach, dmg: TOOL.steamDamage },
+    bookstand: { r: TOOL.bookReach, n: TOOL.bookTide },
+    grindstone: { n: TOOL.whetDice },
+    beast_pen: {},
+    offering: { gold: TOOL.offeringGold, n: TOOL.offeringWard },
+    ballista: { n: TOOL.ballistaDice, r: TOOL.ballistaRange },
+    coffin: { gold: TOOL.coffinGold, pct: percent(TOOL.coffinLuck) },
+    bell_rope: {},
+    ladder: {},
+  })[k];
+
 /** What a thing in a room does, its numbers from PIECE. */
 export function pieceRule(type: PieceType): string {
   if (type === 'barrel') return t('help.piece.barrel', { n: PIECE.barrelRadius, dmg: PIECE.barrelDamage });
   if (type === 'chandelier') return t('help.piece.chandelier', { n: PIECE.chandelierRange, dmg: PIECE.chandelierDamage });
+  if (isTool(type)) return t(`tool.${type}`, toolNumbers(type));
   return t(`help.piece.${type}`);
 }
 
@@ -268,15 +303,21 @@ export function interactTip(use: UseKind): string {
   if (use === 'helpUp') return t('tip.helpUp', { n: DOWNED.body });
   if (use === 'chandelier') return t('tip.chandelier', { n: PIECE.chandelierDamage });
   if (use === 'interact') return t('tip.interact');
+  if (isTool(use)) return pieceRule(use);
   if (use === 'picklock') return t('tip.picklock', { need: LOCK.need });
   return t(`tip.${use}`);
 }
 
 /** A terrain's rule, its numbers from content/terrain.ts and content/dread.ts. */
 export function terrainRule(k: Terrain): string {
-  if (k === 'water' || k === 'rubble') return t('help.terrain.rough', { n: TERRAIN.roughCost });
+  if (k === 'water' || k === 'rubble' || k === 'mud') return t('help.terrain.rough', { n: TERRAIN.roughCost });
   if (k === 'embers') return t('help.terrain.embers', { n: TERRAIN.embersDamage });
   if (k === 'dark') return t('help.terrain.dark', { n: TERRAIN.darkSight, r: DREAD.kindleLight });
+  if (k === 'acid') return t('help.terrain.acid', { n: TERRAIN.acidDamage });
+  if (k === 'bones') return t('help.terrain.bones', { n: TERRAIN.boneNoise });
+  if (k === 'grass') return t('help.terrain.grass', { n: TERRAIN.darkSight });
+  if (k === 'oil') return t('help.terrain.oil', { n: TERRAIN.oilDamage });
+  if (k === 'ice' || k === 'brambles' || k === 'web') return t(`help.terrain.${k}`);
   return t(k === 'bridge' ? 'terrain.bridge.desc' : 'help.terrain.chasm');
 }
 

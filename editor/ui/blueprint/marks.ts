@@ -2,8 +2,8 @@
 // hovering ghost draws too.
 
 import { DIR_OF } from '../../../src/engine/board';
-import { DX, DY, type DecorDef, type SceneryDef } from '../../../src/engine/types';
-import { SCENERY_CATALOG } from '../../core/catalog';
+import { DX, DY, type DecorDef, type SceneryDef, type TrapType } from '../../../src/engine/types';
+import { SCENERY_CATALOG, TRAP_CATALOG } from '../../core/catalog';
 import { PLACE_CATALOG, placeOf } from '../../core/looks';
 import type { ObjectKind, Selection } from '../../core/types';
 import { SCENERY_ART } from '../sceneryArt';
@@ -63,7 +63,7 @@ export function dashedCircle(ctx: CanvasRenderingContext2D, cx: number, cy: numb
 }
 
 /** What a trap is on the plan. */
-export const trapLetter = (type: string) => (type === 'pit' ? 'P' : type === 'spear' ? '!' : 'G');
+export const trapLetter = (type: TrapType): string => ({ pit: 'P', spear: '!', glyph: 'G' } as Partial<Record<TrapType, string>>)[type] ?? TRAP_CATALOG[type].short[0].toLowerCase();
 
 /** A villager: a head over shoulders, with the letters of their name. */
 export function drawVillager(ctx: CanvasRenderingContext2D, cx: number, cy: number, z: number, color: string, short: string, selected: boolean) {

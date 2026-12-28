@@ -31,6 +31,8 @@ import {
   QuestDef,
   Terrain,
   TERRAINS,
+  TOOL_TYPES,
+  type ToolType,
 } from './types';
 
 /** The quest as this company plays it (engine/echoes.ts); `questById` for what is the same in every game of it: its texts, its setting. */
@@ -260,7 +262,7 @@ export function reachable(s: GameState, id: HeroClass): Map<number, number[]> {
     enter,
     (i) => moveCost(s, i),
     h.turn.moveLeft,
-    (i) => foundTrap.has(i),
+    (i) => foundTrap.has(i) || Boolean(terrainRule(s, i).stops),
     (i) => (hazardous(s, i) ? 1 : 0)
   );
   for (let i = 0; i < r.dist.length; i++) {
@@ -411,6 +413,12 @@ export interface InteractTarget {
   tiles: number[];
 }
 
+/** A tool next to the hero that nobody has worked yet. */
+const unspent = (s: GameState, b: Board, h: HeroState, p: PieceState): boolean => !p.on && touching(s, b, h.x, h.y, p.x, p.y);
+
+/** The other end of a rope ladder. */
+export const otherLadder = (s: GameState, p: PieceState): PieceState | undefined => s.pieces.find((o) => o !== p && o.type === 'ladder' && !o.gone);
+
 /** Which pieces a hero uses, and from where (barrels are attacked, not used: see pieceTargets). */
 const PIECE_USE: Record<PieceType, ((s: GameState, b: Board, h: HeroState, p: PieceState) => boolean) | null> = {
   barrel: null,
@@ -422,6 +430,12 @@ const PIECE_USE: Record<PieceType, ((s: GameState, b: Board, h: HeroState, p: Pi
   // a rune stone is touched; a sconce on the wall is reached from under it or next to it, once found
   runestone: (s, b, h, p) => !p.on && touching(s, b, h.x, h.y, p.x, p.y),
   sconce: (s, b, h, p) => !p.on && !p.hidden && ((h.x === p.x && h.y === p.y) || touching(s, b, h.x, h.y, p.x, p.y)),
+  ...(Object.fromEntries(TOOL_TYPES.map((t) => [t, unspent])) as Record<ToolType, typeof unspent>),
+  // what gives something is offered to a hero who lacks it
+  spring: (s, b, h, p) => unspent(s, b, h, p) && h.body < h.maxBody,
+  mana_crystal: (s, b, h, p) => unspent(s, b, h, p) && h.mana < maxMana(h),
+  grindstone: (s, b, h, p) => unspent(s, b, h, p) && !h.might,
+  ladder: (s, b, h, p) => unspent(s, b, h, p) && otherLadder(s, p) !== undefined,
 };
 
 /**

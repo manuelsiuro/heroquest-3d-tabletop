@@ -300,6 +300,72 @@ export const SOUNDS: Readonly<Record<string, (k: Kit) => void>> = {
     hiss(1, { freq: 300, sweep: 5, q: 0.7, vol: 0.3, rev: 0.4 });
     tone(60, 0.8, { type: 'sawtooth', vol: 0.15, filter: 400 });
   },
+  trap_net({ hiss }) {
+    hiss(0.35, { freq: 900, sweep: 0.4, q: 1, vol: 0.2 });
+    hiss(0.12, { freq: 400, type: 'lowpass', vol: 0.25, delay: 0.3 });
+  },
+  trap_gas({ hiss }) {
+    hiss(1.3, { freq: 2600, sweep: 0.5, q: 1.5, vol: 0.2, attack: 0.08 });
+  },
+  trap_alarm({ tone }) {
+    for (let i = 0; i < 7; i++) tone(1500 + (i % 3) * 330, 0.35, { type: 'triangle', vol: 0.08, delay: i * 0.07, rev: 0.5 });
+  },
+  trap_frost({ tone, hiss }) {
+    hiss(0.7, { freq: 5200, sweep: 0.5, q: 3, vol: 0.14 });
+    tone(2600, 0.5, { type: 'sine', vol: 0.05, rev: 0.6 });
+  },
+  trap_boulder({ tone, hiss }) {
+    hiss(1.4, { freq: 160, sweep: 1.5, type: 'lowpass', vol: 0.45, rev: 0.4 });
+    tone(48, 1.2, { type: 'sine', vol: 0.4 });
+  },
+  trap_whirl({ tone }) {
+    [330, 495, 742, 1113].forEach((f, i) => tone(f, 0.5, { type: 'sine', vol: 0.07, delay: i * 0.07, slide: 1.4, rev: 0.7 }));
+  },
+  trap_drain({ tone, hiss }) {
+    tone(620, 0.9, { type: 'sine', vol: 0.1, slide: 0.3, rev: 0.6 });
+    hiss(0.8, { freq: 1800, sweep: 0.3, q: 2, vol: 0.08 });
+  },
+  trap_lodestone({ tone }) {
+    tone(70, 0.9, { type: 'sawtooth', vol: 0.12, filter: 500 });
+    tone(1180, 0.5, { type: 'triangle', vol: 0.08, delay: 0.35, rev: 0.5 });
+  },
+  trap_maw({ tone, hiss }) {
+    hiss(0.3, { freq: 500, q: 1.5, vol: 0.25 });
+    tone(110, 0.15, { type: 'square', vol: 0.2, delay: 0.25, filter: 700 });
+  },
+  trap_ash({ hiss }) {
+    hiss(1.1, { freq: 420, sweep: 2, type: 'lowpass', vol: 0.32, rev: 0.3 });
+  },
+  gong({ tone }) {
+    [98, 147, 233, 370, 554].forEach((f, i) => tone(f, 2.6 - i * 0.35, { type: 'sine', vol: 0.16 - i * 0.022, rev: 0.8 }));
+  },
+  pour({ tone, hiss }) {
+    hiss(0.15, { freq: 1900, q: 1, vol: 0.25 });
+    for (let i = 0; i < 6; i++) tone(190 + r() * 120, 0.12, { type: 'sine', vol: 0.1, delay: 0.12 + i * 0.09, slide: 0.7 });
+  },
+  steam({ hiss }) {
+    hiss(1.2, { freq: 3800, sweep: 0.7, q: 0.8, vol: 0.3, attack: 0.03, rev: 0.3 });
+  },
+  whet({ hiss }) {
+    for (let i = 0; i < 3; i++) hiss(0.24, { freq: 4200 + i * 400, sweep: 1.4, q: 5, vol: 0.12, delay: i * 0.26 });
+  },
+  ballista({ tone, hiss }) {
+    tone(120, 0.12, { type: 'square', vol: 0.25, filter: 900 });
+    hiss(0.35, { freq: 1600, sweep: 0.4, q: 1.2, vol: 0.22, delay: 0.04 });
+    tone(55, 0.5, { type: 'sine', vol: 0.4, delay: 0.24 });
+  },
+  rope({ hiss }) {
+    for (let i = 0; i < 4; i++) hiss(0.12, { freq: 650 + (i % 2) * 180, q: 2.5, vol: 0.09, delay: i * 0.13 });
+  },
+  slide({ hiss }) {
+    hiss(0.45, { freq: 2400, sweep: 0.6, q: 1.4, vol: 0.12 });
+  },
+  boneCrack({ tone, hiss }) {
+    for (let i = 0; i < 4; i++) {
+      hiss(0.04, { freq: 1700 + r() * 900, q: 3, vol: 0.16, delay: i * 0.05 });
+      tone(420 + r() * 200, 0.04, { type: 'square', vol: 0.05, delay: i * 0.05, filter: 1800 });
+    }
+  },
   search({ hiss }) {
     for (let i = 0; i < 3; i++) hiss(0.1, { freq: 1500 + i * 300, q: 3, vol: 0.06, delay: i * 0.12 });
   },

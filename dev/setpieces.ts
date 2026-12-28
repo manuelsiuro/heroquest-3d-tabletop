@@ -69,6 +69,9 @@ function enlist(name: string, piece: Prop) {
   placed.push(p);
 }
 
+/** Two tiles by two. */
+const patch = (x: number, y: number): Tile[] => [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]];
+
 const TERRAIN: Record<TerrainKind, Tile[]> = {
   water: [
     [0, 1],
@@ -112,6 +115,14 @@ const TERRAIN: Record<TerrainKind, Tile[]> = {
     [2, 9],
     [1, 10],
   ],
+  mud: patch(9, 0),
+  ice: patch(12, 0),
+  brambles: patch(9, 3),
+  web: patch(12, 3),
+  bones: patch(9, 6),
+  acid: patch(12, 6),
+  grass: patch(9, 9),
+  oil: patch(12, 9),
 };
 const RAILS: Tile[] = [
   [4, 9],

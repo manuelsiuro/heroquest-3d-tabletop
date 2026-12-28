@@ -267,6 +267,10 @@ const LINES: { [T in Exclude<GameEvent['t'], Untold>]: (e: Extract<GameEvent, { 
   // a blast's and a fall's damage lines follow, one per figure caught
   explode: (_, { push }) => push(ref('log.explode'), 'combat'),
   chandelier: (_, { push }) => push(ref('log.chandelier'), 'combat'),
+  tool: (e, { push }) => push(ref(e.tool === 'coffin' && !e.n ? 'log.tool.coffinFoe' : `log.tool.${e.tool}`, { hero: heroName(e.hero), n: e.n ?? 0 }), e.tool === 'valve' || e.tool === 'ballista' ? 'combat' : e.tool === 'offering' || e.tool === 'spring' || e.tool === 'mana_crystal' ? 'treasure' : 'magic'),
+  shift: (e, { push }) => push(ref(`log.shift.${e.how}`, { hero: heroName(e.hero) }), e.how === 'climb' ? 'info' : 'danger'),
+  crack: (e, { push }) => push(ref('log.crack', { hero: heroName(e.hero), n: e.woke.length }), 'danger'),
+  maul: (e, { push, mon }) => push(ref(e.damage ? 'log.maul' : 'log.maulMiss', { beast: mon(e.id), monster: mon(e.target), n: e.damage }), 'combat'),
   // the lever's portcullis tells it
   gate: (e, { push }) => push(ref(e.open ? 'log.gate.open' : 'log.gate.shut'), 'info'),
   sidequest(e, { push, s }) {

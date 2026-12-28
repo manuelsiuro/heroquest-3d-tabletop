@@ -4,7 +4,7 @@ import { generateFloor } from '../src/content/delve/generate';
 import { delveId, parseDelveId } from '../src/content/delve/spec';
 import { doorKind, questLooks, SCENERY_MODELS, sceneryPiece } from '../src/content/scenery';
 import { buildBoard, furnitureTiles } from '../src/engine/board';
-import { DX, DY, type QuestDef } from '../src/engine/types';
+import { DX, DY, type QuestDef, TOOL_TYPES } from '../src/engine/types';
 import { ALL_FURNITURE, ALL_THEMES, ALL_TRAPS } from '../src/scenario/pack';
 import { BIOMES } from '../src/engine/types';
 
@@ -13,7 +13,7 @@ for (const size of ['long', 'vast'] as const) for (let seed = 1; seed <= 40; see
 
 describe('the table of the scenery', () => {
   it('names only kinds, themes and settings the game has', () => {
-    const kinds = new Set<string>([...ALL_FURNITURE, ...ALL_TRAPS, 'door', 'locked', 'stuck', 'rune', 'secret', 'tool']);
+    const kinds = new Set<string>([...ALL_FURNITURE, ...ALL_TRAPS, 'door', 'locked', 'stuck', 'rune', 'secret', ...TOOL_TYPES]);
     const where = new Set<string>([...ALL_THEMES, ...BIOMES, 'corridor', 'any']);
     for (const m of SCENERY_MODELS) {
       if (m.of) expect(kinds, m.id).toContain(m.of);

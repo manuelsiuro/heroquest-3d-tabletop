@@ -9,6 +9,7 @@ import { roomStaysOpen } from './grid';
 import { layOut, type Layout, type Room } from './layout';
 import { startBlock } from './roomShapes';
 import { withDoorWorks } from './doors';
+import { withHazards } from './hazards';
 import { withLooks } from './looks';
 import { dressLoot } from './loot';
 import { deepenFoes } from './enemies';
@@ -152,7 +153,7 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
   addSidequests(quest, spec, attempt);
   const vaults = dressLoot(quest, spec, attempt, depth);
   placeFinds(quest, spec, attempt, depth);
-  return withLooks(withDoorWorks(quest, spec, attempt, vaults), spec, attempt);
+  return withLooks(withHazards(withDoorWorks(quest, spec, attempt, vaults), spec, attempt), spec, attempt);
 }
 
 /** The map's rows: rooms and corridors left without a way in are filled back with rock. */

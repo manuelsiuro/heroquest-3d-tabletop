@@ -13,7 +13,8 @@ import { holdingWin, win } from './outcome';
 import { chandelierTiles, heroById, InteractKind, onBoard, pieceById, sealProgress, statueDestination } from './queries';
 import { brazierLit } from './sidequest';
 import { kindleBrazier } from './tide';
-import { HeroClass, HeroState } from './types';
+import { HeroClass, HeroState, TOOL_TYPES, type ToolType } from './types';
+import { workTool } from './tools';
 import { changeDread, setTerrainTiles, updateVision } from './world';
 import { fireTriggers } from './rounds';
 
@@ -112,6 +113,7 @@ export const INTERACT: Record<InteractKind, Use> = {
     strikeTiles(ctx, chandelierTiles(s, p).map(([x, y]) => y * b.w + x), PIECE.chandelierDamage, h.id);
     return null;
   },
+  ...(Object.fromEntries(TOOL_TYPES.map((t) => [t, workTool])) as Record<ToolType, Use>),
   runestone: turnSwitch,
   sconce: turnSwitch,
   bridge: (ctx, h, id) => {

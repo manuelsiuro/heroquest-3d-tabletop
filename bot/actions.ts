@@ -38,7 +38,8 @@ import {
 } from '../src/engine/queries';
 import { skillTargets } from '../src/engine/skills';
 import { canCast, heroSpells, spellTargets } from '../src/engine/spells';
-import type { GameState, HeroClass, HeroState, MonsterState } from '../src/engine/types';
+import { boltTiles, steamTiles } from '../src/engine/tools';
+import type { GameState, HeroClass, HeroState, MonsterState, PieceType } from '../src/engine/types';
 import { worthHolding } from './omens';
 import { act, type BotRun } from './run';
 import { heldWarden, openSidequests, relicSearch, vaultChest } from './sidequests';
@@ -147,6 +148,30 @@ const blowUp: Try = ({ run, s, h, inter }) => {
     if (pieceById(s, id)?.type !== 'chandelier') continue;
     const v = chandelierVictims(s, id);
     if (v.monsters.length >= 2 && !v.heroes.length && act(run, { a: 'interact', id })) return true;
+  }
+  return false;
+};
+
+/** The room's tools: a drink when hurt or dry, the others where they do the company good. */
+const workTools: Try = ({ run, s, h, inter }) => {
+  const awake = s.monsters.some((m) => m.alive && m.aware && monsterVisible(s, visibleOf(s), m));
+  for (const id of inter) {
+    const p = pieceById(s, id);
+    if (!p) continue;
+    const strikes = p.type === 'valve' ? steamTiles(s, p) : p.type === 'ballista' ? boltTiles(s, h, p) : [];
+    const w = boardOfState(s).w;
+    const on = (o: { x: number; y: number }) => strikes.includes(o.y * w + o.x);
+    const worth: Partial<Record<PieceType, boolean>> = {
+      spring: h.body <= h.maxBody - 2,
+      mana_crystal: maxMana(h) - h.mana >= 3,
+      grindstone: awake,
+      offering: h.gold >= 150,
+      coffin: !awake && h.body > 2,
+      bell_rope: s.monsters.filter((m) => m.alive && m.aware && MONSTERS[m.type].undead).length >= 2,
+      valve: !s.heroes.some((o) => onBoard(o) && on(o)) && s.monsters.some((m) => m.alive && on(m)),
+      ballista: !s.heroes.some((o) => onBoard(o) && on(o)) && s.monsters.some((m) => m.alive && on(m)),
+    };
+    if (worth[p.type] && act(run, { a: 'interact', id })) return true;
   }
   return false;
 };
@@ -382,6 +407,7 @@ const TRIES: readonly Try[] = [
   healFriend,
   useItems,
   blowUp,
+  workTools,
   throwFlask,
   useSkill,
   strike,

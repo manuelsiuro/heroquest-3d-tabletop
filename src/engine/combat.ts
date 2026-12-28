@@ -10,6 +10,7 @@ import { BOND } from '../content/bonds';
 import { BEHAVIOUR, MONSTERS } from '../content/monsters';
 import { PIECE } from '../content/pieces';
 import { SPELLS } from '../content/spells';
+import { TERRAIN } from '../content/terrain';
 import { TRINKET } from '../content/trinkets';
 import { cheb } from './board';
 import { easing, pairOf } from './bonds';
@@ -19,16 +20,16 @@ import { dropHeroKeys, dropMonsterKey } from './doors';
 import { goDown } from './downed';
 import { awardKill, burnDamage, hasTalent, rushHeal } from './growth';
 import { rollDrop } from './loot';
-import { lineOfSight } from './los';
+import { lineOfSight, passable } from './los';
 import { checkLoss, holdingWin, onSlain, pickNextHero } from './outcome';
-import { hazardous, heroAt, heroById, monsterAt, monsterById, nearestHero, onBoard, pinned, monsterVisible, steady, visibleOf } from './queries';
+import { hazardous, heroAt, heroById, monsterAt, monsterById, nearestHero, onBoard, pinned, monsterVisible, steady, terrainOf, terrainRule, visibleOf } from './queries';
 import { pin } from './hold';
 import { heroDef } from './stats';
 import { next, shuffle } from './rng';
 import { nearestFree, spawnNear } from './spawn';
 import { breakOmen, plotOmen, woundOmen } from './traits/omens';
 import { actFloor, did, foeDefence, gloomOn, heroGap, mark, setAil, soak, traitsOf } from './traits/passive';
-import { TRINKETS, Actor, GameEvent, HeroClass, HeroDamageCause, HeroState, MonsterDamageCause, MonsterState, MonsterType, PieceState, SpellId } from './types';
+import { DX, DY, TRINKETS, Actor, GameEvent, HeroClass, HeroDamageCause, HeroState, MonsterDamageCause, MonsterState, MonsterType, PieceState, SpellId } from './types';
 import { changeDread, exitTile, setTerrainTiles } from './world';
 
 export interface AttackOpts {
@@ -460,6 +461,7 @@ export function explodeBarrel(ctx: Ctx, first: PieceState, by?: HeroClass) {
     for (let qi = 0; qi < queue.length; qi++) {
       const p = queue[qi];
       ctx.ev.push({ t: 'explode', id: p.id, x: p.x, y: p.y });
+      catchFire(ctx, p.x, p.y, r, by);
       const near = (o: { x: number; y: number }) =>
         cheb(o.x, o.y, p.x, p.y) <= r && lineOfSight(b, s.doors, p.x, p.y, o.x, o.y);
       for (const h of s.heroes.filter((o) => onBoard(o) && near(o))) damageHero(ctx, h, PIECE.barrelDamage, 'fire');
@@ -473,9 +475,39 @@ export function explodeBarrel(ctx: Ctx, first: PieceState, by?: HeroClass) {
   });
 }
 
-/** Fire landing on (x, y) sets off every barrel within `r` (not through walls). */
+/**
+ * Fire within `r` of (x, y) clears the ground that burns (not through walls): brambles, webs and tall
+ * grass are gone; oil flares from tile to tile, burns whoever stands in it, and is embers for a while.
+ */
+function catchFire(ctx: Ctx, x: number, y: number, r: number, by?: HeroClass) {
+  const { s, b } = ctx;
+  const gone: number[] = [];
+  const oil: number[] = [];
+  const reached = (i: number) => {
+    if (!terrainRule(s, i).burnsOff || oil.includes(i)) return;
+    (terrainOf(s, i) === 'oil' ? oil : gone).push(i);
+  };
+  for (let ty = Math.max(0, y - r); ty <= Math.min(b.h - 1, y + r); ty++)
+    for (let tx = Math.max(0, x - r); tx <= Math.min(b.w - 1, x + r); tx++) if (lineOfSight(b, s.doors, x, y, tx, ty)) reached(ty * b.w + tx);
+  for (let k = 0; k < oil.length; k++) {
+    const ox = oil[k] % b.w;
+    const oy = (oil[k] - ox) / b.w;
+    for (let d = 0; d < 4; d++) {
+      const i = (oy + DY[d]) * b.w + ox + DX[d];
+      if (passable(b, s.doors, ox, oy, d) && terrainOf(s, i) === 'oil') reached(i);
+    }
+  }
+  setTerrainTiles(ctx, gone, null);
+  if (!oil.length) return;
+  setTerrainTiles(ctx, oil, 'embers');
+  (s.coals ??= []).push({ tiles: oil, until: s.round + TERRAIN.oilRounds - 1 });
+  strikeTiles(ctx, oil, TERRAIN.oilDamage, by);
+}
+
+/** Fire landing on (x, y) sets off every barrel within `r` (not through walls), and the ground that burns. */
 export function igniteBarrels(ctx: Ctx, x: number, y: number, r: number, by: HeroClass) {
   const { s, b } = ctx;
+  catchFire(ctx, x, y, r, by);
   for (const p of s.pieces) {
     if (p.type !== 'barrel' || p.gone) continue;
     if (cheb(p.x, p.y, x, y) > r || !lineOfSight(b, s.doors, x, y, p.x, p.y)) continue;

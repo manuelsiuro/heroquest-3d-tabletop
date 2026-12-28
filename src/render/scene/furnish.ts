@@ -16,7 +16,7 @@ import { createAltar, createChest, createDoor, createStairs, createTorch, create
 import { createFurniture, warmFurniture } from '../models/furniture';
 import { createScenery } from '../models/scenery';
 import { createLookDoor } from '../models/sceneryDoors';
-import { doorKind } from '../../content/scenery';
+import { doorKind, ownModel } from '../../content/scenery';
 import { sceneryPiece } from '../../content/scenery';
 import { createPortcullis, createShrine, type PortcullisProp, type ShrineProp } from '../models/furnishPieces';
 import { createWorkedDoor, runeColor, type WorkedDoor } from '../models/doorworks';
@@ -673,7 +673,7 @@ export class Furnishings {
   revealTrap(id: string, type: TrapType, x: number, y: number) {
     if (this.traps.has(id)) return;
     const look = this.q.traps.find((o) => o.x === x && o.y === y && o.type === type)?.look;
-    const t = createScenery(look, this.quality) ?? createTrap(type);
+    const t = createScenery(look ?? ownModel(type), this.quality) ?? createTrap(type);
     t.root.position.copy(this.world(x, y));
     this.level.add(t.root);
     this.traps.set(id, t);

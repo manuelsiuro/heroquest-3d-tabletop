@@ -6,7 +6,7 @@
 import { buildBoard, furnitureTiles, type Board } from '../../engine/board';
 import { DX, DY, type DecorDef, type DoorDef, type FurnitureDef, type FurnitureType, type QuestDef } from '../../engine/types';
 import { pick, shuffle, type Rand } from '../../lib/draw';
-import { doorKind, SCENERY_MODELS, type SceneryModel, type SceneryPlace } from '../scenery';
+import { doorKind, isOwnModel, ownModel, questLooks, SCENERY_MODELS, type SceneryModel, type SceneryPlace } from '../scenery';
 import { doorTiles, isClear, occupancy, roomStaysOpen, type Occupancy } from './grid';
 import { DELVE_SIZES, floorRand, STREAM, type DelveSpec } from './spec';
 
@@ -62,7 +62,7 @@ function choose(d: Dressing, theme: string, ok: (m: SceneryModel) => boolean, ro
   const rare = (id: string) => 1 / (1 + 4 * (d.used.get(id) ?? 0));
   const table: Array<[SceneryModel | null, number]> = [];
   for (const m of SCENERY_MODELS) {
-    if (m.of === 'tool' || !ok(m) || room.has(m.id) || (d.models.size >= d.most && !d.models.has(m.id))) continue;
+    if (isOwnModel(m) || !ok(m) || room.has(m.id) || (d.models.size >= d.most && !d.models.has(m.id))) continue;
     const fit = suits(m, theme, d.q.biome);
     if (fit) table.push([m, fit * rare(m.id)]);
   }
@@ -80,10 +80,12 @@ function choose(d: Dressing, theme: string, ok: (m: SceneryModel) => boolean, ro
 
 /** `q` with its looks. */
 export function withLooks(q: QuestDef, spec: DelveSpec, attempt: number): QuestDef {
+  // (the models its traps and tools need count too)
+  const own = questLooks(q);
   const out: QuestDef = { ...q, furniture: q.furniture.map((f) => ({ ...f })), doors: q.doors.map((d) => ({ ...d })), traps: q.traps.map((t) => ({ ...t })) };
   const b = buildBoard(out);
   const { rooms } = DELVE_SIZES[spec.size];
-  const d: Dressing = { q: out, b, occ: occupancy(out, b.w, b.h), r: floorRand(spec, attempt, STREAM.looks), used: new Map(), models: new Set(), most: rooms > 20 ? LOOKS.large : LOOKS.small };
+  const d: Dressing = { q: out, b, occ: occupancy(out, b.w, b.h), r: floorRand(spec, attempt, STREAM.looks), used: new Map(), models: new Set(own), most: rooms > 20 ? LOOKS.large : LOOKS.small };
   const decor: DecorDef[] = [];
   const standing = new Map<number, FurnitureDef[]>();
   for (const f of out.furniture) {
@@ -100,6 +102,7 @@ export function withLooks(q: QuestDef, spec: DelveSpec, attempt: number): QuestD
     decor.push(...placeDecor(d, reg, room));
   }
   for (const t of out.traps) {
+    if (ownModel(t.type)) continue;
     if (d.r() < PLAIN.trap) continue;
     const look = choose(d, themeOf(b, b.region[t.y * b.w + t.x]), (m) => m.of === t.type, new Set());
     if (look) t.look = look.id;

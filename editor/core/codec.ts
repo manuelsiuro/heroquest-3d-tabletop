@@ -8,6 +8,7 @@ import { WORLD_QUESTS } from '../../src/content/world/quests';
 import { buildBoard, DIR_OF, furnitureTiles, type Board } from '../../src/engine/board';
 import { isStoryFoe } from '../../src/engine/casting';
 import type { MonsterType, PieceType, QuestDef, SceneryKind, Terrain } from '../../src/engine/types';
+import { TOOL_TYPES, type ToolType } from '../../src/engine/types';
 import { validateQuest } from '../../src/engine/validate';
 import { chapterTexts } from '../../src/scenario/chapterTexts';
 import { gameText } from './gameText';
@@ -120,8 +121,10 @@ const MON_GLYPH: Partial<Record<MonsterType, string>> = {
   goblin: 'g', orc: 'o', skeleton: 's', ghoul: 'u', hound: 'h', cultist: 'c', revenant: 'R', sentinel: 'S', hollow_king: 'K',
   weaver: 'w', wraith: 'W', hulk: 'H', goblin_hexer: 'x', orc_crusher: 'O', bone_archer: 'a', bone_knight: 'k', hound_alpha: 'A',
 };
-const GROUND_GLYPH: Record<Terrain, string> = { water: '~', rubble: ':', chasm: '_', embers: '*', dark: '░', bridge: '=' };
-const PIECE_GLYPH: Record<PieceType, string> = { barrel: 'b', chandelier: '¤', lever: '/', statue: '&', bridge: '=', runestone: 'ᚱ', sconce: 'ı' };
+const GROUND_GLYPH: Record<Terrain, string> = { water: '~', rubble: ':', chasm: '_', embers: '*', dark: '░', bridge: '=', mud: '≈', ice: '◇', brambles: '×', web: '※', bones: '÷', acid: '°', grass: '"', oil: '•' };
+/** The tools: a circled letter each, in their order. */
+const toolGlyphs = Object.fromEntries(TOOL_TYPES.map((k, i) => [k, String.fromCodePoint(0x24d0 + i)])) as Record<ToolType, string>;
+const PIECE_GLYPH: Record<PieceType, string> = { barrel: 'b', chandelier: '¤', lever: '/', statue: '&', bridge: '=', runestone: 'ᚱ', sconce: 'ı', ...toolGlyphs };
 const SCENERY_GLYPH: Record<SceneryKind, string> = { cottage: '⌂', inn: '⌂', chapel: '⌂', smithy: '⌂', menhir: '▲', tent: '△', kiln: '◠', beacon: '◬', cart: '⊞', cairn: '∴' };
 
 /** The board drawn over the map's letters, one layer after the other: the last one on a tile is seen. */

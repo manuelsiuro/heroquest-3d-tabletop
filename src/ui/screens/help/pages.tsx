@@ -29,14 +29,14 @@ import { TRINKET } from '../../../content/trinkets';
 import { fittingsOf, PART_IDS, TROPHY } from '../../../content/trophies';
 import { VALE } from '../../../content/world/places';
 import { MASTER_TROPHIES } from '../../../engine/gear';
-import { BELT_ITEMS, type Biome, ELITE_TRAITS, HERO_ORDER, MONSTER_TYPES, PIECE_TYPES, TERRAINS, TRINKETS } from '../../../engine/types';
+import { BELT_ITEMS, type Biome, ELITE_TRAITS, HERO_ORDER, MONSTER_TYPES, PIECE_TYPES, type PieceType, type Terrain, TERRAINS, TOOL_TYPES, TRAP_TYPES, TRINKETS } from '../../../engine/types';
 import { useSettings } from '../../../game/settings';
 import { keyLabel, t, useLang } from '../../../i18n';
 import { BondRules } from '../../camp/BondRules';
 import { blessingRule } from '../../camp/Road';
 import { TalentList } from '../../camp/Talents';
 import { RuneFace, SchoolIcon } from '../../components/art';
-import { beltRule, eliteRule, eventIsGood, heroAbility, percent, pieceRule, placeRule, roomRule, skillDesc, spellDesc, terrainRule, trinketRule } from '../../contentText';
+import { beltRule, eliteRule, eventIsGood, heroAbility, percent, pieceRule, placeRule, roomRule, skillDesc, spellDesc, terrainRule, trapRule, trinketRule } from '../../contentText';
 import { GradeTag } from '../../forge/grade';
 import { PartArt } from '../../forge/itemArt';
 import { FramedPortrait } from '../../forge/parts';
@@ -364,16 +364,31 @@ function Foes() {
   );
 }
 
+/** What only the Deep Vaults have: its grounds and its tools, folded away. */
+const DEPTHS_GROUND: ReadonlySet<Terrain> = new Set<Terrain>(['mud', 'ice', 'brambles', 'web', 'bones', 'acid', 'grass', 'oil']);
+const TOOLS: ReadonlySet<PieceType> = new Set<PieceType>(TOOL_TYPES);
+
 function Dungeon() {
   const pct = usePercent();
   const weight = ROOM_WEIGHTS.reduce((a, [, x]) => a + x, 0);
   return (
     <>
       <Topic title={t('help.terrain.title')} body={t('help.terrain.body')}>
-        <Rules of={TERRAINS} name={(k) => t(`terrain.${k}`)} rule={terrainRule} />
+        <Rules of={TERRAINS.filter((k) => !DEPTHS_GROUND.has(k))} name={(k) => t(`terrain.${k}`)} rule={terrainRule} />
+        <List title={t('help.fold.depths')} n={DEPTHS_GROUND.size}>
+          <Rules of={[...DEPTHS_GROUND]} name={(k) => t(`terrain.${k}`)} rule={terrainRule} />
+        </List>
       </Topic>
       <Topic title={t('help.pieces.title')} body={t('help.pieces.body')}>
-        <Rules of={PIECE_TYPES} name={(k) => t(`piece.${k}`)} rule={pieceRule} />
+        <Rules of={PIECE_TYPES.filter((k) => !TOOLS.has(k))} name={(k) => t(`piece.${k}`)} rule={pieceRule} />
+        <List title={t('help.fold.depths')} n={TOOL_TYPES.length}>
+          <Rules of={TOOL_TYPES} name={(k) => t(`piece.${k}`)} rule={pieceRule} />
+        </List>
+      </Topic>
+      <Topic title={t('help.traps.title')} body={t('help.traps.body')}>
+        <List title={t('help.fold.traps')} n={TRAP_TYPES.length}>
+          <Rules of={TRAP_TYPES} name={(k) => t('hud.trapLabel', { type: t(`trap.${k}`) })} rule={trapRule} />
+        </List>
       </Topic>
       <Topic title={t('help.rooms.title')} body={t('help.rooms.body')}>
         <ul className="mt-2 flex flex-col gap-1 text-[0.9rem]">

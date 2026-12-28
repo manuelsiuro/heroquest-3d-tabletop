@@ -22,10 +22,11 @@ import { delve } from './anim/delve';
 import { creatures } from './anim/creatures';
 import { growth } from './anim/growth';
 import { sidequest } from './anim/sidequest';
+import { tools } from './anim/tools';
 
 export type { AnimHooks, AnimOptions, DiceHighlight, DiceRequest } from './anim/context';
 
-const HANDLERS: Handlers = { ...combat, ...explore, ...dungeon, ...pieces, ...monsters, ...loot, ...flow, ...doors, ...treasure, ...delve, ...creatures, ...finds, ...growth, ...sidequest };
+const HANDLERS: Handlers = { ...combat, ...explore, ...dungeon, ...pieces, ...monsters, ...loot, ...flow, ...doors, ...treasure, ...delve, ...creatures, ...finds, ...growth, ...sidequest, ...tools };
 
 export async function animate(world: World, prev: GameState, next: GameState, events: GameEvent[], hooks: AnimHooks, o: AnimOptions) {
   const cx = createCtx(world, prev, next, events, hooks, o);

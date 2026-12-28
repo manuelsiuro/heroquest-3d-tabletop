@@ -51,7 +51,8 @@ import { prisonerPeril } from './sidequest';
 import { spawnNear } from './spawn';
 import { eruptVents, fallMasonry } from './tide';
 import { DoorState, GameState, HeroClass, HeroState, MonsterState, MonsterType } from './types';
-import { changeDread } from './world';
+import { feralTurn } from './tools';
+import { changeDread, setTerrainTiles } from './world';
 
 export function runEnemyPhase(ctx: Ctx) {
   const { s } = ctx;
@@ -134,6 +135,12 @@ const exposed = (ctx: Ctx, h: HeroState) => onBoard(h) && !inSmoke(ctx.s, h);
 
 /** Tiles a monster may walk over: no embers, no chasm, no furniture (figures aside). */
 const walkable = (ctx: Ctx, i: number) => standable(ctx.s, ctx.b, i) && !terrainRule(ctx.s, i).burns;
+
+/** Ground that ends foe m's walk: not one that flies, and no web holds a weaver. */
+const holds = (ctx: Ctx, m: MonsterState, i: number): boolean => {
+  const rule = terrainRule(ctx.s, i);
+  return Boolean(rule.stops) && !skims(ctx, m, i) && !(rule.tears && MONSTERS[m.type].webs);
+};
 
 /** Intelligent monsters that open unlocked regular doors on their route. */
 const SMART_DOOR_TYPES = new Set<MonsterType>(['orc', 'orc_crusher', 'cultist', 'goblin_hexer', 'sentinel']);
@@ -284,7 +291,8 @@ function destination(ctx: Ctx, m: MonsterState, useField: Int16Array, steps: num
       return (walkable(ctx, i) || (skims(ctx, m, i) && standable(s, b, i))) && !heroAt(s, x, y) && !companionAt(s, x, y);
     },
     (i) => (skims(ctx, m, i) ? 1 : moveCost(s, i)),
-    steps
+    steps,
+    (i) => holds(ctx, m, i)
   );
   const start = m.y * b.w + m.x;
   let best = start;
@@ -321,6 +329,7 @@ function destination(ctx: Ctx, m: MonsterState, useField: Int16Array, steps: num
 function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
   const { s, b } = ctx;
   if (!s.heroes.some(onBoard)) return;
+  if (feralTurn(ctx, m)) return;
   if (traitTurn(ctx, m) || !m.alive || !s.heroes.some(onBoard)) return;
   const ranged = Boolean(MONSTERS[m.type].ranged);
   const canOpen = !MONSTERS[m.type].phases && opensDoors(m);
@@ -367,6 +376,7 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
       if (s.phase !== 'enemies') return;
       if ((met.stops && !m.boss) || !walksOn(ctx, m, i)) break;
     }
+    if (m.alive && holds(ctx, m, at) && terrainRule(s, at).tears) setTerrainTiles(ctx, [at], null);
     if (m.alive) leaveTrail(ctx, m, start);
     // felled, stunned, or gone from where it was struck: that was its turn
     if (!m.alive || m.frozen || m.y * b.w + m.x !== at) return;

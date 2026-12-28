@@ -1,7 +1,7 @@
 // The modelled dungeon scenery (src/content/scenery) as the editor places it: solid pieces are furniture with a
 // look, the rest is the map's `decor`; doors, traps and furniture may wear a look of their kind.
 
-import { doorKind, SCENERY_MODELS, sceneryPiece, type SceneryModel, type SceneryPlace } from '../../src/content/scenery';
+import { doorKind, isOwnModel, SCENERY_MODELS, sceneryPiece, type SceneryModel, type SceneryPlace } from '../../src/content/scenery';
 import type { DecorDef, DoorDef, FurnitureDef, FurnitureType, QuestDef, TrapType } from '../../src/engine/types';
 import { ALL_THEMES } from '../../src/scenario/pack';
 import { BIOME_CATALOG, THEME_CATALOG } from './catalog';
@@ -12,7 +12,7 @@ import type { DoorPreset } from './types';
 type Rot = 0 | 1 | 2 | 3;
 
 /** What the scenery tool can put down. */
-export const PLACEABLE: readonly SceneryModel[] = SCENERY_MODELS.filter((m) => m.place !== 'door' && m.of !== 'tool' && !isTrapLook(m));
+export const PLACEABLE: readonly SceneryModel[] = SCENERY_MODELS.filter((m) => m.place !== 'door' && !isOwnModel(m) && !isTrapLook(m));
 
 function isTrapLook(m: SceneryModel): boolean {
   return m.of === 'pit' || m.of === 'spear' || m.of === 'glyph';

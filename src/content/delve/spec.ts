@@ -135,6 +135,8 @@ export const STREAM = {
   /** Finds in chests (finds/placing.ts), and a run's runes. */
   finds: 10007,
   runes: 11003,
+  /** The depths' own traps, grounds and tools (hazards.ts). */
+  hazards: 13009,
   /** How it all looks (looks.ts). */
   looks: 12007,
 } as const;

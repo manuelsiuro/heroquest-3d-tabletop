@@ -1,7 +1,7 @@
 // The bot's way over the map: the cheapest path to a tile, what bars it, and the costs to every tile.
 
 import { type Board, EDGE_OPEN, EDGE_WALL } from '../src/engine/board';
-import { boardOfState, hazardous, moveCost, questOf, standable, terrainAt } from '../src/engine/queries';
+import { boardOfState, hazardous, moveCost, questOf, standable, terrainAt, terrainRule } from '../src/engine/queries';
 import { type DoorState, DX, DY, type GameState, type HeroState } from '../src/engine/types';
 import type { BotRun } from './run';
 import { heldExit, heldWarden } from './sidequests';
@@ -12,6 +12,8 @@ const HAZARD_COST = 6;
 const CRACK_COST = 3;
 /** What a found trap weighs: it may lie in the only way on. */
 const TRAP_COST = 12;
+/** What ground that ends the walk (brambles, a web) weighs: about a turn. */
+const HOLD_COST = 6;
 /** What wading weighs on top of its movement where rising water chills (a flood trigger with `chill`). */
 const WADE_COST = 1;
 /** What a tile of the last floor's warden's room weighs while it is left alone (`heldWarden`). */
@@ -81,7 +83,7 @@ function search(s: GameState, h: HeroState, start: number, goal: number, gates: 
         const ni = (y + DY[d]) * b.w + x + DX[d];
         if (ni !== goal && (!standable(s, b, ni) || ni === held)) continue;
         const c =
-          k + moveCost(s, ni) + (found.has(ni) ? TRAP_COST : 0) + (hazardous(s, ni) ? HAZARD_COST : 0) + (s.cracks.includes(ni) ? CRACK_COST : 0) + (chill && terrainAt(s, ni % b.w, Math.floor(ni / b.w)) === 'water' ? chill : 0) + (ward >= 0 && b.region[ni] === ward ? WARDEN_COST : 0);
+          k + moveCost(s, ni) + (found.has(ni) ? TRAP_COST : 0) + (terrainRule(s, ni).stops ? HOLD_COST : 0) + (hazardous(s, ni) ? HAZARD_COST : 0) + (s.cracks.includes(ni) ? CRACK_COST : 0) + (chill && terrainAt(s, ni % b.w, Math.floor(ni / b.w)) === 'water' ? chill : 0) + (ward >= 0 && b.region[ni] === ward ? WARDEN_COST : 0);
         if (cost[ni] !== -1 && cost[ni] <= c) continue;
         cost[ni] = c;
         prev[ni] = cur;

@@ -6,6 +6,7 @@ import { PASTS } from '../src/content/world/echoes';
 import { echoed, echoIds } from '../src/engine/echoes';
 import { buildBoard, DIR_OF, furnitureTiles, pieceTiles } from '../src/engine/board';
 import type { MonsterType, PieceType, Terrain } from '../src/engine/types';
+import { TOOL_TYPES, type ToolType } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
 
 const MON: Partial<Record<MonsterType, string>> = {
@@ -13,8 +14,10 @@ const MON: Partial<Record<MonsterType, string>> = {
   // the later kinds (a catalogue creature: m)
   weaver: 'w', wraith: 'W', hulk: 'H', goblin_hexer: 'x', orc_crusher: 'O', bone_archer: 'a', bone_knight: 'k', hound_alpha: 'A',
 };
-const GROUND: Record<Terrain, string> = { water: '~', rubble: ':', chasm: '_', embers: '*', dark: '░', bridge: '=' };
-const PIECE: Record<PieceType, string> = { barrel: 'b', chandelier: '¤', lever: '/', statue: '&', bridge: '=', runestone: 'ᚱ', sconce: 'ı' };
+const GROUND: Record<Terrain, string> = { water: '~', rubble: ':', chasm: '_', embers: '*', dark: '░', bridge: '=', mud: '≈', ice: '◇', brambles: '×', web: '※', bones: '÷', acid: '°', grass: '"', oil: '•' };
+/** The tools: a circled letter each, in their order. */
+const toolGlyphs = Object.fromEntries(TOOL_TYPES.map((k, i) => [k, String.fromCodePoint(0x24d0 + i)])) as Record<ToolType, string>;
+const PIECE: Record<PieceType, string> = { barrel: 'b', chandelier: '¤', lever: '/', statue: '&', bridge: '=', runestone: 'ᚱ', sconce: 'ı', ...toolGlyphs };
 
 const past = PASTS[(process.argv[3] ?? 'none') as keyof typeof PASTS] ?? [];
 for (const written of process.argv[2] && isDelve(process.argv[2]) ? [questById(process.argv[2])] : QUESTS) {

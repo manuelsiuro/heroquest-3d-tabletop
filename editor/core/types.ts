@@ -219,4 +219,12 @@ export const PAINTABLE_TERRAINS: readonly Exclude<Terrain, 'bridge'>[] = [
   'chasm',
   'embers',
   'dark',
+  'mud',
+  'ice',
+  'brambles',
+  'web',
+  'bones',
+  'acid',
+  'grass',
+  'oil',
 ];

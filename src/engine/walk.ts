@@ -7,21 +7,23 @@ import { hasTalent } from './growth';
 import { findSum } from '../content/finds/sum';
 import { TRAPS } from '../content/traps';
 import { TRINKET } from '../content/trinkets';
-import { cheb } from './board';
+import { cheb, dirBetween } from './board';
 import { damageHero, mindResist, resolveAttack } from './combat';
 import { heroActor, monsterActor } from './ctx';
 import type { Ctx } from './ctx';
 import { countHits, rollRunes } from './dice';
 import { pickUpKeys } from './doors';
 import { gatherAt } from './loot';
-import { lineOfSight } from './los';
+import { lineOfSight, passable } from './los';
 import { atExit, tryEscape } from './outcome';
 import { companionAt, hazardous, heroAt, monsterAt, moveCost, onBoard, standable, terrainRule } from './queries';
 import { prisonerAtStair } from './sidequest';
 import { nearestFree } from './spawn';
 import { enterRoom } from './tide';
-import type { HeroState } from './types';
-import { changeDread, updateVision } from './world';
+import { setAil } from './traits/passive';
+import { calm, shift, TRAP_WAYS, wakeNear } from './trapWays';
+import { DX, DY, type HeroState } from './types';
+import { changeDread, setTerrainTiles, updateVision } from './world';
 
 /**
  * A walk, step by step. What a step does besides moving the hero (a relic, loot or a key picked
@@ -84,7 +86,7 @@ export function walk(ctx: Ctx, h: HeroState, path: number[]) {
     // embers burn whoever walks onto them
     const burn = terrainRule(s, i).burns;
     if (burn) {
-      damageHero(ctx, h, burn, 'fire');
+      damageHero(ctx, h, burn, terrainRule(s, i).cause ?? 'fire');
       if (!onBoard(h)) break;
     }
     if (atExit(ctx, h) && tryEscape(ctx, h)) return makeRoom(ctx);
@@ -95,7 +97,7 @@ export function walk(ctx: Ctx, h: HeroState, path: number[]) {
     if (trap) {
       springTrap(ctx, h, trap.id);
       stop = true;
-    }
+    } else if (underfoot(ctx, h, i, px, py, path)) stop = true;
     // the owl lens spots traps ahead (the walk stops so the hero can go round), a ghoul bursts out
     if (onBoard(h) && owlLens(ctx, h)) stop = true;
     if (onBoard(h) && burstLurkers(ctx, h)) stop = true;
@@ -112,6 +114,31 @@ export function walk(ctx: Ctx, h: HeroState, path: number[]) {
     ctx.ev.push({ t: 'step', who: heroActor(h.id), x: h.x, y: h.y });
   }
   makeRoom(ctx);
+}
+
+/** What the ground does to a hero besides its cost and its damage: brambles and webs hold, bones crack, ice carries on. True: the walk ends. */
+function underfoot(ctx: Ctx, h: HeroState, i: number, px: number, py: number, path: number[]): boolean {
+  const { s, b } = ctx;
+  const rule = terrainRule(s, i);
+  if (rule.wakes) {
+    const woke = wakeNear(ctx, h.x, h.y, rule.wakes);
+    if (woke.length) ctx.ev.push({ t: 'crack', hero: h.id, woke });
+  }
+  if (rule.stops) {
+    h.turn.moveLeft = 0;
+    if (rule.tears) setTerrainTiles(ctx, [i], null);
+    return true;
+  }
+  // (once a turn: whoever means to stand there gets there)
+  if (!rule.slides || h.turn.slid) return false;
+  const d = dirBetween(px, py, h.x, h.y);
+  const on = (h.y + DY[d]) * b.w + h.x + DX[d];
+  // (straight on over the ice, nothing happens)
+  if (d < 0 || path[path.indexOf(i) + 1] === on) return false;
+  if (!passable(b, s.doors, h.x, h.y, d) || !calm(ctx, on)) return false;
+  h.turn.slid = true;
+  shift(ctx, h, on % b.w, Math.floor(on / b.w), 'slide');
+  return true;
 }
 
 /** A walk that ends early may leave the companion under a hero or a foe: they step onto the nearest free tile. */
@@ -169,11 +196,15 @@ function springTrap(ctx: Ctx, h: HeroState, trapId: string) {
     return;
   }
   const dmg = def.damage ?? 0;
-  ctx.ev.push({ t: 'trap', hero: h.id, trap: trap.type, damage: dmg });
+  const way = TRAP_WAYS[trap.type]?.(ctx, h, trap);
+  ctx.ev.push({ t: 'trap', hero: h.id, trap: trap.type, damage: dmg, ...way?.tell });
   // a splashing trap (the glyph) strikes the hero and every hero next to them (Mind save halves arcane glyph damage)
   const struck = def.splash ? s.heroes.filter((o) => onBoard(o) && cheb(o.x, o.y, h.x, h.y) <= 1) : [h];
   for (const o of struck) {
     const taken = trap.type === 'glyph' && mindResist(ctx, o, 'glyph') ? Math.floor(dmg / 2) : dmg;
     if (taken > 0) damageHero(ctx, o, taken, def.cause);
   }
+  if (!onBoard(h)) return;
+  if (def.ail) setAil(ctx, h, ...def.ail);
+  way?.after?.();
 }

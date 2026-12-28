@@ -389,12 +389,30 @@ export const TERRAIN_CATALOG: Record<Terrain, { label: string; color: string; st
   embers: { label: 'Embers', color: 'rgba(220, 82, 24, 0.52)', stroke: '#ff9042', short: '*', desc: 'Burns for 1 damage on entry' },
   dark: { label: 'Darkness', color: 'rgba(12, 10, 22, 0.72)', stroke: '#695c8a', short: '░', desc: 'Monsters seen only adjacent' },
   bridge: { label: 'Bridge', color: 'rgba(148, 108, 66, 0.72)', stroke: '#c9a66b', short: '=', desc: 'Cuttable span over a chasm' },
+  mud: { label: 'Mud', color: 'rgba(92, 62, 36, 0.66)', stroke: '#a57a4c', short: 'm', desc: 'Costs 2 move to enter' },
+  ice: { label: 'Ice', color: 'rgba(150, 200, 226, 0.5)', stroke: '#c4ecff', short: 'i', desc: 'A hero who stops or turns slides 1 tile on' },
+  brambles: { label: 'Brambles', color: 'rgba(84, 66, 34, 0.62)', stroke: '#a68d4c', short: 'x', desc: 'Ends the move; fire clears it' },
+  web: { label: 'Web', color: 'rgba(214, 216, 210, 0.34)', stroke: '#eef0ea', short: 'w', desc: 'Ends the move, then tears; fire clears it' },
+  bones: { label: 'Bones', color: 'rgba(198, 184, 148, 0.42)', stroke: '#e0d2a8', short: 'n', desc: 'A hero’s step wakes foes within 4' },
+  acid: { label: 'Acid', color: 'rgba(96, 200, 44, 0.52)', stroke: '#a8f26a', short: 'a', desc: '1 damage on entry; foes keep off' },
+  grass: { label: 'Tall Grass', color: 'rgba(96, 118, 50, 0.52)', stroke: '#b2c86a', short: 'g', desc: 'Monsters seen only adjacent; fire clears it' },
+  oil: { label: 'Oil', color: 'rgba(24, 18, 30, 0.8)', stroke: '#8a6cae', short: 'o', desc: 'Plain, until fire: 2 damage and embers' },
 };
 
 export const TRAP_CATALOG: Record<TrapType, { label: string; short: string; color: string }> = {
   pit: { label: 'Pit Trap', short: 'PIT', color: '#c4834b' },
   spear: { label: 'Spear Trap', short: 'SPR', color: '#e05a47' },
   glyph: { label: 'Glyph Trap', short: 'GLY', color: '#b48cff' },
+  net: { label: 'Falling Net', short: 'NET', color: '#c2a56c' },
+  gas: { label: 'Poison Vent', short: 'GAS', color: '#7fc25a' },
+  alarm: { label: 'Alarm Bells', short: 'BEL', color: '#e8c25a' },
+  frost: { label: 'Frost Rune', short: 'FRO', color: '#8fd0f2' },
+  boulder: { label: 'Rolling Stone', short: 'BLD', color: '#a89a85' },
+  whirl: { label: 'Whirl Rune', short: 'WHL', color: '#9a8cff' },
+  drain: { label: 'Hungry Rune', short: 'DRN', color: '#cf7ae0' },
+  lodestone: { label: 'Lodestone Plate', short: 'LOD', color: '#7f97b8' },
+  maw: { label: 'Snapping Floor', short: 'MAW', color: '#d0785a' },
+  ash: { label: 'Ash Spout', short: 'ASH', color: '#9a928a' },
 };
 
 export const PROP_CATALOG: Record<PropType, { label: string; short: string; color: string }> = {
@@ -410,6 +428,20 @@ export const PIECE_CATALOG: Record<PieceType, { label: string; short: string; co
   bridge: { label: 'Bridge', short: '=', color: '#a87d4e', desc: 'Spans chasm tiles (click tiles)' },
   runestone: { label: 'Rune Stone', short: 'ᚱ', color: '#6fd4d4', desc: 'Unseals a rune door' },
   sconce: { label: 'Sconce', short: 'ı', color: '#e8a258', desc: 'Wall switch for rune door' },
+  gong: { label: 'Bronze Gong', short: 'Go', color: '#d8a84a', desc: 'Wakes foes within 10; they lose a turn' },
+  oil_jar: { label: 'Oil Jar', short: 'Oi', color: '#8a6cae', desc: 'Spills oil over 4 tiles' },
+  mirror: { label: 'Turning Mirror', short: 'Mi', color: '#cfe2ea', desc: 'Shows the nearest unseen room' },
+  spring: { label: 'Clear Spring', short: 'Sp', color: '#6ec8e0', desc: 'Heals one hero 2, once' },
+  mana_crystal: { label: 'Humming Crystal', short: 'Cr', color: '#8c9cff', desc: 'Gives 3 mana, once' },
+  valve: { label: 'Steam Valve', short: 'Va', color: '#c78a5a', desc: '2 damage down its longest line (4)' },
+  bookstand: { label: 'Forbidden Book', short: 'Bk', color: '#a86ac0', desc: 'Shows the map within 9; tide +2' },
+  grindstone: { label: 'Whetstone', short: 'Wh', color: '#a9a49a', desc: 'One more die on the next attack' },
+  beast_pen: { label: 'Beast Pen', short: 'Pe', color: '#b8653a', desc: 'Lets out a hound that bites whoever is nearest' },
+  offering: { label: 'Offering Stone', short: 'Of', color: '#e6cf80', desc: '50 gold: ward 1 for all, all quest long' },
+  ballista: { label: 'Loaded Ballista', short: 'Ba', color: '#b98a54', desc: '4 dice down a line of 8, away from the hero' },
+  coffin: { label: 'Rattling Coffin', short: 'Co', color: '#8f7a68', desc: '40 gold, or a skeleton' },
+  bell_rope: { label: 'Bell Rope', short: 'Be', color: '#d8c08a', desc: 'The undead lose their next turn' },
+  ladder: { label: 'Rope Ladder', short: 'La', color: '#c8a878', desc: 'Joins the other ladder: place two' },
 };
 
 export const KEY_CATALOG: Record<KeyColor, { label: string; color: string; short: string }> = {

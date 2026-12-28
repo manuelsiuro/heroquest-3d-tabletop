@@ -5,7 +5,7 @@ import { badDecor, badLooks, BELONGS, doorLooks, findLooks, furnitureLooks, PLAC
 import { mirrored, quarterTurn, turnMap } from '../../editor/core/objects';
 import { entitiesAtTile, eraseAtTile, moveEntity, toggleOrPlaceDoor, updateFurniture } from '../../editor/core/ops';
 import { sampleTile } from '../../editor/core/eyedropper';
-import { SCENERY_MODELS } from '../../src/content/scenery';
+import { isOwnModel, SCENERY_MODELS } from '../../src/content/scenery';
 import { readQuest } from '../../src/scenario/questSchema';
 import type { QuestDef } from '../../src/engine/types';
 
@@ -67,7 +67,7 @@ describe('dungeon scenery in the editor', () => {
     const offered = new Set([...PLACEABLE.map((m) => m.id)]);
     for (const d of [{}, { secret: true }, { stuck: true }, { rune: true }, { lock: 'iron' }]) doorLooks(d).forEach(([id]) => offered.add(id));
     for (const t of ['pit', 'spear', 'glyph'] as const) trapLooks(t).forEach(([id]) => offered.add(id));
-    expect(SCENERY_MODELS.filter((m) => m.of !== 'tool' && !offered.has(m.id))).toEqual([]);
+    expect(SCENERY_MODELS.filter((m) => !isOwnModel(m) && !offered.has(m.id))).toEqual([]);
     expect(findLooks('knight tomb', '', '').map((m) => m.id)).toEqual(['knight_tomb']);
     for (const [where] of BELONGS) expect(findLooks('', '', where).length, where).toBeGreaterThan(0);
     expect(findLooks('', 'wall', 'library').every((m) => m.place === 'wall')).toBe(true);

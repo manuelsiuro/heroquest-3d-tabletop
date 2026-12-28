@@ -7,7 +7,7 @@ import { Shape } from './particles';
 import { easeInQuad, easeOutBack, rand } from '../../lib/math';
 import { byTier } from './tiers';
 import { type FxKit, type V3, lift } from './kit';
-import { FIRE, EMBER, FIRE_DEEP, FLAME_HOT, FLAME, FLAME_DEEP, SMOKE, SMOKE_END, DUST, DUST_END, STONE, PARRY } from './palette';
+import { ASH, ASH_DARK, DUST, DUST_END, EMBER, FIRE, FIRE_DEEP, FLAME, FLAME_DEEP, FLAME_HOT, FROST, FROST_CORE, GOLD, GOLD_DEEP, GROVE_DEEP, PARRY, PARRY_BLUE, type RGB, SMOKE, SMOKE_END, STONE, STORM, VIOLET } from './palette';
 import type { TrapType } from '../../engine/types';
 
 /** A pit opening: dust sucked down into it, stones falling in, then a puff rising. */
@@ -162,5 +162,45 @@ function glyph(k: FxKit, gy: number, c: V3): number {
   return 1.1;
 }
 
+/** A cloud of one colour welling up out of the plate. */
+const cloud = (c0: RGB, c1: RGB, dur: number, count = 40) => (k: FxKit, gy: number, c: V3): number => {
+  k.burstP({
+    pool: 'norm', count, at: lift(c, gy + 0.1), spread: 0.4, disc: true, dir: 'up', cone: 0.9,
+    speed: [0.3, 1.2], life: [dur * 0.7, dur * 1.3], size: [0.2, 0.34], grow: 2.6, c0, c1, alpha: 0.55, drag: 1.6,
+    shape: Shape.Smoke, rotVel: 1, fadeIn: 0.2,
+  });
+  return dur;
+};
+
+/** A rune's ring flaring under the hero, and what rises from it. */
+const runed = (color: RGB, up: RGB) => (k: FxKit, gy: number, c: V3): number => {
+  k.ring(lift(c, gy), { style: 'rune', color, r0: 0.35, r1: 0.6, dur: 0.9, width: 0.14, fadeIn: 0.1, fadeOut: 0.5 });
+  k.burstP({ pool: 'add', count: 36, at: lift(c, gy + 0.1), spread: 0.4, disc: true, dir: 'up', cone: 0.3, speed: [0.8, 2], life: [0.5, 0.9], size: [0.05, 0.09], c0: up, shape: Shape.Spark });
+  return 0.9;
+};
+
+/** Stones thrown up where something heavy lands. */
+function stones(k: FxKit, gy: number, c: V3): number {
+  k.burstP({
+    pool: 'norm', count: 26, at: lift(c, gy + 0.08), spread: 0.35, disc: true, dir: 'up', cone: 0.9,
+    speed: [0.8, 2.4], life: [0.6, 1], size: [0.05, 0.1], c0: STONE, gravity: -9, shape: Shape.Shard, rotVel: 9, fadeOut: 0.15,
+  });
+  return cloud(DUST, DUST_END, 0.8, 20)(k, gy, c);
+}
+
 /** One visual per trap type (a new type fails to compile until it has one), at floor point `c` (height `gy`) under the victim. */
-export const TRAP_FX: Record<TrapType, (k: FxKit, gy: number, c: V3) => number> = { pit, spear, glyph };
+export const TRAP_FX: Record<TrapType, (k: FxKit, gy: number, c: V3) => number> = {
+  pit,
+  spear,
+  glyph,
+  net: cloud(DUST, DUST_END, 0.7, 18),
+  gas: cloud(GROVE_DEEP, SMOKE_END, 1.3, 60),
+  alarm: runed(GOLD_DEEP, GOLD),
+  frost: runed(FROST, FROST_CORE),
+  boulder: stones,
+  whirl: runed(VIOLET, STORM),
+  drain: runed(VIOLET, VIOLET),
+  lodestone: runed(PARRY_BLUE, PARRY),
+  maw: stones,
+  ash: cloud(ASH, ASH_DARK, 1.4, 70),
+};

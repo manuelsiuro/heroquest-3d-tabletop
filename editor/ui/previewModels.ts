@@ -26,6 +26,7 @@ import { createWaymark } from '../../src/render/models/waymark';
 import { createTerrainLayer } from '../../src/render/models/terrainTiles';
 import { WALL_HEIGHT, WALL_THICKNESS, type AltarProp, type ChestProp, type DoorProp, type Prop, type Quality, type Rig } from '../../src/render/types';
 import { placeOf } from '../core/looks';
+import { ownModel } from '../../src/content/scenery';
 import { isOpenAir, type PreviewSpec } from '../runtime/previewCatalog';
 
 /** A model on show, and the parts the preview's buttons work. */
@@ -284,6 +285,8 @@ function piecePreview(type: Extract<PreviewSpec, { kind: 'piece' }>['type'], qua
       sw.root.position.set(0, 0, 0.5);
       return group([sw], { sw }, root, owned);
     }
+    default:
+      return group([createScenery(ownModel(type), quality) ?? createLever(quality)]);
   }
 }
 
@@ -352,7 +355,7 @@ export function buildPreview(spec: PreviewSpec, look: PreviewLook): BuiltPreview
         return group(piece ? [piece] : [], {}, root, owned);
       });
     case 'trap':
-      return withModel(spec.look, () => group([createScenery(spec.look, quality) ?? createTrap(spec.type)]));
+      return withModel(spec.look ?? ownModel(spec.type), () => group([createScenery(spec.look ?? ownModel(spec.type), quality) ?? createTrap(spec.type)]));
     case 'prop': {
       if (spec.type === 'ward_altar') {
         const altar = createAltar();
@@ -364,7 +367,7 @@ export function buildPreview(spec: PreviewSpec, look: PreviewLook): BuiltPreview
     case 'terrain':
       return terrainPreview(spec, quality);
     case 'piece':
-      return piecePreview(spec.type, quality);
+      return withModel(ownModel(spec.type), () => piecePreview(spec.type, quality));
     case 'key': {
       const key = createKey(spec.color, quality);
       key.root.scale.setScalar(1.85);

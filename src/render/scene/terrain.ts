@@ -54,6 +54,9 @@ interface Look {
  * (its planks are a piece over the pit). Rubble tumbles in tile after tile and water spreads
  * outward from where it stood (see `change`).
  */
+/** Comes up out of the paving. */
+const sink = (r: THREE.Object3D, k: number) => void (r.position.y -= 0.05 * (1 - smooth01(k)));
+
 const TERRAIN_LOOKS: Record<TerrainKind, Look> = {
   water: { in: 1.2, out: 0.7, burst: 'splash', poseIn: (r, k) => void (r.position.y -= 0.07 * (1 - smooth01(k))) },
   rubble: {
@@ -70,6 +73,14 @@ const TERRAIN_LOOKS: Record<TerrainKind, Look> = {
   chasm: { in: 0.9, out: 0.7, burst: 'dust' },
   embers: { in: 0.9, out: 0.7, burst: 'embers', poseIn: (r, k) => void (r.position.y -= 0.09 * (1 - smooth01(k))) },
   dark: { in: 1.4, out: 1.3, burst: 'mist', gone: 'dispel', shrink: true, poseIn: (r, k) => void (r.scale.y = Math.max(0.02, smooth01(k))) },
+  mud: { in: 0.8, out: 0.7, burst: 'splash', poseIn: sink },
+  ice: { in: 0.8, out: 0.7, burst: 'mist', poseIn: sink },
+  brambles: { in: 0.9, out: 0.5, burst: 'dust', poseIn: sink, shrink: true },
+  web: { in: 0.6, out: 0.35, burst: 'dust', shrink: true },
+  bones: { in: 0.7, out: 0.6, burst: 'dust', poseIn: sink },
+  acid: { in: 0.8, out: 0.7, burst: 'splash', poseIn: sink },
+  grass: { in: 0.8, out: 0.5, burst: 'dust', shrink: true, poseIn: (r, k) => void (r.scale.y = Math.max(0.02, smooth01(k))) },
+  oil: { in: 0.6, out: 0.3, burst: 'splash', poseIn: sink },
 };
 /** The overlays drawn. */
 const KINDS = Object.keys(TERRAIN_LOOKS) as TerrainKind[];

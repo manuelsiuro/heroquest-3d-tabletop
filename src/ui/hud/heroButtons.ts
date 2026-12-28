@@ -27,6 +27,7 @@ import { heroSpells } from '../../engine/spells';
 import { folkNear } from '../../engine/talk';
 import { tradersNear } from '../../engine/trade';
 import { BELT_ITEMS, type GameState, type HeroSkillId, type HeroState } from '../../engine/types';
+import { TOOL_TYPES, type ToolType } from '../../engine/types';
 import { t } from '../../i18n';
 import { guardTip, interactTip, skillDesc } from '../contentText';
 import type { IconName } from '../forge/icons';
@@ -60,7 +61,7 @@ export interface Btn {
   mana?: boolean;
 }
 
-export type UseKind = 'helpUp' | 'kindle' | 'pray' | 'interact' | 'chandelier' | 'lever' | 'statue' | 'bridge' | 'runestone' | 'sconce' | 'picklock';
+export type UseKind = 'helpUp' | 'kindle' | 'pray' | 'interact' | 'chandelier' | 'lever' | 'statue' | 'bridge' | 'runestone' | 'sconce' | 'picklock' | ToolType;
 
 /** What the Use action is called for each kind of thing the engine lets a hero use (interactTargets). */
 const USE_OF: Record<InteractKind, UseKind> = {
@@ -76,6 +77,7 @@ const USE_OF: Record<InteractKind, UseKind> = {
   bridge: 'bridge',
   runestone: 'runestone',
   sconce: 'sconce',
+  ...(Object.fromEntries(TOOL_TYPES.map((k) => [k, k])) as Record<ToolType, ToolType>),
 };
 
 /**
@@ -89,7 +91,8 @@ export function interactKind(s: GameState, target: Pick<InteractTarget, 'id' | '
   return USE_OF[target.kind];
 }
 
-const USE_ICON: Record<UseKind, IconName> = { helpUp: 'hand', kindle: 'flame', pray: 'candle', interact: 'hand', chandelier: 'candle', lever: 'lock', statue: 'hand', bridge: 'swords', runestone: 'rune', sconce: 'flame', picklock: 'lock' };
+const USE_ICON: Record<UseKind, IconName> = { helpUp: 'hand', kindle: 'flame', pray: 'candle', interact: 'hand', chandelier: 'candle', lever: 'lock', statue: 'hand', bridge: 'swords', runestone: 'rune', sconce: 'flame', picklock: 'lock',
+  gong: 'hand', oil_jar: 'flame', mirror: 'candle', spring: 'hand', mana_crystal: 'rune', valve: 'hand', bookstand: 'rune', grindstone: 'swords', beast_pen: 'lock', offering: 'candle', ballista: 'bow', coffin: 'hand', bell_rope: 'hand', ladder: 'boots' };
 
 const SKILL_ICON: Record<HeroSkillId, IconName> = { battle_cry: 'flame', rune_aegis: 'shield', pinning_shot: 'bow', ash_step: 'boots' };
 
@@ -97,7 +100,7 @@ const SKILL_ICON: Record<HeroSkillId, IconName> = { battle_cry: 'flame', rune_ae
 const CALM: ReadonlySet<Btn['id']> = new Set(['talk', 'trade', 'use', 'depart']);
 
 /** Things in a room that are a matter of tactics: never pointed at. */
-const TACTICAL: ReadonlySet<UseKind> = new Set(['chandelier', 'statue', 'bridge']);
+const TACTICAL: ReadonlySet<UseKind> = new Set<UseKind>(['chandelier', 'statue', 'bridge', ...TOOL_TYPES]);
 
 /**
  * The one button that is lit: what most players would do next, a friend on the ground first. A step

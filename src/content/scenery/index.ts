@@ -398,8 +398,31 @@ export const SCENERY_MODELS: readonly SceneryModel[] = [
   { id: 'spear_stalactite', name: 'Falling Spikes', place: 'floor', of: 'spear', where: 'cavern' },
   { id: 'glyph_steam', name: 'Steam Jet', place: 'floor', of: 'glyph', where: 'forge flooded' },
   { id: 'glyph_skull', name: 'Skull Glyph', place: 'floor', of: 'glyph', where: 'crypt shrine' },
-  // Things to use
-  { id: 'use_gong', name: 'Bronze Gong', place: 'solid', of: 'tool', where: 'throne gate' },
+  // What the Deep Vaults' own traps and tools look like (ownModel)
+  { id: 'trap_net', name: 'Falling Net', place: 'floor', of: 'net', where: 'cavern gate' },
+  { id: 'trap_gas', name: 'Poison Vent', place: 'floor', of: 'gas', where: 'catacomb mine' },
+  { id: 'trap_alarm', name: 'Alarm Bells', place: 'floor', of: 'alarm', where: 'gate throne' },
+  { id: 'trap_frost', name: 'Frost Rune', place: 'floor', of: 'frost', where: 'crypt sunken' },
+  { id: 'trap_boulder', name: 'Rolling Stone', place: 'floor', of: 'boulder', where: 'ruin mine' },
+  { id: 'trap_whirl', name: 'Whirl Rune', place: 'floor', of: 'whirl', where: 'library shrine' },
+  { id: 'trap_drain', name: 'Hungry Rune', place: 'floor', of: 'drain', where: 'library shrine' },
+  { id: 'trap_lodestone', name: 'Lodestone Plate', place: 'floor', of: 'lodestone', where: 'forge' },
+  { id: 'trap_maw', name: 'Snapping Floor', place: 'floor', of: 'maw', where: 'cavern crypt' },
+  { id: 'trap_ash', name: 'Ash Spout', place: 'floor', of: 'ash', where: 'forge throne' },
+  { id: 'tool_gong', name: 'Bronze Gong', place: 'solid', of: 'gong', where: 'throne gate' },
+  { id: 'tool_oil_jar', name: 'Oil Jar', place: 'solid', of: 'oil_jar', where: 'forge hall' },
+  { id: 'tool_mirror', name: 'Turning Mirror', place: 'solid', of: 'mirror', where: 'library shrine' },
+  { id: 'tool_spring', name: 'Clear Spring', place: 'solid', of: 'spring', where: 'shrine cavern' },
+  { id: 'tool_mana_crystal', name: 'Humming Crystal', place: 'solid', of: 'mana_crystal', where: 'library cavern' },
+  { id: 'tool_valve', name: 'Steam Valve', place: 'solid', of: 'valve', where: 'forge flooded' },
+  { id: 'tool_bookstand', name: 'Forbidden Book', place: 'solid', of: 'bookstand', where: 'library' },
+  { id: 'tool_grindstone', name: 'Whetstone', place: 'solid', of: 'grindstone', where: 'forge' },
+  { id: 'tool_beast_pen', name: 'Beast Pen', place: 'solid', of: 'beast_pen', where: 'cell' },
+  { id: 'tool_offering', name: 'Offering Stone', place: 'solid', of: 'offering', where: 'shrine' },
+  { id: 'tool_ballista', name: 'Loaded Ballista', place: 'solid', of: 'ballista', where: 'gate' },
+  { id: 'tool_coffin', name: 'Rattling Coffin', place: 'solid', of: 'coffin', where: 'crypt' },
+  { id: 'tool_bell_rope', name: 'Bell Rope', place: 'solid', of: 'bell_rope', where: 'graveyard shrine' },
+  { id: 'tool_ladder', name: 'Rope Ladder', place: 'solid', of: 'ladder', where: 'mine ruin' },
 ];
 
 const BY_ID = new Map(SCENERY_MODELS.map((m) => [m.id, m]));
@@ -407,9 +430,16 @@ const BY_ID = new Map(SCENERY_MODELS.map((m) => [m.id, m]));
 /** The piece of that name, if there is one. */
 export const sceneryPiece = (id: string | undefined): SceneryModel | undefined => (id === undefined ? undefined : BY_ID.get(id));
 
+/** The model of a trap or a tool that has one of its own, whatever look it was given. */
+export const ownModel = (type: string): string | undefined => (sceneryPiece(`trap_${type}`) ?? sceneryPiece(`tool_${type}`))?.id;
+
+/** Whether it is such a model: only that trap or tool wears it. */
+export const isOwnModel = (m: SceneryModel): boolean => m.of !== undefined && ownModel(m.of) === m.id;
+
+type Looked = ReadonlyArray<{ look?: string }>;
 /** Every look a map uses, each once. */
-export function questLooks(q: { furniture: ReadonlyArray<{ look?: string }>; doors: ReadonlyArray<{ look?: string }>; traps: ReadonlyArray<{ look?: string }>; decor?: ReadonlyArray<{ look: string }> }): string[] {
-  const looks = [...q.furniture, ...q.doors, ...q.traps, ...(q.decor ?? [])].map((o) => o.look);
+export function questLooks(q: { furniture: Looked; doors: Looked; traps: ReadonlyArray<{ type: string; look?: string }>; pieces?: ReadonlyArray<{ type: string }>; decor?: Looked }): string[] {
+  const looks = [...[...q.furniture, ...q.doors, ...(q.decor ?? [])].map((o) => o.look), ...q.traps.map((t) => t.look ?? ownModel(t.type)), ...(q.pieces ?? []).map((p) => ownModel(p.type))];
   return [...new Set(looks)].filter((id): id is string => sceneryPiece(id) !== undefined);
 }
 

@@ -214,7 +214,8 @@ export interface ItemDef {
   forbidden?: HeroClass[];
 }
 
-export type TrapType = 'pit' | 'spear' | 'glyph';
+export const TRAP_TYPES = ['pit', 'spear', 'glyph', 'net', 'gas', 'alarm', 'frost', 'boulder', 'whirl', 'drain', 'lodestone', 'maw', 'ash'] as const;
+export type TrapType = (typeof TRAP_TYPES)[number];
 
 export type FurnitureType =
   | 'table'
@@ -266,7 +267,7 @@ export type VaultBiome = Exclude<Biome, (typeof OPEN_AIR)[number]>;
  * piece's tiles; cut, they turn to chasm). Stored per tile in GameState.terrain as 0 (plain) or
  * 1 + the index in TERRAINS (new terrains go at the end so the codes never change).
  */
-export const TERRAINS = ['water', 'rubble', 'chasm', 'embers', 'dark', 'bridge'] as const;
+export const TERRAINS = ['water', 'rubble', 'chasm', 'embers', 'dark', 'bridge', 'mud', 'ice', 'brambles', 'web', 'bones', 'acid', 'grass', 'oil'] as const;
 export type Terrain = (typeof TERRAINS)[number];
 
 /** What a room shows the first time a hero steps in (nothing for 'quiet'). */
@@ -281,7 +282,10 @@ export type SpawnCause = 'card' | 'trigger' | 'boss' | 'tide' | 'event' | 'room'
  * Things to use in a room. Barrel, lever and statue stand on their tile (nobody else can); a
  * chandelier hangs over its tile; a bridge is a line of tiles over a chasm.
  */
-export const PIECE_TYPES = ['barrel', 'chandelier', 'lever', 'statue', 'bridge', 'runestone', 'sconce'] as const;
+/** Things a hero works once, from next to them (engine/tools.ts; the ladder, as often as wanted). */
+export const TOOL_TYPES = ['gong', 'oil_jar', 'mirror', 'spring', 'mana_crystal', 'valve', 'bookstand', 'grindstone', 'beast_pen', 'offering', 'ballista', 'coffin', 'bell_rope', 'ladder'] as const;
+export type ToolType = (typeof TOOL_TYPES)[number];
+export const PIECE_TYPES = ['barrel', 'chandelier', 'lever', 'statue', 'bridge', 'runestone', 'sconce', ...TOOL_TYPES] as const;
 export type PieceType = (typeof PIECE_TYPES)[number];
 
 /**
@@ -666,6 +670,8 @@ export interface HeroTurn {
   done: boolean;
   /** After a kill, for who has one: 0 none, 1 a free strike (or shot) is ready, 2 used this turn. */
   cleave: 0 | 1 | 2;
+  /** Ice already carried the hero on this turn. */
+  slid?: boolean;
   /** Foes this hero felled this turn. */
   kills: number;
 }
@@ -753,6 +759,8 @@ export interface MonsterState {
   elite?: EliteTrait;
   /** A skeleton that already rose from its bones once: its next death is final. */
   risen?: boolean;
+  /** A beast let out of its pen: it bites whoever is nearest, foe or hero (engine/tools.ts). */
+  feral?: true;
   /** Called up by another foe: it leaves no loot. */
   called?: true;
   /** A ghoul hidden by a sarcophagus: unseen and unaware until a hero comes next to it. */
@@ -803,7 +811,7 @@ export interface PieceState {
   tiles?: number[];
   /** Lever: the portcullis door id; rune stone, sconce: the sealed door id. */
   door?: string;
-  /** Lever: pulled (its portcullis is open); rune stone, sconce: used (its door is open). */
+  /** Lever: pulled (its portcullis is open); rune stone, sconce: used (its door is open); a tool: spent. */
   on?: boolean;
   /** A hidden switch not found yet. */
   hidden?: boolean;
@@ -971,6 +979,8 @@ export interface GameState {
   smoke: SmokeState[];
   /** Ground a spell (or a boss's move) set alight, until the end of round `until`. */
   coals?: Array<{ tiles: number[]; until: number }>;
+  /** The Offering Stone's blessing: every hero's ward is at least this, each round. */
+  blessed?: number;
   /** Per tile: 0 plain, else 1 + index in TERRAINS. */
   terrain: number[];
   /** The Ash Tide, 0..DREAD.max (see content/dread.ts). */
@@ -1127,7 +1137,16 @@ export type GameEvent =
   | { t: 'thaw'; id: string }
   | { t: 'pushed'; id: string; x: number; y: number }
   | { t: 'buff'; to: HeroClass; buff: 'kindle' | 'ward' | 'veil' | 'haste' | 'might'; amount?: number }
-  | { t: 'trap'; hero: HeroClass; trap: TrapType; damage: number; dice?: Face[] }
+  /** `tiles`: where it strikes besides (a rolling stone's way); `n`: what it does besides (foes woken, mana drunk). */
+  | { t: 'trap'; hero: HeroClass; trap: TrapType; damage: number; dice?: Face[]; tiles?: number[]; n?: number }
+  /** Bones crack under a hero: the foes it woke. */
+  | { t: 'crack'; hero: HeroClass; woke: string[] }
+  /** A beast from a pen bites another foe. */
+  | { t: 'maul'; id: string; target: string; damage: number }
+  /** A hero is moved without walking: a slide on ice, a whirl rune, a lodestone's pull, a ladder. */
+  | { t: 'shift'; hero: HeroClass; x: number; y: number; how: 'slide' | 'whirl' | 'pull' | 'climb' }
+  /** A hero works a tool of the room: `n` what it gives or does, `tiles` where it strikes or shows, `dice` a ballista's. */
+  | { t: 'tool'; hero: HeroClass; id: string; tool: ToolType; n?: number; tiles?: number[]; dice?: Face[] }
   | { t: 'found'; traps: number; secrets: number; hero: HeroClass }
   | { t: 'disarm'; hero: HeroClass; trap: string; kit: boolean }
   | {

@@ -523,9 +523,10 @@ function createGlyph(): Prop {
   };
 }
 
-const TRAP_MODELS: Record<TrapType, () => Prop> = { pit: createPit, spear: createSpears, glyph: createGlyph };
+/** The traps built in code; the others have a model (public/scenery), and show a glyph while it is not there. */
+const TRAP_MODELS: Partial<Record<TrapType, () => Prop>> = { pit: createPit, spear: createSpears };
 
-export const createTrap = (type: TrapType): Prop => TRAP_MODELS[type]();
+export const createTrap = (type: TrapType): Prop => (TRAP_MODELS[type] ?? createGlyph)();
 
 // ================================================================ ward altar
 

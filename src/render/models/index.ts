@@ -96,6 +96,7 @@ export function gameFigures(s: GameState): string[] {
   if (quest.companion) ids.add(companionFigure(quest));
   for (const t of s.traders) ids.add(t.trader);
   for (const look of questLooks(quest)) ids.add(LOOK + look);
+  if (s.pieces.some((p) => p.type === 'beast_pen')) add('hound');
   return [...ids];
 }
 
