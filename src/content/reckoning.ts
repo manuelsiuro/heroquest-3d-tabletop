@@ -30,7 +30,7 @@ export interface OathDef {
 }
 
 export const OATHS: Record<OathId, OathDef> = {
-  lamp: { pay: MUTATOR_DEFS.darker_vaults.rewardBonus, luck: 0.1, foes: 0.08, mutator: 'darker_vaults' },
+  lamp: { pay: MUTATOR_DEFS.darker_vaults.rewardBonus, luck: 0.1, foes: 0.12, mutator: 'darker_vaults' },
   water: { pay: MUTATOR_DEFS.rising_tide.rewardBonus, luck: 0.1, foes: 0.05, mutator: 'rising_tide' },
   worthy: { pay: MUTATOR_DEFS.elite_patrols.rewardBonus, luck: 0.15, foes: 0.03, mutator: 'elite_patrols' },
   bare: { pay: 0.1, luck: 0.05, foes: 0.04 },

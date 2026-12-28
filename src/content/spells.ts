@@ -3,7 +3,7 @@ import type { PartyHero, School, SpellDef, SpellId } from '../engine/types';
 export const SPELLS: Record<SpellId, SpellDef> = {
   // Ember: fire and fury
   cinder_bolt: { id: 'cinder_bolt', school: 'ember', mana: 3, target: 'foe', dice: 4, fire: true },
-  ember_burst: { id: 'ember_burst', school: 'ember', mana: 3, target: 'tile', dice: 2, radius: 1, fire: true },
+  ember_burst: { id: 'ember_burst', school: 'ember', mana: 4, target: 'tile', dice: 2, radius: 1, fire: true },
   kindle: { id: 'kindle', school: 'ember', mana: 2, target: 'ally' },
   coalfield: { id: 'coalfield', school: 'ember', mana: 3, target: 'tile', radius: 1, fire: true, ground: true },
   rallying_blaze: { id: 'rallying_blaze', school: 'ember', mana: 3, target: 'self' },
@@ -14,7 +14,7 @@ export const SPELLS: Record<SpellId, SpellDef> = {
   frost_wave: { id: 'frost_wave', school: 'frost', mana: 4, target: 'self', radius: 2, mindSave: true },
   brittle: { id: 'brittle', school: 'frost', mana: 2, target: 'foe', rend: 2 },
   // Storm: reach and speed
-  chain_lightning: { id: 'chain_lightning', school: 'storm', mana: 3, target: 'foe', dice: 2 },
+  chain_lightning: { id: 'chain_lightning', school: 'storm', mana: 4, target: 'foe', dice: 2 },
   gale: { id: 'gale', school: 'storm', mana: 3, target: 'foe', mindSave: true },
   tailwind: { id: 'tailwind', school: 'storm', mana: 2, target: 'ally', needsTurn: true },
   tempest: { id: 'tempest', school: 'storm', mana: 4, target: 'self', radius: 3, hurt: 1 },

@@ -66,7 +66,7 @@ export const DIFFICULTY_DEFS: Record<Difficulty, DifficultyDef> = {
  * Hard lessons: each defeat in a chapter not won yet teaches the company its foes, for the rest of the
  * campaign. What foes gain as it goes on (`foeShare`) shrinks by `ease` for each lesson. None on Grimdark.
  */
-export const LESSONS = { most: 4, ease: 0.2 };
+export const LESSONS = { most: 3, ease: 0.25 };
 
 export interface MutatorDef {
   /** Added to the gold reward multiplier when active. */

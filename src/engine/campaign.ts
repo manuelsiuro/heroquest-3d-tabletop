@@ -179,9 +179,9 @@ export function finishQuest(c: Campaign, end: GameState, reward: number, pick?: 
   return completed === c.completed ? next : meetRoad(next);
 }
 
-/** Whether this defeat is a hard lesson: in a chapter not won yet, below the most, and never on Grimdark. */
+/** Whether this defeat is a hard lesson: in a chapter not won yet, below the most, and never on Grimdark nor under an oath. */
 const teachable = (c: Campaign, { phase, questId, difficulty }: GameState): boolean =>
-  phase === 'lost' && difficultyOf(difficulty) !== 'grimdark' && (c.lessons ?? 0) < LESSONS.most && QUESTS.some((q) => q.id === questId) && !c.completed.includes(questId);
+  phase === 'lost' && difficultyOf(difficulty) !== 'grimdark' && !c.oaths?.length && (c.lessons ?? 0) < LESSONS.most && QUESTS.some((q) => q.id === questId) && !c.completed.includes(questId);
 
 /** Not a first victory: a chapter or a place's quest won already, an ambush, a floor of the Deep Vaults. */
 function wonBefore(c: Campaign, questId: string): boolean {

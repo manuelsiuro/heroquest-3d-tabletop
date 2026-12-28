@@ -396,7 +396,7 @@ choice of trinket is `ui/hud/TrinketOffer.tsx`.
   `content/difficulty.ts`): a hero at 0 Body can be helped
   up by an ally beside them for a few rounds, fewer after each fall.
 - **Hard lessons** (`LESSONS`, `content/difficulty.ts`; `Campaign.lessons`): each defeat in a chapter not won yet takes a share
-  off what foes gain as the campaign goes on (`sharpness`, `content/elites.ts`), up to four, none on Grimdark. Story takes a
+  off what foes gain as the campaign goes on (`sharpness`, `content/elites.ts`), up to three, none on Grimdark nor under an oath. Story takes a
   larger share off from the start (`foeShare`).
 - **Difficulty can change at the camp** (`setDifficulty`, `engine/campaign.ts`), from the next quest on. The campaign remembers
   the easiest one it won on (`easiest`): the Grimdark deed asks for every quest on Grimdark.

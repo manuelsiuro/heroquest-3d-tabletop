@@ -30,7 +30,7 @@ import { playQuest, type Past } from '../bot/bot';
 /** Tries at one quest before a campaign is given up. */
 const TRIES = 12;
 /** Campaigns whose companies are kept as kits. */
-const KITS = 6;
+const KITS = 12;
 
 const n = Number(process.argv[2] ?? 20);
 const option = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split('=')[1];

@@ -224,6 +224,9 @@ describe('hard lessons', () => {
     }
     expect(mendCampaign(JSON.parse(JSON.stringify(c)))).toEqual(c);
     expect(mendCampaign({ ...c, lessons: 99 })!.lessons).toBe(LESSONS.most);
+    const sworn: Campaign = { ...newCampaign(), cycle: 2, oaths: ['cup'] };
+    expect(lost(sworn, 'lanterns')).toBe(sworn);
+    expect(lost({ ...sworn, oaths: undefined }, 'lanterns').lessons).toBe(1);
     for (const [id, difficulty, completed] of [['lanterns', 'grimdark', []], ['lanterns', 'standard', ['lanterns']], ['vale.barrow@3', 'standard', []], [delveId({ size: 'long', floors: 1, floor: 0, seed: 1 }), 'standard', []]] as const) {
       const before = { ...newCampaign(), completed: [...completed] };
       expect(lost(before, id, difficulty), id).toBe(before);

@@ -285,7 +285,7 @@ export function playQuest(questId: string, party: PartyHero[], seed: number, max
 
 /**
  * What the companies of a few played campaigns held as they set out for each quest, by its order (and
- * after the last one): gear, finds, gold and all. Written by `npx tsx scripts/campaignRun.ts 20 --kits`,
+ * after the last one): gear, finds, gold and all. Written by `npx tsx scripts/campaignRun.ts 20 --jobs=8 --kits`,
  * to run again when the traders, the loot or the quests change much.
  */
 export const KITS = kits as unknown as PartyHero[][][];
