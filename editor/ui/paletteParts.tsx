@@ -12,6 +12,20 @@ export interface PaletteProps {
   onOpts(patch: Partial<ToolOptions>): void;
 }
 
+/** Settings out of the way below a list; `set` says which are on, so that none works unseen. */
+export const Fold = ({ label, set, children }: { label: string; set?: string; children: ReactNode }) => (
+  <details className="ed-fold">
+    <summary>
+      {label}
+      {set && <span className="ed-ellipsis">{set}</span>}
+    </summary>
+    <div>{children}</div>
+  </details>
+);
+
+/** A list that takes the room left and scrolls by itself, so that what is below stays in sight. */
+export const ScrollList = ({ children }: { children: ReactNode }) => <div className="ed-palette-list ed-palette-fill">{children}</div>;
+
 export const PaletteList = ({ children }: { children: ReactNode }) => <div className="ed-palette-list">{children}</div>;
 
 interface PaletteCardProps {

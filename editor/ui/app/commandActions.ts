@@ -77,10 +77,19 @@ export function commandActions(ed: EditorState): Actions {
     clearObjects: studio.clearObjects,
     palette: () => dialogs.open('palette'),
     help: () => dialogs.open('help'),
-    outline: () => {
-      ed.setInspectorTab('outline');
-      view.setPane('edit');
+    map: () => {
+      dialogs.go('map');
+      view.showMap();
     },
+    campaign: () => dialogs.go('campaign'),
+    story: () => dialogs.go('story'),
+    inspector: () => ed.showTab('inspect'),
+    outline: () => ed.showTab('outline'),
+    questTab: () => ed.showTab('quest'),
+    eventsTab: () => ed.showTab('events'),
+    castTab: () => ed.showTab('cast'),
+    scenarioTab: () => ed.showTab('scenario'),
+    toolNames: view.toggleToolNames,
     fit: () => {
       blueprint.current?.fit();
       viewport3d.current?.wholeMap();
@@ -106,9 +115,8 @@ export function commandActions(ed: EditorState): Actions {
     balance: ed.openBalance,
     playtest: () => ed.playtest(),
     playFrom: () => ed.openSetup(chapterIndex, false),
-    story: () => dialogs.openStory({ tab: 'talks' }),
+    talks: () => dialogs.openStory({ tab: 'talks' }),
     texts: () => dialogs.openStory({ tab: 'texts' }),
-    campaign: () => dialogs.open('campaign'),
     addChapter: ed.chapters.actions.onAdd,
     nextChapter: () => (chapterIndex < ed.pack.chapters.length - 1 ? ed.show(chapterIndex + 1) : false),
     previousChapter: () => (chapterIndex > 0 ? ed.show(chapterIndex - 1) : false),

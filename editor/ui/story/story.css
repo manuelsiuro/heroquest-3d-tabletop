@@ -9,15 +9,6 @@
   background: var(--ed-bg);
   outline: none;
 }
-.ed-story-bar {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  padding: 0.5rem 0.75rem;
-  background: #141210;
-  border-bottom: 1px solid var(--ed-line);
-}
 .ed-story-chapter {
   width: 16rem;
 }
@@ -482,17 +473,9 @@
 }
 
 @media (max-width: 760px) {
-  .ed-story-bar {
-    flex-wrap: wrap;
-    padding-top: calc(0.5rem + env(safe-area-inset-top));
-  }
-  .ed-story-chapter {
-    order: 1;
+  .ed-story .ed-story-chapter {
+    order: 4;
     width: 100%;
-  }
-  /* the tabs say enough: “Done” keeps to the first row */
-  .ed-story-bar .ed-modal-title {
-    display: none;
   }
   .ed-story .ed-btn,
   .ed-story .ed-segmented button {

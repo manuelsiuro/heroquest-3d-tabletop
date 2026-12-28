@@ -48,9 +48,9 @@ export const INITIAL_OPTS: ToolOptions = {
 
 export interface ToolUse {
   quest: QuestDef;
-  /** What was put down, to be shown in the inspector. */
+  /** What was put down. */
   placed?: Selection;
-  /** What is selected with the inspector left as it is. */
+  /** What else is to be selected. */
   selection?: Selection;
   /** Options for the next use. */
   opts?: Partial<ToolOptions>;

@@ -7,7 +7,7 @@ import { DEFAULT_LAYERS, type LayerFlags, type ViewMode } from '../../core/types
 export type Pane = 'map' | '3d' | 'tools' | 'edit';
 
 /** Room for one panel only (the same width as in editor.css). */
-export const isNarrow = () => matchMedia('(max-width: 760px)').matches;
+const isNarrow = () => matchMedia('(max-width: 760px)').matches;
 
 export function useWorkspaceView(prefs: Partial<EditorPrefs>) {
   const [viewMode, setViewMode] = useState<ViewMode>(isNarrow() ? '2d' : (prefs.viewMode ?? 'split'));
@@ -17,6 +17,9 @@ export function useWorkspaceView(prefs: Partial<EditorPrefs>) {
   const [quality, setQuality] = useState(prefs.quality ?? 'medium');
   const [workLight, setWorkLight] = useState(prefs.workLight ?? true);
   const [showFog, setShowFog] = useState(prefs.showFog ?? false);
+  /** As the author chose; until then, a wide window has room for them. */
+  const [toolNames, setToolNames] = useState(prefs.toolNames);
+  const namesShown = toolNames ?? innerWidth >= 1400;
   return {
     viewMode,
     setViewMode,
@@ -30,6 +33,9 @@ export function useWorkspaceView(prefs: Partial<EditorPrefs>) {
     setWorkLight,
     showFog,
     setShowFog,
+    toolNames,
+    namesShown,
+    toggleToolNames: () => setToolNames(!namesShown),
     /** On a narrow screen: back to the plan, to see or pick something on it. */
     showMap: () => {
       if (!isNarrow()) return;

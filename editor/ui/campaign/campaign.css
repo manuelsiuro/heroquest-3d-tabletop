@@ -20,22 +20,6 @@
   font: 0.8125rem/1.45 var(--ed-ui);
 }
 
-.ed-studio-head {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: calc(0.625rem + env(safe-area-inset-top)) 1.25rem 0.5rem;
-  background: #100f0d;
-}
-
-.ed-studio-head h2 {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .ed-studio-tabs {
   flex: none;
   display: flex;
@@ -83,10 +67,6 @@
 .ed-heatbar :focus-visible {
   outline: 2px solid var(--ed-accent-hi);
   outline-offset: 2px;
-}
-
-.ed-studio h2:focus {
-  outline: none;
 }
 
 .ed-studio p {
@@ -690,9 +670,6 @@
 }
 
 @media (max-width: 760px) {
-  .ed-studio-head {
-    padding-inline: 0.75rem;
-  }
   .ed-studio-tabs {
     padding: 0 0.5rem;
   }

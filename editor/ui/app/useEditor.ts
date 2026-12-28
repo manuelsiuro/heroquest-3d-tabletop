@@ -7,6 +7,7 @@ import type { QuestDef } from '../../../src/engine/types';
 import type { ScenarioChapter } from '../../../src/scenario/pack';
 import { castOf } from '../../core/cast';
 import { createBlankScenario } from '../../core/grid';
+import { lastPlace, type InspectorTab } from '../../core/lastPlace';
 import { selectionStands } from '../../core/objects';
 import { loadActiveScenario, loadPrefs, savePrefs } from '../../core/storage';
 import { folkLabel } from '../../core/talks';
@@ -15,7 +16,6 @@ import type { EditorIssue, QuickFixId, Selection, ToolId, ToolOptions } from '..
 import { applyQuickFix, computeReachability, diagnoseChapter } from '../../core/validate';
 import type { PlaytestRun } from '../../runtime/playtestRun';
 import type { BlueprintHandle } from '../BlueprintCanvas';
-import type { InspectorTab } from '../InspectorPanel';
 import type { CommandId } from '../shortcuts';
 import { useAutosave } from '../useAutosave';
 import { useMapStudio } from '../useMapStudio';
@@ -40,16 +40,17 @@ function useEditorState() {
   const history = usePackHistory(() => loaded.pack ?? createBlankScenario());
   const { editPack, editChapter } = history;
   const pack = history.hist.present;
-  const [shown, setShown] = useState(0);
+  const [was] = useState(() => lastPlace(prefs, pack));
+  const [shown, setShown] = useState(was.chapter);
   const chapterIndex = Math.min(Math.max(0, shown), pack.chapters.length - 1);
   const chapter = pack.chapters[chapterIndex];
   const { quest } = chapter;
 
-  const [tool, setTool] = useState<ToolId>('select');
+  const [tool, setTool] = useState<ToolId>(was.tool);
   const [opts, setOpts] = useState<ToolOptions>(INITIAL_OPTS);
   const patchOpts = useCallback((p: Partial<ToolOptions>) => setOpts((was) => ({ ...was, ...p })), []);
   const [selection, setSelection] = useState<Selection>({ kind: 'none' });
-  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('inspect');
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>(was.tab);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const blueprint = useRef<BlueprintHandle>(null);
   const viewport3d = useRef<Viewport3DHandle>(null);
@@ -112,19 +113,19 @@ function useEditorState() {
     if (sel.kind !== 'none' && sel.kind !== 'tile') setInspectorTab('inspect');
   }, []);
 
-  const studio = useMapStudio({ pack, chapter, selection, tool, opts, layers: view.layers, prefs, blueprint, editChapter: editThisChapter, editQuest, onSelect: inspect, onShowMap: view.showMap, onToast: showToast });
-  const { viewMode, layers, quality, workLight, showFog } = view;
+  const studio = useMapStudio({ pack, chapter, selection, tool, opts, layers: view.layers, prefs, blueprint, editChapter: editThisChapter, editQuest, onSelect: inspect, onLaid: setSelection, onShowMap: view.showMap, onToast: showToast });
+  const { viewMode, layers, quality, workLight, showFog, toolNames } = view;
   const { hidden, locked, minimap } = studio;
   useEffect(() => {
-    savePrefs({ viewMode, layers, quality, workLight, showFog, hidden: [...hidden], locked: [...locked], minimap });
-  }, [viewMode, layers, quality, workLight, showFog, hidden, locked, minimap]);
+    savePrefs({ viewMode, layers, quality, workLight, showFog, toolNames, hidden: [...hidden], locked: [...locked], minimap, pack: pack.id, chapter: chapterIndex, tab: inspectorTab, tool });
+  }, [viewMode, layers, quality, workLight, showFog, toolNames, hidden, locked, minimap, pack.id, chapterIndex, inspectorTab, tool]);
 
   const autosave = useAutosave(pack, useCallback(() => showToast(STORAGE_FULL), [showToast]));
   const steps = useSteps({ history, chapterIndex, selection, show, onSelect: setSelection, onToast: showToast });
   const shared = { pack, chapterIndex, history, show, keepVersion: studio.keepVersion, onToast: showToast };
   const chapters = chapterActions(shared);
   const scenarios = useScenarios({ ...shared, autosave, onAnother: measures.forget });
-  const mapEdits = useMapEdits({ quest, tool, opts, selection, studio, editQuest, setTool, patchOpts, setSelection, inspect, onToast: showToast });
+  const mapEdits = useMapEdits({ quest, tool, opts, selection, studio, editQuest, setTool, patchOpts, setSelection, onToast: showToast });
 
   // ---------------------------------------------------------------- from one part to another
 
@@ -137,6 +138,11 @@ function useEditorState() {
   const pickTool = (t: ToolId) => {
     setTool(t);
     studio.dropHeld();
+  };
+  /** One of the inspector's tabs, in front on a narrow screen too. */
+  const showTab = (t: InspectorTab) => {
+    setInspectorTab(t);
+    view.setPane('edit');
   };
   /** Out of a dialog, to a chapter's map and what is to be seen on it. */
   const openChapter = (i: number, issue?: EditorIssue) => {
@@ -191,7 +197,7 @@ function useEditorState() {
     view, has3d, cacheEpoch, dialogs, picking, measures, issues, errors, reachability, who,
     cast, castSeed, setCastSeed, castShown, setCastShown,
     studio, autosave, steps, chapters, scenarios, mapEdits,
-    show, focusTile, openChapter, jumpTo, quickFix, playtest, playSetup, openBalance, openSetup,
+    show, showTab, focusTile, openChapter, jumpTo, quickFix, playtest, playSetup, openBalance, openSetup,
   };
 }
 export type EditorState = ReturnType<typeof useEditorState>;

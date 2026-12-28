@@ -31,7 +31,10 @@ describe('editor/ui/shortcuts', () => {
     expect(press('м', 'KeyV')).toBe('tool.select');
     // Shift alone changes nothing where no command has it
     expect(press('M', 'KeyM', { shiftKey: true })).toBe('minimap');
-    expect(press('E', 'KeyE', { shiftKey: true })).toBe('tool.erase');
+    expect(press('X', 'KeyX', { shiftKey: true })).toBe('tool.exit');
+    // a French keyboard's digits, with Shift or without
+    expect(press('2', 'Digit2', { shiftKey: true })).toBe('campaign');
+    expect(press('é', 'Digit2')).toBe('start2');
     expect(press('p', 'KeyP', { metaKey: true })).toBeNull();
     expect(press('v', 'KeyV', { altKey: true })).toBeNull();
   });

@@ -29,7 +29,10 @@ interface StudioDeps {
   blueprint: RefObject<BlueprintHandle | null>;
   editChapter(change: (c: ScenarioChapter) => ScenarioChapter, coalesceKey?: string): boolean;
   editQuest(change: (q: QuestDef) => QuestDef, coalesceKey?: string): boolean;
+  /** Selects, and shows the card. */
   onSelect(sel: Selection): void;
+  /** Selects what an edit put down, with the inspector left on its tab. */
+  onLaid(sel: Selection): void;
   /** On a phone: the map comes in front. */
   onShowMap(): void;
   onToast(msg: string): void;
@@ -88,7 +91,7 @@ export function useMapStudio(deps: StudioDeps) {
       return res.chapter ?? (res.quest && res.quest !== c.quest ? { ...c, quest: res.quest } : c);
     }, coalesceKey);
     if (res.reason) deps.onToast(res.reason);
-    if (done && res.selection) deps.onSelect(res.selection);
+    if (done && res.selection) deps.onLaid(res.selection);
     return done;
   };
 

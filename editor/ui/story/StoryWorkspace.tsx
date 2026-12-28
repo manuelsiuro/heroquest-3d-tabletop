@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { StoryPlace } from '../../core/types';
 import type { ScenarioChapter, ScenarioPack } from '../../../src/scenario/pack';
 import { EdIcon } from '../icons';
+import { titleOf } from '../shortcuts';
 import { useWorkspaceKeys } from '../useWorkspaceKeys';
+import { WorkspaceBar, type Workspace } from '../WorkspaceBar';
 import { TalkEditor } from './TalkEditor';
 import { TextTable } from './TextTable';
 import './story.css';
@@ -22,35 +24,39 @@ interface StoryWorkspaceProps {
   onRedo(): void;
   onChapter(index: number): void;
   onToast(msg: string): void;
-  onClose(): void;
+  /** The part on show, for the next time. */
+  onTab(tab: StoryPlace['tab']): void;
+  onGo(to: Workspace): void;
 }
 
-export function StoryWorkspace({ pack, chapterIndex, at, onUndo, onRedo, onClose, ...p }: StoryWorkspaceProps) {
+export function StoryWorkspace({ pack, chapterIndex, at, onUndo, onRedo, onGo, ...p }: StoryWorkspaceProps) {
   const [tab, setTab] = useState(at.tab);
+  const turnTo = (to: StoryPlace['tab']) => {
+    setTab(to);
+    p.onTab(to);
+  };
   /** The place asked for is in the chapter that was open then. */
   const [there] = useState(chapterIndex);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => root.current?.focus(), []);
-  useWorkspaceKeys({ onClose, onUndo, onRedo });
+  useWorkspaceKeys({ onGo, onUndo, onRedo });
 
   return (
     <div ref={root} className="ed-story" role="dialog" aria-modal="true" aria-label="Story" tabIndex={-1}>
-      <header className="ed-story-bar">
-        <h2 className="ed-modal-title">Story</h2>
+      <WorkspaceBar at="story" onGo={onGo}>
         <div className="ed-segmented" role="group" aria-label="Part of the story">
-          <button type="button" className={tab === 'talks' ? 'is-active' : ''} aria-pressed={tab === 'talks'} onClick={() => setTab('talks')}>Conversations</button>
-          <button type="button" className={tab === 'texts' ? 'is-active' : ''} aria-pressed={tab === 'texts'} onClick={() => setTab('texts')}>All texts</button>
+          <button type="button" className={tab === 'talks' ? 'is-active' : ''} aria-pressed={tab === 'talks'} onClick={() => turnTo('talks')}>Conversations</button>
+          <button type="button" className={tab === 'texts' ? 'is-active' : ''} aria-pressed={tab === 'texts'} onClick={() => turnTo('texts')}>All texts</button>
         </div>
         {tab === 'talks' && (
           <select className="ed-select ed-story-chapter" aria-label="Chapter" value={chapterIndex} onChange={(e) => p.onChapter(Number(e.target.value))}>
             {pack.chapters.map((c, i) => <option key={i} value={i}>#{i + 1} {c.i18n.title.en || c.quest.id}</option>)}
           </select>
         )}
-        <span style={{ flex: 1 }} />
-        <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" aria-label="Undo" title="Undo (Ctrl/Cmd+Z)" disabled={!p.canUndo} onClick={onUndo}><EdIcon name="undo" size={13} /></button>
-        <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" aria-label="Redo" title="Redo (Ctrl/Cmd+Shift+Z)" disabled={!p.canRedo} onClick={onRedo}><EdIcon name="redo" size={13} /></button>
-        <button type="button" className="ed-btn ed-btn-sm" onClick={onClose}><EdIcon name="close" size={13} /> Done</button>
-      </header>
+        <div className="ed-topbar-spacer" />
+        <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" aria-label="Undo" title={titleOf('undo')} disabled={!p.canUndo} onClick={onUndo}><EdIcon name="undo" size={13} /></button>
+        <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" aria-label="Redo" title={titleOf('redo')} disabled={!p.canRedo} onClick={onRedo}><EdIcon name="redo" size={13} /></button>
+      </WorkspaceBar>
       {tab === 'talks' ? (
         <TalkEditor key={chapterIndex} pack={pack} chapterIndex={chapterIndex} {...(at.tab === 'talks' && chapterIndex === there && { folk: at.folk, node: at.node })} editChapter={p.editChapter} onToast={p.onToast} />
       ) : (

@@ -36,6 +36,7 @@ const Control = ({ label, icon, size = 11, on, onClick }: { label: string; icon:
 export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: ModelPreview3DProps) {
   const [spin, setSpin] = useState(true);
   const [collapsed, setCollapsed] = useState(false);
+  const [tools, setTools] = useState(false);
   const model = useModelPreview(spec, quality, cacheEpoch, { spin, paused: collapsed });
 
   return (
@@ -54,15 +55,18 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
             <Name spec={spec} />
           </div>
           <div className="ed-preview-hud-right">
+            <Control label="Poses and quick settings" icon="play" on={tools} onClick={() => setTools((s) => !s)} />
             <Control label="Toggle turntable spin" icon="rotate" on={spin} onClick={() => setSpin((s) => !s)} />
             <Control label="Reset preview camera" icon="fit" onClick={() => model.frame()} />
             <Control label="Collapse 3D preview" icon="close" size={10} onClick={() => setCollapsed(true)} />
           </div>
           {model.notice && <div className="ed-preview-overlay">{model.notice}</div>}
         </div>
-        <div className="ed-preview-tools">
-          <PreviewTools spec={spec} opts={opts} onOpts={onOpts} model={model} />
-        </div>
+        {tools && (
+          <div className="ed-preview-tools">
+            <PreviewTools spec={spec} opts={opts} onOpts={onOpts} model={model} />
+          </div>
+        )}
       </div>
     </div>
   );

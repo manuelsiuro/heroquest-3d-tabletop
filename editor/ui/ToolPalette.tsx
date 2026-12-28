@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import type { FolkId } from '../../src/content/world/folk';
 import type { QuestDef } from '../../src/engine/types';
 import type { Quality } from '../../src/render/types';
+import { TOOL_GROUPS } from '../core/toolGroups';
 import type { Selection, ToolId, ToolOptions } from '../core/types';
 import { resolvePreviewSpec, resolveSelectionPreviewSpec } from '../runtime/previewCatalog';
 import { EdIcon } from './icons';
@@ -13,38 +14,6 @@ import type { PaletteProps } from './paletteParts';
 import { FolkPalette, SceneryPalette } from './PlacePalettes';
 import { PaintPalette, ShapePalette } from './RoomPalettes';
 import { COMMANDS, keyOf, titleOf } from './shortcuts';
-
-/** The rail from top to bottom; names, icons and keys are in shortcuts.ts. */
-const TOOLS: Array<{ id: ToolId; sepAfter?: boolean }> = [
-  { id: 'select' },
-  { id: 'area' },
-  { id: 'paint' },
-  { id: 'line' },
-  { id: 'rect' },
-  { id: 'shape' },
-  { id: 'fill' },
-  { id: 'corridor' },
-  { id: 'erase' },
-  { id: 'eyedropper' },
-  { id: 'measure' },
-  { id: 'sight', sepAfter: true },
-  { id: 'door' },
-  { id: 'monster' },
-  { id: 'chest' },
-  { id: 'trader' },
-  { id: 'folk' },
-  { id: 'scenery' },
-  { id: 'furniture' },
-  { id: 'trap' },
-  { id: 'prop' },
-  { id: 'terrain' },
-  { id: 'piece' },
-  { id: 'key', sepAfter: true },
-  { id: 'start' },
-  { id: 'exit' },
-  { id: 'companion' },
-  { id: 'triggerSpawn' },
-];
 
 /** For the tools without settings. */
 const TOOL_HINTS: Partial<Record<ToolId, string>> = {
@@ -109,6 +78,11 @@ interface ToolPaletteProps {
   quality: Quality;
   cacheEpoch: number;
   hidePreview?: boolean;
+  /** The tools' names beside their icons. */
+  names: boolean;
+  onNames(): void;
+  /** Back to the map, on a narrow screen. */
+  onUseOnMap(): void;
   onTool(t: ToolId): void;
   onOpts(patch: Partial<ToolOptions>): void;
   onNewBridge(): void;
@@ -116,7 +90,7 @@ interface ToolPaletteProps {
   mapPanel: ReactNode;
 }
 
-export function ToolPalette({ quest, who, selection, tool, opts, quality, cacheEpoch, hidePreview, onTool, onOpts, onNewBridge, mapPanel }: ToolPaletteProps) {
+export function ToolPalette({ quest, who, selection, tool, opts, quality, cacheEpoch, hidePreview, names, onNames, onUseOnMap, onTool, onOpts, onNewBridge, mapPanel }: ToolPaletteProps) {
   const previewSpec = hidePreview
     ? null
     : tool === 'select'
@@ -125,21 +99,27 @@ export function ToolPalette({ quest, who, selection, tool, opts, quality, cacheE
 
   return (
     <aside className="ed-left" aria-label="Editor tools">
-      {/* Vertical Icon Rail */}
-      <div className="ed-rail">
-        {TOOLS.map((t) => (
-          <div key={t.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            <button
-              type="button"
-              className={`ed-rail-btn ${tool === t.id ? 'is-active' : ''}`}
-              title={titleOf(`tool.${t.id}`)}
-              aria-label={COMMANDS[`tool.${t.id}`].label}
-              aria-pressed={tool === t.id}
-              onClick={() => onTool(t.id)}
-            >
-              <EdIcon name={COMMANDS[`tool.${t.id}`].icon ?? 'select'} size={15} />
-            </button>
-            {t.sepAfter && <div className="ed-rail-sep" />}
+      <div className={`ed-rail ${names ? 'has-names' : ''}`}>
+        <button type="button" className="ed-rail-names" aria-pressed={names} title={names ? 'Icons only' : 'Show the tools’ names'} onClick={onNames}>
+          {names ? 'Icons only' : 'Names'}
+        </button>
+        {TOOL_GROUPS.map((g) => (
+          <div key={g.label} className="ed-rail-group" role="group" aria-label={g.label}>
+            <div className="ed-rail-label" aria-hidden="true">{g.label}</div>
+            {g.tools.map((t) => {
+              const { label, icon } = COMMANDS[`tool.${t}`];
+              return (
+                <button key={t} type="button" className={`ed-rail-btn ${tool === t ? 'is-active' : ''}`} title={titleOf(`tool.${t}`)} aria-label={label} aria-pressed={tool === t} onClick={() => onTool(t)}>
+                  <EdIcon name={icon ?? 'select'} size={15} />
+                  {names && (
+                    <>
+                      <span>{label}</span>
+                      <kbd>{keyOf(`tool.${t}`)}</kbd>
+                    </>
+                  )}
+                </button>
+              );
+            })}
           </div>
         ))}
       </div>
@@ -167,6 +147,9 @@ export function ToolPalette({ quest, who, selection, tool, opts, quality, cacheE
 
           {TOOL_HINTS[tool] && <div style={{ fontSize: '0.71875rem', color: 'var(--ed-text-2)', lineHeight: 1.5 }}>{TOOL_HINTS[tool]}</div>}
         </div>
+        <button type="button" className="ed-btn ed-btn-primary ed-use-on-map" onClick={onUseOnMap}>
+          <EdIcon name={COMMANDS[`tool.${tool}`].icon ?? 'fit'} size={16} /> Use on the map
+        </button>
       </div>
     </aside>
   );

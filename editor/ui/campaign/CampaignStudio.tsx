@@ -6,7 +6,9 @@ import type { ScenarioChapter, ScenarioPack } from '../../../src/scenario/pack';
 import { diagnoseChapter } from '../../core/validate';
 import { EdIcon, type EdIconName } from '../icons';
 import type { ChapterActions } from '../inspector/ScenarioTab';
+import { titleOf } from '../shortcuts';
 import { useWorkspaceKeys } from '../useWorkspaceKeys';
+import { WorkspaceBar, type Workspace } from '../WorkspaceBar';
 import { BoardTab } from './BoardTab';
 import './campaign.css';
 import { CurvesTab } from './CurvesTab';
@@ -41,31 +43,28 @@ export interface StudioProps {
   /** Where the pack's own texts are written. */
   onPackTexts(): void;
   onToast(m: string): void;
-  onClose(): void;
+  onGo(to: Workspace): void;
 }
 
 export function CampaignStudio(props: StudioProps) {
-  const { pack, tab, history, onClose, onTab } = props;
+  const { pack, tab, history, onGo, onTab } = props;
   const headRef = useRef<HTMLHeadingElement>(null);
   const broken = useMemo(() => (tab === 'simulation' ? pack.chapters.flatMap((c, i) => (diagnoseChapter(c, pack).some((x) => x.severity === 'error') ? [i] : [])) : []), [pack, tab]);
 
   useEffect(() => headRef.current?.focus(), []);
-  useWorkspaceKeys({ onClose, onUndo: history.undo, onRedo: history.redo });
+  useWorkspaceKeys({ onGo, onUndo: history.undo, onRedo: history.redo });
 
   return (
     <div className="ed-studio" role="dialog" aria-modal="true" aria-label="Campaign">
-      <header className="ed-studio-head">
-        <h2 ref={headRef} tabIndex={-1} className="ed-modal-title">{pack.title.en || pack.id}</h2>
-        <button type="button" className="ed-btn ed-btn-icon" disabled={!history.canUndo} aria-label="Undo" title="Undo" onClick={history.undo}>
-          <EdIcon name="undo" size={14} />
+      <WorkspaceBar at="campaign" onGo={onGo}>
+        <h2 ref={headRef} tabIndex={-1} className="ed-modal-title ed-bar-title">{pack.title.en || pack.id}</h2>
+        <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" disabled={!history.canUndo} aria-label="Undo" title={titleOf('undo')} onClick={history.undo}>
+          <EdIcon name="undo" size={13} />
         </button>
-        <button type="button" className="ed-btn ed-btn-icon" disabled={!history.canRedo} aria-label="Redo" title="Redo" onClick={history.redo}>
-          <EdIcon name="redo" size={14} />
+        <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" disabled={!history.canRedo} aria-label="Redo" title={titleOf('redo')} onClick={history.redo}>
+          <EdIcon name="redo" size={13} />
         </button>
-        <button type="button" className="ed-btn" onClick={onClose}>
-          <EdIcon name="close" size={13} /> Back to the map
-        </button>
-      </header>
+      </WorkspaceBar>
       <div className="ed-studio-tabs" role="tablist" aria-label="Campaign">
         {TABS.map(([id, label, icon]) => (
           <button key={id} type="button" role="tab" id={`studio-${id}`} aria-selected={tab === id} aria-controls="studio-panel" className={`ed-tab ${tab === id ? 'is-active' : ''}`} onClick={() => onTab(id)}>

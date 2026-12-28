@@ -21,6 +21,9 @@ export function ToolSide({ ed }: { ed: Editor }) {
       quality={ed.view.quality}
       cacheEpoch={ed.cacheEpoch}
       hidePreview={ed.dialogs.modal === 'playtest'}
+      names={ed.view.namesShown}
+      onNames={ed.view.toggleToolNames}
+      onUseOnMap={ed.view.showMap}
       onTool={ed.pickTool}
       onOpts={ed.patchOpts}
       mapPanel={<MapToolPanel tool={tool} doorsOpen={studio.doorsOpen} onDoorsOpen={studio.setDoorsOpen} run={run} />}

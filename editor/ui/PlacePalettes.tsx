@@ -10,7 +10,7 @@ import { isOpenAir } from '../runtime/previewCatalog';
 import { rem } from '../../src/ui/forge/rem';
 import { EdIcon } from './icons';
 import { NumberField } from './inspector/fields';
-import { PaletteCard, PaletteList, type PaletteProps } from './paletteParts';
+import { PaletteCard, PaletteList, ScrollList, type PaletteProps } from './paletteParts';
 import { SceneryIcon } from './sceneryArt';
 
 export const FolkPortrait = ({ id, size = 32 }: { id: FolkId; size?: number }) => (
@@ -51,17 +51,7 @@ export function SceneryPalette({ quest, opts, onOpts }: PaletteProps) {
   return (
     <>
       {!isOpenAir(quest.biome) && <div className="ed-hint ed-hint-warn">Scenery only shows in an open-air setting: village, forest, peaks or streets (Quest tab).</div>}
-      <div className="ed-field-row-3">
-        <NumberField label="W" min={1} max={SCENERY_MAX} value={opts.sceneryW} onChange={(sceneryW) => onOpts({ sceneryW })} />
-        <NumberField label="H" min={1} max={SCENERY_MAX} value={opts.sceneryH} onChange={(sceneryH) => onOpts({ sceneryH })} />
-        <div className="ed-field">
-          <span className="ed-label">Front (Q)</span>
-          <button type="button" className="ed-btn" style={{ height: '1.75rem' }} aria-label={`Turn: the front looks ${FACE_LABELS[opts.sceneryFace]}`} onClick={() => onOpts(turnScenery(opts))}>
-            <EdIcon name="rotate" size={12} /> {FACE_LABELS[opts.sceneryFace]}
-          </button>
-        </div>
-      </div>
-      <PaletteList>
+      <ScrollList>
         {SCENERY.map((id) => {
           const s = SCENERY_CATALOG[id];
           return (
@@ -76,7 +66,17 @@ export function SceneryPalette({ quest, opts, onOpts }: PaletteProps) {
             />
           );
         })}
-      </PaletteList>
+      </ScrollList>
+      <div className="ed-field-row-3">
+        <NumberField label="W" min={1} max={SCENERY_MAX} value={opts.sceneryW} onChange={(sceneryW) => onOpts({ sceneryW })} />
+        <NumberField label="H" min={1} max={SCENERY_MAX} value={opts.sceneryH} onChange={(sceneryH) => onOpts({ sceneryH })} />
+        <div className="ed-field">
+          <span className="ed-label">Front (Q)</span>
+          <button type="button" className="ed-btn" style={{ height: '1.75rem' }} aria-label={`Turn: the front looks ${FACE_LABELS[opts.sceneryFace]}`} onClick={() => onOpts(turnScenery(opts))}>
+            <EdIcon name="rotate" size={12} /> {FACE_LABELS[opts.sceneryFace]}
+          </button>
+        </div>
+      </div>
       <div className="ed-hint">Scenery stands on rock. On open ground, the free floor under it becomes rock.</div>
     </>
   );

@@ -23,6 +23,13 @@ export interface EditorPrefs {
   hidden: readonly string[];
   locked: readonly string[];
   minimap: boolean;
+  /** The names beside the tools; unset: by the window's width. */
+  toolNames?: boolean;
+  /** The last place (lastPlace.ts): `chapter` is one of the scenario `pack`. */
+  pack: string;
+  chapter: number;
+  tab: string;
+  tool: string;
 }
 
 /** The scenario open last time. When its text can no longer be read, why, and the text is set aside: the next autosave would replace it. */

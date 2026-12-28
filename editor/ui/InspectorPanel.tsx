@@ -1,6 +1,7 @@
 // Right tabbed Inspector dock: Inspect | Outline | Quest | Events | Cast | Scenario.
 
 import type { ReactNode } from 'react';
+import { INSPECTOR_TABS, type InspectorTab } from '../core/lastPlace';
 import { moveCompanion, moveExit, moveStart } from '../core/ops';
 import type { Selection } from '../core/types';
 import { isOpenAir } from '../runtime/previewCatalog';
@@ -16,9 +17,9 @@ import { FolkCard, SceneryCard } from './inspector/placeCards';
 import { QuestTab } from './inspector/QuestTab';
 import { ScenarioTab, type ScenarioTabProps } from './inspector/ScenarioTab';
 import { SidequestCard } from './inspector/SidequestCard';
+import { titleOf, type CommandId } from './shortcuts';
 
-const TABS = ['inspect', 'outline', 'quest', 'events', 'cast', 'scenario'] as const;
-export type InspectorTab = (typeof TABS)[number];
+const TAB_KEYS: Record<InspectorTab, CommandId> = { inspect: 'inspector', outline: 'outline', quest: 'questTab', events: 'eventsTab', cast: 'castTab', scenario: 'scenarioTab' };
 
 interface InspectorProps extends ScenarioTabProps {
   selection: Selection;
@@ -87,9 +88,11 @@ export function InspectorPanel(props: InspectorProps) {
   return (
     <aside className="ed-right" aria-label="Inspector">
       <div className="ed-tabs" role="tablist">
-        {TABS.map((t) => (
-          <button key={t} type="button" role="tab" aria-selected={tab === t} className={`ed-tab ${tab === t ? 'is-active' : ''}`} onClick={() => props.onTab(t)}>
+        {INSPECTOR_TABS.map((t) => (
+          <button key={t} type="button" role="tab" aria-selected={tab === t} className={`ed-tab ${tab === t ? 'is-active' : ''}`} title={titleOf(TAB_KEYS[t])} onClick={() => props.onTab(t)}>
             {t}
+            {/* something is selected, and its card is behind this tab */}
+            {t === 'inspect' && tab !== t && props.selection.kind !== 'none' && <i aria-hidden="true" />}
           </button>
         ))}
       </div>

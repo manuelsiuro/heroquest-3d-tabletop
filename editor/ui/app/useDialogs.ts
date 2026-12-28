@@ -7,6 +7,7 @@ import type { StoryPlace } from '../../core/types';
 import type { PlaytestRun } from '../../runtime/playtestRun';
 import type { StudioTab } from '../campaign/CampaignStudio';
 import type { SetupChoices } from '../PlaytestSetup';
+import type { Workspace } from '../WorkspaceBar';
 
 export type Modal =
   | 'io' | 'templates' | 'library' | 'balance' | 'playtest' | 'setup' | 'campaign' | 'story'
@@ -22,19 +23,28 @@ export interface Playtest {
 export function useDialogs() {
   const [modal, setModal] = useState<Modal | null>(null);
   const [storyAt, setStoryAt] = useState<StoryPlace>({ tab: 'talks' });
+  const [storyTab, setStoryTab] = useState<StoryPlace['tab']>('talks');
   const [studioTab, setStudioTab] = useState<StudioTab>('board');
   const [playtest, setPlaytest] = useState<Playtest | null>(null);
   const [setup, setSetup] = useState<SetupChoices>({ company: 'fresh', chain: false, seed: 42 });
   /** The piece to be kept, when the pieces were opened for that. */
   const [saving, setSaving] = useState<Fragment | null>(null);
+  const openStory = (at: StoryPlace) => {
+    setStoryAt(at);
+    setStoryTab(at.tab);
+    setModal('story');
+  };
   return {
     modal,
     open: setModal,
     close: useCallback(() => setModal(null), []),
     storyAt,
-    openStory: (at: StoryPlace) => {
-      setStoryAt(at);
-      setModal('story');
+    openStory,
+    setStoryTab,
+    /** To another workspace, as it was left. */
+    go: (to: Workspace) => {
+      if (to === 'story') openStory({ tab: storyTab });
+      else setModal(to === 'map' ? null : to);
     },
     studioTab,
     setStudioTab,

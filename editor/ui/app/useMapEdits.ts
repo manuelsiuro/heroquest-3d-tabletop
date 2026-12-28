@@ -21,15 +21,13 @@ interface MapEditDeps {
   editQuest(change: (q: QuestDef) => QuestDef, coalesceKey?: string): boolean;
   setTool(t: ToolId): void;
   patchOpts(p: Partial<ToolOptions>): void;
-  /** Selects, with the inspector left as it is. */
+  /** Selects, with the inspector left on its tab: one may be reading it while placing things. */
   setSelection(sel: Selection): void;
-  /** Selects and shows the object's card. */
-  inspect(sel: Selection): void;
   onToast(msg: string): void;
 }
 
 export function useMapEdits(deps: MapEditDeps): Pick<StrokeHost, 'onPickEdge' | 'onTile' | 'onRectCommit' | 'onMoveEntity' | 'onEyedrop'> {
-  const { quest, tool, opts, selection, studio, editQuest, patchOpts, setSelection, inspect, onToast } = deps;
+  const { quest, tool, opts, selection, studio, editQuest, patchOpts, setSelection, onToast } = deps;
   /** The map as it was when the building being dragged was taken. */
   const taken = useRef<{ stroke: string; from: QuestDef } | null>(null);
 
@@ -47,7 +45,7 @@ export function useMapEdits(deps: MapEditDeps): Pick<StrokeHost, 'onPickEdge' | 
         return res.quest;
       });
       if (index === null) setSelection({ kind: 'none' });
-      else inspect({ kind: 'door', index });
+      else setSelection({ kind: 'door', index });
     },
 
     onTile: (x, y, how) => {
@@ -59,8 +57,8 @@ export function useMapEdits(deps: MapEditDeps): Pick<StrokeHost, 'onPickEdge' | 
         use = rest;
         return next;
       }, how.stroke);
-      if (use.placed) inspect(use.placed);
-      if (use.selection) setSelection(use.selection);
+      const sel = use.placed ?? use.selection;
+      if (sel) setSelection(sel);
       if (use.opts) patchOpts(use.opts);
       if (use.said) onToast(use.said);
     },

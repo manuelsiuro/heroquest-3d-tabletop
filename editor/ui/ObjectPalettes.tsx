@@ -18,7 +18,7 @@ import {
 import { PAINTABLE_TERRAINS, type DoorPreset, type ToolOptions } from '../core/types';
 import { EdIcon } from './icons';
 import { CheckField, DoorSelect, KeySelect, NumberField, OptionalSelectField, TextField } from './inspector/fields';
-import { BrushSize, PaletteCard, PaletteList, type PaletteProps } from './paletteParts';
+import { BrushSize, Fold, PaletteCard, PaletteList, ScrollList, type PaletteProps } from './paletteParts';
 import { MonsterPicker } from './Pickers';
 
 /** The tool's settings after a quarter turn of the furniture (Q), whose footprint turns with it. */
@@ -57,18 +57,21 @@ export function DoorPalette({ opts, onOpts }: PaletteProps) {
 
 export function MonsterPalette({ quest, opts, onOpts }: PaletteProps) {
   const bands = [...new Set(quest.monsters.flatMap((m) => (m.band ? [m.band] : [])))];
+  const set = [opts.monsterBoss && 'boss', opts.monsterFixed && 'story foe', opts.monsterKey && `${opts.monsterKey} key`, opts.monsterBand && `band ${opts.monsterBand}`].filter(Boolean).join(', ');
   return (
     <>
-      <CheckField label="Boss flag" checked={opts.monsterBoss} onChange={(monsterBoss) => onOpts({ monsterBoss })} />
-      <CheckField
-        label="Story foe (never redrawn)"
-        title="A story foe is the same in every game. The others are drawn anew from the quest's habitats."
-        checked={opts.monsterFixed}
-        onChange={(monsterFixed) => onOpts({ monsterFixed })}
-      />
-      <KeySelect label="Drops Key (optional)" none="None" value={opts.monsterKey} onChange={(monsterKey) => onOpts({ monsterKey })} />
-      <TextField label="Band (open ground)" value={opts.monsterBand} placeholder="none" options={bands} onChange={(monsterBand) => onOpts({ monsterBand })} />
       <MonsterPicker value={opts.monsterType} onChange={(monsterType) => onOpts({ monsterType })} />
+      <Fold label="Options" set={set}>
+        <CheckField label="Boss flag" checked={opts.monsterBoss} onChange={(monsterBoss) => onOpts({ monsterBoss })} />
+        <CheckField
+          label="Story foe (never redrawn)"
+          title="A story foe is the same in every game. The others are drawn anew from the quest's habitats."
+          checked={opts.monsterFixed}
+          onChange={(monsterFixed) => onOpts({ monsterFixed })}
+        />
+        <KeySelect label="Drops Key (optional)" none="None" value={opts.monsterKey} onChange={(monsterKey) => onOpts({ monsterKey })} />
+        <TextField label="Band (open ground)" value={opts.monsterBand} placeholder="none" options={bands} onChange={(monsterBand) => onOpts({ monsterBand })} />
+      </Fold>
     </>
   );
 }
@@ -101,16 +104,6 @@ export function FurniturePalette({ opts, onOpts, search, onSearch }: PaletteProp
   const shown = ALL_FURNITURE.filter((id) => FURNITURE_CATALOG[id].label.toLowerCase().includes(wanted) || id.toLowerCase().includes(wanted));
   return (
     <>
-      <div className="ed-field-row-3">
-        <NumberField label="W" min={1} max={4} value={opts.furnitureW} onChange={(furnitureW) => onOpts({ furnitureW })} />
-        <NumberField label="H" min={1} max={4} value={opts.furnitureH} onChange={(furnitureH) => onOpts({ furnitureH })} />
-        <div className="ed-field">
-          <span className="ed-label">Rot (Q)</span>
-          <button type="button" className="ed-btn" style={{ height: '1.75rem' }} onClick={() => onOpts(turnFurniture(opts))}>
-            <EdIcon name="rotate" size={12} /> {opts.furnitureRot * 90}°
-          </button>
-        </div>
-      </div>
       <input
         type="search"
         className="ed-input"
@@ -120,7 +113,7 @@ export function FurniturePalette({ opts, onOpts, search, onSearch }: PaletteProp
         onChange={(e) => onSearch(e.target.value)}
         style={{ minHeight: '1.625rem', fontSize: '0.6875rem' }}
       />
-      <PaletteList>
+      <ScrollList>
         {shown.map((id) => {
           const f = FURNITURE_CATALOG[id];
           return (
@@ -135,7 +128,17 @@ export function FurniturePalette({ opts, onOpts, search, onSearch }: PaletteProp
             />
           );
         })}
-      </PaletteList>
+      </ScrollList>
+      <div className="ed-field-row-3">
+        <NumberField label="W" min={1} max={4} value={opts.furnitureW} onChange={(furnitureW) => onOpts({ furnitureW })} />
+        <NumberField label="H" min={1} max={4} value={opts.furnitureH} onChange={(furnitureH) => onOpts({ furnitureH })} />
+        <div className="ed-field">
+          <span className="ed-label">Rot (Q)</span>
+          <button type="button" className="ed-btn" style={{ height: '1.75rem' }} onClick={() => onOpts(turnFurniture(opts))}>
+            <EdIcon name="rotate" size={12} /> {opts.furnitureRot * 90}°
+          </button>
+        </div>
+      </div>
     </>
   );
 }

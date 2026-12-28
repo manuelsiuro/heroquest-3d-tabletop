@@ -175,9 +175,45 @@
   color: var(--ed-text);
   font-size: 0.75rem;
   max-width: 13.125rem;
-  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ed-chapter-pill:hover {
+  background: var(--ed-surface-3);
+}
+
+.ed-chapter-pill svg {
+  flex: none;
+  color: var(--ed-text-3);
+}
+
+/* back and on, along the row */
+.ed-chapter-nav > .ed-btn-icon svg {
+  transform: rotate(-90deg);
+}
+
+.ed-workspaces {
+  flex: none;
+}
+
+.ed-workspaces button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+}
+
+.ed-bar-title {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  outline: none;
+}
+
+.ed-test-more {
+  width: 1.25rem;
+  margin-left: -0.125rem;
 }
 
 .ed-chapter-pill b {
@@ -391,25 +427,59 @@
 }
 
 .ed-rail {
-  width: 2.75rem;
+  width: 5rem;
   flex: none;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 3px;
+  gap: 0.375rem;
   padding: 0.375rem 0.25rem;
   background: #100f0d;
   border-right: 1px solid var(--ed-line);
   overflow-y: auto;
-  scrollbar-width: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ed-line-strong) transparent;
 }
 
-.ed-rail::-webkit-scrollbar {
-  display: none;
+.ed-rail.has-names {
+  width: 10.75rem;
+}
+
+.has-names .ed-rail-group {
+  gap: 0;
+}
+
+.ed-rail-group {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 2px;
+}
+
+.ed-rail-label {
+  flex: 1 0 100%;
+  padding: 0.125rem 0.25rem;
+  color: var(--ed-text-3);
+  font: 700 0.5938rem/1.2 var(--ed-ui);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.ed-rail-names {
+  flex: none;
+  min-height: 1.5rem;
+  border: 1px solid var(--ed-line);
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--ed-text-3);
+  font: 600 0.625rem/1 var(--ed-ui);
+  cursor: pointer;
+}
+
+.ed-rail-names:hover {
+  color: var(--ed-text);
+  border-color: var(--ed-line-strong);
 }
 
 .ed-rail-btn {
-  position: relative;
   width: 2.125rem;
   height: 1.875rem;
   border-radius: 0.375rem;
@@ -424,6 +494,29 @@
   transition: background 0.1s, color 0.1s, border-color 0.1s;
 }
 
+.has-names .ed-rail-btn {
+  width: 100%;
+  height: 1.3125rem;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  padding: 0 0.375rem;
+  font: 500 0.71875rem/1 var(--ed-ui);
+}
+
+.ed-rail-btn > span {
+  flex: 1;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.ed-rail .ed-rail-btn > kbd {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ed-text-3);
+  font: 600 0.625rem/1 var(--ed-mono);
+}
+
 .ed-rail-btn:hover {
   background: var(--ed-surface-2);
   color: var(--ed-text);
@@ -435,12 +528,16 @@
   border-color: rgba(232, 131, 58, 0.55);
 }
 
-.ed-rail-sep {
-  width: 1.375rem;
-  height: 1px;
-  background: var(--ed-line);
-  margin: 3px 0;
-  flex: none;
+.ed-rail :focus-visible,
+.ed-topbar button:focus-visible,
+.ed-tab:focus-visible {
+  outline: 2px solid var(--ed-accent-hi);
+  outline-offset: -2px;
+}
+
+/* only where one panel shows at a time */
+.ed-use-on-map {
+  display: none;
 }
 
 .ed-subpalette {
@@ -653,6 +750,59 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+/* (never less than its search and a few rows: the panel scrolls instead) */
+.ed-subpalette-body > .ed-picker {
+  flex: 1 0 21rem;
+}
+
+.ed-palette-fill {
+  flex: 1 0 12rem;
+  height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ed-line-strong) transparent;
+}
+
+.ed-palette-fill > * {
+  flex: none;
+}
+
+.ed-fold {
+  flex: none;
+  border-top: 1px solid var(--ed-line);
+}
+
+.ed-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 1.75rem;
+  color: var(--ed-text-2);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ed-fold > summary::before {
+  content: '▸';
+  color: var(--ed-text-3);
+}
+
+.ed-fold[open] > summary::before {
+  content: '▾';
+}
+
+.ed-fold > summary span {
+  color: var(--ed-accent-hi);
+  font-weight: 500;
+}
+
+.ed-fold > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-bottom: 0.25rem;
 }
 
 .ed-palette-card {
@@ -1060,6 +1210,7 @@ button.ed-cast-row:hover {
   border: none;
   border-bottom: 2px solid transparent;
   background: transparent;
+  position: relative;
   color: var(--ed-text-3);
   font: 600 0.59rem/1 var(--ed-ui);
   letter-spacing: 0;
@@ -1078,6 +1229,16 @@ button.ed-cast-row:hover {
   color: var(--ed-accent-hi);
   border-bottom-color: var(--ed-accent);
   background: var(--ed-surface);
+}
+
+.ed-tab i {
+  position: absolute;
+  top: 0.375rem;
+  right: 0.1875rem;
+  width: 0.3125rem;
+  height: 0.3125rem;
+  border-radius: 50%;
+  background: var(--ed-accent);
 }
 
 .ed-inspector-scroll {
@@ -1370,12 +1531,39 @@ button.ed-cast-row:hover {
   }
 }
 
+/* the ways to test: each its button, or all in the menu beside Playtest */
+@media (max-width: 1240px) {
+  .ed-test-wide {
+    display: none;
+  }
+}
+@media (min-width: 1241px) {
+  .ed-test-more {
+    display: none;
+  }
+}
+
 @media (max-width: 960px) {
   .ed-brand-sub {
     display: none;
   }
-  .ed-chapter-pill,
-  .ed-save-state {
+  .ed-workspaces svg,
+  .ed-bar-help,
+  .ed-test-word,
+  .ed-chapter-nav > .ed-btn-icon {
+    display: none;
+  }
+  .ed-rail,
+  .ed-rail.has-names {
+    width: 5rem;
+  }
+  .has-names .ed-rail-btn {
+    width: 2.125rem;
+    height: 1.875rem;
+    justify-content: center;
+  }
+  .has-names .ed-rail-btn > :not(svg),
+  .ed-rail-names {
     display: none;
   }
   .ed-subpalette {
@@ -1405,26 +1593,49 @@ button.ed-cast-row:hover {
   .ed-topbar .ed-btn-icon {
     width: 2.375rem;
   }
-  /* no room for a row of its own: it is in the search and on the campaign's board */
-  .ed-play-from {
-    display: none;
-  }
-  .ed-topbar-group:first-of-type {
-    flex: 1 1 100%;
-  }
-  .ed-topbar-group:first-of-type .ed-btn {
+  /* first where one is and what to play, then the chapter's own row */
+  .ed-topbar .ed-workspaces {
     flex: 1 1 0;
+    flex-wrap: nowrap;
+  }
+  .ed-topbar .ed-segmented button {
+    flex: 1 1 auto;
     justify-content: center;
-    padding: 0 4px;
+    min-height: 2.25rem;
+  }
+  .ed-topbar > * {
+    order: 3;
+  }
+  /* the end of the first row */
+  .ed-topbar::after {
+    content: '';
+    order: 2;
+    flex: 0 0 100%;
+    margin-top: -6px;
+  }
+  .ed-topbar > :is(.ed-workspaces, .ed-tests) {
+    order: 1;
+  }
+  .ed-topbar > .ed-chapter-nav {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .ed-chapter-pill {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+    height: 2.375rem;
+    justify-content: center;
+  }
+  .ed-topbar .ed-test-more {
+    width: 2rem;
   }
   .ed-brand,
   .ed-divider,
-  .ed-topbar .ed-segmented,
+  .ed-topbar .ed-views,
+  .ed-topbar-spacer,
   .ed-splitter {
     display: none;
-  }
-  .ed-save-state {
-    display: block;
   }
   .ed-workspace {
     position: relative;
@@ -1446,20 +1657,54 @@ button.ed-cast-row:hover {
   .ed-left {
     flex-direction: column;
   }
-  .ed-rail {
+  .ed-rail,
+  .ed-rail.has-names {
     width: 100%;
-    flex-flow: row wrap;
-    justify-content: center;
+    max-height: 50%;
     border-right: 0;
     border-bottom: 1px solid var(--ed-line);
-    overflow: visible;
   }
   .ed-rail-btn {
     width: 2.75rem;
     height: 2.5rem;
   }
-  .ed-rail-sep {
+  /* icons alone keep to four rows, without headings */
+  .ed-rail:not(.has-names) {
+    flex-flow: row wrap;
+    gap: 2px;
+  }
+  .ed-rail:not(.has-names) .ed-rail-group {
+    display: contents;
+  }
+  .ed-rail:not(.has-names) .ed-rail-label {
     display: none;
+  }
+  .ed-rail:not(.has-names) .ed-rail-names {
+    flex: 1 0 100%;
+  }
+  .ed-preview-stage {
+    height: 7rem;
+  }
+  .ed-rail-names {
+    display: block;
+    min-height: 2.25rem;
+    font-size: 0.75rem;
+  }
+  /* a finger has no hint to hover for: names in two columns */
+  .has-names .ed-rail-btn {
+    width: calc(50% - 1px);
+    height: 2.5rem;
+    justify-content: flex-start;
+    font-size: 0.8125rem;
+  }
+  .has-names .ed-rail-btn > span {
+    display: inline;
+  }
+  .ed-use-on-map {
+    display: flex;
+    flex: none;
+    height: 2.75rem;
+    margin: 0.5rem 0.625rem;
   }
   .ed-subpalette {
     width: 100%;

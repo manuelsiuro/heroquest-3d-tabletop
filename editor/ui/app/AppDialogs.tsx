@@ -19,7 +19,6 @@ import { StoryWorkspace } from '../story/StoryWorkspace';
 import { TemplatesModal } from '../TemplatesModal';
 import { VersionsDialog } from '../VersionsDialog';
 import type { Editor } from './useEditor';
-import { isNarrow } from './useWorkspaceView';
 
 export function AppDialogs({ ed }: { ed: Editor }) {
   const { pack, chapter, chapterIndex, quest, selection, dialogs, scenarios, studio, run, showToast } = ed;
@@ -156,7 +155,8 @@ function StoryDialog({ ed }: { ed: Editor }) {
       onRedo={ed.steps.redo}
       onChapter={ed.show}
       onToast={ed.showToast}
-      onClose={ed.dialogs.close}
+      onTab={ed.dialogs.setStoryTab}
+      onGo={ed.dialogs.go}
     />
   );
 }
@@ -187,11 +187,10 @@ function CampaignDialog({ ed }: { ed: Editor }) {
       onPlay={(i) => ed.openSetup(i, true)}
       onPackTexts={() => {
         dialogs.close();
-        ed.setInspectorTab('scenario');
-        if (isNarrow()) view.setPane('edit');
+        ed.showTab('scenario');
       }}
       onToast={ed.showToast}
-      onClose={dialogs.close}
+      onGo={dialogs.go}
     />
   );
 }
