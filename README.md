@@ -531,7 +531,7 @@ npx tsx voice/pack.ts                                # the good ones into public
 
 After an edit to a text, run the last lines again: only what changed is made. `generate.py` lists the
 lines that still fail; they are not shipped.
-All the lines, in both languages, are about 2 h 35 of speech and 39 MB. None is fetched before it is
+All the lines, in both languages, are about 3 h 59 of speech and 59 MB. None is fetched before it is
 played. A word the model reads wrongly whatever the seed is respelt for it in `SPELT` (`voice/speech.py`).
 
 ## Harrow Vale (the open air)
