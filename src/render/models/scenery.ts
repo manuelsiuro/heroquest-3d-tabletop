@@ -100,8 +100,13 @@ export function createScenery(id: string | undefined, quality: Quality): Scenery
     // cut out of the floor drawn before it, then the pit's inside drawn there (see kit.ts, PUNCH_ORDER)
     const punch = new THREE.Mesh(cachedGeo(`hole:${hole}`, () => new THREE.PlaneGeometry(...hole).rotateX(-Math.PI / 2).translate(0, 0.002, 0)), mat('punch'));
     punch.renderOrder = PUNCH_ORDER;
-    built.inner.add(punch);
-    model.traverse((o) => (o.renderOrder = INTERIOR_ORDER));
+    // dark earth behind its stones, for what shows between them (a box seen from inside)
+    const [w, d] = hole;
+    const earth = new THREE.Mesh(cachedGeo(`earth:${hole}`, () => new THREE.BoxGeometry(w + 0.16, 0.7, d + 0.16).scale(-1, 1, 1).translate(0, -0.36, 0)), mat('earth'));
+    earth.renderOrder = INTERIOR_ORDER;
+    built.inner.add(punch, earth);
+    // (its meshes only: the order of a group goes before everything else's)
+    model.traverse((o) => o instanceof THREE.Mesh && (o.renderOrder = INTERIOR_ORDER));
   }
   addFlames(built, flames, flameStyle);
   const parts = Object.entries(moves).map(([name, m]) => {

@@ -44,7 +44,8 @@ What a pack keeps in the game: a company of its own (the one of the pack's party
   - **Traders** (smith, apothecary, jeweller, scribe, peddler) placed on the map like any other object, with what they deal in.
   - **The open air** (village, forest, peaks, streets): trodden paths, foes in **bands** (what a room is under ground), scenery on the rock (houses, tents, stones: placed, turned, resized, dragged; it takes the free ground it is put on, and gives plain ground back), and **villagers**, with a name of their own if wanted and a condition for being there (facts of the chapters before: `won:<quest>` or something said).
   - **Peaceful places**: no foes, no events, all in sight; the chapter is done when the company leaves.
-  - All 16 furniture types with rotatable footprints, traps, ward altars, shrines, room pieces (barrels, chandeliers, levers, statues, multi-tile bridges, runestones, sconces), floor keys, starts, exit stair, companion.
+  - All 16 furniture types with rotatable footprints, 13 traps, ward altars, shrines, room pieces (barrels, chandeliers, levers, statues, multi-tile bridges, runestones, sconces, and the 14 tools of the Deep Vaults: gong, ballista, mirror, spring…), 14 grounds, floor keys, starts, exit stair, companion.
+  - **Dungeon scenery** (`⇧F`): the 322 modelled pieces of `docs/scenery.md`, standing, on the floor, on a wall or overhead, by search, by place and by the room or setting they suit. Doors, traps and furniture have a *Look* of their own among those models; it never changes their rules.
   - Triggers (`round`, `sealed`, `every`, monster spawns, rising water floods) and side quests.
   - Another **quest id** takes effect when its field is left, and every `won:<id>` in the pack follows it (chapters, villagers, conversations).
   - Multi-chapter **Scenario Packs** with bilingual **EN / FR localization** and live French typography lint + 1-click Auto-Fix.

@@ -83,7 +83,7 @@ describe('the looks of a floor', () => {
   it('are many, and no more than a phone can hold', () => {
     for (const q of floors) {
       const n = questLooks(q).length;
-      const most = parseDelveId(q.id)!.size === 'long' ? 32 : 44;
+      const most = parseDelveId(q.id)!.size === 'long' ? 50 : 68;
       expect(n, q.id).toBeGreaterThanOrEqual(24);
       expect(n, q.id).toBeLessThanOrEqual(most);
     }

@@ -11,7 +11,7 @@ import { doorTiles, isClear, occupancy, roomStaysOpen, type Occupancy } from './
 import { DELVE_SIZES, floorRand, STREAM, type DelveSpec } from './spec';
 
 /** How many different models a floor may load: each takes about 2 MB of a phone's graphics memory. */
-const LOOKS = { small: 32, large: 44 };
+const LOOKS = { small: 50, large: 68 };
 
 /** Furniture the rules know: it changes its look, never its type. */
 const RULED: ReadonlySet<FurnitureType> = new Set(['sarcophagus', 'brazier']);
@@ -59,7 +59,7 @@ const tilesOf = (b: Board, reg: number): number[] => (reg > 0 ? b.roomTiles[reg]
  * plain look (`plain`: its weight, `name`: what it is counted under). `room`: what the room has already.
  */
 function choose(d: Dressing, theme: string, ok: (m: SceneryModel) => boolean, room: Set<string>, plain = 0, name = ''): SceneryModel | null {
-  const rare = (id: string) => 1 / (1 + 4 * (d.used.get(id) ?? 0));
+  const rare = (id: string) => 1 / (1 + (d.used.get(id) ?? 0)) ** 3;
   const table: Array<[SceneryModel | null, number]> = [];
   for (const m of SCENERY_MODELS) {
     if (isOwnModel(m) || !ok(m) || room.has(m.id) || (d.models.size >= d.most && !d.models.has(m.id))) continue;

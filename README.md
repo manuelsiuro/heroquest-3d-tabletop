@@ -206,8 +206,16 @@ models, and the names players will see, are original.
 
 ## Scenery
 
-Modelled things to furnish the dungeon with. `docs/scenery.md` lists the 388 wanted (name, size, where it belongs,
-description); the ones made are in `src/content/scenery/` and `public/scenery/`. **The game does not place them yet.**
+Modelled things to furnish the dungeon with: 380 models, and 8 grounds drawn in code. `docs/scenery.md` lists them all
+(name, size, where it belongs, description); the table is `src/content/scenery/`, the files are in `public/scenery/`.
+The Deep Vaults place them, and so can the level editor; the ten campaign quests keep the look they had.
+
+- **Looks.** `src/content/delve/looks.ts` dresses a floor once it is laid out: furniture, doors and traps get a look, rooms get a few
+  more pieces, and the floor, the walls and the ceiling some decor. A look never changes a rule. A piece seen on the floor is
+  drawn again far less often, and a floor uses 50 different models at most, 68 on a large one (about 2 MB of graphics memory each).
+- **Traps, tools and grounds with rules** (10, 14 and 8) are placed by `src/content/delve/hazards.ts`. Their rules are in
+  `src/engine/trapWays.ts` and `tools.ts`; their numbers and texts are on the game's Help page.
+- Only the models a floor needs are loaded; a model that does not come leaves the plain look in its place.
 
 - `blender/scenery/` has one recipe per piece, on `Piece` (`blender/lib/piece.py`): real size, in tiles.
 - `npm run catalogue -- --scenery` builds the ones in `SCENERY_MODELS` that have no model, `-- --scenery <id>` some.

@@ -235,7 +235,7 @@ wall.append(
     choice('Every part', each(rows.map((r) => r.part)), 'part'),
     choice('Everywhere', each(rows.flatMap((r) => r.where).filter((w) => w !== 'any').sort()), 'where'),
     choice('Every kind', KINDS.map(([v, t]) => [v, t]), 'kind'),
-    choice('Any state', [['made', 'Made'], ['missing', 'Not made yet'], ['unmarked', 'Made, not marked'], ['good', 'Marked good'], ['redo', 'Marked redo']], 'state'),
+    choice('Any state', [['made', 'Made'], ['missing', 'No model (grounds)'], ['unmarked', 'Made, not marked'], ['good', 'Marked good'], ['redo', 'Marked redo']], 'state'),
     marks.copyButton()
   ),
   grid
@@ -254,7 +254,7 @@ const picture = thumbnails(
 
 function draw() {
   const list = filtered();
-  counter.textContent = `${rows.filter((r) => r.model).length} of ${rows.length} made${list.length === rows.length ? '' : `, ${list.length} shown`}`;
+  counter.textContent = `${rows.filter((r) => r.model).length} of ${rows.length} are models, the grounds are drawn in code${list.length === rows.length ? '' : `, ${list.length} shown`}`;
   // the made ones first
   const order = [...list].sort((a, b) => Number(!!b.model) - Number(!!a.model));
   grid.replaceChildren(

@@ -92,6 +92,8 @@ const NAMED: Record<string, () => THREE.Material> = {
   tint: () => cachedMat('tint', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0 })),
   tintm: () => cachedMat('tintm', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.85 })),
   tglow: () => cachedMat('tglow', () => new THREE.MeshBasicMaterial({ vertexColors: true })),
+  /** The dark earth round a pit. */
+  earth: () => cachedMat('earth', () => new THREE.MeshBasicMaterial({ color: '#040302' })),
   punch: () =>
     cachedMat(
       'punch',
@@ -190,7 +192,7 @@ export function defaultUV(key: string): number {
 }
 
 /** Keys of the glowing, transparent and depth-only materials: no shadows cast or received. */
-export const NO_SHADOW = /^(glass|water|punch|mapSheet|coins|tglow)/;
+export const NO_SHADOW = /^(glass|water|punch|earth|mapSheet|coins|tglow)/;
 
 const TINTS: Record<string, string> = {
   wax: '#e6d8b8',
