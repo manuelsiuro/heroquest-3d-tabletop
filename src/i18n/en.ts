@@ -23,6 +23,7 @@ export const en = {
   'menu.confirm': 'Yes, start over',
   'menu.cancel': 'Cancel',
   'menu.install': 'Install',
+  'menu.locked': 'Start a campaign first',
   'menu.pressStart': 'Enter the vaults',
   'install.ios': 'In Safari, tap Share, then Add to Home Screen.',
   'install.iosOther': 'Tap Share in your browser, then Add to Home Screen.',

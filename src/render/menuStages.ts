@@ -1,12 +1,12 @@
-// The stages the menu camera turns to beside the gate of the title scene, and what they share:
-// the company (menuCompany.ts) off to the left, the war table (menuTable.ts) off to the right.
-// Both sit outside the title's framing, so the title view is unchanged.
+// The stages of the menu scene's hall, and what they share: the company (menuCompany.ts) off to the
+// left, the war table (menuTable.ts) off to the right.
 
 import * as THREE from 'three';
 import type { HeroClass } from '../engine/types';
 import type { Quality } from './types';
 import { mergePlain, plain } from './geometry';
 
+/** `gate`: the title's own view, over the gulf at the city. */
 export type MenuStage = 'gate' | 'company' | 'map';
 export type QuestMark = 'locked' | 'open' | 'done';
 
@@ -44,7 +44,7 @@ export const SITES: Array<[number, number]> = [
 ];
 
 export interface StageCtx {
-  scene: THREE.Scene;
+  scene: THREE.Object3D;
   quality: Quality;
   reducedMotion: boolean;
   own<T extends { dispose(): void }>(x: T): T;
@@ -57,7 +57,7 @@ export interface CameraShot {
   look: THREE.Vector3;
 }
 
-/** A stage beside the gate: where the camera goes for it, and how it follows the menu state. */
+/** A stage of the hall: where the camera goes for it, and how it follows the menu state. */
 export interface Stage {
   shot(s: MenuState): CameraShot;
   /** The menu state changed (`prev`: the one before). */

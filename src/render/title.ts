@@ -1,13 +1,10 @@
-// Animated title-screen backdrop: the Sealed Gate of Varnhold. A colossal
-// ruined vault gate with ember runes, two stone kings, braziers,
-// broken pillars, a stair descending into the dark and, far below, the ash
-// throne in a sullen ember glow. God-rays fall from cracks above; embers and
-// ash drift; low fog crawls over the flagstones. No text is drawn here: the
-// logo and menu are HTML on top. The brightest elements sit centre/right so
-// the left ~40% stays calm for the menu.
+// The 3D scene behind the menus. The title looks over the gulf at dead Varnhold (titleVista.ts);
+// the company and the war table stand in a hall (titleHall.ts), made the first time it is asked for.
+// Going from one to the other the picture goes dark for a moment; between the stages of the hall the
+// camera glides. No text is drawn here: the logo and menu are HTML on top. What matters in the title's
+// view sits centre and right, so the left ~40% stays calm for the menu.
 
 import * as THREE from 'three';
-import { floorMaterial, metalMaterial, stoneMaterial, wallMaterial } from './materials';
 import { buildCompany } from './menuCompany';
 import { INITIAL_MENU_STATE, MenuStage, MenuState, QuestMark, Stage } from './menuStages';
 import { buildMap } from './menuTable';
@@ -15,22 +12,19 @@ import type { HeroClass } from '../engine/types';
 import type { Quality, RigAnim } from './types';
 import { byTier } from './fx/tiers';
 import { createPost, type PostProfile } from './post';
-import { addAtmosphere } from './titleAtmosphere';
 import { TitleCamera } from './titleCamera';
-import { addFires } from './titleFires';
-import { addGate } from './titleGate';
-import { addKings, addRubble, addRuins } from './titleKings';
-import type { TitleKit, TitleStone } from './titleKit';
-import { addGlows, addLights } from './titleLights';
-import { TitleRunes } from './titleRunes';
+import { createFires } from './titleFires';
+import { addHall } from './titleHall';
+import type { TitleKit } from './titleKit';
+import { addVista } from './titleVista';
 
-/** Bloom only (no grade or antialiasing pass), with its own pixel-ratio caps. */
+/** Bloom, and on high the grade, with their own pixel-ratio caps. */
 const POST: PostProfile = {
   dpr: { low: 1, medium: 1.5, high: 2 },
   pipeline: {
     low: null,
-    medium: { bloom: { strength: 0.48, radius: 0.5, threshold: 0.88 } },
-    high: { bloom: { strength: 0.55, radius: 0.5, threshold: 0.88 }, aa: 'smaa' },
+    medium: { bloom: { strength: 0.4, radius: 0.55, threshold: 0.86 }, aa: 'fxaa' },
+    high: { bloom: { strength: 0.45, radius: 0.55, threshold: 0.86 }, grade: { grain: 0.02 }, aa: 'smaa' },
   },
 };
 
@@ -51,22 +45,15 @@ export interface TitleScene {
 }
 
 const STILL_TIME = 9; // shader time used for the reduced-motion still
-
-function titleStone(own: TitleKit['own']): TitleStone {
-  const arch = stoneMaterial('#7d766a');
-  // a smoother, worn finish for the kings: a clone of the shared stone (textures stay shared)
-  const statue = own(stoneMaterial('#6f6a61').clone());
-  statue.normalScale.set(0.35, 0.35);
-  statue.roughness = 0.82;
-  return { arch, statue, dark: stoneMaterial('#3a3532'), throne: stoneMaterial('#2c2826'), wall: wallMaterial(), floor: floorMaterial('crypt'), iron: metalMaterial('blackiron') };
-}
+/** How long the picture takes to go dark, and as long to come back, in seconds. */
+const FADE = 0.22;
+const HALL_FOG = new THREE.FogExp2('#08070a', 0.022);
 
 export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOptions): TitleScene {
   const q = opts.quality;
-  const hi = q === 'high';
   const lo = q === 'low';
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !hi, powerPreference: lo ? 'low-power' : 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: lo, powerPreference: lo ? 'low-power' : 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
@@ -75,8 +62,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2('#08070a', 0.022);
-  const camera = new THREE.PerspectiveCamera(48, 16 / 9, 0.1, 140);
+  const camera = new THREE.PerspectiveCamera(48, 16 / 9, 0.1, 420);
 
   const owned: Array<{ dispose(): void }> = [];
   const own = <T extends { dispose(): void }>(x: T): T => {
@@ -90,36 +76,59 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
   };
 
   const timeU = { value: 0 };
-  const scaleU = { value: 400 }; // point size scale, set on resize
+  const scaleU = { value: 400 }; // point size scale, set with the view
 
-  const kit: TitleKit = { scene, own, tex, timeU, q, segs: byTier(q, { low: 12, medium: 20, high: 28 }) };
-  const stone = titleStone(own);
-  const runes = new TitleRunes();
-  addGate(kit, stone, runes);
-  addKings(kit, stone, runes);
-  addRuins(kit, stone);
-  addRubble(kit, stone);
-  const fires = addFires(kit, stone);
-  const throneLight = addLights(kit);
-  addGlows(kit, fires.glowTex);
+  /** What a part of the scene is built with; it all goes in `into`. */
+  const kitFor = (into: THREE.Object3D): TitleKit => ({ scene: into, own, tex, timeU, q, segs: byTier(q, { low: 12, medium: 20, high: 28 }) });
 
-  // the menu stages: company and war table
-  const stageCtx = { scene, quality: q, reducedMotion: opts.reducedMotion, own, addFlame: fires.addFlame };
-  const company = buildCompany(stageCtx);
-  /** The stages beside the gate (the gate's own shot is the camera's). */
-  const stages: Record<Exclude<MenuStage, 'gate'>, Stage> = { company, map: buildMap(stageCtx) };
-  const eachStage = (f: (s: Stage) => void) => Object.values(stages).forEach(f);
+  let reduced = opts.reducedMotion;
+  const vista = new THREE.Group();
+  scene.add(vista);
+  const vistaKit = kitFor(vista);
+  const ledge = addVista(vistaKit, createFires(vistaKit), scaleU, reduced);
 
-  scene.add(runes.mesh(kit));
-  addAtmosphere(kit, scaleU);
+  const buildHall = () => {
+    const root = new THREE.Group();
+    scene.add(root);
+    const kit = kitFor(root);
+    addHall(kit, scaleU);
+    const ctx = { scene: root, quality: q, reducedMotion: reduced, own, addFlame: createFires(kit).addFlame };
+    const company = buildCompany(ctx);
+    const stages: Record<Exclude<MenuStage, 'gate'>, Stage> = { company, map: buildMap(ctx) };
+    return { root, company, stages };
+  };
+  let hall: ReturnType<typeof buildHall> | null = null;
+  const eachStage = (f: (s: Stage) => void) => hall && Object.values(hall.stages).forEach(f);
 
   const post = createPost(renderer, scene, camera, q, POST);
 
   let state: MenuState = INITIAL_MENU_STATE;
-  const view = new TitleCamera(camera, () => (state.stage === 'gate' ? null : stages[state.stage].shot(state)));
+  /** The stage on show: while the picture goes dark, still the one before. */
+  let shown: MenuStage = 'gate';
+  const view = new TitleCamera(camera, () => (shown === 'gate' || !hall ? null : hall.stages[shown].shot(state)));
+  const showNow = (stage: MenuStage) => {
+    const cut = (stage === 'gate') !== (shown === 'gate');
+    shown = stage;
+    if (!cut) return;
+    if (stage !== 'gate' && !hall) {
+      hall = buildHall();
+      eachStage((s) => s.apply?.(state, INITIAL_MENU_STATE));
+    }
+    vista.visible = stage === 'gate';
+    if (hall) hall.root.visible = stage !== 'gate';
+    scene.fog = stage === 'gate' ? null : HALL_FOG;
+    view.cut();
+  };
+  /** 1: the picture is dark. */
+  let dark = 0;
+  const fade = (dt: number) => {
+    const cut = (state.stage === 'gate') !== (shown === 'gate');
+    dark = THREE.MathUtils.clamp(dark + ((cut ? 1 : -1) * dt) / FADE, 0, 1);
+    if (cut && dark === 1) showNow(state.stage);
+    canvas.style.opacity = String(1 - dark);
+  };
 
   // ------------------------------------------------------------ loop
-  let reduced = opts.reducedMotion;
   let raf = 0;
   let disposed = false;
   const t0 = performance.now();
@@ -127,13 +136,17 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
   /** Draws the scene at time `t`, `dt` after the last frame; `camT`: the camera's own time. */
   const draw = (t: number, dt: number, camT: number, still: boolean) => {
     timeU.value = t;
-    fires.flicker(t);
-    throneLight.smoulder(t);
     view.place(camT, dt, still);
-    eachStage((s) => s.update(dt, t));
+    scaleU.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+    if (shown === 'gate') ledge.update(dt, t);
+    else eachStage((s) => s.update(dt, t));
     post.render(0);
   };
-  const renderStill = () => draw(STILL_TIME, 0, 0, true);
+  const renderStill = () => {
+    showNow(state.stage);
+    canvas.style.opacity = '1';
+    draw(STILL_TIME, 0, 0, true);
+  };
 
   let last = performance.now();
   const frame = () => {
@@ -143,6 +156,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     const t = (now - t0) / 1000;
+    fade(dt);
     draw(t, dt, t, false);
     if (!reduced) raf = requestAnimationFrame(frame);
   };
@@ -152,9 +166,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
     const w = Math.max(1, canvas.clientWidth || window.innerWidth);
     const h = Math.max(1, canvas.clientHeight || window.innerHeight);
     post.setSize(w, h);
-    const pr = renderer.getPixelRatio();
     view.resize(w, h);
-    scaleU.value = (h * pr) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
     if (reduced) renderStill();
   };
 
@@ -170,14 +182,16 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
       state = next;
       view.setShift(next.shift);
       eachStage((s) => s.apply?.(next, prev));
+      if ((next.stage === 'gate') === (shown === 'gate')) shown = next.stage;
       if (reduced) renderStill();
     },
     play(cls: HeroClass, anim: RigAnim) {
-      if (!disposed && !reduced) company.play(cls, anim);
+      if (!disposed && !reduced) hall?.company.play(cls, anim);
     },
     setReducedMotion(v: boolean) {
       if (disposed || v === reduced) return;
       reduced = v;
+      ledge.setReducedMotion(v);
       eachStage((s) => s.setReducedMotion?.(v));
       if (v) {
         cancelAnimationFrame(raf);
@@ -190,6 +204,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
       disposed = true;
       cancelAnimationFrame(raf);
       raf = 0;
+      ledge.dispose();
       eachStage((s) => s.dispose?.());
       // geometries are all ours; materials only the ones we created (shared library materials stay)
       const geos = new Set<THREE.BufferGeometry>();

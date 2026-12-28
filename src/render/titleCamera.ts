@@ -1,15 +1,15 @@
-// The title backdrop's camera. The gate shot drifts on a slow dolly; the company and the war table
+// The menu scene's camera. The title's view of the city drifts on a slow dolly; the company and the war table
 // have fixed shots. The camera glides to the wanted shot, and a view offset keeps the subject clear
 // of the screen's panels (`shift`: where the subject sits, as a fraction of the screen from its centre).
 import * as THREE from 'three';
 import { clamp01 } from '../lib/math';
 import type { CameraShot } from './menuStages';
 
-const LOOP = 40; // seconds for one dolly ping-pong
-const GATE_FROM = new THREE.Vector3(-6.8, 4.6, 25);
-const GATE_TO = new THREE.Vector3(-5.0, 4.1, 19.5);
-const GATE_LOOK_FROM = new THREE.Vector3(-3.0, 5.0, -2);
-const GATE_LOOK_TO = new THREE.Vector3(-2.3, 4.7, -2);
+const LOOP = 48; // seconds for one slow push in and back
+const FROM = new THREE.Vector3(1.6, 2.9, 14.6);
+const TO = new THREE.Vector3(2.5, 2.5, 12.9);
+const LOOK_FROM = new THREE.Vector3(3.1, 4.5, -10);
+const LOOK_TO = new THREE.Vector3(3.6, 4.7, -10);
 
 export class TitleCamera {
   private wantPos = new THREE.Vector3();
@@ -18,12 +18,13 @@ export class TitleCamera {
   private look = new THREE.Vector3();
   private shift = new THREE.Vector2();
   private wantShift = new THREE.Vector2();
-  private portraitShift = 0;
+  /** How much of a phone held upright the screen is, 0 to 1. */
+  private tall = 0;
   private viewW = 1;
   private viewH = 1;
   private snapped = false;
 
-  /** `shotNow`: the fixed shot of the stage on show, null at the gate. */
+  /** `shotNow`: the fixed shot of the stage on show, null for the title's view. */
   constructor(
     private camera: THREE.PerspectiveCamera,
     private shotNow: () => CameraShot | null
@@ -41,10 +42,14 @@ export class TitleCamera {
     camera.aspect = aspect;
     this.viewW = w;
     this.viewH = h;
-    camera.fov = aspect < 1.2 ? 48 + Math.min(1, (1.2 - aspect) / 0.6) * 14 : 48;
-    this.portraitShift = clamp01((1.45 - aspect) / 0.75) * 5.2;
+    this.tall = clamp01((1.45 - aspect) / 0.75);
     this.applyOffset();
     camera.updateProjectionMatrix();
+  }
+
+  /** The next view is another place: go there at once. */
+  cut() {
+    this.snapped = false;
   }
 
   /** The view at time `t`, `dt` after the last. The first frame, reduced motion and stills jump; otherwise it glides. */
@@ -63,7 +68,8 @@ export class TitleCamera {
   private aim(t: number, still: boolean) {
     const { wantPos, wantLook } = this;
     const shot = this.shotNow();
-    if (!shot) return this.aimAtGate(t, still);
+    this.zoom(shot ? 48 + clamp01((1.2 - this.camera.aspect) / 0.6) * 14 : 40 + this.tall * 28);
+    if (!shot) return this.aimAtCity(t, still);
     wantPos.copy(shot.pos);
     wantLook.copy(shot.look);
     // narrow screens see less across: step back so the subject still fits
@@ -76,19 +82,25 @@ export class TitleCamera {
     }
   }
 
-  private aimAtGate(t: number, still: boolean) {
-    const { wantPos, wantLook, portraitShift } = this;
+  private aimAtCity(t: number, still: boolean) {
+    const { wantPos, wantLook, tall } = this;
     const k = still ? 0.45 : 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / LOOP);
-    wantPos.lerpVectors(GATE_FROM, GATE_TO, k);
-    wantLook.lerpVectors(GATE_LOOK_FROM, GATE_LOOK_TO, k);
+    wantPos.lerpVectors(FROM, TO, k);
+    wantLook.lerpVectors(LOOK_FROM, LOOK_TO, k);
     if (!still) {
-      wantPos.x += Math.sin((2 * Math.PI * t) / (LOOP / 2)) * 0.28;
-      wantPos.y += Math.sin((2 * Math.PI * t) / (LOOP / 3)) * 0.1;
-      wantLook.x += Math.sin((2 * Math.PI * t) / (LOOP / 2) + 0.8) * 0.12;
+      wantPos.x += Math.sin((2 * Math.PI * t) / (LOOP / 2)) * 0.22;
+      wantPos.y += Math.sin((2 * Math.PI * t) / (LOOP / 3)) * 0.07;
     }
-    // on portrait screens the menu sits centre-bottom: bring the gate to the middle
-    wantPos.x += portraitShift;
-    wantLook.x += portraitShift * 1.05;
+    // on a phone held upright the menu fills the lower half: look at the city, low enough that it stands over it
+    wantPos.x += tall * 2.2;
+    wantLook.x += tall * 2.9;
+    wantLook.y -= tall * 4.75;
+  }
+
+  private zoom(fov: number) {
+    if (this.camera.fov === fov) return;
+    this.camera.fov = fov;
+    this.camera.updateProjectionMatrix();
   }
 
   private applyOffset() {

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { HERO_ORDER, type HeroClass } from '../engine/types';
 import { clamp01, rng } from '../lib/math';
+import { scaleUv } from './geometry';
 import { clothMaterial, glowMaterial, metalMaterial, stoneMaterial } from './materials';
 import { mergeAll, type Stage, type StageCtx } from './menuStages';
 import { createHeroRig, loadFigures } from './models';
@@ -42,6 +43,17 @@ export function buildCompany(ctx: StageCtx): CompanyStage {
   const rim = new THREE.PointLight('#ff8a40', 24, 16, 1.8);
   rim.position.set(COMPANY.x, 2.6, COMPANY.z - 3.6);
   group.add(rim);
+  // two more wash the wall behind them, and the moon finds the left side of everyone
+  for (const side of [-1, 1]) {
+    const wash = new THREE.SpotLight('#ffa05c', 120, 16, 0.85, 1, 1.5);
+    wash.position.set(COMPANY.x + side * 5, 0.4, COMPANY.z - 5.4);
+    wash.target.position.set(COMPANY.x + side * 4, 5, 1.2);
+    group.add(wash, wash.target);
+  }
+  const cool = new THREE.DirectionalLight('#8fa9ff', 0.55);
+  cool.position.set(COMPANY.x - 9, 7, COMPANY.z + 5);
+  cool.target.position.set(COMPANY.x, 1.5, COMPANY.z);
+  group.add(cool, cool.target);
   // and a warm light from above, as on a display shelf
   // that narrows onto the hero in focus
   const key = new THREE.SpotLight('#ffd2a0', 170, 32, 0.5, 0.65, 1.6);
@@ -126,15 +138,15 @@ function addPlinths({ own, quality }: StageCtx, group: THREE.Group, bases: THREE
     const drum = new THREE.CylinderGeometry(1.08, 1.18, PLINTH_H - 0.2, 8);
     // the stone's grain at its own size: once round is seven units, up is under one
     const uv = drum.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 3, uv.getY(i) * 0.35);
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 7, uv.getY(i) * 0.85);
     drum.rotateY(Math.PI / 8);
     drum.translate(x, (PLINTH_H - 0.2) / 2 + 0.1, z);
     parts.push(drum);
-    const step = new THREE.CylinderGeometry(1.42, 1.5, 0.12, 8);
+    const step = scaleUv(new THREE.CylinderGeometry(1.42, 1.5, 0.12, 8), 6, 1.6);
     step.rotateY(Math.PI / 8);
     step.translate(x, 0.06, z);
     caps.push(step);
-    const top = new THREE.CylinderGeometry(1.26, 1.2, 0.12, 8);
+    const top = scaleUv(new THREE.CylinderGeometry(1.26, 1.2, 0.12, 8), 6, 1.6);
     top.rotateY(Math.PI / 8);
     top.translate(x, PLINTH_H - 0.06, z);
     caps.push(top);
@@ -155,11 +167,11 @@ function addBanners({ own, quality }: StageCtx, group: THREE.Group) {
   const cloth = own(clothMaterial('#5a1410').clone());
   cloth.side = THREE.DoubleSide;
   cloth.emissive.set('#5a1410');
-  cloth.emissiveIntensity = 0.22; // no light reaches them there: enough of their own to show the red
+  cloth.emissiveIntensity = 0.12;
   const r = rng(17);
   for (const side of [-1, 1]) {
-    const x = COMPANY.x + side * 6.8;
-    const z = COMPANY.z - 2.6;
+    const x = COMPANY.x + side * 3.1; // between two heroes, clear of the headings at the screen's left
+    const z = COMPANY.z - 5.2;
     const pole = new THREE.Mesh(own(new THREE.CylinderGeometry(0.06, 0.08, 6.2, 8).translate(x, 3.1, z)), iron);
     const bar = new THREE.Mesh(own(new THREE.CylinderGeometry(0.04, 0.04, 1.9, 6).rotateZ(Math.PI / 2).translate(x, 5.9, z + 0.05)), iron);
     // a hanging cloth with a slight sway and a forked tail

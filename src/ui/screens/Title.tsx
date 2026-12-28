@@ -1,21 +1,22 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { questT } from '../text';
 import { questById, QUESTS } from '../../content/quests';
 import type { Campaign } from '../../engine/campaign';
 import { audio } from '../../game/audio';
 import { listSaveSlots, loadQuest } from '../../game/saves';
+import { useSettings } from '../../game/settings';
 import { dayOf } from '../../engine/daily';
 import { loadBook } from '../../game/book';
 import { t, useLang } from '../../i18n';
 import { installWay, promptInstall, useInstall } from '../install';
 import { Confirm, Modal } from '../components/Modal';
-import { Icon } from '../forge/icons';
+import { Icon, type IconName } from '../forge/icons';
 import { useMenuStage } from '../stage/menuStage';
 
 /** Up and down arrows move between the menu items, like a game menu. */
 function menuKeys(e: React.KeyboardEvent<HTMLElement>) {
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-  const items = [...e.currentTarget.querySelectorAll<HTMLElement>('.f-menu-item')];
+  const items = [...e.currentTarget.querySelectorAll<HTMLElement>('button')];
   const i = items.indexOf(document.activeElement as HTMLElement);
   const next = items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length];
   e.preventDefault();
@@ -26,7 +27,7 @@ function menuKeys(e: React.KeyboardEvent<HTMLElement>) {
 /** The three saved companies. */
 function SaveSlots({ slots, active: current, onSelect, onDelete }: { slots: ReturnType<typeof listSaveSlots>; active: number; onSelect(slot: number): void; onDelete(slot: number): void }) {
   return (
-    <div className="anim-rise max-w-[23.75rem]" style={{ animationDelay: '0.06s' }} role="group" aria-label={t('slots.title')}>
+    <div className="title-slots anim-rise" style={{ animationDelay: '0.06s' }} role="group" aria-label={t('slots.title')}>
       <p className="f-kicker mb-1.5 !text-[0.66rem]">{t('slots.title')}</p>
       <div className="grid grid-cols-3 gap-1.5">
         {slots.map((sl) => {
@@ -73,12 +74,28 @@ function SaveSlots({ slots, active: current, onSelect, onDelete }: { slots: Retu
   );
 }
 
-/** A way to play, with a line under its name that says what it is. */
-function Entry({ title, sub, main, onClick }: { title: string; sub: string; main?: boolean; onClick(): void }) {
+/** A way to play: its sign, its name, and a line that says what it is. A `locked` one stands greyed until there is a campaign, and a press shows where to begin. */
+function Way({ icon, title, sub, locked, onClick }: { icon: IconName; title: string; sub: string; locked: boolean; onClick(): void }) {
   return (
-    <button className={`f-menu-item flex-col !items-start !gap-0 ${main ? 'is-main' : ''}`} onClick={onClick}>
-      <span>{title}</span>
-      <small className="leading-tight [@media(max-height:640px)]:hidden">{sub}</small>
+    <button className="title-way" aria-disabled={locked || undefined} onClick={onClick}>
+      <span className="f-socket title-way-sign">
+        <Icon name={icon} size={20} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="title-way-name">{title}</span>
+        <small>{locked ? t('menu.locked') : sub}</small>
+      </span>
+      <Icon name={locked ? 'lock' : 'forward'} size={locked ? 15 : 14} className="title-way-end" />
+    </button>
+  );
+}
+
+/** One of the small entries under the ways to play. */
+function Small({ icon, label, onClick }: { icon: IconName; label: string; onClick(): void }) {
+  return (
+    <button className="title-small" onClick={onClick}>
+      <Icon name={icon} size={15} />
+      <span>{label}</span>
     </button>
   );
 }
@@ -97,28 +114,42 @@ export function Title(props: {
   onCustom(): void;
   /** The creatures, finds, deeds and records of every company. */
   onJournal(): void;
-  /** Today's vault: the same for everybody, no campaign needed. */
+  /** Today's vault: the same floor and company for everybody. */
   onDaily(): void;
   onNew(): void;
   onHelp(): void;
   onSettings(): void;
 }) {
   useLang();
+  const settings = useSettings();
   const [confirmNew, setConfirmNew] = useState(false);
   const [confirmDelSlot, setConfirmDelSlot] = useState<number | null>(null);
   const [installHelp, setInstallHelp] = useState<string | null>(null);
   const install = useInstall();
   // read again when the active slot or campaign changes
   const [slotTick, setSlotTick] = useState(0);
+  const { campaign } = props;
   const save = useMemo(() => loadQuest(props.slot), [props.slot, props.campaign, slotTick]);
   const slots = useMemo(() => listSaveSlots(), [props.slot, props.campaign, slotTick]);
   const [today] = useState(() => loadBook().days[dayOf(new Date())]);
   useMenuStage('gate');
+  /** The quest to go on with. */
+  const underWay = campaign && save ? save.state : null;
+  const main = useRef<HTMLButtonElement>(null);
 
   const click = (fn: () => void) => () => {
     audio.unlock();
     audio.play('click');
     fn();
+  };
+
+  /** A way to play; without a campaign yet, a press points at the button that begins one. */
+  const way = (go: () => void) => () => {
+    if (campaign) return click(go)();
+    audio.unlock();
+    audio.play('error');
+    main.current?.focus();
+    if (!settings.reducedMotion) main.current?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.045)', filter: 'brightness(1.5)' }, { transform: 'scale(1)' }], { duration: 480, easing: 'ease-out' });
   };
 
   const onInstall = async () => {
@@ -129,24 +160,19 @@ export function Title(props: {
 
   return (
     <div className="relative h-full w-full overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(8,6,5,0.88)_0%,rgba(8,6,5,0.55)_38%,rgba(8,6,5,0)_70%)]" />
-
-      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.55)_0%,transparent_18%,transparent_78%,rgba(0,0,0,0.7)_100%)]" />
-      {/* phones on their side: the menu stands over the gate, on the right */}
-      <div className="pointer-events-none absolute inset-0 hidden bg-[rgba(8,6,5,0.5)] [@media(max-height:520px)_and_(min-width:600px)]:block" />
-      {/* phones: the menu covers the scene, so darken behind it */}
-      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_25%,rgba(8,6,5,0.72)_50%,rgba(8,6,5,0.8)_100%)] sm:hidden" />
+      {/* the scene darkens behind the text: the left side, or the foot on a phone held upright */}
+      <div className="title-shade" aria-hidden="true" />
 
       <main
-        className="title-stack forge-ui scroll-y relative z-10 flex h-full max-w-[35rem] flex-col gap-7 px-6 py-6 [@media(max-height:900px)]:gap-4 [justify-content:safe_center] max-[400px]:gap-5 sm:px-14"
-        style={{ paddingTop: 'calc(var(--safe-top) + 24px)', paddingBottom: 'calc(var(--safe-bottom) + 24px)' }}
+        className="title-stack forge-ui scroll-y"
+        style={{ paddingTop: 'calc(var(--safe-top) + var(--pad))', paddingBottom: 'calc(var(--safe-bottom) + var(--pad))' }}
       >
-        <div className="anim-rise">
+        <div className="title-head anim-rise">
           <p className="f-kicker mb-3">{t('game.kicker')}</p>
           {/* a long name (the French one) is set smaller: on two lines, the whole menu stays in view */}
-          <h1 className={`title-logo f-logo text-[min(3.4rem,11.5vw,8vh)] ${t('game.title').length > 14 ? 'sm:text-[4rem]' : 'sm:text-[5.4rem]'}`}>{t('game.title')}</h1>
-          <div className="f-rule mt-4 mb-3 max-w-[21.25rem]" aria-hidden="true" />
-          <p className="max-w-sm text-base text-[#c9b897] italic sm:text-lg">{t('game.tagline')}</p>
+          <h1 className={`title-logo f-logo ${t('game.title').length > 14 ? 'is-long' : ''}`}>{t('game.title')}</h1>
+          <div className="f-rule mt-4 mb-3" aria-hidden="true" />
+          <p className="text-base text-[#d6c6a6] italic sm:text-lg">{t('game.tagline')}</p>
         </div>
 
         {/* a first visit has nothing to choose from: the slots come with the first campaign */}
@@ -162,41 +188,30 @@ export function Title(props: {
           />
         )}
 
-        <nav className="anim-rise flex max-w-[23.75rem] flex-col gap-0.5" style={{ animationDelay: '0.12s' }} aria-label={t('menu.title')} onKeyDown={menuKeys}>
-          {save && props.campaign && (
-            <button className="f-menu-item is-main flex-col !items-start !gap-0" onClick={click(props.onContinue)} data-autofocus>
-              <span>{t('menu.continue')}</span>
-              <small className="truncate">{questById(save.state.questId).peaceful ? questT(save.state.questId, 'title') : t('menu.continueSub', { quest: questT(save.state.questId, 'title'), round: save.state.round })}</small>
-            </button>
-          )}
-          {props.campaign && <Entry title={t('menu.campaign')} sub={t('menu.campaignSub', { n: QUESTS.length })} main={!save} onClick={click(props.onCampaign)} />}
-          {props.campaign && <Entry title={t('vale.title')} sub={t('vale.menuSub')} onClick={click(props.onVale)} />}
-          {props.campaign && <Entry title={t('delve.title')} sub={t('delve.menuSub')} onClick={click(props.onDelve)} />}
-          {props.campaign && <Entry title={t('daily.title')} sub={today ? t('daily.menuBest', { n: today.best }) : t('daily.menuSub')} onClick={click(props.onDaily)} />}
-          {!props.campaign && <Entry title={t('menu.pressStart')} sub={t('menu.campaignSub', { n: QUESTS.length })} main onClick={click(props.onNew)} />}
-          <div className="grid grid-cols-2 gap-x-1">
-            {props.campaign && (
-              <button className="f-menu-item !text-[0.92rem] !tracking-[0.06em]" onClick={click(() => setConfirmNew(true))}>
-                {t('menu.newCampaign')}
-              </button>
-            )}
-            <button className="f-menu-item !text-[0.92rem] !tracking-[0.06em]" onClick={click(props.onJournal)}>
-              {t('journal.title')}
-            </button>
-            <button className="f-menu-item !text-[0.92rem] !tracking-[0.06em]" onClick={click(props.onCustom)}>
-              {t('menu.customScenarios')}
-            </button>
-            <button className="f-menu-item !text-[0.92rem] !tracking-[0.06em]" onClick={click(props.onHelp)}>
-              {t('menu.help')}
-            </button>
-            <button className="f-menu-item !text-[0.92rem] !tracking-[0.06em]" onClick={click(props.onSettings)}>
-              {t('menu.settings')}
-            </button>
-            {install && (
-              <button className="f-menu-item !text-[0.9rem] !text-[#a8946f]" onClick={click(onInstall)}>
-                <Icon name="install" size={16} /> {t('menu.install')}
-              </button>
-            )}
+        <nav className="title-menu anim-rise" style={{ animationDelay: '0.12s' }} aria-label={t('menu.title')} onKeyDown={menuKeys}>
+          <button ref={main} className="f-btn f-btn-ember title-go" onClick={click(underWay ? props.onContinue : campaign ? props.onCampaign : props.onNew)} data-autofocus={underWay ? true : undefined}>
+            <span>{t(underWay ? 'menu.continue' : campaign ? 'menu.campaign' : 'menu.pressStart')}</span>
+            <small>
+              {!underWay
+                ? t('menu.campaignSub', { n: QUESTS.length })
+                : questById(underWay.questId).peaceful
+                  ? questT(underWay.questId, 'title')
+                  : t('menu.continueSub', { quest: questT(underWay.questId, 'title'), round: underWay.round })}
+            </small>
+          </button>
+          <div className="title-ways">
+            {underWay && <Way icon="flame" title={t('menu.campaign')} sub={t('menu.campaignSub', { n: QUESTS.length })} locked={false} onClick={click(props.onCampaign)} />}
+            <Way icon="map" title={t('vale.title')} sub={t('vale.menuSub')} locked={!campaign} onClick={way(props.onVale)} />
+            <Way icon="door" title={t('delve.title')} sub={t('delve.menuSub')} locked={!campaign} onClick={way(props.onDelve)} />
+            <Way icon="hourglass" title={t('daily.title')} sub={today ? t('daily.menuBest', { n: today.best }) : t('daily.menuSub')} locked={!campaign} onClick={way(props.onDaily)} />
+          </div>
+          <div className="title-smalls">
+            {campaign && <Small icon="quill" label={t('menu.newCampaign')} onClick={click(() => setConfirmNew(true))} />}
+            <Small icon="book" label={t('journal.title')} onClick={click(props.onJournal)} />
+            <Small icon="scroll" label={t('menu.customScenarios')} onClick={click(props.onCustom)} />
+            <Small icon="candle" label={t('menu.help')} onClick={click(props.onHelp)} />
+            <Small icon="cog" label={t('menu.settings')} onClick={click(props.onSettings)} />
+            {install && <Small icon="install" label={t('menu.install')} onClick={click(onInstall)} />}
           </div>
         </nav>
       </main>

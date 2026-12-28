@@ -19,7 +19,7 @@ const { newCampaign } = await import('../src/engine/campaign');
 const { createGame } = await import('../src/engine/state');
 const { loadFigures, gameFigures } = await import('../src/render/models');
 const { World } = await import('../src/render/scene/world');
-const { createTitleScene } = await import('../src/render/title');
+const { createTitleScene, INITIAL_MENU_STATE } = await import('../src/render/title');
 
 // the title scene keeps its Scene to itself: every Scene something is added to is noted here
 const scenes = new Set<Scene>();
@@ -179,6 +179,10 @@ for (const quality of ['high', 'low'] as const) {
   const sc = biggest();
   sc.updateMatrixWorld(true);
   out[`title:${quality}`] = sceneHash(sc);
+  // the hall of the other menus is built when one of them is first shown
+  t.apply({ ...INITIAL_MENU_STATE, stage: 'company' });
+  sc.updateMatrixWorld(true);
+  out[`hall:${quality}`] = sceneHash(sc);
   t.dispose();
 }
 Object.assign(window, { __hashes: out });

@@ -517,9 +517,341 @@
     text-transform: none;
     color: #a8977a;
   }
-  .f-menu-item.is-main {
-    font-size: 1.45rem;
-    color: #ffd9a0;
+
+  /* ---------------------------------------------------------------- the title screen */
+  .title-shade {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(90deg, rgba(5, 7, 12, 0.86) 0%, rgba(5, 7, 12, 0.66) 24%, rgba(5, 7, 12, 0.22) 38%, transparent 50%),
+      linear-gradient(180deg, rgba(3, 5, 10, 0.4), transparent 16%, transparent 84%, rgba(3, 5, 10, 0.5));
+  }
+  .title-stack {
+    --pad: clamp(14px, 2.4vh, 40px);
+    position: relative;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    justify-content: safe center;
+    gap: clamp(0.8rem, 2.4vh, 1.7rem);
+    height: 100%;
+    max-width: 33rem;
+    padding-inline: 3.5rem;
+  }
+  .title-head .f-rule {
+    max-width: 21.25rem;
+  }
+  .title-logo {
+    font-size: 5.4rem;
+    text-wrap: balance;
+    &.is-long {
+      font-size: 3.5rem;
+    }
+  }
+  @media (max-height: 880px) {
+    .title-logo {
+      font-size: 4.5rem;
+    }
+  }
+  .title-slots,
+  .title-menu {
+    width: 100%;
+    max-width: 25rem;
+  }
+  .title-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  /* the one thing to press */
+  .title-go {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    width: 100%;
+    min-height: 4rem;
+    padding: 0.55rem 1.4rem;
+    text-align: left;
+    > span {
+      font-size: 1.35rem;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+    > small {
+      max-width: 100%;
+      font-family: var(--font-book);
+      font-size: 0.88rem;
+      font-weight: 400;
+      line-height: 1.25;
+      letter-spacing: 0;
+      text-transform: none;
+      color: #ffdcb0;
+    }
+  }
+  .title-way {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    width: 100%;
+    min-height: 3.2rem;
+    padding: 0.3rem 0.75rem 0.3rem 0.3rem;
+    text-align: left;
+    color: #d9c8a6;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+    transition: color 0.18s;
+    small {
+      font-family: var(--font-book);
+      font-size: 0.85rem;
+      line-height: 1.2;
+      color: #b9a888;
+    }
+  }
+  .title-way + .title-way::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 3.6rem;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(220, 180, 120, 0.26), transparent);
+  }
+  .title-way::before,
+  .title-small::before {
+    /* the ember streak behind the chosen one */
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, rgba(255, 110, 30, 0.3), rgba(255, 110, 30, 0.07) 60%, transparent);
+    opacity: 0;
+    transition: opacity 0.18s;
+  }
+  .title-way > *,
+  .title-small > * {
+    position: relative;
+  }
+  .title-way-sign {
+    --fw: 9px !important;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    color: #ffb869;
+  }
+  .title-way-name {
+    font-family: var(--font-display);
+    font-size: 1.06rem;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+  .title-way-end {
+    flex: none;
+    color: #a8946f;
+    transition: transform 0.18s, color 0.18s;
+  }
+  .title-way[aria-disabled] {
+    color: #a39a8a;
+    small {
+      color: #a39a8a;
+    }
+    .title-way-sign {
+      color: #857b6b;
+      filter: saturate(0.3) brightness(0.8);
+    }
+  }
+  .title-smalls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 0.75rem;
+    padding-top: 0.45rem;
+    border-top: 1px solid rgba(220, 180, 120, 0.2);
+  }
+  .title-small {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 2.75rem;
+    padding: 0.2rem 0.5rem;
+    font-family: var(--font-display);
+    font-size: 0.82rem;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: 0.05em;
+    text-align: left;
+    color: #c6b593;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+    transition: color 0.18s;
+    > svg {
+      flex: none;
+      color: #a8946f;
+    }
+  }
+  :where([data-hover]) :is(.title-way:not([aria-disabled]), .title-small):hover,
+  :is(.title-way, .title-small):focus-visible {
+    outline: none;
+    color: #ffeccc;
+    &::before {
+      opacity: 1;
+    }
+    .title-way-end {
+      color: #ffcf8a;
+    }
+  }
+  :where([data-hover]) .title-way:not([aria-disabled]):hover .title-way-end {
+    transform: translateX(3px);
+  }
+  @media (max-height: 760px) and (min-width: 600px) {
+    .title-way {
+      min-height: 2.9rem;
+    }
+    .title-head p:last-child {
+      font-size: 1rem;
+    }
+    .title-logo,
+    .title-logo.is-long {
+      font-size: 3.1rem;
+    }
+    .title-head .f-rule {
+      margin-block: 0.6rem 0.4rem;
+    }
+  }
+  /* phones held upright: the name in the sky, the menu at the foot, the city between them */
+  @media (max-width: 599px) {
+    .title-shade {
+      background: linear-gradient(180deg, rgba(3, 5, 10, 0.62), rgba(3, 5, 10, 0.1) 26%, transparent 34%, rgba(5, 7, 12, 0.74) 52%, rgba(5, 7, 12, 0.9));
+    }
+    .title-stack {
+      --pad: 14px;
+      gap: 0.7rem;
+      max-width: none;
+      padding-inline: 1.1rem;
+    }
+    .title-logo,
+    .title-logo.is-long {
+      font-size: min(3.4rem, 11.5vw, 8vh);
+    }
+    .title-head {
+      margin-bottom: auto;
+      padding-bottom: 0.5rem;
+      text-align: center;
+      .f-kicker {
+        margin-bottom: 0.4rem;
+        letter-spacing: 0.2em;
+      }
+      .f-rule {
+        margin: 0.5rem auto 0.4rem;
+      }
+    }
+    .title-slots,
+    .title-menu {
+      max-width: none;
+    }
+    .title-go {
+      min-height: 3.6rem;
+      padding-inline: 1.1rem;
+      > span {
+        font-size: 1.12rem;
+        letter-spacing: 0.05em;
+      }
+    }
+    .title-way small {
+      font-size: 0.8rem;
+    }
+    .title-way-name {
+      font-size: 0.95rem;
+      letter-spacing: 0.04em;
+    }
+    .title-menu {
+      gap: 0.4rem;
+    }
+  }
+  /* phones on their side: the menu on the dark side, the name over the city */
+  @media (max-height: 520px) and (min-width: 600px) {
+    .title-shade {
+      background: linear-gradient(90deg, rgba(5, 7, 12, 0.9), rgba(5, 7, 12, 0.78) 42%, rgba(5, 7, 12, 0.12) 62%, transparent);
+    }
+    .title-stack {
+      --pad: 8px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+      grid-template-rows: auto auto;
+      align-content: safe center;
+      max-width: none;
+      gap: 0.3rem 2rem;
+      padding-inline: max(28px, var(--safe-left, 0px));
+    }
+    .title-head {
+      grid-area: 1 / 2 / 3 / 3;
+      align-self: start;
+      text-align: center;
+      .f-kicker {
+        margin-bottom: 0.3rem;
+        letter-spacing: 0.14em;
+      }
+      p:last-child {
+        display: none;
+      }
+    }
+    .title-slots {
+      grid-area: 1 / 1;
+      max-width: none;
+      > .f-kicker {
+        display: none;
+      }
+    }
+    .title-menu {
+      grid-area: 2 / 1;
+      gap: 0.25rem;
+      max-width: none;
+    }
+    .title-ways {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0 0.5rem;
+    }
+    .title-way {
+      min-height: 2.75rem;
+      padding: 0.15rem 0.3rem;
+      gap: 0.5rem;
+      /* (a locked one keeps its line: it says why) */
+      &:not([aria-disabled]) small,
+      &::after {
+        display: none;
+      }
+      small {
+        font-size: 0.75rem;
+      }
+    }
+    .title-way-name {
+      font-size: 0.8rem;
+      letter-spacing: 0.03em;
+    }
+    .title-way-sign {
+      width: 2.1rem;
+      height: 2.1rem;
+    }
+    .title-go {
+      min-height: 3.2rem;
+      padding-block: 0.25rem;
+    }
+    .title-smalls {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      padding-top: 0.1rem;
+    }
+    .title-small {
+      font-size: 0.74rem;
+      letter-spacing: 0.02em;
+    }
+    .title-head .f-rule {
+      margin: 0.4rem auto;
+    }
+    .title-logo,
+    .title-logo.is-long {
+      font-size: clamp(1.9rem, 11vh, 3rem);
+    }
   }
 
   /* ---------------------------------------------------------------- small parts */

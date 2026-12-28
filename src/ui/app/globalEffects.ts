@@ -31,7 +31,7 @@ export function useHoverSound() {
     let current: Element | null = null;
     const on = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return;
-      const el = (e.target as Element | null)?.closest?.('.f-btn, .f-menu-item, .f-choice, .f-tab, .f-slot');
+      const el = (e.target as Element | null)?.closest?.('.f-btn, .f-menu-item, .title-way, .title-small, .f-choice, .f-tab, .f-slot');
       if (el === current) return;
       current = el ?? null;
       if (!el || (el as HTMLButtonElement).disabled) return;

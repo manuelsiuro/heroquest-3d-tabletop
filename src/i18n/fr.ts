@@ -25,6 +25,7 @@ const raw: Record<Key, string> = {
   'menu.confirm': 'Oui, recommencer',
   'menu.cancel': 'Annuler',
   'menu.install': 'Installer',
+  'menu.locked': 'Commence d’abord une campagne',
   'menu.pressStart': 'Entrer dans les caveaux',
   'install.ios': 'Dans Safari, touche Partager, puis Sur l’écran d’accueil.',
   'install.iosOther': 'Touche Partager dans ton navigateur, puis Sur l’écran d’accueil.',
