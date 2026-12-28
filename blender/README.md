@@ -161,6 +161,8 @@ white. `npm run items -- trinkets` (or `items`, `delve`, `trophies`) renders one
 | `families/beast.py`, `creepers.py`, `arachnid.py`, `wings.py` | beasts, frogs and snakes, spiders and insects, membrane and feathered wings |
 | `families/heads.py`, `gear.py`, `tomb.py` | muzzles and horns; hats, halos, helmets, vials; bandages and burial gold |
 | `lib/prop.py` | `Prop`: an item without a skeleton, and its picture |
+| `lib/piece.py` | `Piece`: a piece of scenery at its real size, with parts that move (`pivot`, `move=`) |
+| `families/furnish.py` | rough stone, planks, bones, skulls, books, candles, logs, moss for `scenery/` |
 | `lib/plans.py` | clips for the bodies that are not bipeds, quadrupeds or spiders |
 | `lib/surface.py` | rays onto a sculpt, grooves, glowing lines laid in them (`inlay`, `veins`), scales |
 

@@ -39,9 +39,10 @@ def made(name, size, turn=(0, 0, 0.35), fill=0.92, **kw):
     return deco
 
 
-def load():
-    here = os.path.dirname(os.path.abspath(__file__))
+def load(package='recipes'):
+    """The recipes of the catalogue, or of the scenery (blender/scenery/)."""
+    here = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), package)
     for f in sorted(os.listdir(here)):
         if f.endswith('.py') and f != '__init__.py':
-            importlib.import_module('recipes.' + f[:-3])
+            importlib.import_module(f'{package}.{f[:-3]}')
     return RECIPES

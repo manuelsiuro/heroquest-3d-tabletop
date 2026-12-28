@@ -2,25 +2,29 @@
 //   npm run catalogue              every entry of src/content/catalogue that has no packed model yet
 //   npm run catalogue -- gravemane only these
 //   npm run catalogue -- --all     all of them
+//   npm run catalogue -- --scenery [id…]   the scenery instead (blender/scenery, src/content/scenery)
 // Three Blender processes run side by side; one that stalls is stopped and tried once more,
 // with time enough for the heaviest sculpt (crownneck_hydra takes eleven minutes).
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { CATALOGUE, modelPath } from '../src/content/catalogue';
+import { SCENERY_MODELS } from '../src/content/scenery';
 import { findBlender, root } from './blender';
 
 const JOBS = 3;
 const LIMIT_MS = 240_000;
 const RETRY_MS = 1_200_000;
 const blender = findBlender();
-const args = process.argv.slice(2);
-const missing = CATALOGUE.filter((e) => !existsSync(join(root, 'public', `${modelPath(e)}.glb`))).map((e) => e.id);
-const ids = args[0] === '--all' ? CATALOGUE.map((e) => e.id) : args.length ? args : missing;
+const scenery = process.argv[2] === '--scenery';
+const args = process.argv.slice(scenery ? 3 : 2);
+const files = scenery ? SCENERY_MODELS.map((e) => ({ id: e.id, path: `scenery/${e.id}` })) : CATALOGUE.map((e) => ({ id: e.id, path: modelPath(e) }));
+const missing = files.filter((e) => !existsSync(join(root, 'public', `${e.path}.glb`))).map((e) => e.id);
+const ids = args[0] === '--all' ? files.map((e) => e.id) : args.length ? args : missing;
 
 function attempt(id: string, limit: number): Promise<'ok' | 'failed' | 'stalled'> {
   return new Promise((done) => {
-    const p = spawn(blender, ['--background', '-t', '4', '--factory-startup', '--python-exit-code', '1', '--python', 'blender/build_catalogue.py', '--', id], { cwd: root });
+    const p = spawn(blender, ['--background', '-t', '4', '--factory-startup', '--python-exit-code', '1', '--python', 'blender/build_catalogue.py', '--', ...(scenery ? ['--scenery'] : []), id], { cwd: root });
     let log = '';
     let stalled = false;
     p.stdout.on('data', (d) => (log += d));
@@ -52,7 +56,7 @@ await Promise.all(
   })
 );
 if (built.length) {
-  const r = spawnSync(process.execPath, [join(root, 'node_modules/tsx/dist/cli.mjs'), 'scripts/pack-models.ts', '--catalogue', ...built], { cwd: root, stdio: 'inherit' });
+  const r = spawnSync(process.execPath, [join(root, 'node_modules/tsx/dist/cli.mjs'), 'scripts/pack-models.ts', scenery ? '--scenery' : '--catalogue', ...built], { cwd: root, stdio: 'inherit' });
   if (r.status !== 0) process.exit(r.status ?? 1);
 }
 if (failed.length) {

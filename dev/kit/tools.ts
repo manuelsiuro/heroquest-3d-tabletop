@@ -56,6 +56,15 @@ export const TOOLS: Tool[] = [
     handles: ['__show(id)', '__scrub(anim, t)'],
   },
   {
+    id: 'scenery',
+    title: 'Scenery',
+    group: '3D previews',
+    path: '/dev/scenery.html',
+    icon: 'chest',
+    summary: 'The list of new furniture, decor, doors and traps, with the models made so far: filter and search, look at one in a room, beside a hero or in the dark, and mark it good or to redo.',
+    handles: ['__show(id)'],
+  },
+  {
     id: 'props',
     title: 'Props',
     group: '3D previews',

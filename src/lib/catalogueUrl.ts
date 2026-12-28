@@ -1,4 +1,4 @@
-// Where a catalogue file is loaded from (public/bestiary, public/relics). In a build its address
+// Where a catalogue file is loaded from (public/bestiary, public/relics, public/scenery). In a build its address
 // carries a hash of its content (vite-sw.ts catalogueFiles), so a rebuilt file replaces the one
 // the service worker kept.
 

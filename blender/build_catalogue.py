@@ -1,4 +1,4 @@
-"""Builds catalogue models (recipes/): Blender --background --python blender/build_catalogue.py -- <id> [<id>...]
+"""Builds catalogue models (recipes/): Blender --background --python blender/build_catalogue.py -- [--scenery] <id> [<id>...]
 
 `npm run catalogue` calls it with the entries that have no model yet. No .blend is kept: the recipe is the source.
 """
@@ -13,9 +13,14 @@ import recipes  # noqa: E402
 from lib import kit, mats  # noqa: E402
 from lib.figure import OUTPUT  # noqa: E402
 
-OUTPUT.update(glb='out/catalogue', previews='previews/catalogue', pictures='out/pictures', blend=False)
-ALL = recipes.load()
 ids = sys.argv[sys.argv.index('--') + 1 :] if '--' in sys.argv else []
+if ids[:1] == ['--scenery']:
+    ids = ids[1:]
+    OUTPUT.update(glb='out/scenery', previews='previews/scenery', pictures='out/pictures/scenery', blend=False)
+    ALL = recipes.load('scenery')
+else:
+    OUTPUT.update(glb='out/catalogue', previews='previews/catalogue', pictures='out/pictures', blend=False)
+    ALL = recipes.load()
 if ids == ['--list']:
     print('RECIPES', ' '.join(ALL))
     raise SystemExit(0)

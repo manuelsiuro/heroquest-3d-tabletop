@@ -77,6 +77,9 @@ export function addPreviewLights(scene: THREE.Scene) {
   key.position.set(4, 10, 6);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
+  // (as in the game's own light, scene/world.ts)
+  key.shadow.bias = -0.0004;
+  key.shadow.normalBias = 0.02;
   Object.assign(key.shadow.camera, { left: -10, right: 10, top: 8, bottom: -8 });
   scene.add(key);
 }

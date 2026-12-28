@@ -17,8 +17,9 @@ import { createGltfRig } from '../src/render/models/gltfRig';
 import { CLIPS } from '../src/render/models/figureList';
 import type { Rig, RigAnim } from '../src/render/types';
 import { ENTRY_OF, PROMPTS, type Prompt } from './catalogueSource';
-import { kept } from './kit/browser';
 import { h } from './kit/dom';
+import { markBook } from './kit/marks';
+import { thumbnails } from './kit/thumbs';
 import { addBoardSlab, addPreviewLights, createStage, drawStats, qualitySelect, stagePost, startQuality } from './stage';
 
 interface Row extends Prompt {
@@ -29,20 +30,10 @@ const rows: Row[] = PROMPTS.map((p) => ({ ...p, entry: byId.get(ENTRY_OF[p.id]) 
 
 // ---------------------------------------------------------------- your marks, kept in this browser
 
-type Mark = { verdict?: 'good' | 'redo'; note?: string };
-const MARKS = 'ashen-catalogue-marks';
-const marks = kept<Mark>(MARKS);
-function setMark(id: string, m: Mark) {
-  marks[id] = { ...marks[id], ...m };
-  if (!marks[id].verdict && !marks[id].note) delete marks[id];
-  localStorage.setItem(MARKS, JSON.stringify(marks));
-}
-function marksText() {
-  const line = (r: Row) => `${r.entry!.id} (${r.id})${marks[r.entry!.id].note ? `: ${marks[r.entry!.id].note}` : ''}`;
-  const of = (v?: string) => rows.filter((r) => r.entry && marks[r.entry.id] && marks[r.entry.id].verdict === v).map(line);
-  const part = (title: string, list: string[]) => (list.length ? `${title}:\n${list.map((l) => `- ${l}`).join('\n')}\n` : '');
-  return part('Redo', of('redo')) + part('Good', of('good')) + part('Notes only', of(undefined)) || 'No marks yet.';
-}
+const marks = markBook('ashen-catalogue-marks', (id) => {
+  const r = rows.find((x) => x.entry?.id === id);
+  return r ? `${id} (${r.id})` : null;
+});
 
 // ---------------------------------------------------------------- the stage
 
@@ -188,22 +179,6 @@ function fillSheet(e: CatalogueEntry, s: Shown) {
   void fetch(urlOf(e))
     .then((r) => r.blob())
     .then((b) => (size.textContent = `${Math.round(b.size / 1024)} KB of ${budget.bytes / 1024}`));
-  const good = h('button', { class: 'btn', type: 'button' }, 'Good');
-  const redo = h('button', { class: 'btn', type: 'button' }, 'Redo');
-  const paint = () => {
-    good.classList.toggle('is-on', marks[e.id]?.verdict === 'good');
-    redo.classList.toggle('is-on', marks[e.id]?.verdict === 'redo');
-  };
-  const press = (v: 'good' | 'redo') => () => {
-    setMark(e.id, { verdict: marks[e.id]?.verdict === v ? undefined : v });
-    paint();
-  };
-  good.onclick = press('good');
-  redo.onclick = press('redo');
-  paint();
-  const note = h('textarea', { class: 'input', placeholder: 'What should change?', 'aria-label': 'Note' });
-  note.value = marks[e.id]?.note ?? '';
-  note.oninput = () => setMark(e.id, { note: note.value.trim() });
   // an item that is a relic, or a piece of a set
   const set = setOf(e.id as FindId);
   const marksOf = [isRelic(e.id) && `relic: ${en[`legend.${e.id}`]}`, set && `set: ${en[`set.${set}.name`]}`].filter(Boolean).join(' · ');
@@ -215,8 +190,7 @@ function fillSheet(e: CatalogueEntry, s: Shown) {
     h('p', null, e.name.fr),
     h('p', null, `Made from “${row.name}”: ${row.text}`),
     h('dl', null, h('dt', null, 'Id'), h('dd', { class: 'mono' }, e.id), h('dt', null, 'Family'), h('dd', null, `${e.family}, ${e.kind === 'item' ? `grade ${e.tier} (${en[`grade.${e.tier as Grade}`]})` : `tier ${e.tier}`}`), ...story, h('dt', null, 'Triangles'), h('dd', null, `${tris} of ${budget.tris}`), h('dt', null, 'Draw calls'), h('dd', null, String(draws)), h('dt', null, 'File'), size),
-    h('div', { class: 'cat-marks' }, good, redo),
-    note
+    ...marks.controls(e.id)
   );
   sheet.replaceWith(fresh);
   sheet = fresh;
@@ -260,7 +234,7 @@ function filtered() {
       (!filter.file || String(r.file) === filter.file) &&
       (!filter.category || r.category === filter.category) &&
       (!filter.family || r.entry?.family === filter.family) &&
-      (!filter.state || (filter.state === 'made' ? !!r.entry : filter.state === 'missing' ? !r.entry : !!r.entry && (filter.state === 'unmarked' ? !marks[r.entry.id]?.verdict : marks[r.entry.id]?.verdict === filter.state))) &&
+      (!filter.state || (filter.state === 'made' ? !!r.entry : filter.state === 'missing' ? !r.entry : !!r.entry && (marks.of(r.entry.id) ?? 'unmarked') === filter.state)) &&
       (!q || [r.id, r.name, r.text, r.entry?.id, r.entry?.name.en, r.entry?.name.fr].some((s) => s?.toLowerCase().includes(q)))
   );
 }
@@ -288,12 +262,6 @@ search.oninput = () => {
   page = 0;
   draw();
 };
-const copy = h('button', { class: 'btn', type: 'button' }, 'Copy my marks');
-copy.onclick = async () => {
-  await navigator.clipboard.writeText(marksText());
-  copy.textContent = 'Copied';
-  setTimeout(() => (copy.textContent = 'Copy my marks'), 1500);
-};
 wall.append(
   h(
     'div',
@@ -304,69 +272,21 @@ wall.append(
     choice('Every category', same(rows.map((r) => r.category)), 'category'),
     choice('Every family', same(CATALOGUE.map((e) => e.family)), 'family'),
     choice('Any state', [['made', 'Made'], ['missing', 'Not made yet'], ['unmarked', 'Made, not marked'], ['good', 'Marked good'], ['redo', 'Marked redo']], 'state'),
-    copy
+    marks.copyButton()
   ),
   grid,
   pager
 );
 document.body.append(wall);
 
-// A card's picture is the packed model itself, drawn once by a small second renderer.
-const thumbs = new Map<string, Promise<string>>();
-let small: THREE.WebGLRenderer | null = null;
-let line: Promise<unknown> = Promise.resolve();
-function thumb(e: CatalogueEntry): Promise<string> {
-  let p = thumbs.get(e.id);
-  if (!p) {
-    p = line.then(() => drawThumb(e));
-    line = p.catch(() => undefined);
-    thumbs.set(e.id, p);
-  }
-  return p;
-}
-const small3 = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(26, 1, 0.01, 50) };
-async function drawThumb(e: CatalogueEntry): Promise<string> {
-  if (!small) {
-    small = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-    small.setSize(336, 336, false);
-    small.toneMapping = THREE.ACESFilmicToneMapping;
-    small.toneMappingExposure = 1.25;
-    small3.scene.environment = new THREE.PMREMGenerator(small).fromScene(new RoomEnvironment(), 0.04).texture;
-    small3.scene.environmentIntensity = 0.55;
-    const key = new THREE.DirectionalLight('#ffe2bc', 2.6);
-    key.position.set(2, 4, 4);
-    const rim = new THREE.DirectionalLight('#ff9a5a', 1.6);
-    rim.position.set(-3, 3, -3);
-    small3.scene.add(key, rim);
-  }
-  const s = await make(e);
-  s.root.rotation.y = e.kind === 'creature' ? 0.45 : 0.5;
-  small3.scene.add(s.root);
-  s.root.updateMatrixWorld(true);
-  // a creature's own height; an item's box
-  const box = s.rig ? new THREE.Box3(new THREE.Vector3(-0.42, 0, -0.42), new THREE.Vector3(0.42, s.height, 0.42)) : new THREE.Box3().setFromObject(s.root);
-  const c = box.getCenter(new THREE.Vector3());
-  const r = box.getSize(new THREE.Vector3()).length() / 2;
-  const d = (r / Math.sin(((26 / 2) * Math.PI) / 180)) * 0.93;
-  small3.camera.position.set(c.x, c.y + d * 0.24, c.z + d * 0.97);
-  small3.camera.lookAt(c);
-  small.render(small3.scene, small3.camera);
-  const url = small.domElement.toDataURL('image/webp', 0.85);
-  s.dispose();
-  return url;
-}
-
-const seen = new IntersectionObserver((list) => {
-  for (const i of list) {
-    if (!i.isIntersecting) continue;
-    seen.unobserve(i.target);
-    const e = byId.get((i.target as HTMLElement).dataset.entry!)!;
-    thumb(e).then(
-      (src) => i.target.replaceChildren(h('img', { src, alt: '' })),
-      () => (i.target.textContent = 'Model missing')
-    );
-  }
-});
+const picture = thumbnails(
+  async (id) => {
+    const s = await make(byId.get(id)!);
+    // a creature's own height; an item's box
+    return { root: s.root, box: s.rig ? new THREE.Box3(new THREE.Vector3(-0.42, 0, -0.42), new THREE.Vector3(0.42, s.height, 0.42)) : undefined, dispose: s.dispose };
+  },
+  (id) => (byId.get(id)!.kind === 'creature' ? 0.45 : 0.5)
+);
 
 function draw() {
   const list = filtered();
@@ -379,11 +299,10 @@ function draw() {
   grid.replaceChildren(
     ...order.slice(page * PAGE, (page + 1) * PAGE).map((r) => {
       const e = r.entry;
-      const pic = h('div', { class: 'cat-pic', dataset: e ? { entry: e.id } : {} }, e ? '…' : 'Not made yet');
-      if (e) seen.observe(pic);
+      const pic = e ? picture(e.id) : h('div', { class: 'cat-pic' }, 'Not made yet');
       const label = h('div', { class: 'cat-label' }, h('b', null, e ? e.name.en : r.name), h('span', null, e ? r.name : r.category));
       if (!e) return h('div', { class: 'cat-card empty', title: r.text }, pic, label);
-      return h('button', { class: `cat-card ${marks[e.id]?.verdict ?? ''}`, type: 'button', title: r.text, onclick: () => void show(e.id) }, pic, label);
+      return h('button', { class: `cat-card ${marks.of(e.id) ?? ''}`, type: 'button', title: r.text, onclick: () => void show(e.id) }, pic, label);
     })
   );
   const turn = (d: number) => {

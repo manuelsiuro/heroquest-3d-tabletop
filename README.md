@@ -52,6 +52,7 @@ npm run delve:wins # the bot's win rates on generated floors
 | `blender` | The figure pipeline: `lib/` (helpers), `figures/<id>.py` (one script per figure), `src/*.blend` (editable scenes), `previews/*.jpg`. See `blender/README.md`. |
 | `public/models` | The packed figures the game loads (`<id>.glb`). |
 | `public/bestiary`, `public/relics` | The catalogue's creatures, and its items with their pictures (see Catalogue). |
+| `public/scenery` | The modelled furniture, decor, doors and traps (see Scenery). |
 | `public/items`, `public/traders` | The plain items' pictures and the traders' portraits. |
 | `json` | The 526 prompts the catalogue is modelled from. |
 | `music` | The music pipeline: `prompts.json` (one prompt and the chosen seed per track), `generate.py` (runs them in ComfyUI), `loop.py` (makes a seamless loop), `analyze.py`. See `music/README.md`. |
@@ -65,7 +66,7 @@ npm run delve:wins # the bot's win rates on generated floors
 | `docs` | `story.md`: the story, its facts that must not move, the voices, and the words of both languages to use for each thing. |
 | `tests` | Vitest suites; in some, the bot plays every quest over many seeds. |
 | `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`), `items.ts` (the plain items' pictures), `catalogue.ts` (the catalogue's models), `dev/cycles.ts` (import cycles, and the layers: its table `MAY` says what each folder may import), `dev/rulesHash.ts` (rules fingerprint, and the generated floors' `delve-gen-*` lines), `dev/delve.ts`, `delveRun.ts`, `delveWins.ts`, `delveBench.ts`, `dailyWins.ts` (generated floors: maps, a run, the bot's win rates, timings, the coming days' vaults), `dev/valeRun.ts` and `dev/valeGold.ts` (Harrow Vale: the bot's win rates, a company's gold), `campaignRun.ts` (the campaign with one kept company), `dev/fuzz.ts` (the random player), `dev/devServer.ts` (the dev dashboard's back end). |
-| `dev` | The dev dashboard (`/dev/` on `npm run dev`, see Dev dashboard): `index.ts` (the dashboard), one page per tool (`characters`, `voices`, `catalogue`, `props`, `setpieces`, `environments`, `vale` (the world map), `fx`, `dice`, `title`, `spells`, `audio`, `music`, `checks`), `sceneHash.ts` (scene fingerprint), `uiSweep.ts` (layout check: `uiStory.ts` its looks at a company far into the story, `uiSteps.ts` how it walks, `uiAudit.ts` what it finds), `stage.ts` (the 3D stage the previews share) and `kit/` (the tool list, the look and controls, the checks). Not part of the build. |
+| `dev` | The dev dashboard (`/dev/` on `npm run dev`, see Dev dashboard): `index.ts` (the dashboard), one page per tool (`characters`, `voices`, `catalogue`, `scenery`, `props`, `setpieces`, `environments`, `vale` (the world map), `fx`, `dice`, `title`, `spells`, `audio`, `music`, `checks`), `sceneHash.ts` (scene fingerprint), `uiSweep.ts` (layout check: `uiStory.ts` its looks at a company far into the story, `uiSteps.ts` how it walks, `uiAudit.ts` what it finds), `stage.ts` (the 3D stage the previews share) and `kit/` (the tool list, the look and controls, the checks). Not part of the build. |
 
 The folders are layers, and each imports only from those it may (types too); `npm run cycles` fails on
 any other import:
@@ -202,6 +203,17 @@ models, and the names players will see, are original.
 - `catalogueUrl` (`src/lib/catalogueUrl.ts`) gives a file's address, with a hash of its content in
   a build, so a rebuilt model is fetched again. A game loads only the creatures it has (`gameFigures`), and those the
   next one does not use are freed (`forgetCreatures`, `models/figureAssets.ts`, from `FigureGate`).
+
+## Scenery
+
+Modelled things to furnish the dungeon with. `docs/scenery.md` lists the 388 wanted (name, size, where it belongs,
+description); the ones made are in `src/content/scenery/` and `public/scenery/`. **The game does not place them yet.**
+
+- `blender/scenery/` has one recipe per piece, on `Piece` (`blender/lib/piece.py`): real size, in tiles.
+- `npm run catalogue -- --scenery` builds the ones in `SCENERY_MODELS` that have no model, `-- --scenery <id>` some.
+- `createScenery` (`src/render/models/scenery.ts`) loads one; its table `LIVELY` says what moves, burns and shines.
+- The dev dashboard's Scenery page shows the whole list, a piece in a room, beside a hero or in the dark, and keeps
+  Good / Redo marks. `tests/scenery.test.ts` checks the list and every file.
 
 ## Settings and rooms
 

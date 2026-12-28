@@ -2,6 +2,7 @@
 // (public/models/*.glb): WebP textures, quantised attributes, meshopt compression.
 //   npx tsx scripts/pack-models.ts [id…]
 //   npx tsx scripts/pack-models.ts --catalogue [id…]   blender/out/catalogue → public/bestiary and public/relics
+//   npx tsx scripts/pack-models.ts --scenery [id…]     blender/out/scenery → public/scenery
 import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { NodeIO } from '@gltf-transform/core';
@@ -11,13 +12,15 @@ import sharp from 'sharp';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import { LIGHT_FIGURES } from '../src/render/models/figureList';
 import { CATALOGUE, CATALOGUE_BUDGET, modelPath } from '../src/content/catalogue';
+import { SCENERY_BYTES } from '../src/content/scenery';
 
 const args = process.argv.slice(2);
 const catalogue = args[0] === '--catalogue';
+const scenery = args[0] === '--scenery';
 const root = join(import.meta.dirname, '..');
-const src = join(root, catalogue ? 'blender/out/catalogue' : 'blender/out');
-const out = (id: string) => join(root, 'public', catalogue ? modelPath(CATALOGUE.find((e) => e.id === id)!) : `models/${id}`);
-for (const dir of catalogue ? ['bestiary', 'relics'] : ['models']) mkdirSync(join(root, 'public', dir), { recursive: true });
+const src = join(root, scenery ? 'blender/out/scenery' : catalogue ? 'blender/out/catalogue' : 'blender/out');
+const out = (id: string) => join(root, 'public', scenery ? `scenery/${id}` : catalogue ? modelPath(CATALOGUE.find((e) => e.id === id)!) : `models/${id}`);
+for (const dir of scenery ? ['scenery'] : catalogue ? ['bestiary', 'relics'] : ['models']) mkdirSync(join(root, 'public', dir), { recursive: true });
 await MeshoptDecoder.ready;
 await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
@@ -25,12 +28,12 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 /** WebP quality per map. All figures must fit the total in figureList.ts (BUDGET.totalBytes). */
 const QUALITY = { light: { color: 62, glow: 58, normal: 66, orm: 50 }, full: { color: 72, glow: 64, normal: 78, orm: 62 } };
 /** Catalogue textures: hundreds of models, so smaller than the heroes'. [colour, the rest] */
-const SIZE = { creature: [768, 384], boss: [1024, 512], item: [384, 256] } as const;
+const SIZE = { creature: [768, 384], boss: [1024, 512], item: [384, 256], scenery: [512, 256] } as const;
 
 /** What a trader's portrait is set on: a warm dark ground. */
 const GROUND = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><radialGradient id="g" cx=".5" cy=".4" r=".75"><stop offset="0" stop-color="#5a3a22"/><stop offset=".55" stop-color="#2a1a11"/><stop offset="1" stop-color="#120b08"/></radialGradient><rect width="512" height="512" fill="url(#g)"/></svg>`;
 
-const ids = catalogue ? args.slice(1) : args;
+const ids = catalogue || scenery ? args.slice(1) : args;
 const files = readdirSync(src)
   .filter((f) => f.endsWith('.glb'))
   .filter((f) => !ids.length || ids.includes(f.replace('.glb', '')))
@@ -41,9 +44,9 @@ for (const f of files) {
   const doc = await io.read(join(src, f));
   const entry = catalogue ? CATALOGUE.find((e) => e.id === id)! : null;
   // the traders are packed like the catalogue's creatures
-  const light = catalogue || LIGHT_FIGURES.some((x) => x === id);
+  const light = catalogue || scenery || LIGHT_FIGURES.some((x) => x === id);
   const Q = QUALITY[light ? 'light' : 'full'];
-  const size = entry ? SIZE[entry.boss ? 'boss' : entry.kind] : light ? SIZE.creature : null;
+  const size = entry ? SIZE[entry.boss ? 'boss' : entry.kind] : scenery ? SIZE.scenery : light ? SIZE.creature : null;
   const resize = (k: 0 | 1) => (size ? { resize: [size[k], size[k]] as [number, number] } : {});
   // no clip scales a bone and the game ignores scale keys: leave them out
   for (const anim of doc.getRoot().listAnimations()) {
@@ -69,7 +72,7 @@ for (const f of files) {
   }
   // keep bones the mesh does not deform (the casting socket) and the figure's custom properties
   // a catalogue model over its limit is encoded again with less picture quality, never past 60 %
-  const limit = entry ? CATALOGUE_BUDGET[entry.boss ? 'boss' : entry.kind].bytes : Infinity;
+  const limit = entry ? CATALOGUE_BUDGET[entry.boss ? 'boss' : entry.kind].bytes : scenery ? SCENERY_BYTES : Infinity;
   let packed: Uint8Array;
   let q = 1;
   do {

@@ -8,14 +8,18 @@ function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
 }
 
+/** The folders whose files are kept as they are met, or all at once from Settings: creatures, finds and scenery. */
+const DEEP = ['bestiary', 'relics', 'scenery'];
+const inDeep = (f: string) => DEEP.some((dir) => f.startsWith(`${dir}/`));
+
 /**
- * The catalogue's files the game loads (creatures' models, finds' models and pictures), each with a short hash
+ * The catalogue's files the game loads (the models of creatures, finds and scenery, the finds' pictures), each with a short hash
  * of its content. The game puts it in the address (`?v=`, src/lib/catalogueUrl.ts), so a rebuilt
  * file is fetched again although the service worker keeps every model it has seen.
  */
 export function catalogueFiles(root: string): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const dir of ['bestiary', 'relics'])
+  for (const dir of DEEP)
     for (const f of readdirSync(join(root, dir)).sort()) if (/\.(glb|webp)$/.test(f)) out[`${dir}/${f}`] = contentHash(join(root, dir, f));
   return out;
 }
@@ -23,7 +27,7 @@ export function catalogueFiles(root: string): Record<string, string> {
 const contentHash = (file: string): string => createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 8);
 
 /** The figures and the music: what the worker keeps besides the catalogue (spoken lines come as they are played). */
-const isMedia = (f: string) => (f.endsWith('.glb') || f.endsWith('.ogg')) && !/^(bestiary|relics|voice)\//.test(f);
+const isMedia = (f: string) => (f.endsWith('.glb') || f.endsWith('.ogg')) && !inDeep(f) && !f.startsWith('voice/');
 
 /** What the whole offline pack weighs, in megabytes: the catalogue, the figures and the music. */
 export function offlineMb(root: string): number {
@@ -52,7 +56,7 @@ export function serviceWorker(): Plugin {
         .map((f) => relative(out, f).split('\\').join('/'))
         .filter((f) => f !== 'sw.js' && !f.endsWith('.map') && !f.endsWith('.woff') && !f.startsWith('dev/') && !f.startsWith('editor/'))
         // the catalogue's models and pictures are kept as they are met, or all at once from Settings
-        .filter((f) => !f.startsWith('bestiary/') && !f.startsWith('relics/'))
+        .filter((f) => !inDeep(f))
         // spoken lines are kept once played; only the list of them comes with the game
         .filter((f) => !(f.startsWith('voice/') && f.endsWith('.ogg')))
         .sort();
@@ -72,6 +76,7 @@ export const swSource = (version: string, shell: string[], media: Record<string,
   SW.replace('__VERSION__', version)
     .replace('__SHELL_ASSETS__', JSON.stringify(shell))
     .replace('__MEDIA__', JSON.stringify(media))
+    .replace('__DEEP_DIRS__', JSON.stringify(DEEP))
     .replace('__DEEP_ASSETS__', JSON.stringify(Object.entries(deep).map(([f, v]) => `./${f}?v=${v}`)));
 
 const SW = `// Generated at build time (vite-sw.ts): smart split PWA cache.
@@ -82,10 +87,11 @@ const SHELL_ASSETS = __SHELL_ASSETS__;
 // the figures and the music, each with a hash of its content: kept under it (?v=), so a rebuilt file is fetched again
 const MEDIA = __MEDIA__;
 const MEDIA_ASSETS = Object.entries(MEDIA).map(([f, v]) => './' + f + '?v=' + v);
-// the catalogue's creatures and finds, each address with a hash of its content
+// the catalogue's creatures, finds and scenery, each address with a hash of its content
 const DEEP_ASSETS = __DEEP_ASSETS__;
 
-const isDeep = (p) => p.includes('/bestiary/') || p.includes('/relics/');
+const DEEP_DIRS = __DEEP_DIRS__;
+const isDeep = (p) => DEEP_DIRS.some((d) => p.includes('/' + d + '/'));
 const isVoice = (p) => p.includes('/voice/');
 const isMediaUrl = (p) => p.endsWith('.glb') || p.endsWith('.ogg') || isDeep(p);
 

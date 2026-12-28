@@ -24,6 +24,8 @@ PICTURE = 256
 
 
 class Prop:
+    VIEW = (0.0, -1.0, 0.28)  # where its picture is taken from
+
     def __init__(self, name, size=None, tris=2400, tex=512, turn=(0, 0, 0.35), fill=0.88, ghost_share=0.25, reach=1.0):
         self.reach = reach  # see bake.bake_all
         self.name, self.size, self.tris, self.tex, self.turn, self.fill = name, size, tris, tex, turn, fill
@@ -59,7 +61,7 @@ class Prop:
                 o.data.polygons.foreach_set('material_index', faces)
             kit.curvature(o)
             high.append((o, detail, uv))
-        low = gamemesh.lowpoly(high, self.tris if not self.ghosts else int(self.tris * (1 - self.ghost_share)), self.name)
+        low = self._low(high, self.tris if not self.ghosts else int(self.tris * (1 - self.ghost_share)))
         gamemesh.unwrap(low)
         images = bake.bake_all([o for o, _, _ in high], low, self.tex, self.name, reach=self.reach)
         bake.final_material(low, images, self.name)
@@ -72,14 +74,21 @@ class Prop:
             if im:
                 im.pack()
         self._picture(meshes)
-        # to its real size, standing on y = 0, centred
+        meshes = self._place(meshes)
+        bake.export_static(meshes, os.path.join(ROOT, OUTPUT['glb'], self.name + '.glb'))
+        log(f'{self.name}: {sum(kit.tri_count(o) for o in meshes if o.type == "MESH")} tris, done in {time.time() - t0:.1f}s')
+
+    def _low(self, high, tris):
+        return gamemesh.lowpoly(high, tris, self.name)
+
+    def _place(self, meshes):
+        """To its real size, standing on y = 0, centred."""
         pts = np.concatenate([kit.coords(o) for o in meshes])
         lo, hi = pts.min(axis=0), pts.max(axis=0)
         k = self.size / float((hi - lo).max()) if self.size else 1.0
         for o in meshes:
             o.data.transform(Matrix.Scale(k, 4) @ Matrix.Translation((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2])))
-        bake.export_static(meshes, os.path.join(ROOT, OUTPUT['glb'], self.name + '.glb'))
-        log(f'{self.name}: {sum(kit.tri_count(o) for o in meshes)} tris, done in {time.time() - t0:.1f}s')
+        return meshes
 
     def _picture(self, meshes):
         """The item's picture for the inventory, and a preview from the other side beside it."""
@@ -117,7 +126,7 @@ class Prop:
             P = pts @ np.array(R).T
             lo, hi = P.min(axis=0), P.max(axis=0)
             c = Vector((lo + hi) / 2)
-            view = Vector((0.0, -1.0, 0.28)).normalized()
+            view = Vector(self.VIEW).normalized()
             fwd = -view
             right = fwd.cross(Vector((0, 0, 1))).normalized()
             up = right.cross(fwd).normalized()
