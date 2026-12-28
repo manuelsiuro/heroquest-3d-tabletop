@@ -1,4 +1,4 @@
-// Scene fingerprint: builds every quest's 3D world and the title scene, at high and low quality,
+// Scene fingerprint: builds every quest's 3D world, the title scene and the menus' hall, at high and low quality,
 // with a seeded Math.random, and hashes geometry, materials, textures, lights and transforms.
 // The same hashes before and after a change prove the 3D world did not move. The Checks page
 // (/dev/#/checks) runs it in a frame and compares the result with its saved baseline; on its own

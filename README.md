@@ -243,16 +243,23 @@ CSS as custom properties. `forge.css` holds the classes (`f-panel`, `f-btn`, `f-
 `f-choice`, `f-sheet` for parchment, `f-menu-item`…) and `icons.tsx` the icons. Headings are
 in Cinzel and text in Alegreya (both OFL, bundled).
 
-The menus are staged in one 3D scene (`src/render/title.ts` with `menuStages.ts`), kept
-alive between the title, company, campaign, camp and results screens so the camera glides
-from stage to stage: Varnhold on its crag under the moon for the title, with the company
-at its campfire (`titleVista.ts`), then, in a hall built the first time it is needed
-(`titleHall.ts`), the four heroes on plinths for the company and
-the camp's traders (the chosen hero steps into the light; they cheer a victory), and a candlelit war
-table with a map of the descent for the campaign. Screens ask for a stage through
-`src/ui/stage/menuStage.ts`; on phones held upright the scene sits above the panels. Without a
-campaign, the title shows Harrow Vale, the Deep Vaults and Today's vault greyed with a lock; a
-press points at the button that begins one.
+The menus are staged in one 3D scene (`src/render/title.ts` with `menuStages.ts`), kept alive
+between the title, company, campaign, camp and results screens. It has two places:
+
+- the view over dead Varnhold for the title and the screens opened from it (`titleVista.ts`): the
+  city on its crag under the moon (`titleSky`, `titleCity`), the company at its campfire in front
+  (`titleLedge`);
+- the hall (`titleHall.ts`), built the first time it is needed: the four heroes on plinths for the
+  company and the camp's traders (the chosen hero steps into the light; they cheer a victory), and
+  a candlelit war table with a map of the descent for the campaign.
+
+Between the two the picture fades through dark; inside the hall the camera glides from stage to
+stage. Screens ask for a stage through `src/ui/stage/menuStage.ts`; on phones held upright the
+scene sits above the panels.
+
+The title menu (`ui/screens/Title.tsx`, the `title-*` classes of `forge.css`) has one main button:
+begin, the campaign, or the quest under way. Without a campaign, Harrow Vale, the Deep Vaults and
+Today's vault are greyed with a lock; a press points at the button that begins one.
 
 In a quest, the HUD pieces publish their measured heights as CSS variables so the others can
 stay clear of them: `--topbar-h` (the top bar, whose title and objective may take two lines),
@@ -543,8 +550,8 @@ played. A word the model reads wrongly whatever the seed is respelt for it in `S
 
 ## Harrow Vale (the open air)
 
-The title menu's and the camp's **Harrow Vale** opens a region the campaign's company travels on a
-3D map (`render/vale`, below; `ui/screens/Vale.tsx` the screen).
+The title menu's and the camp's **Harrow Vale** (locked on the title until there is a
+campaign) opens a region the campaign's company travels on a 3D map (`render/vale`, below; `ui/screens/Vale.tsx` the screen).
 What the company knows of it is `Campaign.world` (`engine/vale.ts`): the place, the day and its
 four watches, meals, what each place's deed gave, and *facts*: short strings the talks and quests
 add (`take:wolves`, `won:wolves`, `paid:wolves`) and everything else reads. `engine/journey.ts` is
@@ -1062,7 +1069,7 @@ step through the tools, and links that keep a tool's settings (`#/fx?q=low&rm=1`
     fingerprint, the delve bot's floors and side quests (`delve:wins`, a table per floor) and the
     production build: the npm scripts, run as from a terminal.
   - In the browser: each 3D preview draws (its picture fills its frame and is not black),
-    the scene fingerprint (every quest's world and the title scene, hashed),
+    the scene fingerprint (every quest's world, the title scene and the menus' hall, hashed),
     the music loop points, the effects screenshots (every effect, compared pixel by pixel, with
     baseline, now and a difference map for each that differs) and the UI layout sweep, at the
     sizes and languages ticked on its row. The sweep plays the campaign forward: it copies the
@@ -1121,7 +1128,7 @@ step by step among it.
 
 - Layouts to check, in English and in French (French runs about a third longer): desktop,
   360×641 (a small phone such as a Galaxy S24), 412×915 portrait, 915×412 landscape, and a
-  phone's landscape browser view (about 780×330, where the title screen goes side by side).
+  phone's landscape browser view (about 780×330, where the title's menu goes beside its name).
   The UI layout sweep (Checks page of the dev dashboard, or `dev/uiSweep.ts` in the game's
   console) walks every screen, dialog and HUD state, the story's end and a boss's room included, and lists text that is cut off, off
   screen or spilling out of its frame; an empty result means nothing was found. It cannot
@@ -1148,10 +1155,11 @@ step by step among it.
   - scenarios in the game: `customScenarios`, `scenarioCampaign` (company, camp, conditions, saves, import) and `scenarioTalks`;
   - the generator: `delveGen` and `roomShapes` (its floors pass `validateQuest`; past bugs stay fixed);
   - the animator: `animMirror` replays quests and floors and checks the animator's copy of the state against the rules after every step;
+  - the title menu: `title` (every way to play is shown, locked until there is a campaign);
   - content and texts: `content`, `i18n` (French covers every key), `ruleTexts` (texts quote the content's numbers);
   - saves (`storage`, with `DELVE_GEN`), the dev cheats (`devOps`), the figure models (`models`), and the production build holding no dev code (`prodBuild`).
   Two fingerprints prove a clean-up changed nothing: `npm run rules:hash` (the rules, and the generated floors) and
-  the scene fingerprint (`/dev/sceneHash.html`, every quest's world and the title scene); the dashboard's Checks page runs both.
+  the scene fingerprint (`/dev/sceneHash.html`, every quest's world, the title scene and the menus' hall); the dashboard's Checks page runs both.
 - Not covered by tests: how the sound and the music actually sound, how the figures look (read
   `blender/previews/`), and playing quests 1–8 by hand (the bot wins them).
 - The music is Ogg Opus, checked in Chrome. Browsers that cannot decode it (some Safari and iOS

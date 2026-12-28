@@ -306,7 +306,7 @@ type Hash = { all: string; count: number; geo: string; mat: string; xf: string }
 const scene: Check = {
   id: 'scene',
   title: 'Scene fingerprint',
-  about: "Builds every quest's 3D world and the title scene at high and low quality, and hashes geometry, materials, textures, lights and placement. The same hashes as the baseline mean the 3D world did not change.",
+  about: "Builds every quest's 3D world, the title scene and the menus' hall at high and low quality, and hashes geometry, materials, textures, lights and placement. The same hashes as the baseline mean the 3D world did not change.",
   where: 'browser',
   async run(ctx) {
     const build = async (what: string) => {
