@@ -3,10 +3,11 @@
 //   npm run catalogue -- gravemane only these
 //   npm run catalogue -- --all     all of them
 //   npm run catalogue -- --scenery [id…]   the scenery instead (blender/scenery, src/content/scenery)
-// Three Blender processes run side by side; one that stalls is stopped and tried once more,
+// Three Blender processes run side by side, however many of these commands are going; one that stalls is stopped and tried once more,
 // with time enough for the heaviest sculpt (crownneck_hydra takes eleven minutes).
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CATALOGUE, modelPath } from '../src/content/catalogue';
 import { SCENERY_MODELS } from '../src/content/scenery';
@@ -21,6 +22,28 @@ const args = process.argv.slice(scenery ? 3 : 2);
 const files = scenery ? SCENERY_MODELS.map((e) => ({ id: e.id, path: `scenery/${e.id}` })) : CATALOGUE.map((e) => ({ id: e.id, path: modelPath(e) }));
 const missing = files.filter((e) => !existsSync(join(root, 'public', `${e.path}.glb`))).map((e) => e.id);
 const ids = args[0] === '--all' ? files.map((e) => e.id) : args.length ? args : missing;
+
+/** Waits for one of the computer's Blender places (a folder holding its owner's process id), and gives what frees it. */
+async function place(): Promise<() => void> {
+  for (;;) {
+    for (let i = 0; i < JOBS; i++) {
+      const dir = join(tmpdir(), `ashen-blender-${i}`);
+      try {
+        mkdirSync(dir);
+        writeFileSync(join(dir, 'pid'), String(process.pid));
+        return () => rmSync(dir, { recursive: true, force: true });
+      } catch {
+        // taken: freed here if its owner is gone
+        try {
+          process.kill(Number(readFileSync(join(dir, 'pid'), 'utf8')), 0);
+        } catch (e) {
+          if ((e as NodeJS.ErrnoException).code === 'ESRCH') rmSync(dir, { recursive: true, force: true });
+        }
+      }
+    }
+    await new Promise((r) => setTimeout(r, 500 + Math.random() * 500));
+  }
+}
 
 function attempt(id: string, limit: number): Promise<'ok' | 'failed' | 'stalled'> {
   return new Promise((done) => {
@@ -47,9 +70,11 @@ const failed: string[] = [];
 await Promise.all(
   Array.from({ length: JOBS }, async () => {
     for (let id = queue.shift(); id; id = queue.shift()) {
+      const free = await place();
       const t = Date.now();
       let r = await attempt(id, LIMIT_MS);
       if (r === 'stalled') r = await attempt(id, RETRY_MS);
+      free();
       console.log(`${r.padEnd(8)}${id} (${Math.round((Date.now() - t) / 1000)} s)`);
       (r === 'ok' ? built : failed).push(id);
     }
