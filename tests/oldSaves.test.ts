@@ -24,7 +24,7 @@ const st = await saveModules();
 type Old = Record<'firstQuest' | 'vale' | 'delve' | 'archive' | 'boss', { campaign: Campaign; quest: QuestSave }> & Record<'fresh' | 'finished', Campaign>;
 const file = readFileSync(new URL('./fixtures/saves-0.19.0.json', import.meta.url), 'utf8');
 const old = () => JSON.parse(file) as Old;
-const UNDER_WAY = ['firstQuest', 'vale', 'delve', 'archive', 'boss'] as const;
+const UNDER_WAY = ['firstQuest', 'vale', 'archive', 'boss'] as const;
 
 let mem: Map<string, string>;
 beforeEach(() => {
@@ -97,6 +97,18 @@ describe('a save of 0.19.0', () => {
     expect(st.loadQuest()).toBeNull();
     expect(st.loadCampaign()).toEqual(JSON.parse(JSON.stringify(next)));
     expect(questById(quest.state.questId)).toBeDefined();
+  });
+
+  it('a floor of the Deep Vaults made by another generator is over; the campaign goes on', () => {
+    const { campaign, quest } = old().delve;
+    mem.set(st.KEYS.campaign, JSON.stringify(campaign));
+    mem.set(st.KEYS.quest, JSON.stringify(quest));
+    expect(st.loadQuest()).toBeNull();
+    keeps(st.loadCampaign(), campaign);
+    st.saveCampaign(newCampaign());
+    expect(st.importSaveData(JSON.stringify({ version: st.SAVE_VERSION, campaign, quest, scenarios: [], book: null, settings: null }))).toBe('ok');
+    expect(st.loadQuest()).toBeNull();
+    keeps(st.loadCampaign(), campaign);
   });
 
   it('is taken from an exported file', () => {

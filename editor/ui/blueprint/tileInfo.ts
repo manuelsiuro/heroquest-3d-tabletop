@@ -5,7 +5,8 @@ import { furnitureTiles } from '../../../src/engine/board';
 import type { Cast } from '../../../src/engine/casting';
 import type { QuestDef } from '../../../src/engine/types';
 import { castAt } from '../../core/cast';
-import { FIND_CATALOG, MONSTER_CATALOG, SCENERY_CATALOG, TRADER_CATALOG } from '../../core/catalog';
+import { FIND_CATALOG, FURNITURE_CATALOG, MONSTER_CATALOG, SCENERY_CATALOG, TRADER_CATALOG } from '../../core/catalog';
+import { lookName } from '../../core/looks';
 import { isFloorChar, isOpenChar } from '../../core/grid';
 import { isOpenAir } from '../../runtime/previewCatalog';
 
@@ -21,10 +22,13 @@ function nameAt(q: QuestDef, cast: Cast | null, who: (folk: FolkId) => string, x
   if (trader) return TRADER_CATALOG[trader.trader].label;
   const villager = q.folk?.find(here);
   if (villager) return who(villager.id);
+  const f = q.furniture.find((o) => furnitureTiles(o).some(([fx, fy]) => fx === x && fy === y));
+  if (f) return lookName(f.look) ?? FURNITURE_CATALOG[f.type].label;
   const plot = q.scenery?.find((s) => furnitureTiles(s).some(([sx, sy]) => sx === x && sy === y));
   if (plot) return SCENERY_CATALOG[plot.kind].label;
   const chest = (cast?.chests ?? q.chests).find(here);
-  return chest ? ['Chest', ...(chest.finds ?? []).map((id) => FIND_CATALOG[id].label)].join(', ') : null;
+  if (chest) return ['Chest', ...(chest.finds ?? []).map((id) => FIND_CATALOG[id].label)].join(', ');
+  return (q.decor ?? []).filter(here).map((o) => lookName(o.look) ?? o.look).join(', ') || null;
 }
 
 function groundAt(q: QuestDef, x: number, y: number): string {

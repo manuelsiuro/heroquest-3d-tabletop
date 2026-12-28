@@ -11,6 +11,8 @@ import { createCaptiveRig, createCompanionRig, createFolkRig, createHeroRig, cre
 import { createChestKind } from '../../src/render/models/treasure';
 import { createKey, createRunestone, createSconce, createSecretSign, createWorkedDoor, type SwitchPiece, type WorkedDoor } from '../../src/render/models/doorworks';
 import { createFurniture } from '../../src/render/models/furniture';
+import { createScenery, loadScenery } from '../../src/render/models/scenery';
+import { createLookDoor } from '../../src/render/models/sceneryDoors';
 import { createPortcullis, createShrine, type PortcullisProp, type ShrineProp } from '../../src/render/models/furnishPieces';
 import { BOARD_RENDER_ORDER } from '../../src/render/models/kit';
 import { createAltar, createChest, createDoor, createStairs, createTrap } from '../../src/render/models/props';
@@ -23,6 +25,7 @@ import { building, BUILDING_MATS } from '../../src/render/models/buildings';
 import { createWaymark } from '../../src/render/models/waymark';
 import { createTerrainLayer } from '../../src/render/models/terrainTiles';
 import { WALL_HEIGHT, WALL_THICKNESS, type AltarProp, type ChestProp, type DoorProp, type Prop, type Quality, type Rig } from '../../src/render/types';
+import { placeOf } from '../core/looks';
 import { isOpenAir, type PreviewSpec } from '../runtime/previewCatalog';
 
 /** A model on show, and the parts the preview's buttons work. */
@@ -211,7 +214,7 @@ function shapePreview(spec: Extract<PreviewSpec, { kind: 'shape' }>, walls: bool
   return group([], {}, root, owned);
 }
 
-function doorPreview({ preset, lock }: Extract<PreviewSpec, { kind: 'door' }>, { quality, secretHint }: PreviewLook): BuiltPreview {
+function doorPreview({ preset, lock, look }: Extract<PreviewSpec, { kind: 'door' }>, { quality, secretHint }: PreviewLook): BuiltPreview {
   const root = new THREE.Group();
   const owned: Owned = [];
   // Between two walls: a secret slab alone would flicker against nothing
@@ -220,19 +223,14 @@ function doorPreview({ preset, lock }: Extract<PreviewSpec, { kind: 'door' }>, {
     const portcullis = createPortcullis(quality);
     return group([portcullis], { portcullis }, root, owned);
   }
-  const workedDoor =
-    preset === 'wood' || preset === 'secret'
-      ? null
-      : createWorkedDoor(
-          {
-            lock: preset === 'locked' ? lock : undefined,
-            stuck: preset === 'stuck' || undefined,
-            rune: preset === 'rune' || preset === 'runeSecret' || undefined,
-            secret: preset === 'illusory' || preset === 'runeSecret',
-            illusory: preset === 'illusory' || undefined,
-          },
-          quality
-        );
+  const kind = {
+    lock: preset === 'locked' ? lock : undefined,
+    stuck: preset === 'stuck' || undefined,
+    rune: preset === 'rune' || preset === 'runeSecret' || undefined,
+    secret: preset === 'secret' || preset === 'illusory' || preset === 'runeSecret',
+    illusory: preset === 'illusory' || undefined,
+  };
+  const workedDoor = createLookDoor(kind, look, quality) ?? (preset === 'wood' || preset === 'secret' ? null : createWorkedDoor(kind, quality));
   // As in the game's furnish.ts: a secret rune door has no worked model and looks like any secret door
   const door = workedDoor ?? createDoor(preset !== 'wood', quality);
   const signs = preset === 'secret' && secretHint !== 'none' ? [createSecretSign(secretHint, quality)] : [];
@@ -301,7 +299,10 @@ function sceneryPreview(def: Extract<PreviewSpec, { kind: 'scenery' }>['def'], s
   return group([], { light }, root, [...parts.values()]);
 }
 
-/** Figures come from files: only they are waited for. */
+/** What `make` builds, once the scenery model `look` is there (none: at once). */
+const withModel = (look: string | undefined, make: () => BuiltPreview): BuiltPreview | Promise<BuiltPreview> => (look ? loadScenery([look]).then(make) : make());
+
+/** Figures and scenery come from files: only they are waited for. */
 export function buildPreview(spec: PreviewSpec, look: PreviewLook): BuiltPreview | Promise<BuiltPreview> {
   const { quality } = look;
   switch (spec.kind) {
@@ -311,7 +312,7 @@ export function buildPreview(spec: PreviewSpec, look: PreviewLook): BuiltPreview
     case 'shape':
       return shapePreview(spec, look.walls);
     case 'door':
-      return doorPreview(spec, look);
+      return withModel(spec.look, () => doorPreview(spec, look));
     case 'monster':
       // Its own figure comes first; those of whatever it calls are not needed here
       return figure(monsterFigures(spec.type)[0], () => createMonsterRig(spec.type, { seed: look.variant, quality, boss: spec.boss }));
@@ -332,12 +333,26 @@ export function buildPreview(spec: PreviewSpec, look: PreviewLook): BuiltPreview
     case 'furniture': {
       // As in the game's furnish.ts: an odd turn swaps width and depth
       const odd = spec.rot % 2 === 1;
-      const f = createFurniture(spec.type, odd ? spec.h : spec.w, odd ? spec.w : spec.h, look.variant, quality);
-      f.root.rotation.y = -spec.rot * (Math.PI / 2);
-      return group([f]);
+      return withModel(spec.look, () => {
+        const f = createScenery(spec.look, quality) ?? createFurniture(spec.type, odd ? spec.h : spec.w, odd ? spec.w : spec.h, look.variant, quality);
+        f.root.rotation.y = -spec.rot * (Math.PI / 2);
+        return group([f]);
+      });
     }
+    case 'decor':
+      return withModel(spec.look, () => {
+        const root = new THREE.Group();
+        const owned: Owned = [];
+        const wall = placeOf(spec.look) === 'wall';
+        if (wall) addWallFrame(root, false, owned);
+        const piece = createScenery(spec.look, quality);
+        // (the wall stands in the middle, its face half its thickness out)
+        if (wall) piece?.root.position.set(0, 0, WALL_THICKNESS / 2);
+        else if (piece) piece.root.rotation.y = -spec.rot * (Math.PI / 2);
+        return group(piece ? [piece] : [], {}, root, owned);
+      });
     case 'trap':
-      return group([createTrap(spec.type)]);
+      return withModel(spec.look, () => group([createScenery(spec.look, quality) ?? createTrap(spec.type)]));
     case 'prop': {
       if (spec.type === 'ward_altar') {
         const altar = createAltar();

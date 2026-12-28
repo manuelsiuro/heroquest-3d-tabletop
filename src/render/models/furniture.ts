@@ -48,6 +48,8 @@ const FURNITURE: Record<FurnitureType, FurnitureDef> = {
   broken_statue: { build: buildBrokenStatue, bySide: true },
   candelabrum: { build: buildCandelabrum, bySide: true, freeYaw: true, light: { color: 0xffc27a, intensity: 1.4, flicker: 0.35 } },
   crate_stack: { build: buildCrateStack },
+  // (only seen when its model did not load)
+  fixture: { build: buildRubble, freeYaw: true },
 };
 
 /**

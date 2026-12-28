@@ -14,11 +14,15 @@ import { createChestKind } from '../models/treasure';
 import { createWaymark } from '../models/waymark';
 import { createAltar, createChest, createDoor, createStairs, createTorch, createTrap, type SecretDoorWalls } from '../models/props';
 import { createFurniture, warmFurniture } from '../models/furniture';
+import { createScenery } from '../models/scenery';
+import { createLookDoor } from '../models/sceneryDoors';
+import { doorKind } from '../../content/scenery';
+import { sceneryPiece } from '../../content/scenery';
 import { createPortcullis, createShrine, type PortcullisProp, type ShrineProp } from '../models/furnishPieces';
 import { createWorkedDoor, runeColor, type WorkedDoor } from '../models/doorworks';
 import { createDecor, DECOR_FLOOR, DECOR_WALL, type FloorDecor, WALL_DECOR_MOUNT_Y, warmDecor } from '../models/decor';
 import { glowMaterial, radialTexture, woodMaterial } from '../materials';
-import type { AltarProp, ChestProp, DoorProp, Prop, Quality } from '../types';
+import type { AltarProp, ChestProp, DoorProp, LightAnchor, Prop, Quality } from '../types';
 import { WALL_HEIGHT } from '../types';
 import { ROOM_THEMES, type BiomeDef, type RoomTheme } from '../biomes';
 import { isDelve } from '../../content/delve/spec';
@@ -77,6 +81,8 @@ const VIGNETTES: Partial<Record<RoomTheme, FloorDecor[][]>> = {
 };
 
 const BOX = new THREE.Box3();
+
+const within = (a: Area, { x, y }: { x: number; y: number }) => x >= a.x0 && x < a.x1 && y >= a.y0 && y < a.y1;
 
 export class Furnishings {
   readonly doors = new Map<string, DoorProp>();
@@ -140,7 +146,7 @@ export class Furnishings {
       // the kits the chunks will need, built once now rather than by the first chunk that needs each
       // (several times a chunk's usual cost on a phone)
       warmFurniture(
-        this.q.furniture.map((f, i) => ({ type: f.type, w: f.w ?? 1, h: f.h ?? 1, seed: i * 13 + 5 })),
+        this.q.furniture.flatMap((f, i) => (f.look ? [] : [{ type: f.type, w: f.w ?? 1, h: f.h ?? 1, seed: i * 13 + 5 }])),
         this.quality
       );
       const themes = new Set(this.b.themes);
@@ -162,7 +168,10 @@ export class Furnishings {
     this.byChunk.set(ci, rec);
     this.collect = rec;
     this.q.furniture.forEach((f, i) => {
-      if (f.x >= area.x0 && f.x < area.x1 && f.y >= area.y0 && f.y < area.y1) this.addFurniture(s, i);
+      if (within(area, f)) this.addFurniture(s, i);
+    });
+    this.q.decor?.forEach((d, i) => {
+      if (within(area, d)) this.addDecor(i, spots);
     });
     this.buildTorches(s, spots, rng(b.w * 131 + b.h + ci * 7919), 6);
     this.scatterDecor(s, area, rng(b.w * 17 + b.h * 3 + 1 + ci * 7919));
@@ -218,7 +227,7 @@ export class Furnishings {
     const h = f.h ?? 1;
     const rot = f.rot ?? 0;
     const odd = rot % 2 === 1;
-    const prop = createFurniture(f.type, odd ? h : w, odd ? w : h, i * 13 + 5, this.quality);
+    const prop: Prop & { light?: LightAnchor } = createScenery(f.look, this.quality) ?? createFurniture(f.type, odd ? h : w, odd ? w : h, i * 13 + 5, this.quality);
     const c = this.world(f.x + (w - 1) / 2, f.y + (h - 1) / 2);
     prop.root.position.copy(c);
     prop.root.rotation.y = (-rot * Math.PI) / 2;
@@ -232,6 +241,27 @@ export class Furnishings {
       const entry = this.lights.add(prop.light, f.y * b.w + f.x, prop.root);
       if (f.type === 'brazier') this.lights.addBrazier(`f${i}`, entry, prop.root, s.kindled.includes(`f${i}`));
     }
+  }
+
+  /** The quest's modelled decor number i: on the floor, on a wall, or overhead. */
+  private addDecor(i: number, spots: BoardMeshes['torchSpots']) {
+    const { look, x, y, rot = 0 } = this.q.decor![i];
+    const place = sceneryPiece(look)?.place;
+    const prop = createScenery(look, this.quality);
+    if (!prop) return;
+    const tile = y * this.b.w + x;
+    prop.root.position.copy(this.world(x, y));
+    if (place === 'wall') {
+      // on the face of its wall, if that stands whole (a piece is made with the wall's face at its origin)
+      const spot = spots.find((o) => o.tile === tile && Math.abs(o.pos.x - prop.root.position.x - DX[rot] * 0.5) < 0.3 && Math.abs(o.pos.z - prop.root.position.z - DY[rot] * 0.5) < 0.3);
+      if (!spot || spot.height < WALL_HEIGHT) return prop.dispose();
+      prop.root.position.set(spot.pos.x, 0, spot.pos.z);
+    }
+    prop.root.rotation.y = (-rot * Math.PI) / 2;
+    if (place === 'overhead') this.applyTallFade(prop.root);
+    this.place(prop, [tile]);
+    if (place === 'wall') this.wallHung.push(prop.root);
+    if (prop.light) this.lights.add(prop.light, tile, prop.root);
   }
 
   /** Furniture that can hide a figure fades where it would (cutaway.ts, tallFade). */
@@ -299,7 +329,10 @@ export class Furnishings {
   private buildProps(s: GameState, furniture: boolean) {
     const b = this.b;
     const q = this.q;
-    if (furniture) q.furniture.forEach((_, i) => this.addFurniture(s, i));
+    if (furniture) {
+      q.furniture.forEach((_, i) => this.addFurniture(s, i));
+      q.decor?.forEach((_, i) => this.addDecor(i, this.boardMeshes.torchSpots));
+    }
     for (const d of s.doors) {
       if (d.portcullis) {
         // an iron grille in the doorway, worked from a lever
@@ -311,7 +344,9 @@ export class Furnishings {
       }
       const walls = d.secret ? this.secretDoorWalls(d.x, d.y, d.d) : undefined;
       // a Deep Vaults door (locked, stuck, rune-sealed, illusory, or a secret one with a sign) has its own model
-      const worked = createWorkedDoor({ ...d, hint: q.doors[s.doors.indexOf(d)]?.hint }, this.quality, walls);
+      const { hint, look } = q.doors[s.doors.indexOf(d)] ?? {};
+      const fits = look !== undefined && sceneryPiece(look)?.of === doorKind(d);
+      const worked = (fits && createLookDoor({ ...d, hint }, look, this.quality)) || createWorkedDoor({ ...d, hint }, this.quality, walls);
       if (worked) this.worked.set(d.id, worked);
       const prop = worked ?? createDoor(d.secret, this.quality, walls);
       prop.root.userData.door = d.id;
@@ -348,7 +383,7 @@ export class Furnishings {
       if (!byRegion.has(sp.region)) byRegion.set(sp.region, []);
       byRegion.get(sp.region)!.push(sp);
     }
-    const taken = new Set<number>();
+    const taken = new Set<number>((this.q.decor ?? []).filter((d) => sceneryPiece(d.look)?.place === 'wall').map((d) => d.y * b.w + d.x));
     const blocked = new Set<number>();
     let postGeo: THREE.BufferGeometry | null = null;
     for (const d of s.doors) blocked.add(d.y * b.w + d.x);
@@ -422,6 +457,7 @@ export class Furnishings {
     const q = this.q;
     const busy = new Set<number>();
     const mark = (x: number, y: number) => busy.add(y * b.w + x);
+    for (const d of q.decor ?? []) if (sceneryPiece(d.look)?.place === 'floor') mark(d.x, d.y);
     if (area) {
       terrainTiles(q).forEach((i) => busy.add(i));
       q.monsters.forEach((m) => mark(m.x, m.y));
@@ -636,7 +672,8 @@ export class Furnishings {
 
   revealTrap(id: string, type: TrapType, x: number, y: number) {
     if (this.traps.has(id)) return;
-    const t = createTrap(type);
+    const look = this.q.traps.find((o) => o.x === x && o.y === y && o.type === type)?.look;
+    const t = createScenery(look, this.quality) ?? createTrap(type);
     t.root.position.copy(this.world(x, y));
     this.level.add(t.root);
     this.traps.set(id, t);

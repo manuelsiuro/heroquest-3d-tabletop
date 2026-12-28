@@ -40,7 +40,7 @@ export function useMapEdits(deps: MapEditDeps): Pick<StrokeHost, 'onPickEdge' | 
     onPickEdge: (x, y, d) => {
       let index: number | null = null;
       editQuest((q) => {
-        const res = toggleOrPlaceDoor(q, x, y, d, opts.doorPreset, opts.doorLock);
+        const res = toggleOrPlaceDoor(q, x, y, d, opts.doorPreset, opts.doorLock, opts.doorLook || undefined);
         index = res.index;
         return res.quest;
       });

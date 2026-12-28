@@ -2,6 +2,7 @@
 
 import type { QuestDef } from '../../src/engine/types';
 import { MONSTER_CATALOG, SCENERY_CATALOG } from './catalog';
+import { placeLook } from './looks';
 import { floodFillTile, paintTile, resolveChar, stampRoomShape } from './grid';
 import { addTriggerSpawn, placeChest, placeFurniture, placeKey, placeMonster, placePiece, placeProp, placeTrader, placeTrap, setCompanionTile, setExitTile, setStartTile, toggleBridgeTile } from './ops';
 import { placeFolk, placeScenery } from './places';
@@ -35,6 +36,11 @@ export const INITIAL_OPTS: ToolOptions = {
   furnitureW: 2,
   furnitureH: 1,
   furnitureRot: 0,
+  look: 'feast_table',
+  lookRot: 0,
+  doorLook: '',
+  furnitureLook: '',
+  trapLook: '',
   trapType: 'spear',
   propType: 'ward_altar',
   terrainType: 'water',
@@ -84,9 +90,13 @@ export function applyTool(q: QuestDef, tool: ToolId, x: number, y: number, opts:
     case 'folk':
       return put('folk', placeFolk(q, x, y, opts.folkId));
     case 'furniture':
-      return put('furniture', placeFurniture(q, x, y, opts.furnitureType, { w: opts.furnitureW, h: opts.furnitureH, rot: opts.furnitureRot }));
+      return put('furniture', placeFurniture(q, x, y, opts.furnitureType, { w: opts.furnitureW, h: opts.furnitureH, rot: opts.furnitureRot, look: opts.furnitureLook || undefined }));
+    case 'decor': {
+      const { kind, ...laid } = placeLook(q, x, y, opts.look, opts.lookRot);
+      return put(kind, laid);
+    }
     case 'trap':
-      return put('trap', placeTrap(q, x, y, opts.trapType));
+      return put('trap', placeTrap(q, x, y, opts.trapType, opts.trapLook || undefined));
     case 'prop':
       return put('prop', placeProp(q, x, y, opts.propType));
     case 'key':

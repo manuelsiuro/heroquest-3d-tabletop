@@ -1,9 +1,10 @@
 // The Inspector's card for a door, and what opens it.
 
 import { MONSTER_CATALOG, PIECE_CATALOG } from '../../core/catalog';
+import { doorLooks } from '../../core/looks';
 import { moveDoor, updateDoor } from '../../core/ops';
 import type { DoorSide } from '../../core/types';
-import { type CardProps, CheckField, CoordRow, KeySelect, ObjectHead, OptionalNumberField, OptionalSelectField, SelectField } from './fields';
+import { type CardProps, CheckField, CoordRow, KeySelect, LookSelect, ObjectHead, OptionalNumberField, OptionalSelectField, SelectField } from './fields';
 
 export function DoorCard({ q, index, edit, tools }: CardProps) {
   const d = q.doors[index];
@@ -29,6 +30,7 @@ export function DoorCard({ q, index, edit, tools }: CardProps) {
       <CheckField label="Portcullis (lever-driven)" checked={Boolean(d.portcullis)} onChange={(on) => edit((q) => updateDoor(q, index, { portcullis: on || undefined }))} />
       <CheckField label="Stuck (bash to open)" checked={Boolean(d.stuck)} onChange={(on) => edit((q) => updateDoor(q, index, { stuck: on || undefined }))} />
       <CheckField label="Rune-sealed (switch)" checked={Boolean(d.rune)} onChange={(on) => edit((q) => updateDoor(q, index, { rune: on || undefined }))} />
+      <LookSelect looks={doorLooks(d)} value={d.look} onChange={(look) => edit((q) => updateDoor(q, index, { look }))} />
       <KeySelect label="Lock Key Color" none="(unlocked)" value={d.lock} onChange={(lock) => edit((q) => updateDoor(q, index, { lock }))} />
       <div className="ed-field-row">
         <OptionalNumberField label="Toughness" min={1} placeholder="default" value={d.toughness} onChange={(n) => edit((q) => updateDoor(q, index, { toughness: n }), `door:${index}:tough`)} />

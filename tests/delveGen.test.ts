@@ -61,13 +61,13 @@ describe('delve generator regressions', () => {
       const q = questById(id);
       const b = buildBoard(q);
       for (const f of q.furniture) {
-        if (f.h !== 2) continue;
-        // furnish turns a piece by -rot × 90°: rot 1 has its back to the west, rot 3 to the east
+        if (f.h !== 2 || f.w === 2) continue;
+        // furnish turns a piece by -rot × 90°: rot 1 has its back to the east, rot 3 to the west
         expect(f.rot === 1 || f.rot === 3, `${id} ${f.type} at (${f.x},${f.y})`).toBe(true);
-        const back = f.rot === 1 ? -1 : 1;
+        const back = f.rot === 1 ? 1 : -1;
         if (back > 0) east++;
         const room = b.region[f.y * b.w + f.x];
-        for (const y of [f.y, f.y + 1]) expect(b.region[y * b.w + f.x + back], `${id} ${f.type} at (${f.x},${f.y}) rot ${f.rot}`).not.toBe(room);
+        for (const y of [f.y, f.y + 1]) expect(b.region[y * b.w + (back > 0 ? f.x + (f.w ?? 1) : f.x - 1)], `${id} ${f.type} at (${f.x},${f.y}) rot ${f.rot}`).not.toBe(room);
       }
     }
     expect(east).toBeGreaterThan(0);

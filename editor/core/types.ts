@@ -38,6 +38,7 @@ export type ToolId =
   | 'folk'
   | 'scenery'
   | 'furniture'
+  | 'decor'
   | 'trap'
   | 'prop'
   | 'terrain'
@@ -87,6 +88,13 @@ export interface ToolOptions {
   furnitureW: number;
   furnitureH: number;
   furnitureRot: 0 | 1 | 2 | 3;
+  /** Dungeon scenery: a piece of src/content/scenery, and the side its back is to. */
+  look: string;
+  lookRot: 0 | 1 | 2 | 3;
+  /** The looks of the doors, furniture and traps placed; empty: the plain one. */
+  doorLook: string;
+  furnitureLook: string;
+  trapLook: string;
   trapType: TrapType;
   propType: PropType;
   terrainType: Exclude<Terrain, 'bridge'>;
@@ -109,6 +117,7 @@ export type Selection =
   | { kind: 'folk'; index: number }
   | { kind: 'scenery'; index: number }
   | { kind: 'furniture'; index: number }
+  | { kind: 'decor'; index: number }
   | { kind: 'trap'; index: number }
   | { kind: 'prop'; index: number }
   | { kind: 'piece'; index: number }
@@ -174,6 +183,8 @@ export type QuickFixId =
   | 'move-traders'
   | 'move-folk'
   | 'settle-scenery'
+  | 'plain-looks'
+  | 'drop-decor'
   | 'peaceful-rules'
   | 'drop-unfit-habitats';
 

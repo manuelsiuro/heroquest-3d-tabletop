@@ -8,7 +8,7 @@ import { SCENERY_BYTES, type SceneryModel } from '../src/content/scenery';
 import { catalogueUrl } from '../src/lib/catalogueUrl';
 import { preloadFigures } from '../src/render/models/figureAssets';
 import { createGltfRig } from '../src/render/models/gltfRig';
-import { createScenery } from '../src/render/models/scenery';
+import { createScenery, loadScenery } from '../src/render/models/scenery';
 import type { Rig } from '../src/render/types';
 import { h } from './kit/dom';
 import { markBook } from './kit/marks';
@@ -46,7 +46,13 @@ const own = new THREE.PointLight('#ffffff', 0, 4.5, 2);
 scene.add(own);
 
 const HERO = 'sellsword';
-type Piece = Awaited<ReturnType<typeof createScenery>>;
+type Piece = NonNullable<ReturnType<typeof createScenery>>;
+async function piece(id: string, q = quality): Promise<Piece> {
+  await loadScenery([id]);
+  const p = createScenery(id, q);
+  if (!p) throw new Error(`no model for ${id}`);
+  return p;
+}
 let shown: Piece | null = null;
 let current: SceneryRow | null = null;
 let hero: Rig | null = null;
@@ -102,7 +108,7 @@ async function show(id: string) {
   const row = byId.get(id);
   if (!row?.model) return;
   const mine = ++ticket;
-  const next = await createScenery(id, quality);
+  const next = await piece(id);
   if (mine !== ticket) return next.dispose();
   shown?.dispose();
   shown = next;
@@ -238,7 +244,7 @@ document.body.append(wall);
 
 const picture = thumbnails(
   async (id) => {
-    const p = await createScenery(id, 'high');
+    const p = await piece(id, 'high');
     p.update?.(0, 0);
     return p;
   },

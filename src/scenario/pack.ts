@@ -96,6 +96,7 @@ export const ALL_FURNITURE: readonly FurnitureType[] = [
   'broken_statue',
   'candelabrum',
   'crate_stack',
+  'fixture',
 ];
 
 export const ALL_TRAPS: readonly TrapType[] = ['pit', 'spear', 'glyph'];

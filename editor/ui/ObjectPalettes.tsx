@@ -15,9 +15,10 @@ import {
   traderDeals,
   TRAP_CATALOG,
 } from '../core/catalog';
+import { furnitureLooks, presetLooks, trapLooks } from '../core/looks';
 import { PAINTABLE_TERRAINS, type DoorPreset, type ToolOptions } from '../core/types';
 import { EdIcon } from './icons';
-import { CheckField, DoorSelect, KeySelect, NumberField, OptionalSelectField, TextField } from './inspector/fields';
+import { CheckField, DoorSelect, KeySelect, LookSelect, NumberField, OptionalSelectField, TextField } from './inspector/fields';
 import { BrushSize, Fold, PaletteCard, PaletteList, ScrollList, type PaletteProps } from './paletteParts';
 import { MonsterPicker } from './Pickers';
 
@@ -34,9 +35,10 @@ export function DoorPalette({ opts, onOpts }: PaletteProps) {
       <PaletteList>
         {(Object.keys(DOOR_PRESET_CATALOG) as DoorPreset[]).map((id) => {
           const d = DOOR_PRESET_CATALOG[id];
-          return <PaletteCard key={id} on={opts.doorPreset === id} onClick={() => onOpts({ doorPreset: id })} color={d.color} token="D" label={d.label} meta={d.desc} />;
+          return <PaletteCard key={id} on={opts.doorPreset === id} onClick={() => onOpts({ doorPreset: id, doorLook: '' })} color={d.color} token="D" label={d.label} meta={d.desc} />;
         })}
       </PaletteList>
+      <LookSelect looks={presetLooks(opts.doorPreset)} value={opts.doorLook} onChange={(look) => onOpts({ doorLook: look ?? '' })} />
       {opts.doorPreset === 'locked' && (
         <div>
           <div className="ed-section-label">Key Color</div>
@@ -101,7 +103,7 @@ export function TraderPalette({ opts, onOpts }: PaletteProps) {
 
 export function FurniturePalette({ opts, onOpts, search, onSearch }: PaletteProps & { search: string; onSearch(text: string): void }) {
   const wanted = search.trim().toLowerCase();
-  const shown = ALL_FURNITURE.filter((id) => FURNITURE_CATALOG[id].label.toLowerCase().includes(wanted) || id.toLowerCase().includes(wanted));
+  const shown = ALL_FURNITURE.filter((id) => id !== 'fixture' && (FURNITURE_CATALOG[id].label.toLowerCase().includes(wanted) || id.toLowerCase().includes(wanted)));
   return (
     <>
       <input
@@ -120,7 +122,7 @@ export function FurniturePalette({ opts, onOpts, search, onSearch }: PaletteProp
             <PaletteCard
               key={id}
               on={opts.furnitureType === id}
-              onClick={() => onOpts({ furnitureType: id, furnitureW: f.defaultW, furnitureH: f.defaultH, furnitureRot: 0 })}
+              onClick={() => onOpts({ furnitureType: id, furnitureW: f.defaultW, furnitureH: f.defaultH, furnitureRot: 0, furnitureLook: '' })}
               color={f.color}
               token={f.short}
               label={f.label}
@@ -129,9 +131,10 @@ export function FurniturePalette({ opts, onOpts, search, onSearch }: PaletteProp
           );
         })}
       </ScrollList>
+      <LookSelect looks={furnitureLooks({ type: opts.furnitureType, x: 0, y: 0, w: opts.furnitureW, h: opts.furnitureH, rot: opts.furnitureRot })} value={opts.furnitureLook} onChange={(look) => onOpts({ furnitureLook: look ?? '' })} />
       <div className="ed-field-row-3">
-        <NumberField label="W" min={1} max={4} value={opts.furnitureW} onChange={(furnitureW) => onOpts({ furnitureW })} />
-        <NumberField label="H" min={1} max={4} value={opts.furnitureH} onChange={(furnitureH) => onOpts({ furnitureH })} />
+        <NumberField label="W" min={1} max={4} value={opts.furnitureW} onChange={(furnitureW) => onOpts({ furnitureW, furnitureLook: '' })} />
+        <NumberField label="H" min={1} max={4} value={opts.furnitureH} onChange={(furnitureH) => onOpts({ furnitureH, furnitureLook: '' })} />
         <div className="ed-field">
           <span className="ed-label">Rot (Q)</span>
           <button type="button" className="ed-btn" style={{ height: '1.75rem' }} onClick={() => onOpts(turnFurniture(opts))}>
@@ -145,12 +148,15 @@ export function FurniturePalette({ opts, onOpts, search, onSearch }: PaletteProp
 
 export function TrapPalette({ opts, onOpts }: PaletteProps) {
   return (
-    <PaletteList>
-      {ALL_TRAPS.map((id) => {
-        const t = TRAP_CATALOG[id];
-        return <PaletteCard key={id} on={opts.trapType === id} onClick={() => onOpts({ trapType: id })} color={t.color} token={t.short} label={t.label} />;
-      })}
-    </PaletteList>
+    <>
+      <PaletteList>
+        {ALL_TRAPS.map((id) => {
+          const t = TRAP_CATALOG[id];
+          return <PaletteCard key={id} on={opts.trapType === id} onClick={() => onOpts({ trapType: id, trapLook: '' })} color={t.color} token={t.short} label={t.label} />;
+        })}
+      </PaletteList>
+      <LookSelect looks={trapLooks(opts.trapType)} value={opts.trapLook} onChange={(look) => onOpts({ trapLook: look ?? '' })} />
+    </>
   );
 }
 

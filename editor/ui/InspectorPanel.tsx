@@ -12,7 +12,7 @@ import type { EditQuest, InspectorTools } from './inspector/fields';
 import { NoneCard, RoomCard, TileCard } from './inspector/mapCards';
 import { AreaCard, ManyCard, RoomTools, type RunCommand } from './inspector/ManyCard';
 import { MonsterCard } from './inspector/MonsterCard';
-import { FurnitureCard, KeyCard, MarkerCard, PieceCard, PropCard, TraderCard, TrapCard, TriggerCard } from './inspector/objectCards';
+import { DecorCard, FurnitureCard, KeyCard, MarkerCard, PieceCard, PropCard, TraderCard, TrapCard, TriggerCard } from './inspector/objectCards';
 import { FolkCard, SceneryCard } from './inspector/placeCards';
 import { QuestTab } from './inspector/QuestTab';
 import { ScenarioTab, type ScenarioTabProps } from './inspector/ScenarioTab';
@@ -40,6 +40,7 @@ const CARDS = {
   trader: TraderCard,
   scenery: SceneryCard,
   furniture: FurnitureCard,
+  decor: DecorCard,
   trap: TrapCard,
   prop: PropCard,
   piece: PieceCard,

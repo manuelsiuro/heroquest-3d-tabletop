@@ -82,7 +82,7 @@ export const READY_PIECES: readonly Prefab[] = [
     biome: 'throne',
     doors: [{ x: 3, y: 7, d: 'S' }],
     furniture: [
-      { type: 'throne', x: 3, y: 0, rot: 2 },
+      { type: 'throne', x: 3, y: 0 },
       { type: 'pillar', x: 1, y: 2 },
       { type: 'pillar', x: 5, y: 2 },
       { type: 'pillar', x: 1, y: 4 },

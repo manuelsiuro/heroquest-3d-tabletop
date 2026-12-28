@@ -4,10 +4,12 @@ import { questDepth } from '../../../src/content/depth';
 import { TRADER_IDS, TRADERS } from '../../../src/content/traders';
 import { KEY_COLORS, PIECE_TYPES, type QuestDef } from '../../../src/engine/types';
 import { FURNITURE_CATALOG, goodsLabel, KEY_CATALOG, PIECE_CATALOG, PROP_CATALOG, TRADER_CATALOG, traderDeals, TRAP_CATALOG } from '../../core/catalog';
-import { moveFurniture, moveKey, movePiece, moveProp, moveTrader, moveTrap, rotateFurniture, updateFurniture, updateKey, updatePiece, updateProp, updateTrader, updateTrap } from '../../core/ops';
+import { moveEntity, moveFurniture, moveKey, movePiece, moveProp, moveTrader, moveTrap, rotateFurniture, updateFurniture, updateKey, updatePiece, updateProp, updateTrader, updateTrap } from '../../core/ops';
 import { ALL_FURNITURE, ALL_TRAPS } from '../../../src/scenario/pack';
+import { badDecor, findLooks, furnitureLooks, lookName, PLACE_CATALOG, placeOf, rotateDecor, trapLooks, updateDecor } from '../../core/looks';
 import { EdIcon } from '../icons';
-import { type CardProps, CheckField, CoordRow, DoorSelect, NumberField, ObjectHead, SelectField, TextField } from './fields';
+import { SIDES } from '../LookPalette';
+import { type CardProps, CheckField, CoordRow, DoorSelect, LookSelect, NumberField, ObjectHead, SelectField, TextField } from './fields';
 
 export function TraderCard({ q, index, edit, tools }: CardProps) {
   const t = q.traders?.[index];
@@ -33,26 +35,44 @@ export function FurnitureCard({ q, index, edit, tools }: CardProps) {
   if (!f) return null;
   return (
     <div className="ed-card">
-      <ObjectHead title={`${FURNITURE_CATALOG[f.type].label} (f${index})`} onDuplicate={tools.onDuplicate} onDelete={tools.onDelete}>
+      <ObjectHead title={`${lookName(f.look) ?? FURNITURE_CATALOG[f.type].label} (f${index})`} onDuplicate={tools.onDuplicate} onDelete={tools.onDelete}>
         <button type="button" className="ed-btn ed-btn-sm" aria-label="Rotate furniture" onClick={() => edit((q) => rotateFurniture(q, index))}>
           <EdIcon name="rotate" size={12} />
         </button>
       </ObjectHead>
       <CoordRow q={q} x={f.x} y={f.y} onMove={(nx, ny) => edit((q) => moveFurniture(q, index, nx, ny))} />
-      <SelectField label="Furniture Type" value={f.type} options={ALL_FURNITURE.map((id) => [id, FURNITURE_CATALOG[id].label])} onChange={(type) => edit((q) => updateFurniture(q, index, { type }))} />
+      <SelectField label="Furniture Type" value={f.type} options={ALL_FURNITURE.map((id) => [id, FURNITURE_CATALOG[id].label])} onChange={(type) => edit((q) => updateFurniture(q, index, { type, look: undefined }))} />
+      <LookSelect looks={furnitureLooks(f)} value={f.look} onChange={(look) => edit((q) => updateFurniture(q, index, { look }))} />
       <div className="ed-field-row-3">
         <NumberField label="W" min={1} max={6} value={f.w ?? 1} onChange={(n) => edit((q) => updateFurniture(q, index, { w: n }))} />
         <NumberField label="H" min={1} max={6} value={f.h ?? 1} onChange={(n) => edit((q) => updateFurniture(q, index, { h: n }))} />
         <label className="ed-field">
-          <span className="ed-label">Rot</span>
+          <span className="ed-label">Back to</span>
           <select className="ed-select" value={f.rot ?? 0} onChange={(e) => edit((q) => updateFurniture(q, index, { rot: Number(e.target.value) as 0 | 1 | 2 | 3 }))}>
-            <option value={0}>0°</option>
-            <option value={1}>90°</option>
-            <option value={2}>180°</option>
-            <option value={3}>270°</option>
+            {SIDES.map((side, i) => <option key={side} value={i}>{side}</option>)}
           </select>
         </label>
       </div>
+    </div>
+  );
+}
+
+export function DecorCard({ q, index, edit, tools }: CardProps) {
+  const o = q.decor?.[index];
+  if (!o) return null;
+  const place = placeOf(o.look);
+  return (
+    <div className="ed-card">
+      <ObjectHead title={lookName(o.look) ?? o.look} onDuplicate={tools.onDuplicate} onDelete={tools.onDelete}>
+        <button type="button" className="ed-btn ed-btn-sm" title="Rotate (Q)" aria-label="Rotate decor" onClick={() => edit((q) => rotateDecor(q, index))}>
+          <EdIcon name="rotate" size={12} />
+        </button>
+      </ObjectHead>
+      <CoordRow q={q} x={o.x} y={o.y} onMove={(x, y) => edit((q) => moveEntity(q, { kind: 'decor', index }, x, y))} />
+      <SelectField label="Piece" value={o.look} options={findLooks('', place, '').map((m) => [m.id, m.name])} onChange={(look) => edit((q) => updateDecor(q, index, { look }))} />
+      <SelectField label={place === 'wall' ? 'On the wall to the' : 'Back to the'} value={SIDES[o.rot ?? 0]} options={SIDES.map((s) => [s, s])} onChange={(s) => edit((q) => updateDecor(q, index, { rot: SIDES.indexOf(s) as 0 | 1 | 2 | 3 }))} />
+      {badDecor(q).includes(index) && <div className="ed-hint ed-hint-warn">It will not show here: it needs a floor under it, and a wall piece a wall without a door behind it.</div>}
+      <div className="ed-hint">{PLACE_CATALOG[place].note}</div>
     </div>
   );
 }
@@ -64,7 +84,8 @@ export function TrapCard({ q, index, edit, tools }: CardProps) {
     <div className="ed-card">
       <ObjectHead title={TRAP_CATALOG[t.type].label} onDuplicate={tools.onDuplicate} onDelete={tools.onDelete} />
       <CoordRow q={q} x={t.x} y={t.y} onMove={(nx, ny) => edit((q) => moveTrap(q, index, nx, ny))} />
-      <SelectField label="Type" value={t.type} options={ALL_TRAPS.map((id) => [id, TRAP_CATALOG[id].label])} onChange={(type) => edit((q) => updateTrap(q, index, { type }))} />
+      <SelectField label="Type" value={t.type} options={ALL_TRAPS.map((id) => [id, TRAP_CATALOG[id].label])} onChange={(type) => edit((q) => updateTrap(q, index, { type, look: undefined }))} />
+      <LookSelect looks={trapLooks(t.type)} value={t.look} onChange={(look) => edit((q) => updateTrap(q, index, { look }))} />
     </div>
   );
 }

@@ -9,6 +9,7 @@ import type { Selection, ToolId, ToolOptions } from '../core/types';
 import { resolvePreviewSpec, resolveSelectionPreviewSpec } from '../runtime/previewCatalog';
 import { EdIcon } from './icons';
 import { ModelPreview3D } from './ModelPreview3D';
+import { EVERY_LOOK, LookPalette } from './LookPalette';
 import { ChestPalette, DoorPalette, FurniturePalette, KeyPalette, MonsterPalette, PiecePalette, PropPalette, StartPalette, TerrainPalette, TraderPalette, TrapPalette, TriggerSpawnPalette } from './ObjectPalettes';
 import type { PaletteProps } from './paletteParts';
 import { FolkPalette, SceneryPalette } from './PlacePalettes';
@@ -26,6 +27,7 @@ const TOOL_HINTS: Partial<Record<ToolId, string>> = {
 function Palette({ tool, onNewBridge, ...p }: PaletteProps & { tool: ToolId; onNewBridge(): void }) {
   // Kept here, so that it is still there when the tool is taken up again
   const [furnitureSearch, setFurnitureSearch] = useState('');
+  const [lookSearch, setLookSearch] = useState(EVERY_LOOK);
   switch (tool) {
     case 'paint':
     case 'line':
@@ -49,6 +51,8 @@ function Palette({ tool, onNewBridge, ...p }: PaletteProps & { tool: ToolId; onN
       return <SceneryPalette {...p} />;
     case 'furniture':
       return <FurniturePalette {...p} search={furnitureSearch} onSearch={setFurnitureSearch} />;
+    case 'decor':
+      return <LookPalette {...p} search={lookSearch} onSearch={setLookSearch} />;
     case 'trap':
       return <TrapPalette {...p} />;
     case 'prop':

@@ -39,6 +39,7 @@ import {
   TRADER_CATALOG,
   TRAP_CATALOG,
 } from '../core/catalog';
+import { lookName, lookSize, PLACE_CATALOG, placeOf } from '../core/looks';
 import type { DoorPreset, PaintTarget, Selection, ToolId, ToolOptions } from '../core/types';
 
 const HERO_LABELS: Record<HeroClass, string> = {
@@ -52,14 +53,15 @@ const HERO_LABELS: Record<HeroClass, string> = {
 export type PreviewSpec = { title: string; badge: string } & (
   | { kind: 'surface'; target: PaintTarget; theme: Theme; biome: Biome }
   | { kind: 'shape'; shape: RoomShape; w: number; h: number; variant: number; theme: Theme; biome: Biome }
-  | { kind: 'door'; preset: DoorPreset; lock: KeyColor }
+  | { kind: 'door'; preset: DoorPreset; lock: KeyColor; look?: string }
   | { kind: 'monster'; type: MonsterType; boss: boolean }
   | { kind: 'chest'; chestKind?: ChestKind }
   | { kind: 'trader'; trader: TraderId }
   | { kind: 'folk'; folk: FolkId }
   | { kind: 'scenery'; def: Required<Pick<SceneryDef, 'kind' | 'w' | 'h' | 'face'>> }
-  | { kind: 'furniture'; type: FurnitureType; w: number; h: number; rot: 0 | 1 | 2 | 3 }
-  | { kind: 'trap'; type: TrapType }
+  | { kind: 'furniture'; type: FurnitureType; w: number; h: number; rot: 0 | 1 | 2 | 3; look?: string }
+  | { kind: 'decor'; look: string; rot: 0 | 1 | 2 | 3 }
+  | { kind: 'trap'; type: TrapType; look?: string }
   | { kind: 'prop'; type: PropType }
   | { kind: 'terrain'; type: Exclude<Terrain, 'bridge'>; brushSize: 1 | 2 | 3; biome: Biome }
   | { kind: 'piece'; type: PieceType }
@@ -102,9 +104,16 @@ function scenerySpec(s: Pick<SceneryDef, 'kind' | 'w' | 'h' | 'face'>): PreviewS
   return { kind: 'scenery', def, title: SCENERY_CATALOG[s.kind].label, badge: `${def.w}×${def.h}` };
 }
 
-const furnitureSpec = (type: FurnitureType, w: number, h: number, rot: 0 | 1 | 2 | 3): PreviewSpec => ({ kind: 'furniture', type, w, h, rot, title: FURNITURE_CATALOG[type].label, badge: `${w}×${h}` });
+const furnitureSpec = (type: FurnitureType, w: number, h: number, rot: 0 | 1 | 2 | 3, look?: string): PreviewSpec => ({ kind: 'furniture', type, w, h, rot, look, title: lookName(look) ?? FURNITURE_CATALOG[type].label, badge: `${w}×${h}` });
 
-const trapSpec = (type: TrapType): PreviewSpec => ({ kind: 'trap', type, title: TRAP_CATALOG[type].label, badge: type });
+/** A piece of dungeon scenery, as the tool would put it down. */
+function lookSpec(look: string, rot: 0 | 1 | 2 | 3): PreviewSpec {
+  if (placeOf(look) !== 'solid') return { kind: 'decor', look, rot, title: lookName(look) ?? look, badge: PLACE_CATALOG[placeOf(look)].label };
+  const { w, h } = lookSize(look, rot);
+  return furnitureSpec('fixture', w, h, rot, look);
+}
+
+const trapSpec = (type: TrapType, look?: string): PreviewSpec => ({ kind: 'trap', type, look, title: lookName(look) ?? TRAP_CATALOG[type].label, badge: type });
 
 const propSpec = (type: PropType): PreviewSpec => ({ kind: 'prop', type, title: PROP_CATALOG[type].label, badge: type === 'ward_altar' ? 'altar' : 'shrine' });
 
@@ -150,7 +159,7 @@ export function resolvePreviewSpec(tool: ToolId, opts: ToolOptions, biome: Biome
         badge: `${opts.shapeW}×${opts.shapeH}`,
       };
     case 'door':
-      return { kind: 'door', preset: opts.doorPreset, lock: opts.doorLock, title: DOOR_PRESET_CATALOG[opts.doorPreset].label, badge: opts.doorPreset === 'locked' ? opts.doorLock : 'door' };
+      return { kind: 'door', preset: opts.doorPreset, lock: opts.doorLock, look: opts.doorLook || undefined, title: lookName(opts.doorLook) ?? DOOR_PRESET_CATALOG[opts.doorPreset].label, badge: opts.doorPreset === 'locked' ? opts.doorLock : 'door' };
     case 'monster':
       return monsterSpec(opts.monsterType, opts.monsterBoss);
     case 'chest':
@@ -162,9 +171,11 @@ export function resolvePreviewSpec(tool: ToolId, opts: ToolOptions, biome: Biome
     case 'scenery':
       return scenerySpec({ kind: opts.sceneryKind, w: opts.sceneryW, h: opts.sceneryH, face: opts.sceneryFace });
     case 'furniture':
-      return furnitureSpec(opts.furnitureType, opts.furnitureW, opts.furnitureH, opts.furnitureRot);
+      return furnitureSpec(opts.furnitureType, opts.furnitureW, opts.furnitureH, opts.furnitureRot, opts.furnitureLook || undefined);
+    case 'decor':
+      return lookSpec(opts.look, opts.lookRot);
     case 'trap':
-      return trapSpec(opts.trapType);
+      return trapSpec(opts.trapType, opts.trapLook || undefined);
     case 'prop':
       return propSpec(opts.propType);
     case 'terrain':
@@ -195,7 +206,7 @@ export function resolveSelectionPreviewSpec(quest: QuestDef, sel: Selection | nu
       const d = quest.doors[sel.index];
       if (!d) return null;
       const preset = doorPreset(d);
-      return { kind: 'door', preset, lock: d.lock ?? 'iron', title: `${DOOR_PRESET_CATALOG[preset].label} (d${sel.index + 1})`, badge: d.lock ?? preset };
+      return { kind: 'door', preset, lock: d.lock ?? 'iron', look: d.look, title: `${lookName(d.look) ?? DOOR_PRESET_CATALOG[preset].label} (d${sel.index + 1})`, badge: d.lock ?? preset };
     }
     case 'monster': {
       const m = quest.monsters[sel.index];
@@ -219,11 +230,15 @@ export function resolveSelectionPreviewSpec(quest: QuestDef, sel: Selection | nu
     }
     case 'furniture': {
       const f = quest.furniture[sel.index];
-      return f ? furnitureSpec(f.type, f.w ?? 1, f.h ?? 1, f.rot ?? 0) : null;
+      return f ? furnitureSpec(f.type, f.w ?? 1, f.h ?? 1, f.rot ?? 0, f.look) : null;
+    }
+    case 'decor': {
+      const o = quest.decor?.[sel.index];
+      return o ? lookSpec(o.look, o.rot ?? 0) : null;
     }
     case 'trap': {
       const t = quest.traps[sel.index];
-      return t ? trapSpec(t.type) : null;
+      return t ? trapSpec(t.type, t.look) : null;
     }
     case 'prop': {
       const p = quest.props?.[sel.index];
@@ -253,6 +268,8 @@ export function resolveSelectionPreviewSpec(quest: QuestDef, sel: Selection | nu
   }
 }
 
+const looked = (look: string | undefined) => (look ? `:${look}` : '');
+
 /** The same for two specs that show the same model. */
 export function previewSpecKey(spec: PreviewSpec): string {
   switch (spec.kind) {
@@ -261,7 +278,7 @@ export function previewSpecKey(spec: PreviewSpec): string {
     case 'shape':
       return `shape:${spec.shape}:${spec.w}x${spec.h}:v${spec.variant}:${spec.theme}:${spec.biome}`;
     case 'door':
-      return `door:${spec.preset}:${spec.lock}`;
+      return `door:${spec.preset}:${spec.lock}${looked(spec.look)}`;
     case 'monster':
       return `monster:${spec.type}:${spec.boss ? 1 : 0}`;
     case 'chest':
@@ -273,9 +290,11 @@ export function previewSpecKey(spec: PreviewSpec): string {
     case 'scenery':
       return `scenery:${spec.def.kind}:${spec.def.w}x${spec.def.h}:${spec.def.face}`;
     case 'furniture':
-      return `furniture:${spec.type}:${spec.w}x${spec.h}:${spec.rot}`;
+      return `furniture:${spec.type}:${spec.w}x${spec.h}:${spec.rot}${looked(spec.look)}`;
+    case 'decor':
+      return `decor:${spec.look}:${spec.rot}`;
     case 'trap':
-      return `trap:${spec.type}`;
+      return `trap:${spec.type}${looked(spec.look)}`;
     case 'prop':
       return `prop:${spec.type}`;
     case 'terrain':

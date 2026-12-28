@@ -82,6 +82,7 @@ export function occupancy(q: QuestDef, W: number, H: number): Occupancy {
   for (const p of q.props ?? []) put(p.x, p.y, true);
   for (const m of q.monsters) put(m.x, m.y);
   for (const t of q.traps) put(t.x, t.y);
+  for (const k of q.keys ?? []) put(k.x, k.y);
   for (const t of q.terrain ?? []) for (const [x, y] of furnitureTiles(t)) put(x, y, t.type === 'chasm');
   for (const p of q.pieces ?? []) for (const [x, y] of pieceTiles(p)) put(x, y, SOLID_PIECE[p.type] || p.type === 'bridge');
   if (q.companion) put(q.companion.x, q.companion.y);

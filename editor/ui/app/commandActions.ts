@@ -39,9 +39,9 @@ export function commandActions(ed: EditorState): Actions {
     delete: studio.remove,
     rotate: () => {
       // a brush that turns goes first, unless the selection is what it just placed
-      const inHand = !studio.held && (tool === 'furniture' || tool === 'scenery') && selection.kind !== tool;
+      const inHand = !studio.held && (tool === 'furniture' || tool === 'scenery' || tool === 'decor') && selection.kind !== tool && !(tool === 'decor' && selection.kind === 'furniture');
       if (!inHand && studio.turn('right')) return;
-      patchOpts(tool === 'scenery' ? turnScenery(opts) : turnFurniture(opts));
+      patchOpts(tool === 'scenery' ? turnScenery(opts) : tool === 'decor' ? { lookRot: ((opts.lookRot + 1) % 4) as 0 | 1 | 2 | 3 } : turnFurniture(opts));
     },
     mirror: () => studio.turn('mirror'),
     place: () => studio.putDown(),

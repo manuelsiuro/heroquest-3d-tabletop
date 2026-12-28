@@ -148,6 +148,10 @@ export function SelectField<T extends string>({ label, value, disabled, options,
 
 export const KeySelect = (p: Omit<OptionalSelectProps<KeyColor>, 'options'>) => <OptionalSelectField {...p} options={KEY_COLORS.map((k) => [k, KEY_CATALOG[k].label])} />;
 
+/** The modelled look of a door, a trap or a piece of furniture; nothing where there is none to choose. */
+export const LookSelect = ({ looks, value, onChange }: { looks: ReadonlyArray<readonly [string, string]>; value: string | undefined; onChange(look: string | undefined): void }) =>
+  looks.length > 0 && <OptionalSelectField label="Look" none="Plain" value={value || undefined} options={looks} onChange={onChange} />;
+
 /** A door of the quest by its id. */
 export const DoorSelect = ({ doors, ...p }: Omit<OptionalSelectProps<string>, 'options'> & { doors: QuestDef['doors'] }) => (
   <OptionalSelectField {...p} options={doors.map((d, i) => [`d${i + 1}`, `d${i + 1} · (${d.x},${d.y} ${d.d})${d.portcullis ? ' [portcullis]' : d.rune ? ' [rune]' : ''}`])} />

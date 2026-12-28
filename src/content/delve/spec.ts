@@ -13,7 +13,7 @@ import { rng } from '../../lib/math';
  * and explored tiles. A save remembers this number and is dropped when it differs (storage.ts).
  * Bump DELVE_GEN when a floor's output changes (the delve-gen lines of `npm run rules:hash` move).
  */
-export const DELVE_GEN = 5;
+export const DELVE_GEN = 6;
 
 export const DELVE_SIZE_IDS = ['long', 'vast', 'huge', 'stress', 'colossal', 'shapes'] as const;
 export type DelveSize = (typeof DELVE_SIZE_IDS)[number];
@@ -135,6 +135,8 @@ export const STREAM = {
   /** Finds in chests (finds/placing.ts), and a run's runes. */
   finds: 10007,
   runes: 11003,
+  /** How it all looks (looks.ts). */
+  looks: 12007,
 } as const;
 
 /** The random stream `salt` (STREAM) of a floor's try number `attempt`. */

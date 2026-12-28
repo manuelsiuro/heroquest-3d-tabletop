@@ -65,8 +65,10 @@ const madeBy = (questId: string): Pick<QuestSave, 'delveGen' | 'wildGen'> =>
  * generator would come back as another map under the saved doors, chests and explored tiles (door
  * indices and all): treated as no save.
  */
-export const playable = (q: unknown): q is QuestSave =>
-  isRaw(q) && isRaw(q.state) && typeof q.state.questId === 'string' && sameMaker(q as unknown as QuestSave) && soundGame(q.state);
+const isSave = (q: unknown): q is QuestSave => isRaw(q) && isRaw(q.state) && typeof q.state.questId === 'string';
+export const playable = (q: unknown): q is QuestSave => isSave(q) && sameMaker(q) && soundGame(q.state);
+/** Whether it is a game on a floor or an ambush of another generator, over with it. */
+export const outgrown = (q: unknown): boolean => isSave(q) && !sameMaker(q);
 const sameMaker = (q: QuestSave): boolean => Object.entries(madeBy(q.state.questId)).every(([k, gen]) => q[k as 'delveGen' | 'wildGen'] === gen);
 
 /** The slot's quest under way, for this tab to go on from. */

@@ -19,6 +19,11 @@ import { disposeRigParts } from './rigParts';
 import { CAPTIVE_LOOK } from './captive';
 import { VARIANT_LOOKS } from './variants';
 import { companionFigure } from '../../content/sidequests';
+import { questLooks } from '../../content/scenery';
+import { forgetScenery, freeScenery, loadScenery } from './scenery';
+
+/** What tells a piece of scenery among the ids to load. */
+const LOOK = 'scenery/';
 
 export { setModelsReducedMotion } from './motion';
 
@@ -28,15 +33,20 @@ export function disposeModelCaches() {
   disposeFlameMaterials();
   disposeRigParts();
   freeFigures();
+  freeScenery();
 }
 
 /** Loads the models a quest needs. Rejects if one cannot be fetched. */
-export const loadFigures = (ids: readonly string[]) => preloadFigures(ids);
+export const loadFigures = (ids: readonly string[]) => {
+  const looks = ids.filter((id) => id.startsWith(LOOK)).map((id) => id.slice(LOOK.length));
+  return Promise.all([preloadFigures(ids.filter((id) => !id.startsWith(LOOK))), loadScenery(looks)]).then(() => undefined);
+};
 
 /** The same before a new quest: the creatures of the last one that it does not need are let go. */
 export function loadQuestFigures(ids: readonly string[]) {
   forgetCreatures(ids);
-  return preloadFigures(ids);
+  forgetScenery(ids.filter((id) => id.startsWith(LOOK)).map((id) => id.slice(LOOK.length)));
+  return loadFigures(ids);
 }
 
 /** A renderer of its own is done with the figures (the journal's stand): its creatures are let go. */
@@ -67,7 +77,7 @@ export function monsterFigures(type: MonsterType): string[] {
 }
 
 /**
- * Every figure that can appear in a game: the party, the monsters on the board and those they,
+ * Every figure that can appear in a game, and every piece of scenery (`scenery/<id>`) on its map: the party, the monsters on the board and those they,
  * the quest's triggers or the tide may bring, the companion (on a delve floor, a rescue's captive), the traders and villagers on its map.
  */
 export function gameFigures(s: GameState): string[] {
@@ -85,6 +95,7 @@ export function gameFigures(s: GameState): string[] {
   if (!quest.peaceful) for (const type of [s.wanderer, 'goblin', 'skeleton'] as const) add(type);
   if (quest.companion) ids.add(companionFigure(quest));
   for (const t of s.traders) ids.add(t.trader);
+  for (const look of questLooks(quest)) ids.add(LOOK + look);
   return [...ids];
 }
 

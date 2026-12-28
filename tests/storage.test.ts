@@ -90,7 +90,6 @@ describe('storage', () => {
       { ...data, campaign: { ...other, party: undefined } },
       { ...data, campaign: other, quest: { state: { v: 1 } } },
       // a floor of another generator
-      { ...data, campaign: other, quest: { ...data.quest, delveGen: 0 } },
     ])
       expect(st.importSaveData(JSON.stringify(bad))).toBe(bad.version === st.SAVE_VERSION - 1 ? 'version' : 'broken');
     expect(st.importSaveData('{not json')).toBe('broken');

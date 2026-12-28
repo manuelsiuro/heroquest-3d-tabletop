@@ -118,7 +118,7 @@ export function parseFragment(raw: unknown): { fragment: Fragment; error?: undef
   // only what a piece is made of: its rows may name nothing the checks do not know
   const { map, biome, themes, roomShapes, terrain, objective, wanderer } = raw.quest;
   const plain: Record<string, unknown> = { id: 'piece', order: 0, reward: 0, map, biome, themes, roomShapes, terrain, objective, wanderer };
-  for (const key of ['start', 'exit', 'companion', 'doors', 'monsters', 'chests', 'furniture', 'traps', 'props', 'pieces', 'keys', 'triggers', 'sidequests', 'traders', 'folk', 'scenery', 'talks']) plain[key] = raw.quest[key];
+  for (const key of ['start', 'exit', 'companion', 'doors', 'monsters', 'chests', 'furniture', 'traps', 'props', 'pieces', 'keys', 'triggers', 'sidequests', 'traders', 'folk', 'scenery', 'decor', 'talks']) plain[key] = raw.quest[key];
   const read = readQuest(Object.fromEntries(Object.entries(plain).filter(([, v]) => v !== undefined)));
   if ('error' in read) return { error: read.error };
   const quest = read.quest as unknown as QuestDef;

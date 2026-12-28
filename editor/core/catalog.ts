@@ -379,6 +379,7 @@ export const FURNITURE_CATALOG: Record<FurnitureType, FurnitureMeta> = {
   broken_statue: { label: 'Broken Statue', short: 'BST', defaultW: 1, defaultH: 1, color: '#8f897e' },
   candelabrum: { label: 'Candelabrum', short: 'CND', defaultW: 1, defaultH: 1, color: '#e0b35e' },
   crate_stack: { label: 'Crate Stack', short: 'CRT', defaultW: 1, defaultH: 1, color: '#8c6943' },
+  fixture: { label: 'Scenery', short: 'SCN', defaultW: 1, defaultH: 1, color: '#a58d6f' },
 };
 
 export const TERRAIN_CATALOG: Record<Terrain, { label: string; color: string; stroke: string; short: string; desc: string }> = {

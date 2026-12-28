@@ -20,7 +20,7 @@ const labelled = (ids: readonly string[], table: Record<string, { label: string 
 /** Pieces that stand alone: a lever or a rune stone is one with its door. */
 const LOOSE_PIECES = ['barrel', 'statue', 'chandelier'];
 const CHOICES: Record<Exclude<Replaceable, 'monster'>, Choice[]> = {
-  furniture: labelled(ALL_FURNITURE, FURNITURE_CATALOG),
+  furniture: labelled(ALL_FURNITURE.filter((id) => id !== 'fixture'), FURNITURE_CATALOG),
   trap: labelled(ALL_TRAPS, TRAP_CATALOG),
   trader: labelled(Object.keys(TRADER_CATALOG), TRADER_CATALOG),
   piece: labelled(LOOSE_PIECES, PIECE_CATALOG),
@@ -73,7 +73,11 @@ export function replaceType(q: QuestDef, what: Replaceable, from: string, to: st
   }
   const key = typeKey(what);
   return rebuild(q, (kind, o, i) => {
-    if (kind === what && scope.object(kind, i) && (o as Record<string, string>)[key] === from) return { ...(o as object), [key]: to };
+    if (kind === what && scope.object(kind, i) && (o as Record<string, string>)[key] === from) {
+      // (a look is of one type)
+      const { look: _, ...rest } = o as Record<string, unknown>;
+      return { ...(what === 'furniture' || what === 'trap' ? rest : (o as object)), [key]: to };
+    }
     if (kind === 'trigger' && what === 'monster' && scope.all) {
       const tr = o as NonNullable<QuestDef['triggers']>[number];
       if (tr.spawn.some((s) => s.type === from)) return { ...tr, spawn: tr.spawn.map((s) => (s.type === from ? { ...s, type: to } : s)) };

@@ -3,6 +3,7 @@
 import type { QuestDef } from '../../src/engine/types';
 import { FOLK_CATALOG, MONSTER_CATALOG, SCENERY_CATALOG, TRADER_CATALOG } from './catalog';
 import { isRoomChar } from './grid';
+import { lookName } from './looks';
 import { entitiesAtTile } from './ops';
 import { terrainMapFromQuest } from './terrain';
 import type { Selection, ToolId, ToolOptions } from './types';
@@ -21,7 +22,12 @@ function sampleObject(q: QuestDef, hit: Selection): Sample | null {
     }
     case 'furniture': {
       const f = q.furniture[hit.index];
-      return { tool: 'furniture', opts: { furnitureType: f.type, furnitureW: f.w ?? 1, furnitureH: f.h ?? 1, furnitureRot: f.rot ?? 0 }, label: f.type };
+      if (f.look && f.type === 'fixture') return { tool: 'decor', opts: { look: f.look, lookRot: f.rot ?? 0 }, label: lookName(f.look) ?? f.look };
+      return { tool: 'furniture', opts: { furnitureType: f.type, furnitureW: f.w ?? 1, furnitureH: f.h ?? 1, furnitureRot: f.rot ?? 0, furnitureLook: f.look ?? '' }, label: f.type };
+    }
+    case 'decor': {
+      const { look, rot } = q.decor![hit.index];
+      return { tool: 'decor', opts: { look, lookRot: rot ?? 0 }, label: lookName(look) ?? look };
     }
     case 'chest': {
       const c = q.chests[hit.index];
@@ -40,8 +46,8 @@ function sampleObject(q: QuestDef, hit: Selection): Sample | null {
       return { tool: 'scenery', opts: { sceneryKind: s.kind, sceneryW: s.w ?? 1, sceneryH: s.h ?? 1, sceneryFace: s.face ?? 'S' }, label: SCENERY_CATALOG[s.kind].label };
     }
     case 'trap': {
-      const { type } = q.traps[hit.index];
-      return { tool: 'trap', opts: { trapType: type }, label: `${type} trap` };
+      const { type, look } = q.traps[hit.index];
+      return { tool: 'trap', opts: { trapType: type, trapLook: look ?? '' }, label: `${type} trap` };
     }
     case 'prop': {
       const { type } = q.props![hit.index];

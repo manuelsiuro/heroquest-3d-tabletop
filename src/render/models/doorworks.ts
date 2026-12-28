@@ -22,7 +22,7 @@ import { createDoor, secretLeafGeo, type SecretDoorWalls } from './props';
 // ---------------------------------------------------------------- colours
 
 /** Each key colour: the metal it is cast in, and the glow that marks it on the floor. */
-const KEY_LOOK: Record<KeyColor, { metal: string; glow: string }> = {
+export const KEY_LOOK: Record<KeyColor, { metal: string; glow: string }> = {
   iron: { metal: '#8d97a3', glow: '#9fd0ff' },
   brass: { metal: '#d6a548', glow: '#ffc861' },
   bone: { metal: '#e8dfc6', glow: '#fff1cf' },
@@ -30,7 +30,7 @@ const KEY_LOOK: Record<KeyColor, { metal: string; glow: string }> = {
 
 /** The colours a rune seal and its stone share once both are seen; before that they glow pale. */
 const RUNE_PAIRS = ['#6fd3ff', '#c88cff', '#7dffb2', '#ffd36a'];
-const RUNE_UNSEEN = '#a9b6c2';
+export const RUNE_UNSEEN = '#a9b6c2';
 
 /**
  * The colour of sealed door `doorId` and its switch: its pair's once the party has seen both

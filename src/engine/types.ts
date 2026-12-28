@@ -229,6 +229,8 @@ export type FurnitureType =
   | 'pillar'
   | 'rubble'
   | 'well'
+  /** Something solid for the eye only: its `look` says what. */
+  | 'fixture'
   // scattered by the generator
   | 'fountain'
   | 'broken_statue'
@@ -349,6 +351,7 @@ export interface DoorDef {
   /** Stands open from the start; a secret one, known from the start. */
   open?: true;
   known?: true;
+  look?: string;
 }
 
 export interface MonsterPlacement {
@@ -414,6 +417,19 @@ export interface FurnitureDef {
   y: number;
   w?: number;
   h?: number;
+  /** Its back is to the north, east, south or west (0 to 3). */
+  rot?: 0 | 1 | 2 | 3;
+  /** How it looks: a piece of content/scenery (none: its type's own look). */
+  look?: string;
+}
+
+/** Something for the eye only, on the floor, on a wall or overhead: nobody notices it but the player. */
+export interface DecorDef {
+  /** A piece of content/scenery. */
+  look: string;
+  x: number;
+  y: number;
+  /** Its back is to the north, east, south or west (0 to 3), as furniture's; on a wall, the wall it hangs on. */
   rot?: 0 | 1 | 2 | 3;
 }
 
@@ -429,6 +445,7 @@ export interface TrapDef {
   x: number;
   y: number;
   type: TrapType;
+  look?: string;
 }
 
 /** A ward altar (sealed by the `seal` objective) or a shrine (appears in a room; praying there heals once). */
@@ -567,6 +584,8 @@ export interface QuestDef {
   talks?: Partial<Record<FolkId, TalkNode[]>>;
   /** What stands on its rock tiles, for the eye only: houses, stones, tents (render/scene/outdoors.ts). */
   scenery?: SceneryDef[];
+  /** Modelled things for the eye only (content/scenery). */
+  decor?: DecorDef[];
 }
 
 /** A villager standing on the map: solid, like a trader. */

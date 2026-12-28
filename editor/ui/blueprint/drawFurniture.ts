@@ -3,7 +3,7 @@
 import { DX, DY } from '../../../src/engine/types';
 import { FURNITURE_CATALOG, PIECE_CATALOG, TRAP_CATALOG } from '../../core/catalog';
 import { bridgeTiles } from '../../core/objects';
-import { circle, contrastText, drawPlot, isSelected, letters, MONO, PALE, pen, trapLetter } from './marks';
+import { circle, contrastText, drawLook, drawPlot, isSelected, letters, MONO, PALE, pen, trapLetter } from './marks';
 import type { BlueprintScene } from './scene';
 import type { MapView } from './view';
 
@@ -53,13 +53,20 @@ export function drawFurniture(ctx: CanvasRenderingContext2D, { quest, selection 
     pen(ctx, isSelected(selection, 'furniture', i), '#f0e2c8aa', 1, 2.5);
     ctx.stroke();
 
-    const rot = f.rot ?? 0;
+    const front = ((f.rot ?? 0) + 2) % 4;
     const cx = f.x * z + w / 2;
     const cy = f.y * z + h / 2;
     ctx.fillStyle = '#f5dfb8';
-    circle(ctx, cx + DX[rot] * (w * 0.34), cy + DY[rot] * (h * 0.34), Math.max(1.8, z * 0.06));
+    circle(ctx, cx + DX[front] * (w * 0.34), cy + DY[front] * (h * 0.34), Math.max(1.8, z * 0.06));
     ctx.fill();
     if (z >= 20) letters(ctx, meta.short, cx, cy, contrastText(meta.color), `700 ${Math.max(8, Math.min(12, z * 0.25))}px ${MONO}`);
+  });
+}
+
+/** Floor pieces as a leaf-coloured patch, wall pieces as a bar on their wall, overhead ones as a ring. */
+export function drawDecor(ctx: CanvasRenderingContext2D, { quest, selection }: BlueprintScene, { z, shows }: MapView) {
+  quest.decor?.forEach((o, i) => {
+    if (shows('decor', o.x, o.y)) drawLook(ctx, o, z, isSelected(selection, 'decor', i));
   });
 }
 

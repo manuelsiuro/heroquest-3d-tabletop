@@ -2,8 +2,9 @@
 // hovering ghost draws too.
 
 import { DIR_OF } from '../../../src/engine/board';
-import { DX, DY, type SceneryDef } from '../../../src/engine/types';
+import { DX, DY, type DecorDef, type SceneryDef } from '../../../src/engine/types';
 import { SCENERY_CATALOG } from '../../core/catalog';
+import { PLACE_CATALOG, placeOf } from '../../core/looks';
 import type { ObjectKind, Selection } from '../../core/types';
 import { SCENERY_ART } from '../sceneryArt';
 
@@ -103,4 +104,25 @@ export function drawPlot(ctx: CanvasRenderingContext2D, s: SceneryDef, z: number
   ctx.lineCap = ctx.lineJoin = 'round';
   ctx.stroke(new Path2D(SCENERY_ART[s.kind]));
   ctx.restore();
+}
+
+/** A piece of decor: a patch on the floor, a bar on its wall, a ring overhead. */
+export function drawLook(ctx: CanvasRenderingContext2D, { look, x, y, rot = 0 }: DecorDef, z: number, selected: boolean) {
+  const place = placeOf(look);
+  const { color } = PLACE_CATALOG[place];
+  const cx = (x + 0.5) * z;
+  const cy = (y + 0.5) * z;
+  ctx.fillStyle = color + 'bb';
+  pen(ctx, selected, '#f0e2c8aa', 1, 2.5);
+  if (place === 'wall') {
+    const [bx, by] = [cx + DX[rot] * z * 0.4, cy + DY[rot] * z * 0.4];
+    const [bw, bh] = rot % 2 ? [z * 0.12, z * 0.56] : [z * 0.56, z * 0.12];
+    ctx.fillRect(bx - bw / 2, by - bh / 2, bw, bh);
+    ctx.strokeRect(bx - bw / 2, by - bh / 2, bw, bh);
+    return;
+  }
+  circle(ctx, cx, cy, z * (place === 'overhead' ? 0.36 : 0.2));
+  if (place === 'floor') ctx.fill();
+  else if (!selected) ctx.strokeStyle = color;
+  ctx.stroke();
 }

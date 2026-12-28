@@ -232,8 +232,8 @@ describe('where they stand', () => {
     }
     // a floor loads the borrowed figures, never a variant's id
     const q = generateFloor({ size: 'vast', floors: 3, floor: 2, seed: 5 });
-    // (a catalogue creature's comes with its folder: tests/catalogue.test.ts checks the files)
-    for (const id of gameFigures(createGame(q, freshParty(), 1))) if (!id.startsWith('bestiary/')) expect(FIGURE_IDS).toContain(id);
+    // (a catalogue creature's and a piece of scenery come with their folder: their own tests check the files)
+    for (const id of gameFigures(createGame(q, freshParty(), 1))) if (!id.startsWith('bestiary/') && !id.startsWith('scenery/')) expect(FIGURE_IDS).toContain(id);
   });
 });
 

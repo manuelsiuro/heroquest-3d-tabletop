@@ -16,6 +16,8 @@ import { diagnoseTalks } from './talks';
 import { factsBefore } from './facts';
 import { frenchFixed, hasFrenchTypographyIssue } from './french';
 import { locateError } from './locateError';
+import { badDecor, badLooks } from './looks';
+import { nameOf, refKey } from './objects';
 import { settleScenery, updateFolk } from './places';
 import { clearTerrainOnTiles, terrainMapFromQuest } from './terrain';
 import { chapterTexts, isBlank, mapTexts } from '../../src/scenario/chapterTexts';
@@ -127,6 +129,12 @@ function designIssues(q: QuestDef, facts: readonly string[] | undefined, { warn 
   // by day there is light enough
   if (!open && !q.furniture.some((f) => f.type === 'brazier' || f.type === 'candelabrum')) warn('No braziers or candelabra placed — rooms may feel dark in 3D.');
   if (q.scenery?.length && !open) warn('Scenery only shows under the open sky: choose the village, forest, peaks or streets setting.', { selection: { kind: 'scenery', index: 0 } });
+  for (const sel of badLooks(q).slice(0, 1))
+    warn(`${nameOf(q, sel)} wears a look made for another kind or size: the game may show its plain one.`, { selection: sel, fixId: 'plain-looks', fixLabel: 'Take such looks off' });
+  for (const index of badDecor(q).slice(0, 1))
+    warn(`${nameOf(q, { kind: 'decor', index })} at (${q.decor![index].x}, ${q.decor![index].y}) will not show: it needs a floor under it, and a wall piece a wall without a door behind it.`, {
+      tile: [q.decor![index].x, q.decor![index].y], selection: { kind: 'decor', index }, fixId: 'drop-decor', fixLabel: 'Remove what cannot show',
+    });
   if (q.peaceful && q.objective.kind !== 'escape')
     warn('A peaceful place is over when the company leaves it, whatever its objective says.', { fixId: 'peaceful-rules', fixLabel: 'Make it Escape' });
   if (q.peaceful && !q.folk?.length && !q.traders?.length) warn('There is nobody to meet in this peaceful place.');
@@ -270,6 +278,17 @@ export function applyQuickFix(chapter: ScenarioChapter, fixId: QuickFixId): Scen
 
     case 'settle-scenery':
       return withQuest(settleScenery(q));
+
+    case 'plain-looks': {
+      const bad = new Set(badLooks(q).map(refKey));
+      const plain = <T extends { look?: string }>(kind: 'door' | 'trap' | 'furniture', list: T[]) => list.map((o, index) => (bad.has(refKey({ kind, index })) ? { ...o, look: undefined } : o));
+      return withQuest({ ...q, doors: plain('door', q.doors), traps: plain('trap', q.traps), furniture: plain('furniture', q.furniture) });
+    }
+
+    case 'drop-decor': {
+      const bad = new Set(badDecor(q));
+      return withQuest({ ...q, decor: q.decor?.filter((_, i) => !bad.has(i)) });
+    }
 
     case 'peaceful-rules':
       return withQuest({ ...q, monsters: [], triggers: undefined, objective: { kind: 'escape' } });

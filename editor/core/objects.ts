@@ -7,6 +7,7 @@ import {
   DX,
   DY,
   type ChestDef,
+  type DecorDef,
   type DoorDef,
   type FolkDef,
   type FurnitureDef,
@@ -21,6 +22,7 @@ import {
   type TrapDef,
   type TriggerDef,
 } from '../../src/engine/types';
+import { sceneryPiece } from '../../src/content/scenery';
 import { SOLID_PIECE } from '../../src/content/pieces';
 import { CHEST_KIND_LABELS, DOOR_PRESET_CATALOG, FOLK_CATALOG, FURNITURE_CATALOG, KEY_CATALOG, MONSTER_CATALOG, PIECE_CATALOG, PROP_CATALOG, SCENERY_CATALOG, SIDEQUEST_LABELS, TRADER_CATALOG, TRAP_CATALOG } from './catalog';
 import { terrainMapFromQuest, tileOf, withTerrain } from './terrain';
@@ -75,7 +77,7 @@ interface KindRow<T> {
   id?: { of(o: T): string | undefined; set(o: T, id: string): T };
 }
 
-type ListKey = 'doors' | 'monsters' | 'chests' | 'furniture' | 'traps' | 'props' | 'pieces' | 'keys' | 'triggers' | 'sidequests' | 'traders' | 'folk' | 'scenery';
+type ListKey = 'doors' | 'monsters' | 'chests' | 'furniture' | 'traps' | 'props' | 'pieces' | 'keys' | 'triggers' | 'sidequests' | 'traders' | 'folk' | 'scenery' | 'decor';
 const NEEDED: ReadonlySet<ListKey> = new Set(['doors', 'monsters', 'chests', 'furniture', 'traps']);
 
 /** Where a kind's list is; an optional list left empty goes. */
@@ -155,13 +157,26 @@ const furniture: KindRow<FurnitureDef> = {
     return next;
   },
   ground: () => 'floor',
-  name: (o) => FURNITURE_CATALOG[o.type].label,
+  name: (o) => sceneryPiece(o.look)?.name ?? FURNITURE_CATALOG[o.type].label,
   mark: (o) => FURNITURE_CATALOG[o.type],
+};
+const decor: KindRow<DecorDef> = {
+  label: 'Decor', plural: 'Decor', layer: 'furniture', ...listOf('decor'),
+  tiles: (o) => [[o.x, o.y]],
+  turned: (o, t) => {
+    const [x, y] = t.at(o.x, o.y);
+    const next = { ...o, x, y, rot: t.facing(o.rot ?? 0) };
+    if (!next.rot) delete (next as DecorDef).rot;
+    return next;
+  },
+  ground: () => 'mark',
+  name: (o) => sceneryPiece(o.look)?.name ?? o.look,
+  mark: () => ({ color: '#7f8f68', short: '' }),
 };
 const trap: KindRow<TrapDef> = {
   label: 'Trap', plural: 'Traps', layer: 'traps', ...listOf('traps'), ...onTile<TrapDef>(),
   ground: () => 'floor',
-  name: (o) => TRAP_CATALOG[o.type].label,
+  name: (o) => sceneryPiece(o.look)?.name ?? TRAP_CATALOG[o.type].label,
   mark: (o) => TRAP_CATALOG[o.type],
 };
 const prop: KindRow<PropDef> = {
@@ -255,7 +270,7 @@ const scenery: KindRow<SceneryDef> = {
 };
 
 /** The kinds that can be selected, in the order the outliner lists them. */
-export const KINDS: Record<ObjectKind, KindRow<unknown>> = { start, exit, companion, monster, chest, trader, folk, furniture, prop, piece, trap, key, scenery, door, trigger, sidequest };
+export const KINDS: Record<ObjectKind, KindRow<unknown>> = { start, exit, companion, monster, chest, trader, folk, furniture, decor, prop, piece, trap, key, scenery, door, trigger, sidequest };
 export const ALL_ROWS = Object.entries(KINDS) as Array<[ObjectKind, KindRow<unknown>]>;
 export const OBJECT_KINDS = Object.keys(KINDS) as ObjectKind[];
 

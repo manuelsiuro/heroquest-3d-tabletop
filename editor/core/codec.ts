@@ -82,6 +82,7 @@ const FIELDS: Record<keyof QuestDef, (q: QuestDef) => string | undefined> = {
   folk: (q) => (q.folk?.length ? rows(q.folk) : undefined),
   talks: (q) => (Object.keys(q.talks ?? {}).length ? `{\n${Object.entries(q.talks!).map(([who, nodes]) => `    ${who}: [\n${nodes.map((n) => `      ${fmtValue(n)},\n`).join('')}    ],\n`).join('')}  }` : undefined),
   scenery: (q) => (q.scenery?.length ? rows(q.scenery) : undefined),
+  decor: (q) => (q.decor?.length ? rows(q.decor) : undefined),
   objective: (q) => fmtValue(q.objective),
   wanderer: (q) => tsStr(q.wanderer),
   habitats: (q) => (q.habitats?.length ? fmtValue(q.habitats) : undefined),

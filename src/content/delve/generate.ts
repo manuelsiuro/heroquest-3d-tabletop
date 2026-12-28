@@ -9,6 +9,7 @@ import { roomStaysOpen } from './grid';
 import { layOut, type Layout, type Room } from './layout';
 import { startBlock } from './roomShapes';
 import { withDoorWorks } from './doors';
+import { withLooks } from './looks';
 import { dressLoot } from './loot';
 import { deepenFoes } from './enemies';
 import { addSidequests } from './sidequests';
@@ -151,7 +152,7 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
   addSidequests(quest, spec, attempt);
   const vaults = dressLoot(quest, spec, attempt, depth);
   placeFinds(quest, spec, attempt, depth);
-  return withDoorWorks(quest, spec, attempt, vaults);
+  return withLooks(withDoorWorks(quest, spec, attempt, vaults), spec, attempt);
 }
 
 /** The map's rows: rooms and corridors left without a way in are filled back with rock. */
@@ -248,9 +249,7 @@ function furnish(site: Site): FurnitureDef[] {
       if (tiles.some((t) => !isFree(site, t) || grid[t] !== m.k)) continue;
       if (long && grid[tiles[1] + DY[side] * W + DX[side]] === m.k) continue;
       if (!staysOpen(site, m, tiles)) continue;
-      // (a piece along a side wall turns its back to that wall: rot 1 against the west wall, 3 the east)
-      const rot = ([0, 3, 2, 1] as const)[side];
-      furniture.push({ type, ...at(site, i), ...(long ? (along ? { w: 2 } : { h: 2 }) : {}), rot });
+      furniture.push({ type, ...at(site, i), ...(long ? (along ? { w: 2 } : { h: 2 }) : {}), rot: side as 0 | 1 | 2 | 3 });
       for (const t of tiles) take(site, t, true);
       n++;
     }

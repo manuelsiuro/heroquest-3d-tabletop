@@ -6,7 +6,7 @@ import type { GesturePicture, Held } from '../mapGestures';
 import { drawSpecks } from '../plan';
 import { drawDoors, drawLinks } from './drawDoors';
 import { drawChests, drawCompanion, drawExit, drawFolk, drawKeys, drawMonsters, drawProps, drawSidequests, drawSpawns, drawStarts, drawTraders } from './drawEntities';
-import { drawBridges, drawFurniture, drawPieces, drawScenery, drawTraps } from './drawFurniture';
+import { drawBridges, drawDecor, drawFurniture, drawPieces, drawScenery, drawTraps } from './drawFurniture';
 import { drawGestures } from './drawGestures';
 import { drawGhost, drawRectangle, type Corners, type Hover } from './drawGhost';
 import { drawBorder, drawFloors, drawGrid, drawHeat, drawReach, drawRoomNames, drawSelectedTile, drawWalls } from './drawGround';
@@ -54,6 +54,7 @@ function drawMap(ctx: CanvasRenderingContext2D, scene: BlueprintScene, view: Map
 
   if (layers.furniture) {
     drawScenery(ctx, scene, view);
+    drawDecor(ctx, scene, view);
     drawBridges(ctx, scene, view);
     drawFurniture(ctx, scene, view);
   }

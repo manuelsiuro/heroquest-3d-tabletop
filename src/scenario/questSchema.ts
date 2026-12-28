@@ -7,6 +7,7 @@ import { MOVES } from '../content/bosses';
 import { MAX_DEPTH } from '../content/depth';
 import { FINDS, type FindId } from '../content/finds/finds';
 import { ITEMS } from '../content/items';
+import { sceneryPiece } from '../content/scenery';
 import { MONSTERS } from '../content/monsters';
 import { TRADERS } from '../content/traders';
 import { FOLK_IDS, type Condition } from '../content/world/folk';
@@ -24,6 +25,7 @@ import {
   TERRAINS,
   VALUABLES,
   type ChestDef,
+  type DecorDef,
   type DoorDef,
   type FolkDef,
   type FurnitureDef,
@@ -101,6 +103,7 @@ const fields = (shape: Record<string, Check>): Check => (v, what, strays) => {
   return null;
 };
 
+const look: Check = (v, what) => (typeof v === 'string' && sceneryPiece(v) ? null : `${what}: unknown ${shown(v)}`);
 const monsterKind = keyOf(MONSTERS);
 const consumables = optional(list(keyOf(ITEMS, (id: keyof typeof ITEMS) => ITEMS[id].slot === 'consumable')));
 const rune = keyOf(FINDS, (id: FindId) => FINDS[id].kind === 'rune');
@@ -209,6 +212,7 @@ function questError(q: Raw, strays: Stray[]): string | null {
       hint: optional(among(['draught', 'cracks'])),
       open: optional(onlyTrue),
       known: optional(onlyTrue),
+      look: optional(look),
     } satisfies Shape<DoorDef>), 'door'),
     monsters: list(fields({
       ...at,
@@ -244,8 +248,8 @@ function questError(q: Raw, strays: Stray[]): string | null {
       finds: optional(list(keyOf(FINDS))),
       bounty: optional(onlyTrue),
     } satisfies Shape<ChestDef>), 'chest'),
-    furniture: list(fields({ ...at, ...size, type: among(ALL_FURNITURE), rot: optional(whole(0, 3)) } satisfies Shape<FurnitureDef>), 'furniture'),
-    traps: list(fields({ ...at, type: among(ALL_TRAPS) } satisfies Shape<TrapDef>), 'trap'),
+    furniture: list(fields({ ...at, ...size, type: among(ALL_FURNITURE), rot: optional(whole(0, 3)), look: optional(look) } satisfies Shape<FurnitureDef>), 'furniture'),
+    traps: list(fields({ ...at, type: among(ALL_TRAPS), look: optional(look) } satisfies Shape<TrapDef>), 'trap'),
     props: optional(list(fields({ ...at, id: name, type: among(ALL_PROPS) } satisfies Shape<PropDef>), 'prop')),
     terrain: optional(list(fields({ ...at, ...size, type: among(TERRAINS) }), 'terrain')),
     companion: optional(fields(at)),
@@ -291,6 +295,7 @@ function questError(q: Raw, strays: Stray[]): string | null {
       h: optional(whole(1, SCENERY_MAX)),
       face: optional(among(['N', 'E', 'S', 'W'])),
     } satisfies Shape<SceneryDef>), 'scenery')),
+    decor: optional(list(fields({ ...at, look, rot: optional(whole(0, 3)) } satisfies Shape<DecorDef>), 'decor')),
   };
   return fields(shape)(q, '', strays) ?? coverError(q);
 }

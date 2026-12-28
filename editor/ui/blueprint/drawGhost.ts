@@ -5,11 +5,12 @@ import { DIR_OF, furnitureTiles, type Board } from '../../../src/engine/board';
 import { DX, DY, type QuestDef } from '../../../src/engine/types';
 import { DOOR_PRESET_CATALOG, FOLK_CATALOG, FURNITURE_CATALOG, KEY_CATALOG, MONSTER_CATALOG, PIECE_CATALOG, PROP_CATALOG, TRADER_CATALOG, TRAP_CATALOG } from '../../core/catalog';
 import { isFloorChar, resolveChar } from '../../core/grid';
+import { lookSize, PLACE_CATALOG, placeOf } from '../../core/looks';
 import { areaOf } from '../../core/objects';
 import { doorAtEdge, doorIsPreset } from '../../core/ops';
 import { placeScenery } from '../../core/places';
 import type { Area, ToolId, ToolOptions } from '../../core/types';
-import { circle, contrastText, drawPlot, drawVillager, letters, MONO, REFUSED, SANS, SELECTED, trapLetter } from './marks';
+import { circle, contrastText, drawLook, drawPlot, drawVillager, letters, MONO, REFUSED, SANS, SELECTED, trapLetter } from './marks';
 import type { BlueprintScene } from './scene';
 import { closestEdge, edgeMiddle, onMap, type MapView } from './view';
 
@@ -76,7 +77,7 @@ function drawDoorGhost(ctx: CanvasRenderingContext2D, { quest, size, board, opts
   if (!at || !board) return;
   const [mx, my] = edgeMiddle(at.x, at.y, at.d);
   const there = doorAtEdge(quest, at.x, at.y, at.d);
-  const removes = there >= 0 && doorIsPreset(quest.doors[there], opts.doorPreset, opts.doorLock);
+  const removes = there >= 0 && doorIsPreset(quest.doors[there], opts.doorPreset, opts.doorLock, opts.doorLook || undefined);
   const fits = hasWall(quest, board, at.x, at.y, DIR_OF[at.d]);
   const half = Math.max(4, z * 0.1);
   ctx.save();
@@ -115,6 +116,7 @@ function drawShapeGhost(ctx: CanvasRenderingContext2D, { size, opts }: Blueprint
 /** The tiles a press would change. */
 function footprintOf({ quest, tool, opts }: BlueprintScene, { x, y }: Hover): Area {
   if (tool === 'furniture') return { x, y, w: opts.furnitureW, h: opts.furnitureH };
+  if (tool === 'decor') return { x, y, ...(placeOf(opts.look) === 'solid' ? lookSize(opts.look, opts.lookRot) : { w: 1, h: 1 }) };
   if (tool === 'scenery') {
     // the piece that stands there is changed where it stands
     const there = quest.scenery?.find((s) => furnitureTiles(s).some(([sx, sy]) => sx === x && sy === y)) ?? { x, y };
@@ -168,9 +170,18 @@ function drawToolMark(ctx: CanvasRenderingContext2D, tool: ToolId, opts: ToolOpt
       ctx.fillStyle = color + '88';
       ctx.fillRect(a.x * z + 3, a.y * z + 3, a.w * z - 6, a.h * z - 6);
       ctx.fillStyle = '#f5dfb8';
-      circle(ctx, cx + DX[opts.furnitureRot] * (a.w * z * 0.34), cy + DY[opts.furnitureRot] * (a.h * z * 0.34), 3);
+      circle(ctx, cx - DX[opts.furnitureRot] * (a.w * z * 0.34), cy - DY[opts.furnitureRot] * (a.h * z * 0.34), 3);
       ctx.fill();
       return letters(ctx, short, cx, cy, contrastText(color), font(700, 8, 0.24));
+    }
+    case 'decor': {
+      const place = placeOf(opts.look);
+      if (place !== 'solid') return drawLook(ctx, { look: opts.look, x: a.x, y: a.y, rot: opts.lookRot }, z, false);
+      ctx.fillStyle = PLACE_CATALOG.solid.color + '88';
+      ctx.fillRect(a.x * z + 3, a.y * z + 3, a.w * z - 6, a.h * z - 6);
+      ctx.fillStyle = '#f5dfb8';
+      circle(ctx, cx - DX[opts.lookRot] * (a.w * z * 0.34), cy - DY[opts.lookRot] * (a.h * z * 0.34), 3);
+      return ctx.fill();
     }
     case 'trader': {
       const { color, short } = TRADER_CATALOG[opts.traderType];
