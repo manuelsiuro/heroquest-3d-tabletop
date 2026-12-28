@@ -62,6 +62,7 @@ npm run delve:wins # the bot's win rates on generated floors
 | `src/dev` | The developer drawer (see Developer tool). Dev server only: the production build drops it. |
 | `editor` | The level editor (see Level editor and `editor/README.md`). Not part of the build: what it shares with the game is in `src/scenario`. |
 | `bot` | The scripted players of the tests, the balance scripts and the editor's simulator: `bot.ts` plays a quest (`goals.ts` where to go, `actions.ts` what to do there, `doors.ts`, `sidequests.ts`), `botCamp.ts` trades and dresses between two, `fuzz.ts` takes any legal action; `kits.json` what companies hold as a campaign goes on. |
+| `docs` | `story.md`: the story, its facts that must not move, the voices, and the words of both languages to use for each thing. |
 | `tests` | Vitest suites; in some, the bot plays every quest over many seeds. |
 | `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`), `items.ts` (the plain items' pictures), `catalogue.ts` (the catalogue's models), `dev/cycles.ts` (import cycles, and the layers: its table `MAY` says what each folder may import), `dev/rulesHash.ts` (rules fingerprint, and the generated floors' `delve-gen-*` lines), `dev/delve.ts`, `delveRun.ts`, `delveWins.ts`, `delveBench.ts`, `dailyWins.ts` (generated floors: maps, a run, the bot's win rates, timings, the coming days' vaults), `dev/valeRun.ts` and `dev/valeGold.ts` (Harrow Vale: the bot's win rates, a company's gold), `campaignRun.ts` (the campaign with one kept company), `dev/fuzz.ts` (the random player), `dev/devServer.ts` (the dev dashboard's back end). |
 | `dev` | The dev dashboard (`/dev/` on `npm run dev`, see Dev dashboard): `index.ts` (the dashboard), one page per tool (`characters`, `voices`, `catalogue`, `props`, `setpieces`, `environments`, `vale` (the world map), `fx`, `dice`, `title`, `spells`, `audio`, `music`, `checks`), `sceneHash.ts` (scene fingerprint), `uiSweep.ts` (layout check: `uiStory.ts` its looks at a company far into the story, `uiSteps.ts` how it walks, `uiAudit.ts` what it finds), `stage.ts` (the 3D stage the previews share) and `kit/` (the tool list, the look and controls, the checks). Not part of the build. |
@@ -117,11 +118,13 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | A card or a line of the epilogue | `EPILOGUE` (`content/ending.ts`): its place and hour, whose face, and its lines with the facts they need (the first match is told; the last of a card's first list needs none) | `epilogue.<card>` and `epilogue.<card>.<line>` texts |
 | A kind of ambush, or a ground for one | `WILD_KINDS` (`content/world/ids.ts`: a new one changes what every seed asks), its entry in `STAGE` and its numbers (`content/world/wild.ts`); a ground in `LAYOUTS` (`content/world/wildGround.ts`) | `quest.wild.<kind>.*` texts (`writtenText`, `ui/text.ts`) |
 | An objective | `Objective`, `OBJECTIVE_NEEDS_EXIT` (`engine/types.ts`), how it is won (`engine/outcome.ts`), who may leave by the exit (`mayLeave`, `engine/queries.ts`), its checks (`engine/validate.ts`), the bot's way (`mainGoal`, `bot/goals.ts`), the editor's `OBJECTIVES` (`questSchema.ts`) and `OBJECTIVE_CATALOG` (`catalog.ts`) | `objectiveProgress` (`ui/objective.ts`), `objective.<kind>` texts |
-| A villager, or something they say | `FOLK_IDS` (`content/world/folk.ts`), `TALKS` (`content/world/talks.ts`: lines, answers, and the facts they need and give), or a quest's own `talks`, which stand in for them there (`talksOf`, `engine/talk.ts`), where they stand in the quest's `folk` (with `when`, only once those quests are won; in a scenario, any fact of the chapters before), their village in `FOLK_HOME`; an errand of words alone, its steps in `ERRANDS` | a figure (`blender/figures/villagers.py`, `LIGHT_FIGURES`; or one already met, `folkFigure`) and its portrait in `public/traders`, `folk.<id>.*` and `talk.<id>.*` texts (an answer given in many places: `talk.any.*`), `errand.<id>`; `tests/story.test.ts` plays the whole story |
+| A villager, or something they say | `FOLK_IDS` (`content/world/folk.ts`), `TALKS` (`content/world/talks.ts`: lines, answers, the facts they need and give, and `hero` for an answer only one hero can give), or a quest's own `talks`, which stand in for them there (`talksOf`, `engine/talk.ts`), where they stand in the quest's `folk` (with `when`, only once those quests are won; in a scenario, any fact of the chapters before), their village in `FOLK_HOME`; an errand of words alone, its steps in `ERRANDS` | a figure (`blender/figures/villagers.py`, `LIGHT_FIGURES`; or one already met, `folkFigure`) and its portrait in `public/traders`, `folk.<id>.*` and `talk.<id>.*` texts (an answer given in many places: `talk.any.*`), `errand.<id>`; `tests/story.test.ts` plays the whole story |
 | Something done in the vale that is felt in a chapter, or a chapter's small puzzle | a row in `ECHOES` (`content/world/echoes.ts`; once shipped, only add to the end of its lists), and in `TALES` | `echo.<id>`, `tale.echo.<id>`; `tests/echoes.test.ts` checks every mix of them |
 | A line of the logbook | for a fact, a row in `TALES`; for something told that points to a place, one in `LEADS` (`content/world/log.ts`); a promise needs none | `tale.<fact>`, `lead.<id>`, and `todo.<fact>` for a step of `ERRANDS`; `tests/logbook.test.ts` fails for a fact with no line |
 | A talk by the campfire | `FIRESIDE` (`content/fireside.ts`): its lines, the facts some need, the player's choice; what brings two heroes closer and what a rank gives, in `BOND` (`content/bonds.ts`) | `fire.<pair>.<rank>.*` texts in both languages; `tests/bonds.test.ts` walks every way through every talk |
 | A scene on the road | `ROAD` (`content/road.ts`): two options, their price, odds and effects | its picture in `SCENES` (`ui/camp/RoadArt.tsx`), `road.<id>.*` texts |
+| A boss's great move | `MOVES`, and the boss's two acts in `BOSS_ACTS` (`content/bosses.ts`) | its name in both languages is in its `MOVES` row (read as `sig.<id>`); the boss's `<name>.phase` line; the level editor lists it by itself |
+| An oath | `OATH_IDS`, `OATHS` (`content/reckoning.ts`), its effect where the rule lives | `oath.<id>` and `.desc` texts |
 | A blessing | `BLESSING_IDS`, `BLESSING`, `BLESSING_N` (`content/blessings.ts`), its effect where the rule lives | `blessing.<id>` and `.desc` texts |
 | A deed | `DEEDS` (`content/deeds.ts`): a test on what the quest and the book hold | `DEED_ICON` (`ui/camp/deedIcons.ts`), `deed.<id>` and `.desc` texts |
 | A moment heroes speak at | | `BARKS` and `barkMoment` (`ui/barks.ts`), `bark.<moment>.<class>.<n>` texts |
@@ -175,7 +178,7 @@ exactly one model for each.
 - Each rebuild rewrites `blender/src/<id>.blend` (about 3 MB), so rebuild only the figures
   you changed before committing.
 
-The plain gear, belt items, trinkets and valuables have pictures too (42), rendered by `blender/items.py`: each item is
+The plain gear, belt items, trinkets, valuables and trophies have pictures too (51), rendered by `blender/items.py`: each item is
 modelled with the figure kit, painted with the same materials, and rendered with Cycles to a
 384 px WebP with a transparent background (`public/items/<id>.webp`, about 440 KB for all).
 `npm run items` renders all of them in a few seconds, `npm run items -- helm buckler` some, `-- trophies` the trophies and the fitting;
@@ -413,7 +416,7 @@ choice of trinket is `ui/hud/TrinketOffer.tsx`.
   (`engine/traits/omens.ts`: who and which tiles, how many wounds break it, when it falls) and hatched on the board
   (`render/scene/omenMarks.ts`); one without comes at once. A hold never costs a boss its turn (`engine/hold.ts`, the one door for
   every hold): it takes the announced move, or its walk, and then nothing holds it for `BOSS.steadyRounds` rounds. A new move
-  needs its `sig.<id>` name and a different answer from the others; a named boss, its `<name>.phase` line.
+  needs a name (in its row) and a different answer from the others; a named boss, its `<name>.phase` line.
 - **Foes show their plans** (`setPlans` in `render/scene/world.ts`) and **heroes speak** at the big
   moments (`ui/barks.ts`, `bark.*` texts); each has a switch in the settings.
 
@@ -938,8 +941,8 @@ objective, reward and validation result.
 `npx tsx scripts/winrates.ts [seeds] [questId|all] [none|good|other] [--bonds]` reports bot win rates, rounds and
 deaths per quest; the third word, for either script, is what the company did in the vale before (`PASTS`);
 `--bonds`: with every bond at its last rank.
-`tests/balance.test.ts` has the bot win every quest often enough (the final one at least 40%
-of the time) and checks that difficulty rises across the ten. The heroes' kits (`kitFor` in
+`tests/balance.test.ts` has the bot win every quest often enough (90% of the time or more; the final one
+56 to 78%, neither harder nor easier) and checks that difficulty rises across the ten. The heroes' kits (`kitFor` in
 `bot/bot.ts`) are what companies hold in played campaigns: `npx tsx scripts/campaignRun.ts
 [campaigns] [--jobs=8] [--kits]` plays the whole campaign with one kept company, finds and trade included,
 prints a table per quest, and with `--kits` writes `bot/kits.json` and `src/content/companies.json` anew (do so after changing
@@ -1005,15 +1008,16 @@ French keyboard, opens it too). The live site has none of it: `src/dev/` is load
 - **Treasure** (Deep Vaults loot): give any delve belt item, valuable or trinket, put a chest of
   each kind by the hero (never on the stair, a key, the relic, in a corridor or where it would
   shut the hero in), open every chest at once (an ornate chest stays shut while a trinket offer
-  waits: pick, then open again), list the unopened kinded chests, and roll a
+  waits: pick, then open again), list the unopened kinded chests, drop a trophy, and roll a
   chest kind's or a foe's loot table N times at a depth.
-- **Finds**: give the selected hero any of the 243.
+- **Finds**: give the selected hero any of the 243 (relics and pieces of a set are marked) or a whole set, and wake a relic.
 - **Spawn a monster**: any monster type (the depths' kinds and variants marked), elite or not,
   next to the selected hero; its figure loads first.
 - **Side quests**: the floor's side quests with their state; Look, Go (the hero to it), Complete
   and Fail; outside a quest, a new delve floor (long, vast or huge) carrying the kinds asked for.
-- **Campaign** (outside a quest): party gold, belt items, gear and trinkets, unlock every
-  quest, start any of the ten with a seed, a new campaign.
+- **Campaign** (outside a quest): party gold, trophies in the pouch, the rank of every bond, belt items, gear and
+  trinkets, the company's level (1 to 16), what it did in the vale (`PASTS`), unlock every quest, end the story, go on
+  to the next Reckoning, start any of the ten with a seed, a new campaign.
 
 The first cheat turns the session into a **sandbox**: the tab reads *DEV · NOT SAVED*, and the
 campaign and quest are no longer written (`setSandbox` in `storage.ts`; settings still save).
@@ -1129,6 +1133,9 @@ step by step among it.
   - what an item card says of a find (grade, comparison, who gains more, new marks): `findCards`;
   - what each game draws and the traders: `casting`, `habitats`, `trade`, `market`, `keptGoods`;
   - the balance: the bot plays every quest over many seeds (`balance`), the Deep Vaults' floors and their side quests too (`delve`; the side quests' own rules in `sidequests`);
+  - the company between quests: `campaignLevels` (levels, talents, choices taken back), `bonds` (and every talk by the fire), `orders` (trophies, the pouch, finds broken down), `relics` (and the sets);
+  - fights: `bosses` (two acts, announced moves, holds), `guard` (and the die of two heroes on one foe), `mana`;
+  - what the story remembers: `echoes` (the vale's choices in the chapters) and `logbook` (nothing that can happen goes unwritten);
   - the end of the campaign: `ending` (every combination of facts gives a whole epilogue, no line is out of reach) and `reckoning` (beginning again: what is kept, the foes' answer, every oath);
   - old saves: `oldSaves` (campaigns and quests under way really written by 0.19.0 open, play to their end and are kept whole);
   - Harrow Vale and its people: `vale`, `travel`, `ambush`, `meetings`, and `story` (every line can be reached, every promise kept, every choice remembered);

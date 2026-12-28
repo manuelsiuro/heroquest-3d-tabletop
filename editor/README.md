@@ -20,7 +20,7 @@ The editor auto-saves your active scenario pack to `localStorage` under `ashened
 5. **Campaign › Simulation**: the bot plays it all; tick the answers it should give. *See on the map* shows where heroes lost Body. Then play it: *Play the whole campaign*, or *Play from…*.
 6. **Campaign › Publish check**, then *Export the campaign*. In the game: title screen, *Custom scenarios*, *Import a scenario*. The file works on the live site too.
 
-What a pack keeps in the game: a company of its own (the one of the pack's party preset or, if the player prefers, a copy of theirs), its gold, gear and talents from chapter to chapter, and the facts. A pack of one chapter is played with a copy of the player's company, and nothing of it is kept.
+What a pack keeps in the game: a company of its own (the one of the pack's party preset or, if the player prefers, a copy of theirs), its gold, gear, levels and talents from chapter to chapter, and the facts. A pack of one chapter is played with a copy of the player's company, and nothing of it is kept.
 
 ## Features
 
@@ -37,7 +37,7 @@ What a pack keeps in the game: a company of its own (the one of the pack's party
   - All 300 monsters (17 base kinds, 283 catalogue creatures): search in English or French, filter by habitat, tier, named foes and lords, with picture, stats and strength. Custom stats, a boss’s second act, key carriers. A boss's **great move** in each act is picked from the game's list (`MOVES`), with its rule in words; left alone, it uses its own.
   - **Story foes**: a monster marked so is the same in every game, as are bosses, key carriers and monsters with an id. The others, when they stand in a room, are drawn anew each game from the quest's habitats.
   - Quest settings for what each game draws: habitats (with those that suit the setting and depth first), depth (0 to 2, or from the level), prize (none, random, or a chosen find or rune) and wanderer.
-  - Chests of any kind on any quest: gold, consumables, valuables, relics, traps, keys, finds chosen by hand (search, category, tier, rule text) or a find always drawn (`bounty`).
+  - Chests of any kind on any quest: gold, consumables, valuables, relics, traps, keys, finds chosen by hand (search by name, set or "relic", category, grade, rule text; a company that already has a relic finds something else in its place) or a find always drawn (`bounty`).
   - **Traders** (smith, apothecary, jeweller, scribe, peddler) placed on the map like any other object, with what they deal in.
   - **The open air** (village, forest, peaks, streets): trodden paths, foes in **bands** (what a room is under ground), scenery on the rock (houses, tents, stones: placed, turned, resized, dragged; it takes the free ground it is put on, and gives plain ground back), and **villagers**, with a name of their own if wanted and a condition for being there (facts of the chapters before: `won:<quest>` or something said).
   - **Peaceful places**: no foes, no events, all in sight; the chapter is done when the company leaves.
@@ -46,7 +46,7 @@ What a pack keeps in the game: a company of its own (the one of the pack's party
   - Another **quest id** takes effect when its field is left, and every `won:<id>` in the pack follows it (chapters, villagers, conversations).
   - Multi-chapter **Scenario Packs** with bilingual **EN / FR localization** and live French typography lint + 1-click Auto-Fix.
 - **Story** (the Story button of the top bar):
-  - **Conversations** for each villager of a chapter, as a graph or a list of lines: what is said, the answers and where they lead, their price, gold, items and the facts they make remembered, the conditions on facts, the villager's name. Four templates and the vale's own talks to start from. The preview plays a talk with the facts one ticks, in English or French. A quest without `talks` leaves a villager their words of the vale on a vale board, and silence elsewhere.
+  - **Conversations** for each villager of a chapter, as a graph or a list of lines: what is said, the answers and where they lead, the one hero who can give an answer if it is not for all, their price, gold, items and the facts they make remembered, the conditions on facts, the villager's name. Four templates and the vale's own talks to start from. The preview plays a talk with the facts one ticks, in English or French. A quest without `talks` leaves a villager their words of the vale on a vale board, and silence elsewhere.
   - **All texts** of the scenario in one table, English and French side by side: missing ones, French typography, those nothing uses, search, and a CSV for translators (columns `chapter,kind,key,en,fr`; an import says what it would change first).
   - The boss's line and the words of victory are in the Scenario tab.
 - **Cast preview** (the Cast tab, or `L`): the foes, chest finds, prize, wanderer and traders' stock that the game of a seed draws, on the blueprint and in 3D. The playtest and the simulator meet the same for the same seed. A report over 50 games says what may turn up and how many catalogue models a game loads, with a warning above the limit for a phone (`HAUNT.figures`).

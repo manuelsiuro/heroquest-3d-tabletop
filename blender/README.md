@@ -133,18 +133,19 @@ Things the figures taught us:
 
 ## Item pictures
 
-`items.py` models the plain gear, belt items, trinkets and valuables with the same kit (`lib/kit.py` shapes, `lib/mats.py`
+`items.py` models the plain gear, belt items, trinkets, valuables and trophies with the same kit (`lib/kit.py` shapes, `lib/mats.py`
 paint) and renders each alone: Cycles, 96 samples with denoising, a warm key light, a cool fill
 and an ember rim, transparent background, 384 px, saved as WebP to `public/items/<id>.webp`.
 `SHOW` sets each item's turn and how much of the frame it fills. Run it with `npm run items`
 (or `npm run items -- <id> …`); it also saves `src/items.blend` with every item side by side.
 
-Gear and belt items are in `ITEMS` ( weapons, armour, and consumables such as the fire flask,
+Gear and belt items are in `ITEMS` (weapons, armour, and consumables such as the fire flask,
 smoke bomb, ember scroll and lantern oil); the rarer belt items, valuables and four trinkets in `DELVE`; `TRINKETS` holds ten small magical keepsakes (buckle,
 bloodstone, owl lens, iron knot, cinder ring, gambler's coin, ward sigil, hunter's fang, lantern
-shard, quickdraw glove), rendered the same way to the same folder. Glowing parts (liquid fire,
+shard, quickdraw glove), and `TROPHIES` what slain foes leave for the traders' orders, with the fitting a find is
+broken down into, all rendered the same way to the same folder. Glowing parts (liquid fire,
 embers, the ward rune) use low emission so they read as orange or blue rather than blowing out to
-white. `npm run items -- trinkets` (or `items`, `delve`) renders one list only.
+white. `npm run items -- trinkets` (or `items`, `delve`, `trophies`) renders one list only.
 
 ## Catalogue models
 
