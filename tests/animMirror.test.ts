@@ -116,7 +116,7 @@ function sideActions(s: GameState): { from: GameState; act: Action }[] {
 
 /** Plays the quest with the bot, then replays its actions one step at a time, checking each, and the side actions every few steps. */
 function playChecked(id: string, seed: number, rounds: number): string[] {
-  const party = kitFor(questById(id).order);
+  const party = kitFor(questById(id).order, seed);
   const { actions } = playQuest(id, party, seed, rounds);
   const drift: string[] = [];
   let s = createGame(questById(id), party, seed);
