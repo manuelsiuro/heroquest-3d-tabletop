@@ -111,12 +111,13 @@ export const THRONE: QuestDef = {
     { type: 'brazier', x: 25, y: 15 },
   ],
   traps: [
-    { x: 9, y: 9, type: 'pit' },
+    { x: 9, y: 9, type: 'ash' },
     { x: 20, y: 9, type: 'spear' },
     { x: 13, y: 6, type: 'glyph' },
-    { x: 1, y: 15, type: 'pit' },
+    { x: 16, y: 12, type: 'alarm' },
+    { x: 1, y: 15, type: 'maw' },
   ],
-  // ash-choked shadows and smouldering grates
+  // ash-choked shadows and smouldering grates, webs and bones in the crypts
   terrain: [
     { type: 'dark', x: 3, y: 8, w: 2, h: 3 },
     { type: 'dark', x: 24, y: 13, w: 2, h: 2 },
@@ -125,12 +126,19 @@ export const THRONE: QuestDef = {
     { type: 'embers', x: 8, y: 4, w: 2 },
     { type: 'embers', x: 17, y: 4, w: 2 },
     { type: 'embers', x: 16, y: 7, w: 2 },
+    { type: 'web', x: 6, y: 10, w: 2 },
+    { type: 'bones', x: 22, y: 17, w: 2 },
   ],
-  // the crypt's grille, wound up from the gaol; chandeliers over the court
+  // the crypt's grille, wound up from the gaol; chandeliers over the court, the king's gong, and the ballista
+  // the last ones who came for him left loaded at his door; a whetstone, and a stone for offerings
   pieces: [
     { type: 'lever', x: 8, y: 15, door: 'd10' },
     { type: 'chandelier', x: 11, y: 3 },
     { type: 'chandelier', x: 16, y: 3 },
+    { type: 'gong', x: 23, y: 2 },
+    { type: 'ballista', x: 13, y: 4 },
+    { type: 'grindstone', x: 18, y: 11 },
+    { type: 'offering', x: 25, y: 8 },
   ],
   objective: { kind: 'slay', target: 'king' },
   wanderer: 'ghoul',

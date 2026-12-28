@@ -90,19 +90,27 @@ export const ARCHIVE: QuestDef = {
     { type: 'brazier', x: 8, y: 13 },
   ],
   traps: [
-    { x: 9, y: 8, type: 'pit' },
-    { x: 21, y: 13, type: 'glyph' },
+    { x: 9, y: 8, type: 'whirl' },
+    { x: 21, y: 13, type: 'drain' },
     { x: 1, y: 12, type: 'spear' },
     { x: 12, y: 16, type: 'pit' },
   ],
-  // the flooded rooms stand knee-deep
+  // the flooded rooms stand knee-deep, and the crypt's floor is bones
   terrain: [
     { type: 'water', x: 13, y: 3, w: 3, h: 2 },
     { type: 'water', x: 5, y: 9, w: 3, h: 2 },
     { type: 'water', x: 13, y: 14, w: 4, h: 2 },
+    { type: 'bones', x: 4, y: 15, w: 2 },
   ],
-  // a drowned scholar's statue by the well
-  pieces: [{ type: 'statue', x: 15, y: 9 }],
+  // a drowned scholar's statue by the well; the book nobody was to open, a crystal among the shelves, the
+  // sluices' steam valve, and a coffin that is not quite shut
+  pieces: [
+    { type: 'statue', x: 15, y: 9 },
+    { type: 'bookstand', x: 10, y: 12 },
+    { type: 'mana_crystal', x: 6, y: 4 },
+    { type: 'valve', x: 19, y: 15 },
+    { type: 'coffin', x: 8, y: 15 },
+  ],
   objective: { kind: 'seal' },
   wanderer: 'rattling_bones',
   triggers: [

@@ -70,7 +70,7 @@ export const LANTERNS: QuestDef = {
     { type: 'brazier', x: 6, y: 11 },
   ],
   traps: [
-    { x: 6, y: 2, type: 'pit' },
+    { x: 6, y: 2, type: 'gas' },
     { x: 21, y: 9, type: 'spear' },
     { x: 16, y: 12, type: 'glyph' },
   ],
@@ -78,9 +78,16 @@ export const LANTERNS: QuestDef = {
   terrain: [
     { type: 'dark', x: 3, y: 9, w: 2, h: 2 },
     { type: 'dark', x: 15, y: 3, w: 3, h: 2 },
+    { type: 'bones', x: 5, y: 8, w: 2 },
+    { type: 'web', x: 15, y: 1, w: 2 },
   ],
-  // a crown of candles over the matron's crypt
-  pieces: [{ type: 'chandelier', x: 17, y: 4 }],
+  // a crown of candles over the matron's crypt; a coffin that rattles, the hidden shrine's spring, and the mirror the lantern keepers turned
+  pieces: [
+    { type: 'chandelier', x: 17, y: 4 },
+    { type: 'coffin', x: 7, y: 11 },
+    { type: 'spring', x: 11, y: 6 },
+    { type: 'mirror', x: 15, y: 11 },
+  ],
   objective: { kind: 'slay', target: 'matron' },
   wanderer: 'rattling_bones',
   prize: 'wickfire_rune',

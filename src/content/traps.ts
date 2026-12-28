@@ -34,7 +34,7 @@ export const TRAPS: Record<TrapType, TrapDef> = {
   pit: { damage: 1, cause: 'trap' },
   spear: { dice: 2, cause: 'trap' },
   glyph: { damage: 1, splash: true, cause: 'fire' },
-  // (the Deep Vaults' own: what they do besides is in engine/trapWays.ts)
+  // (what the others do besides is in engine/trapWays.ts)
   net: { cause: 'trap', ail: ['slow', 3, 1] },
   gas: { cause: 'poison', ail: ['poison', 1, 2] },
   alarm: { cause: 'trap' },

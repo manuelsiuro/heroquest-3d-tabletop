@@ -90,25 +90,32 @@ export const CARTOGRAPHER: QuestDef = {
     { type: 'brazier', x: 17, y: 11 },
   ],
   traps: [
-    { x: 1, y: 9, type: 'spear' },
+    { x: 1, y: 9, type: 'boulder' },
     { x: 14, y: 6, type: 'pit' },
     { x: 12, y: 12, type: 'glyph' },
+    { x: 10, y: 1, type: 'gas' },
   ],
   companion: { x: 13, y: 15 },
-  // a shaft splits the old forge (a plank bridge at y 2), a pit in the cells, a rockfall
+  // a shaft splits the old forge (a plank bridge at y 2), a pit in the cells, a rockfall, mud where the mine seeps
   terrain: [
     { type: 'chasm', x: 20, y: 1 },
     { type: 'chasm', x: 20, y: 3, h: 2 },
     { type: 'chasm', x: 15, y: 13, h: 2 },
     { type: 'rubble', x: 12, y: 3, w: 2 },
+    { type: 'mud', x: 6, y: 12, w: 3 },
   ],
   // a powder keg among the guards, the prison's grille and its winch in the guardroom,
-  // the plank bridge over the shaft and a statue that could fill it
+  // the plank bridge over the shaft and a statue that could fill it; the forge's whetstone, the miners' rope
+  // ladder from there down to the south gallery, and the slaver's beast in its pen
   pieces: [
     { type: 'barrel', x: 11, y: 5 },
     { type: 'lever', x: 11, y: 11, door: 'd8' },
     { type: 'bridge', x: 20, y: 2, tiles: [[20, 2]] },
     { type: 'statue', x: 19, y: 3 },
+    { type: 'grindstone', x: 18, y: 1 },
+    { type: 'ladder', x: 22, y: 4 },
+    { type: 'ladder', x: 20, y: 13 },
+    { type: 'beast_pen', x: 8, y: 13 },
   ],
   objective: { kind: 'rescue' },
   wanderer: 'hatchet_orc',

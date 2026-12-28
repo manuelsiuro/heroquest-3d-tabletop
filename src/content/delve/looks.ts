@@ -7,7 +7,7 @@ import { buildBoard, furnitureTiles, type Board } from '../../engine/board';
 import { DX, DY, type DecorDef, type DoorDef, type FurnitureDef, type FurnitureType, type QuestDef } from '../../engine/types';
 import { pick, shuffle, type Rand } from '../../lib/draw';
 import { doorKind, isOwnModel, ownModel, questLooks, SCENERY_MODELS, type SceneryModel, type SceneryPlace } from '../scenery';
-import { doorTiles, isClear, occupancy, roomStaysOpen, type Occupancy } from './grid';
+import { doorTiles, isClear, occupancy, roomParts, roomStaysOpen, type Occupancy } from './grid';
 import { DELVE_SIZES, floorRand, STREAM, type DelveSpec } from './spec';
 
 /** How many different models a floor may load: each takes about 2 MB of a phone's graphics memory. */
@@ -37,6 +37,8 @@ interface Dressing {
   /** Different models so far, and the most there may be. */
   models: Set<string>;
   most: number;
+  /** Written furniture stays what it is (a table another table), instead of making way for any piece of its size. */
+  keep: boolean;
 }
 
 const WHERE = new Map(SCENERY_MODELS.map((m) => [m.id, new Set(m.where.split(' '))]));
@@ -78,14 +80,17 @@ function choose(d: Dressing, theme: string, ok: (m: SceneryModel) => boolean, ro
   return m;
 }
 
-/** `q` with its looks. */
-export function withLooks(q: QuestDef, spec: DelveSpec, attempt: number): QuestDef {
+/** Floor `q` with its looks. */
+export const withLooks = (q: QuestDef, spec: DelveSpec, attempt: number): QuestDef =>
+  dress(q, floorRand(spec, attempt, STREAM.looks), { most: DELVE_SIZES[spec.size].rooms > 20 ? LOOKS.large : LOOKS.small, keep: false });
+
+/** `q` with looks drawn from `r`: also what drew the written quests' (scripts/dev/dressQuests.ts). */
+export function dress(q: QuestDef, r: Rand, { most, keep }: Pick<Dressing, 'most' | 'keep'>): QuestDef {
   // (the models its traps and tools need count too)
   const own = questLooks(q);
   const out: QuestDef = { ...q, furniture: q.furniture.map((f) => ({ ...f })), doors: q.doors.map((d) => ({ ...d })), traps: q.traps.map((t) => ({ ...t })) };
   const b = buildBoard(out);
-  const { rooms } = DELVE_SIZES[spec.size];
-  const d: Dressing = { q: out, b, occ: occupancy(out, b.w, b.h), r: floorRand(spec, attempt, STREAM.looks), used: new Map(), models: new Set(own), most: rooms > 20 ? LOOKS.large : LOOKS.small };
+  const d: Dressing = { q: out, b, occ: occupancy(out, b.w, b.h), r, used: new Map(), models: new Set(own), most, keep };
   const decor: DecorDef[] = [];
   const standing = new Map<number, FurnitureDef[]>();
   for (const f of out.furniture) {
@@ -94,18 +99,19 @@ export function withLooks(q: QuestDef, spec: DelveSpec, attempt: number): QuestD
   }
   // (the rooms in no order, so none has all the new things; the doors early, for they are seen the most)
   dressDoors(d);
+  // (and the traps, before the decor has used up the models a floor may load)
+  for (const t of out.traps) {
+    if (ownModel(t.type)) continue;
+    if (d.r() < PLAIN.trap) continue;
+    const look = choose(d, themeOf(b, b.region[t.y * b.w + t.x]), (m) => m.of === t.type, new Set());
+    if (look) t.look = look.id;
+  }
   for (const reg of shuffle(d.r, b.roomTiles.map((_, i) => i))) {
     if (!tilesOf(b, reg).length) continue;
     const room = new Set<string>();
     if (reg > 0) for (const [w, h, from, chance] of MORE) if (b.roomTiles[reg].length >= from && d.r() < chance) placeMore(d, reg, room, w, h);
     for (const f of standing.get(reg) ?? []) dressPiece(d, f, themeOf(b, reg), room);
     decor.push(...placeDecor(d, reg, room));
-  }
-  for (const t of out.traps) {
-    if (ownModel(t.type)) continue;
-    if (d.r() < PLAIN.trap) continue;
-    const look = choose(d, themeOf(b, b.region[t.y * b.w + t.x]), (m) => m.of === t.type, new Set());
-    if (look) t.look = look.id;
   }
   if (decor.length) out.decor = decor;
   return out;
@@ -119,7 +125,7 @@ function fits(m: SceneryModel, f: FurnitureDef): boolean {
 
 function dressPiece(d: Dressing, f: FurnitureDef, theme: string, room: Set<string>) {
   const ruled = RULED.has(f.type);
-  const look = choose(d, theme, (m) => fits(m, f) && (m.of === f.type || (!ruled && !RULED.has(m.of as FurnitureType))), room, 1.5, f.type);
+  const look = choose(d, theme, (m) => fits(m, f) && (m.of === f.type || (!ruled && !d.keep && !RULED.has(m.of as FurnitureType))), room, 1.5, f.type);
   if (!look) return;
   f.look = look.id;
   f.type = (look.of as FurnitureType | undefined) ?? 'fixture';
@@ -129,6 +135,7 @@ function dressPiece(d: Dressing, f: FurnitureDef, theme: string, room: Set<strin
 function placeMore(d: Dressing, reg: number, room: Set<string>, w: number, h: number) {
   const { q, b, occ, r } = d;
   const tiles = b.roomTiles[reg];
+  const parts = roomParts(tiles, b.w, occ.solid);
   const inRoom = (x: number, y: number) => x >= 0 && y >= 0 && x < b.w && y < b.h && b.region[y * b.w + x] === reg;
   for (let tries = 0; tries < 90; tries++) {
     const i = tiles[Math.floor(r() * tiles.length)];
@@ -145,7 +152,7 @@ function placeMore(d: Dressing, reg: number, room: Set<string>, w: number, h: nu
     const around = own.flatMap(([x, y]) => DX.map((dx, k) => [x + dx, y + DY[k]] as const)).filter(([x, y]) => inRoom(x, y) && !mine(x, y)).map(([x, y]) => y * b.w + x);
     if (around.some((n) => occ.solid[n])) continue;
     const filled = own.map(([x, y]) => y * b.w + x);
-    if (!roomStaysOpen(tiles, b.w, occ.solid, filled)) continue;
+    if (!roomStaysOpen(tiles, b.w, occ.solid, filled, parts)) continue;
     // (a brazier is for the rules to place, and a tomb beside a ghoul would hide it)
     const alone = around.every((n) => !occ.taken[n]);
     const look = choose(d, themeOf(b, reg), (m) => fits(m, f) && m.of !== 'brazier' && (alone || m.of !== 'sarcophagus'), room);
@@ -198,12 +205,13 @@ function placeDecor(d: Dressing, reg: number, room: Set<string>): DecorDef[] {
       const k = (m.d ?? 1) > 1 ? rot : rot + 1;
       return [k % 4, (k + 2) % 4].map((side) => i + DY[side] * b.w + DX[side]).every((j) => b.region[j] === reg && ok(j));
     });
+  // (`of`: the look of a trap, which would show one where there is none)
   const lay = (place: SceneryPlace, want: number, ok: (i: number) => boolean) => {
     // (corridors run far: what is seen in one part may come back in another)
     for (let n = 0, tries = 0; n < want && tries < want * 12; tries++) {
       const i = tiles[Math.floor(r() * tiles.length)];
       if (!ok(i)) continue;
-      const look = choose(d, theme, (m) => m.place === place && (!long(m) || lies(m, i, ok).length > 0), reg === 0 ? new Set() : room);
+      const look = choose(d, theme, (m) => m.place === place && !m.of && (!long(m) || lies(m, i, ok).length > 0), reg === 0 ? new Set() : room);
       if (!look) return;
       // (its back to a wall, where there is one)
       const sides = long(look) ? lies(look, i, ok) : walls(i);

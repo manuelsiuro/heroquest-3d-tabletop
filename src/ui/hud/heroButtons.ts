@@ -125,9 +125,9 @@ export function heroButtons(s: GameState, h: HeroState, canUndo: boolean): Btn[]
   const belt = BELT_ITEMS.filter((it) => beltCount(h, it) > 0);
   const beltTotal = belt.reduce((a, it) => a + beltCount(h, it), 0);
   const beltErr = belt.map((it) => canUse(s, h, it)).every((e) => e === 'err.acted') ? 'err.acted' : null;
-  // the Use action names what it does to the first thing within reach
+  // the Use action names what it does to the first thing within reach, one at hand before a chandelier farther off
   const inter = interactTargets(s, h);
-  const use = interactKind(s, inter[0]);
+  const use = interactKind(s, inter.find((o) => o.kind !== 'chandelier') ?? inter[0]);
   // foes and the powder barrels the hero could strike or shoot
   const strikes = attackTargets(s, h).length + pieceTargets(s, h).length;
   // a door next to the hero: unlocked with a key carried, or one to break down

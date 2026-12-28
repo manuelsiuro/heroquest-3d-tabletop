@@ -1,4 +1,4 @@
-// What some traps do besides their damage (content/traps.ts has the numbers): the Deep Vaults' own.
+// What some traps do besides their damage (content/traps.ts has the numbers).
 
 import { TRAP } from '../content/traps';
 import { cheb, dirBetween } from './board';

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { TOOL } from '../src/content/pieces';
 import { TRAP } from '../src/content/traps';
 import { TERRAIN } from '../src/content/terrain';
-import { registerCustomQuest, questById } from '../src/content/quests';
+import { registerCustomQuest, QUESTS } from '../src/content/quests';
 import { generateFloor } from '../src/content/delve/generate';
 import { cloneState } from '../src/engine/clone';
 import { igniteBarrels } from '../src/engine/combat';
@@ -295,7 +295,17 @@ describe('where the generator puts them', () => {
   it('ladders come in pairs', () => {
     for (const q of floors) expect([0, 2]).toContain((q.pieces ?? []).filter((p) => p.type === 'ladder').length);
   });
-  it('the campaign has none of them', () => {
-    expect(questById('ashgate').traps.every((t) => ['pit', 'spear', 'glyph'].includes(t.type))).toBe(true);
+  it('the campaign has them too, but for the first quest, which keeps to the simple traps', () => {
+    const plain = ['pit', 'spear', 'glyph'];
+    for (const q of QUESTS) {
+      expect(q.traps.every((t) => plain.includes(t.type)), q.id).toBe(q.id === 'ashgate');
+      expect(q.pieces!.some((p) => (TOOL_TYPES as readonly string[]).includes(p.type)), q.id).toBe(true);
+    }
+  });
+  it('every tool and every trap of theirs is met in the campaign', () => {
+    const traps = new Set(QUESTS.flatMap((q) => q.traps.map((t) => t.type)));
+    const tools = new Set<string>(QUESTS.flatMap((q) => q.pieces!.map((p) => p.type)));
+    expect(TRAP_TYPES.filter((t) => !traps.has(t))).toEqual([]);
+    expect(TOOL_TYPES.filter((t) => !tools.has(t))).toEqual([]);
   });
 });

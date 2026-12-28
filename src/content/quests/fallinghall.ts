@@ -91,16 +91,17 @@ export const FALLINGHALL: QuestDef = {
     { type: 'pillar', x: 20, y: 7 },
     { type: 'throne', x: 21, y: 2 },
     { type: 'altar', x: 2, y: 2 },
-    { type: 'sarcophagus', x: 13, y: 12, h: 2 },
+    { type: 'sarcophagus', x: 12, y: 12, h: 2 },
     { type: 'bookcase', x: 12, y: 11 },
     { type: 'brazier', x: 1, y: 7 },
     { type: 'brazier', x: 6, y: 9 },
   ],
   traps: [
-    { x: 10, y: 10, type: 'pit' },
+    { x: 10, y: 10, type: 'boulder' },
     { x: 11, y: 8, type: 'glyph' },
+    { x: 17, y: 4, type: 'alarm' },
   ],
-  // fallen masonry across the hall floor
+  // fallen masonry across the hall floor, and what has grown there since the roof opened
   terrain: [
     { type: 'rubble', x: 10, y: 7, w: 2 },
     { type: 'rubble', x: 14, y: 1, w: 2 },
@@ -108,12 +109,17 @@ export const FALLINGHALL: QuestDef = {
     { type: 'rubble', x: 6, y: 5 },
     { type: 'rubble', x: 13, y: 10, w: 2 },
     { type: 'rubble', x: 21, y: 9 },
+    { type: 'brambles', x: 5, y: 6, w: 2 },
+    { type: 'grass', x: 13, y: 8, w: 2 },
   ],
-  // two great chandeliers, and the winch of the stair's grille
+  // two great chandeliers, and the winch of the stair's grille; the last guard's gong and ballista, and a spring in the side chapel
   pieces: [
     { type: 'chandelier', x: 21, y: 4 },
     { type: 'chandelier', x: 11, y: 5 },
     { type: 'lever', x: 6, y: 1, door: 'd3' },
+    { type: 'gong', x: 5, y: 7 },
+    { type: 'ballista', x: 17, y: 9 },
+    { type: 'spring', x: 10, y: 13 },
   ],
   objective: { kind: 'slayEscape', target: 'seneschal' },
   wanderer: 'rattling_bones',

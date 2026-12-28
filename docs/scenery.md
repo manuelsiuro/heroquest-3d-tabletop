@@ -2,7 +2,7 @@
 
 388 entries: 256 new things and 132 variants of what the game has. All of it is built and in the game.
 
-The Deep Vaults and the level editor use it; the ten campaign quests keep the look they had. Traps are `trap_<type>`
+The ten campaign quests, the Deep Vaults and the level editor use it. Traps are `trap_<type>`
 and tools `tool_<type>` in `src/content/scenery/`; the grounds are drawn in code (`src/render/models/terrainMore.ts`).
 
 ## Why rooms feel the same

@@ -1,4 +1,4 @@
-// The tools of the Deep Vaults' rooms (engine/tools.ts), a hero moved without a step, a beast's bite, bones underfoot.
+// The tools of a dungeon's rooms (engine/tools.ts), a hero moved without a step, a beast's bite, bones underfoot.
 
 import type { ToolType } from '../../engine/types';
 import type { BurstKind } from '../types';

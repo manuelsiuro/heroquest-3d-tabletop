@@ -1631,7 +1631,7 @@ export const en = {
   'tool.coffin': 'Open it once: {pct} of the time it holds {gold} gold. The rest of the time a skeleton climbs out.',
   'tool.bell_rope': 'Ring it once: every undead on the floor loses its next turn.',
   'tool.ladder': 'Two ladders join. Climb one and you come out beside the other. You can climb as often as you like.',
-  'help.fold.depths': 'Found only in the Deep Vaults',
+  'help.fold.rare': 'Rarer ones',
   'help.fold.traps': 'Every trap',
   'help.traps.title': 'Traps',
   'help.traps.body': 'A hidden trap springs on the hero who walks onto it, and ends their walk. Search for traps to find those near you. A trap you have found can be walked around or disarmed.',

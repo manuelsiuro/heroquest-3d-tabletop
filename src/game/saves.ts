@@ -2,6 +2,7 @@
 // the scenarios have come. Progress saved by another SAVE_VERSION is dropped on load.
 
 import { DELVE_GEN, isDelve } from '../content/delve/spec';
+import { QUEST_GEN, QUESTS } from '../content/quests';
 import { parseWorldId, WILD_GEN } from '../content/world/ids';
 import type { Campaign } from '../engine/campaign';
 import type { Tally } from '../engine/tally';
@@ -26,6 +27,8 @@ export interface QuestSave {
   delveGen?: number;
   /** The same for an ambush (content/world/ids.ts WILD_GEN). */
   wildGen?: number;
+  /** The same for one of the ten written quests (content/quests QUEST_GEN), whose boards an update may change. */
+  questGen?: number;
   /** A scenario's chapter: the fingerprint of its quest, which its author may have changed since. */
   print?: string;
 }
@@ -56,9 +59,12 @@ export const loadCampaign = (slot = getActiveSlot()): Campaign | null => {
 };
 export const saveCampaign = (c: Campaign, slot = getActiveSlot()) => writeShared(slotKeys(slot).campaign, c);
 
-/** The generation of whatever makes a quest's board from its id (nothing: it is a written quest). */
-const madeBy = (questId: string): Pick<QuestSave, 'delveGen' | 'wildGen'> =>
-  isDelve(questId) ? { delveGen: DELVE_GEN } : parseWorldId(questId)?.wild ? { wildGen: WILD_GEN } : {};
+/** The generation of a quest's board, by what makes it (nothing: a place of the vale, a scenario). */
+const madeBy = (questId: string): Pick<QuestSave, 'delveGen' | 'wildGen' | 'questGen'> => {
+  if (isDelve(questId)) return { delveGen: DELVE_GEN };
+  if (parseWorldId(questId)?.wild) return { wildGen: WILD_GEN };
+  return QUESTS.some((q) => q.id === questId) ? { questGen: QUEST_GEN } : {};
+};
 
 /**
  * Whether a quest save holds a game this version can go on with. A delve floor or an ambush saved by another
@@ -69,7 +75,7 @@ const isSave = (q: unknown): q is QuestSave => isRaw(q) && isRaw(q.state) && typ
 export const playable = (q: unknown): q is QuestSave => isSave(q) && sameMaker(q) && soundGame(q.state);
 /** Whether it is a game on a floor or an ambush of another generator, over with it. */
 export const outgrown = (q: unknown): boolean => isSave(q) && !sameMaker(q);
-const sameMaker = (q: QuestSave): boolean => Object.entries(madeBy(q.state.questId)).every(([k, gen]) => q[k as 'delveGen' | 'wildGen'] === gen);
+const sameMaker = (q: QuestSave): boolean => Object.entries(madeBy(q.state.questId)).every(([k, gen]) => q[k as 'delveGen' | 'wildGen' | 'questGen'] === gen);
 
 /** The slot's quest under way, for this tab to go on from. */
 export const loadQuest = (slot = getActiveSlot()): QuestSave | null => {
@@ -165,7 +171,7 @@ export const loadChapter = (pack: string, print: string): QuestSave | null => {
   return q?.print === print ? q : null;
 };
 export const chapterStore = (pack: string, print: string): QuestStore => ({
-  save: (q) => void writeShared(KEYS.scenarioQuest + pack, { ...q, print }),
+  save: (q) => void writeShared(KEYS.scenarioQuest + pack, marked({ ...q, print })),
   clear: () => void writeShared(KEYS.scenarioQuest + pack, null),
 });
 

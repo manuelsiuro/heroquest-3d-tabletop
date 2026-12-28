@@ -78,8 +78,9 @@ export const BELLFIELD: QuestDef = {
   traps: [
     { x: 7, y: 5, type: 'pit' },
     { x: 13, y: 9, type: 'spear' },
+    { x: 15, y: 5, type: 'maw' },
   ],
-  // grave mist pooling in the yards, headstones toppled across the paths
+  // grave mist pooling in the yards, headstones toppled across the paths, grass and brambles nobody cuts any more
   terrain: [
     { type: 'dark', x: 8, y: 1, w: 2, h: 2 },
     { type: 'dark', x: 15, y: 11, w: 2, h: 2 },
@@ -88,11 +89,17 @@ export const BELLFIELD: QuestDef = {
     { type: 'rubble', x: 12, y: 5 },
     { type: 'rubble', x: 9, y: 12 },
     { type: 'rubble', x: 18, y: 11 },
+    { type: 'grass', x: 8, y: 4, w: 2, h: 2 },
+    { type: 'grass', x: 8, y: 10, w: 2, h: 2 },
+    { type: 'brambles', x: 17, y: 12, w: 2 },
+    { type: 'mud', x: 3, y: 13, w: 3 },
   ],
-  // weeping statues over the graves
+  // weeping statues over the graves; the chapel's bell rope, which the dead still obey; a coffin in the mausoleum
   pieces: [
     { type: 'statue', x: 12, y: 3 },
     { type: 'statue', x: 9, y: 8 },
+    { type: 'bell_rope', x: 5, y: 4 },
+    { type: 'coffin', x: 18, y: 4 },
   ],
   objective: { kind: 'retrieve', relic: 'silver_clapper' },
   wanderer: 'dusk_jackal',

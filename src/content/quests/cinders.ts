@@ -97,21 +97,25 @@ export const CINDERS: QuestDef = {
     { type: 'brazier', x: 5, y: 7 },
   ],
   traps: [
-    { x: 12, y: 2, type: 'pit' },
+    { x: 12, y: 2, type: 'ash' },
     { x: 1, y: 10, type: 'spear' },
-    { x: 13, y: 14, type: 'glyph' },
+    { x: 13, y: 14, type: 'lodestone' },
     { x: 20, y: 12, type: 'pit' },
   ],
-  // glowing grates in the forge floors
+  // glowing grates in the forge floors, and quenching acid spilt in the great hall
   terrain: [
     { type: 'embers', x: 20, y: 7, h: 2 },
     { type: 'embers', x: 17, y: 15, w: 2 },
     { type: 'embers', x: 21, y: 13 },
+    { type: 'acid', x: 8, y: 10, h: 2 },
   ],
-  // powder kegs by the forges
+  // powder kegs by the forges; the smiths' whetstone, a steam valve, and lamp oil waiting for a spark
   pieces: [
     { type: 'barrel', x: 20, y: 14 },
     { type: 'barrel', x: 22, y: 9 },
+    { type: 'grindstone', x: 10, y: 4 },
+    { type: 'valve', x: 20, y: 10 },
+    { type: 'oil_jar', x: 8, y: 6 },
   ],
   objective: { kind: 'retrieve', relic: 'ember_crown' },
   wanderer: 'cinnabar_imp',

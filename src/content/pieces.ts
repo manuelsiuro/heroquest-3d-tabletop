@@ -26,7 +26,7 @@ export const SOLID_PIECE: Record<PieceType, boolean> = {
   ladder: true,
 };
 
-/** The tools of the Deep Vaults (engine/tools.ts): every number the rules and the help texts quote. */
+/** The tools (engine/tools.ts): every number the rules and the help texts quote. */
 export const TOOL = {
   /** gong: every foe within this Chebyshev distance wakes, and loses its next turn coming to its senses. */
   gongRange: 10,

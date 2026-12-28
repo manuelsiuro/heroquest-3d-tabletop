@@ -1,5 +1,6 @@
 // Saves really written by version 0.19.0 (before the levels, the logbook, the bosses' acts, guard, trophies, bonds
-// and the Reckonings), its bot playing: they open whole, play on to the end, and are stored again without loss.
+// and the Reckonings), its bot playing: they open whole and are stored again without loss; a quest under way plays on
+// to its end where its board is still the same, and is dropped where it is not.
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { heroTurn } from '../bot/bot';
@@ -24,7 +25,9 @@ const st = await saveModules();
 type Old = Record<'firstQuest' | 'vale' | 'delve' | 'archive' | 'boss', { campaign: Campaign; quest: QuestSave }> & Record<'fresh' | 'finished', Campaign>;
 const file = readFileSync(new URL('./fixtures/saves-0.19.0.json', import.meta.url), 'utf8');
 const old = () => JSON.parse(file) as Old;
-const UNDER_WAY = ['firstQuest', 'vale', 'archive', 'boss'] as const;
+const UNDER_WAY = ['vale'] as const;
+/** On boards that have changed since (DELVE_GEN, QUEST_GEN). */
+const OVER = ['delve', 'firstQuest', 'archive', 'boss'] as const;
 
 let mem: Map<string, string>;
 beforeEach(() => {
@@ -99,8 +102,8 @@ describe('a save of 0.19.0', () => {
     expect(questById(quest.state.questId)).toBeDefined();
   });
 
-  it('a floor of the Deep Vaults made by another generator is over; the campaign goes on', () => {
-    const { campaign, quest } = old().delve;
+  it.each(OVER)('a quest under way on a board that has changed is over; the campaign goes on: %s', (k) => {
+    const { campaign, quest } = old()[k];
     mem.set(st.KEYS.campaign, JSON.stringify(campaign));
     mem.set(st.KEYS.quest, JSON.stringify(quest));
     expect(st.loadQuest()).toBeNull();

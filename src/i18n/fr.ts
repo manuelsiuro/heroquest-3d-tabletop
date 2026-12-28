@@ -1618,7 +1618,7 @@ const raw: Record<Key, string> = {
   'tool.coffin': 'Ouvre-le une fois : dans {pct} des cas, il contient {gold} pièces d’or. Sinon, un squelette en sort.',
   'tool.bell_rope': 'Sonne-la une fois : tous les morts-vivants de l’étage perdent leur prochain tour.',
   'tool.ladder': 'Deux échelles se rejoignent. Grimpe à l’une et tu ressors à côté de l’autre, aussi souvent que tu veux.',
-  'help.fold.depths': 'Seulement dans les Caveaux Profonds',
+  'help.fold.rare': 'Plus rares',
   'help.fold.traps': 'Tous les pièges',
   'help.traps.title': 'Pièges',
   'help.traps.body': 'Un piège caché se déclenche sous le héros qui marche dessus, et arrête sa marche. Cherche les pièges pour trouver ceux qui sont près de toi. Un piège trouvé se contourne ou se désamorce.',

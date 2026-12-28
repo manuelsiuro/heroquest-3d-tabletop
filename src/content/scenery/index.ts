@@ -398,7 +398,7 @@ export const SCENERY_MODELS: readonly SceneryModel[] = [
   { id: 'spear_stalactite', name: 'Falling Spikes', place: 'floor', of: 'spear', where: 'cavern' },
   { id: 'glyph_steam', name: 'Steam Jet', place: 'floor', of: 'glyph', where: 'forge flooded' },
   { id: 'glyph_skull', name: 'Skull Glyph', place: 'floor', of: 'glyph', where: 'crypt shrine' },
-  // What the Deep Vaults' own traps and tools look like (ownModel)
+  // What the traps and tools with one model each look like (ownModel)
   { id: 'trap_net', name: 'Falling Net', place: 'floor', of: 'net', where: 'cavern gate' },
   { id: 'trap_gas', name: 'Poison Vent', place: 'floor', of: 'gas', where: 'catacomb mine' },
   { id: 'trap_alarm', name: 'Alarm Bells', place: 'floor', of: 'alarm', where: 'gate throne' },

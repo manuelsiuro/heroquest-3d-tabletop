@@ -23,6 +23,8 @@ const DEEDS = ECHOES.filter((e) => e.when);
 const PUZZLES = ECHOES.filter((e) => !e.when);
 const start = (quest: string, facts: readonly string[] = [], seed = 3) => createGame(questById(quest), freshParty(), seed, { facts });
 const told = (ev: GameEvent[]) => ev.flatMap((e) => (e.t === 'echo' ? [e.id] : []));
+/** The hidden sconce the shrine's lamp is. */
+const sconce = (s: GameState) => s.pieces.find((p) => p.type === 'sconce')!.id;
 const saved = (s: GameState) => JSON.parse(JSON.stringify(s));
 /** The rounds go by, with no foe to disturb them. */
 function rounds(s: GameState, n: number) {
@@ -198,11 +200,11 @@ describe('the puzzles', () => {
 
   it('of the shrine: a search shows the lamp, and the lamp opens the wall', () => {
     let s = near(start('lanterns'), 19, 10);
-    expect(step(s, { a: 'interact', id: 's2' }).error).toBeTruthy();
+    expect(step(s, { a: 'interact', id: sconce(s) }).error).toBeTruthy();
     s = step(s, { a: 'searchTraps' }).state;
     expect(s.pieces.find((p) => p.type === 'sconce')?.hidden).toBeFalsy();
     expect(s.doors.find((d) => d.id === 'd7')).toMatchObject({ open: false, found: false });
-    const r = step(near(s, 19, 10), { a: 'interact', id: 's2' });
+    const r = step(near(s, 19, 10), { a: 'interact', id: sconce(s) });
     expect(r.error).toBeUndefined();
     expect(r.state.doors.find((d) => d.id === 'd7')).toMatchObject({ open: true });
   });
@@ -215,9 +217,11 @@ describe('the puzzles', () => {
       s = r.state;
       return r.events.filter((e) => e.t === 'sidequest');
     };
+    // (the two that do nothing come after all the quest's own things)
+    const n = questById('archive').furniture.length;
     const vault = () => s.doors.find((d) => d.id === 'd10')!.open;
-    expect(light('f11', 17, 1)).toEqual([]);
-    expect(light('f12', 18, 13)).toEqual([]);
+    expect(light(`f${n}`, 17, 1)).toEqual([]);
+    expect(light(`f${n + 1}`, 18, 13)).toEqual([]);
     expect(light('f8', 2, 1)).toHaveLength(1);
     expect(light('f9', 18, 8)).toHaveLength(1);
     expect(vault()).toBe(false);

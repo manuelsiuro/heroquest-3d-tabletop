@@ -85,8 +85,11 @@ export const GALLERIES: QuestDef = {
   traps: [
     { x: 1, y: 8, type: 'pit' },
     { x: 18, y: 13, type: 'spear' },
+    { x: 7, y: 10, type: 'net' },
+    { x: 9, y: 12, type: 'maw' },
   ],
-  // the great chasm splits the gallery (a rope bridge spans it); a rift cuts the lower gallery; loose scree
+  // the great chasm splits the gallery (a rope bridge spans it); a rift cuts the lower gallery; loose scree,
+  // ice by the rift, and webs in the corners
   terrain: [
     { type: 'chasm', x: 10, y: 1, w: 2, h: 3 },
     { type: 'chasm', x: 10, y: 5, w: 2, h: 3 },
@@ -97,8 +100,11 @@ export const GALLERIES: QuestDef = {
     { type: 'rubble', x: 16, y: 13, w: 2 },
     { type: 'rubble', x: 6, y: 9, w: 2 },
     { type: 'dark', x: 21, y: 2, w: 2, h: 2 },
+    { type: 'ice', x: 13, y: 10, w: 3 },
+    { type: 'web', x: 17, y: 5, w: 2 },
+    { type: 'web', x: 3, y: 12, w: 2 },
   ],
-  // the rope bridge, and a fallen idol that could fill the rift
+  // the rope bridge, and a fallen idol that could fill the rift; a clear spring in the hollow, a crystal that hums by the stair cave
   pieces: [
     {
       type: 'bridge',
@@ -110,6 +116,8 @@ export const GALLERIES: QuestDef = {
       ],
     },
     { type: 'statue', x: 11, y: 10 },
+    { type: 'spring', x: 17, y: 1 },
+    { type: 'mana_crystal', x: 18, y: 12 },
   ],
   objective: { kind: 'escape' },
   wanderer: 'mudcreek_goblin',

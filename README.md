@@ -208,12 +208,17 @@ models, and the names players will see, are original.
 
 Modelled things to furnish the dungeon with: 380 models, and 8 grounds drawn in code. `docs/scenery.md` lists them all
 (name, size, where it belongs, description); the table is `src/content/scenery/`, the files are in `public/scenery/`.
-The Deep Vaults place them, and so can the level editor; the ten campaign quests keep the look they had.
+The ten campaign quests and the Deep Vaults have them, and the level editor can place them.
 
 - **Looks.** `src/content/delve/looks.ts` dresses a floor once it is laid out: furniture, doors and traps get a look, rooms get a few
   more pieces, and the floor, the walls and the ceiling some decor. A look never changes a rule. A piece seen on the floor is
   drawn again far less often, and a floor uses 50 different models at most, 68 on a large one (about 2 MB of graphics memory each).
-- **Traps, tools and grounds with rules** (10, 14 and 8) are placed by `src/content/delve/hazards.ts`. Their rules are in
+- **The ten quests' looks** are content, in `src/content/quests/looks.ts` (laid over each quest by `dressing.ts`): change them by hand,
+  or draw a quest again with `npx tsx scripts/dev/dressQuests.ts <quest>=<draw>`. The script keeps clear what the vale's
+  echoes (`content/world/echoes.ts`) may put on the board.
+- **A written quest whose board changes** needs `QUEST_GEN` raised (`src/content/quests/index.ts`): a quest under way on the old
+  board is dropped, its campaign is kept. `npx tsx scripts/winrates.ts` says what the change did to the balance.
+- **Traps, tools and grounds with rules** (10, 14 and 8) are written into the ten quests' files; on generated floors `src/content/delve/hazards.ts` places them. Their rules are in
   `src/engine/trapWays.ts` and `tools.ts`; their numbers and texts are on the game's Help page.
 - Only the models a floor needs are loaded; a model that does not come leaves the plain look in its place.
 
@@ -1168,7 +1173,7 @@ step by step among it.
   - fights: `bosses` (two acts, announced moves, holds), `guard` (and the die of two heroes on one foe), `mana`;
   - what the story remembers: `echoes` (the vale's choices in the chapters) and `logbook` (nothing that can happen goes unwritten);
   - the end of the campaign: `ending` (every combination of facts gives a whole epilogue, no line is out of reach) and `reckoning` (beginning again: what is kept, the foes' answer, every oath);
-  - old saves: `oldSaves` (campaigns and quests under way really written by 0.19.0 open, play to their end and are kept whole);
+  - old saves: `oldSaves` (campaigns really written by 0.19.0 open and are kept whole; a quest under way plays to its end, or is dropped if its board has changed);
   - Harrow Vale and its people: `vale`, `travel`, `ambush`, `meetings`, and `story` (every line can be reached, every promise kept, every choice remembered);
   - walking and leaving: `walkEnds` (nobody ends where nobody can stand) and `exit` (in every campaign quest that brings something or someone out, a friend on the stairs blocks nobody);
   - the editor: `tests/editor` (map work and ready pieces, open-air places, conversations and texts, the campaign's tools, quick fixes, hostile files, storage, the bundled scenarios);

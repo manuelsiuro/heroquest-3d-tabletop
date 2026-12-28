@@ -80,10 +80,11 @@ export const SUNKEN: QuestDef = {
     { type: 'brazier', x: 22, y: 1 },
   ],
   traps: [
-    { x: 6, y: 7, type: 'pit' },
+    { x: 6, y: 7, type: 'frost' },
     { x: 16, y: 9, type: 'spear' },
+    { x: 17, y: 12, type: 'drain' },
   ],
-  // the streets stand in black water; the low houses are half under it
+  // the streets stand in black water; the low houses are half under it, and the chandler's floor is silt
   terrain: [
     { type: 'water', x: 7, y: 7, w: 16 },
     { type: 'water', x: 12, y: 1, w: 2, h: 5 },
@@ -94,12 +95,17 @@ export const SUNKEN: QuestDef = {
     { type: 'water', x: 15, y: 4, w: 3, h: 2 },
     { type: 'rubble', x: 2, y: 10, w: 2 },
     { type: 'dark', x: 21, y: 11, w: 2, h: 2 },
+    { type: 'mud', x: 9, y: 3, w: 2 },
   ],
-  // powder barrels stacked on the quay, a chandelier over the counting tables
+  // powder barrels stacked on the quay, a chandelier over the counting tables; the guild's lamp oil, the
+  // clerks' mirror, and the one well the sea has not reached
   pieces: [
     { type: 'barrel', x: 4, y: 1 },
     { type: 'barrel', x: 1, y: 5 },
     { type: 'chandelier', x: 16, y: 11 },
+    { type: 'oil_jar', x: 22, y: 5 },
+    { type: 'mirror', x: 15, y: 8 },
+    { type: 'spring', x: 5, y: 13 },
   ],
   objective: { kind: 'retrieve', relic: 'drowned_ledger' },
   wanderer: 'rattling_bones',

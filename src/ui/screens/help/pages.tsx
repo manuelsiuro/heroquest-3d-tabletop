@@ -364,8 +364,8 @@ function Foes() {
   );
 }
 
-/** What only the Deep Vaults have: its grounds and its tools, folded away. */
-const DEPTHS_GROUND: ReadonlySet<Terrain> = new Set<Terrain>(['mud', 'ice', 'brambles', 'web', 'bones', 'acid', 'grass', 'oil']);
+/** The grounds and the tools met less often, folded away. */
+const RARE_GROUND: ReadonlySet<Terrain> = new Set<Terrain>(['mud', 'ice', 'brambles', 'web', 'bones', 'acid', 'grass', 'oil']);
 const TOOLS: ReadonlySet<PieceType> = new Set<PieceType>(TOOL_TYPES);
 
 function Dungeon() {
@@ -374,14 +374,14 @@ function Dungeon() {
   return (
     <>
       <Topic title={t('help.terrain.title')} body={t('help.terrain.body')}>
-        <Rules of={TERRAINS.filter((k) => !DEPTHS_GROUND.has(k))} name={(k) => t(`terrain.${k}`)} rule={terrainRule} />
-        <List title={t('help.fold.depths')} n={DEPTHS_GROUND.size}>
-          <Rules of={[...DEPTHS_GROUND]} name={(k) => t(`terrain.${k}`)} rule={terrainRule} />
+        <Rules of={TERRAINS.filter((k) => !RARE_GROUND.has(k))} name={(k) => t(`terrain.${k}`)} rule={terrainRule} />
+        <List title={t('help.fold.rare')} n={RARE_GROUND.size}>
+          <Rules of={[...RARE_GROUND]} name={(k) => t(`terrain.${k}`)} rule={terrainRule} />
         </List>
       </Topic>
       <Topic title={t('help.pieces.title')} body={t('help.pieces.body')}>
         <Rules of={PIECE_TYPES.filter((k) => !TOOLS.has(k))} name={(k) => t(`piece.${k}`)} rule={pieceRule} />
-        <List title={t('help.fold.depths')} n={TOOL_TYPES.length}>
+        <List title={t('help.fold.rare')} n={TOOL_TYPES.length}>
           <Rules of={TOOL_TYPES} name={(k) => t(`piece.${k}`)} rule={pieceRule} />
         </List>
       </Topic>

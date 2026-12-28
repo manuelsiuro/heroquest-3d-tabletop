@@ -153,7 +153,7 @@ describe('room shapes (delve floors)', () => {
     expect(pillars).toBeGreaterThan(0);
   });
 
-  it('the validator catches a room without a known shape; written quests have none and use none of the new kinds', () => {
+  it('the validator catches a room without a known shape; written quests have none, and none of the new kinds but among their looks', () => {
     const q = generateFloor({ size: 'long', floors: 1, floor: 0, seed: 2 }, validateQuest);
     const bad = { ...q, roomShapes: { ...q.roomShapes!, A: 'blob' as RoomShape } };
     expect(validateQuest(bad).some((e) => e.includes('no known shape'))).toBe(true);
@@ -162,7 +162,7 @@ describe('room shapes (delve floors)', () => {
     for (const wq of QUESTS) {
       expect(wq.roomShapes, wq.id).toBeUndefined();
       expect(
-        wq.furniture.some((f) => NEW.includes(f.type)),
+        wq.furniture.some((f) => !f.look && NEW.includes(f.type)),
         wq.id,
       ).toBe(false);
     }

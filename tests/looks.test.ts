@@ -61,6 +61,13 @@ describe('the looks of a floor', () => {
     }
   });
 
+  it('give the pits, spears and glyphs their other looks', () => {
+    const plain = floors.flatMap((q) => q.traps).filter((x) => ['pit', 'spear', 'glyph'].includes(x.type));
+    const looked = plain.filter((x) => x.look);
+    expect(looked.length).toBeGreaterThan(plain.length / 5);
+    expect(new Set(looked.map((x) => x.look)).size).toBeGreaterThan(5);
+  });
+
   it('lay a long piece where both its ends are on free floor', () => {
     let seen = 0;
     for (const q of floors) {

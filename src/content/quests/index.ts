@@ -16,9 +16,13 @@ import { BELLFIELD } from './bellfield';
 import { GALLERIES } from './galleries';
 import { SUNKEN } from './sunken';
 import { FALLINGHALL } from './fallinghall';
+import { dressed } from './dressing';
 
 /** The campaign in order (each quest's `order` is its index here). */
-export const QUESTS: QuestDef[] = [ASHGATE, LANTERNS, BELLFIELD, CARTOGRAPHER, GALLERIES, CINDERS, SUNKEN, ARCHIVE, FALLINGHALL, THRONE];
+export const QUESTS: QuestDef[] = [ASHGATE, LANTERNS, BELLFIELD, CARTOGRAPHER, GALLERIES, CINDERS, SUNKEN, ARCHIVE, FALLINGHALL, THRONE].map(dressed);
+
+/** Bump it when a written quest's board changes: one under way is dropped (game/saves.ts), the campaign is kept. */
+export const QUEST_GEN = 2;
 
 /** Delve floors and the vale's boards made so far (each is made once, then shared like a written quest). */
 const floors = new Map<string, QuestDef>();

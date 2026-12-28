@@ -52,9 +52,15 @@ export const ASHGATE: QuestDef = {
     { type: 'rubble', x: 13, y: 2 },
     { type: 'rubble', x: 14, y: 3 },
     { type: 'rubble', x: 11, y: 9 },
+    // old bones before the tomb: they crunch underfoot
+    { type: 'bones', x: 13, y: 7, w: 2 },
   ],
   // a powder barrel beside the cell's guard: a lesson in striking from afar
-  pieces: [{ type: 'barrel', x: 13, y: 4 }],
+  // and the gatehouse's own spring, for whoever the goblins hurt
+  pieces: [
+    { type: 'barrel', x: 13, y: 4 },
+    { type: 'spring', x: 10, y: 4 },
+  ],
   objective: { kind: 'escape' },
   wanderer: 'mudcreek_goblin',
   reward: 100,

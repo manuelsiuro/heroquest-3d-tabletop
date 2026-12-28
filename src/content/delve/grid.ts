@@ -30,29 +30,41 @@ export function stepsFrom(W: number, n: number, from: number, open: (i: number, 
 /**
  * Whether the free tiles of a room (`tiles`, on a `W`-wide grid) stay in one piece with `extra`
  * filled too, and every solid tile of it keeps a free neighbour (a chest, a brazier or the prisoner
- * stays within reach, nothing walls off a door).
+ * stays within reach, nothing walls off a door). A room its chasms cut in `parts` keeps that many.
  */
-export function roomStaysOpen(tiles: readonly number[], W: number, solid: Uint8Array, extra: readonly number[]): boolean {
+export function roomStaysOpen(tiles: readonly number[], W: number, solid: Uint8Array, extra: readonly number[], parts = 1): boolean {
   const block = new Set(extra);
   const filled = (i: number) => solid[i] === 1 || block.has(i);
   const free = new Set(tiles.filter((i) => !filled(i)));
-  if (!free.size) return false;
-  const first = free.values().next().value!;
-  const seen = new Set([first]);
-  const queue = [first];
-  while (queue.length) {
-    const cur = queue.pop()!;
-    for (let d = 0; d < 4; d++) {
-      const j = cur + DY[d] * W + DX[d];
-      if (free.has(j) && !seen.has(j)) {
-        seen.add(j);
-        queue.push(j);
+  if (partsOf(free, W) !== parts) return false;
+  return tiles.every((i) => !filled(i) || solid[i] === 1 && parts > 1 || [0, 1, 2, 3].some((d) => free.has(i + DY[d] * W + DX[d])));
+}
+
+/** How many pieces the tiles `free` hang together in. */
+function partsOf(free: ReadonlySet<number>, W: number): number {
+  const seen = new Set<number>();
+  let n = 0;
+  for (const first of free) {
+    if (seen.has(first)) continue;
+    n++;
+    seen.add(first);
+    const queue = [first];
+    while (queue.length) {
+      const cur = queue.pop()!;
+      for (let d = 0; d < 4; d++) {
+        const j = cur + DY[d] * W + DX[d];
+        if (free.has(j) && !seen.has(j)) {
+          seen.add(j);
+          queue.push(j);
+        }
       }
     }
   }
-  if (seen.size !== free.size) return false;
-  return tiles.every((i) => !filled(i) || [0, 1, 2, 3].some((d) => free.has(i + DY[d] * W + DX[d])));
+  return n;
 }
+
+/** How many pieces a room is in: more than one where chasms cut it. */
+export const roomParts = (tiles: readonly number[], W: number, solid: Uint8Array): number => partsOf(new Set(tiles.filter((i) => solid[i] !== 1)), W);
 
 /** What stands on each tile of a floor. */
 export interface Occupancy {
@@ -86,6 +98,7 @@ export function occupancy(q: QuestDef, W: number, H: number): Occupancy {
   for (const t of q.terrain ?? []) for (const [x, y] of furnitureTiles(t)) put(x, y, t.type === 'chasm');
   for (const p of q.pieces ?? []) for (const [x, y] of pieceTiles(p)) put(x, y, SOLID_PIECE[p.type] || p.type === 'bridge');
   if (q.companion) put(q.companion.x, q.companion.y);
+  for (const p of [...(q.traders ?? []), ...(q.folk ?? []), ...(q.triggers ?? []).flatMap((t) => t.spawn)]) put(p.x, p.y);
   for (const d of q.doors) for (const i of doorTiles(d, W)) o.doorway[i] = 1;
   return o;
 }

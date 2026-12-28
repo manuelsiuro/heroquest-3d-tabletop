@@ -1,4 +1,4 @@
-// The tools of the Deep Vaults' rooms: what a hero may work, and what each does (content/pieces.ts TOOL has the numbers).
+// The tools of a dungeon's rooms: what a hero may work, and what each does (content/pieces.ts TOOL has the numbers).
 
 import { MONSTERS } from '../content/monsters';
 import { TOOL } from '../content/pieces';

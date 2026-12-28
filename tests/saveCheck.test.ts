@@ -1,6 +1,6 @@
 // Damaged, partial and hand-edited saves; two tabs; storage that is full or blocked.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { questById, QUESTS } from '../src/content/quests';
+import { QUEST_GEN, questById, QUESTS } from '../src/content/quests';
 import { campDepth, companyGold, finishQuest, learners, newCampaign, type Campaign } from '../src/engine/campaign';
 import { wayTo } from '../src/engine/vale';
 import { worldOf } from '../src/engine/journey';
@@ -118,7 +118,7 @@ describe('a damaged save', () => {
     for (let k = 0; k < 400; k++) {
       const s = game(IDS[k % IDS.length], 1 + (k % 9));
       const what = damage(s, r);
-      mem.set(st.KEYS.quest, JSON.stringify({ state: s, log: [], savedAt: 1, delveGen: 4, wildGen: 1 }));
+      mem.set(st.KEYS.quest, JSON.stringify({ state: s, log: [], savedAt: 1, delveGen: 4, wildGen: 1, questGen: QUEST_GEN }));
       let on = st.loadQuest()?.state;
       if (!on) continue;
       taken++;
@@ -134,7 +134,7 @@ describe('a damaged save', () => {
   it('a game that is only a shell, or of an unknown quest, is no game, and the campaign stays', () => {
     st.saveCampaign(campaign(3));
     for (const state of [{ v: 2, questId: 'lanterns' }, { ...game('lanterns'), questId: 'gone' }, { ...game('lanterns'), explored: [1] }, null]) {
-      mem.set(st.KEYS.quest, JSON.stringify({ state, log: [], savedAt: 1 }));
+      mem.set(st.KEYS.quest, JSON.stringify({ state, log: [], savedAt: 1, questGen: QUEST_GEN }));
       expect(st.loadQuest()).toBeNull();
     }
     expect(st.loadCampaign()).toEqual(campaign(3));
@@ -151,10 +151,19 @@ describe('a damaged save', () => {
     expect(mergeSettings({ music: 40, sfx: -3 })).toMatchObject({ music: 1, sfx: 0 });
   });
 
+  it('a quest whose board has changed since is dropped, and the campaign stays', () => {
+    st.saveCampaign(campaign(3));
+    mem.set(st.KEYS.quest, JSON.stringify({ state: game('lanterns'), log: [], savedAt: 1, questGen: QUEST_GEN - 1 }));
+    expect(st.loadQuest()).toBeNull();
+    mem.set(st.KEYS.quest, JSON.stringify({ state: game('lanterns'), log: [], savedAt: 1 }));
+    expect(st.loadQuest()).toBeNull();
+    expect(st.loadCampaign()).toEqual(campaign(3));
+  });
+
   it('a chronicle keeps only the lines that can be read', () => {
     const good = { id: 1, round: 1, text: { k: 'log.round', p: { n: 1 } }, tone: 'info' };
     const log = [good, { ...good, id: 2, text: null }, { ...good, id: 3, text: { p: {} } }, null];
-    mem.set(st.KEYS.quest, JSON.stringify({ state: game('ashgate'), savedAt: 1, log }));
+    mem.set(st.KEYS.quest, JSON.stringify({ state: game('ashgate'), savedAt: 1, log, questGen: QUEST_GEN }));
     expect(st.loadQuest()!.log).toEqual([good]);
   });
 });
