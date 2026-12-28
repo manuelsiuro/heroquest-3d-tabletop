@@ -27,7 +27,7 @@ const stage = createStage(42);
 const { renderer, scene, camera, controls } = stage;
 
 const BW = 18;
-const BD = 12;
+const BD = 18;
 addBoardSlab(scene, BW, BD);
 
 /** Grid frame: tile [x, y] centre in world space. */
@@ -115,14 +115,14 @@ const TERRAIN: Record<TerrainKind, Tile[]> = {
     [2, 9],
     [1, 10],
   ],
-  mud: patch(9, 0),
-  ice: patch(12, 0),
-  brambles: patch(9, 3),
-  web: patch(12, 3),
-  bones: patch(9, 6),
-  acid: patch(12, 6),
-  grass: patch(9, 9),
-  oil: patch(12, 9),
+  mud: patch(1, 13),
+  ice: patch(5, 13),
+  brambles: patch(9, 13),
+  web: patch(13, 13),
+  bones: patch(1, 16),
+  acid: patch(5, 16),
+  grass: patch(9, 16),
+  oil: patch(13, 16),
 };
 const RAILS: Tile[] = [
   [4, 9],
@@ -325,7 +325,7 @@ function orbit(target: THREE.Vector3, polar: number, dist: number, az = 0) {
   camera.position.copy(target).add(new THREE.Vector3().setFromSpherical(new THREE.Spherical(dist, polar, az)));
   controls.update();
 }
-orbit(new THREE.Vector3(0, 0, 0.5), 0.72, 14.5);
+orbit(new THREE.Vector3(0, 0, 0.5), 0.72, 19);
 
 // a warm work lamp that follows the orbit target (off by default; spDebug.lamp(true))
 const LAMP_OFFSET = new THREE.Vector3(0.6, 1.4, 0.9);
@@ -359,7 +359,7 @@ const spDebug = {
     orbit(t, polar, dist, az);
   },
   table() {
-    orbit(new THREE.Vector3(0, 0, 0.5), 0.72, 14.5);
+    orbit(new THREE.Vector3(0, 0, 0.5), 0.72, 19);
   },
   lamp(on: boolean, k = 30) {
     lamp.intensity = on ? k : 0;

@@ -97,17 +97,32 @@ export const buildIce: Builder = (ts, tiles, q) => {
 };
 
 export const buildOil: Builder = (ts, tiles, q) => {
-  const { group } = sheet(ts, tiles, q, 'oil', 0.024, { roughness: 0.06, metalness: 0.45, opacity: 0.9 }, (c, s, r) => {
+  const { group, m } = sheet(ts, tiles, q, 'oil', 0.024, { roughness: 0.12, metalness: 0.2, opacity: 0.94, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.16 }, (c, s, r) => {
     c.fillStyle = '#0b0908';
     c.fillRect(0, 0, s, s);
-    const tints = ['70,40,96', '34,82,92', '104,78,30'];
-    for (let i = 0; i < 24; i++) blot(c, r() * s, r() * s, 12 + r() * 34, tints[i % 3], 0.32);
+    const tints = ['120,62,160', '40,132,146', '176,128,44'];
+    for (let i = 0; i < 24; i++) blot(c, r() * s, r() * s, 12 + r() * 34, tints[i % 3], 0.3);
+    // the colours of a film on water, in rings
+    for (let i = 0; i < 6; i++) {
+      const w = 16 + r() * 34;
+      const x = 66 + r() * (s - 132);
+      const y = 50 + r() * (s - 100);
+      const a = r() * Math.PI;
+      tints.forEach((tint, k) => {
+        c.strokeStyle = `rgba(${tint},0.2)`;
+        c.lineWidth = 7;
+        c.beginPath();
+        c.ellipse(x, y, w + k * 5, w * 0.5 + k * 5, a, 0, Math.PI * 2);
+        c.stroke();
+      });
+    }
   });
+  m.emissiveMap = m.map;
   return { group, dispose: disposer(group) };
 };
 
 export const buildAcid: Builder = (ts, tiles, q, light) => {
-  const { group, m } = sheet(ts, tiles, q, 'acid', 0.032, { roughness: 0.16, metalness: 0.05, opacity: 0.9, emissive: new THREE.Color('#5cff2a'), emissiveIntensity: 0.4 }, (c, s, r) => {
+  const { group, m } = sheet(ts, tiles, q, 'acid', 0.032, { roughness: 0.45, metalness: 0.05, opacity: 0.9, emissive: new THREE.Color('#5cff2a'), emissiveIntensity: 0.22 }, (c, s, r) => {
     c.fillStyle = '#3f8f1e';
     c.fillRect(0, 0, s, s);
     for (let i = 0; i < 46; i++) blot(c, r() * s, r() * s, 8 + r() * 30, r() < 0.55 ? '24,66,12' : '176,255,92', 0.5);
@@ -122,14 +137,14 @@ export const buildAcid: Builder = (ts, tiles, q, light) => {
   m.emissiveMap = m.map;
   const pool = makePool(group, 60, 'add');
   const rate = new Rate();
-  if (light && tiles.length) light.position.set(tiles.reduce((n, [x]) => n + x, 0) / tiles.length, 0.3, tiles.reduce((n, [, y]) => n + y, 0) / tiles.length);
+  if (light && tiles.length) light.position.set(tiles.reduce((n, [x]) => n + x, 0) / tiles.length, 0.75, tiles.reduce((n, [, y]) => n + y, 0) / tiles.length);
   return {
     group,
     update(dt, t) {
       const calm = modelsReducedMotion();
       const beat = calm ? 1 : 0.85 + 0.15 * Math.sin(t * 1.4);
-      m.emissiveIntensity = 0.4 * beat;
-      if (light) light.intensity = tiles.length ? Math.min(1.5, 0.5 + tiles.length * 0.12) * beat : 0;
+      m.emissiveIntensity = 0.22 * beat;
+      if (light) light.intensity = tiles.length ? Math.min(0.8, 0.3 + tiles.length * 0.06) * beat : 0;
       if (tiles.length)
         for (let n = rate.tick(dt, tiles.length * (calm ? 0.3 : 0.9)); n > 0; n--) {
           const [tx, ty] = tiles[Math.floor(Math.random() * tiles.length)];
@@ -154,9 +169,9 @@ export const buildBrambles: Builder = (_ts, tiles, q) => {
     for (let i = 0; i < n; i++) {
       const a = r() * Math.PI * 2;
       const len = 0.3 + r() * 0.35;
-      const x = (r() - 0.5) * 0.5;
-      const z = (r() - 0.5) * 0.5;
-      const high = 0.14 + r() * 0.24;
+      const x = (r() - 0.5) * 0.85;
+      const z = (r() - 0.5) * 0.85;
+      const high = 0.08 + r() * 0.22;
       const end = (k: number) => new THREE.Vector3(tx + THREE.MathUtils.clamp(x + Math.cos(a) * len * k, -0.47, 0.47), -0.01, ty + THREE.MathUtils.clamp(z + Math.sin(a) * len * k, -0.47, 0.47));
       const from = end(-1);
       const to = end(1);
@@ -178,7 +193,7 @@ export const buildBrambles: Builder = (_ts, tiles, q) => {
     mesh.receiveShadow = true;
     group.add(mesh);
   };
-  add(stems, '#4a3524');
+  add(stems, '#6b4c30');
   add(thorns, '#9a7a52');
   return { group, dispose: disposer(group) };
 };

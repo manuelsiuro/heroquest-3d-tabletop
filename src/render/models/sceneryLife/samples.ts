@@ -25,5 +25,5 @@ export const SAMPLES_LIFE: Record<string, Lively> = {
   hanging_lantern: { moves: { swing: { swing: 'z', reach: 0.05, period: 3.6 } }, light: { at: [0, 1.5, 0], color: 0xffa850, intensity: 2, flicker: 0.25 } },
   door_crypt: { moves: { leaf: { opens: -AJAR } } },
   spear_saw: { moves: { saw: { slide: 0.27, period: 2.6, spin: 9 } } },
-  use_gong: { moves: { swing: { swing: 'x', reach: 0.05, period: 2.7 } } },
+  tool_gong: { moves: { swing: { swing: 'x', reach: 0.05, period: 2.7 } } },
 };

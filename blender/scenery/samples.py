@@ -595,30 +595,33 @@ def giant_clam():
 
 @recipe('colossus_hand')
 def colossus_hand():
-    it = Piece('colossus_hand', tris=4200, turn=(0, 0, 0.35))
+    it = Piece('colossus_hand', tris=3600, turn=(0, 0, 0.35))
     rock = paint('#8d8676', 'stone', wash=1.0, dirt=0.3)
-    # lying on its back, the wrist to the left, fingers curling up on the right
-    parts = [limb((-0.72, 0.12, 0), (-0.42, 0.14, 0), 0.17, 0.165, sq=0.75, hint=(0, 1, 0)), limb((-0.34, 0.13, -0.13), (0.1, 0.12, -0.2), 0.15, 0.115), limb((-0.34, 0.13, 0.12), (0.12, 0.12, 0.17), 0.15, 0.115), limb((-0.34, 0.12, 0), (0.12, 0.11, 0), 0.15, 0.115)]
-    for i, (z, L, curl) in enumerate(((-0.27, 0.84, 0.55), (-0.1, 1.0, 0.42), (0.08, 0.95, 0.5), (0.245, 0.72, 0.75))):
-        p, a, r = (0.1, 0.13, z), 0.12, 0.1 - 0.01 * (i == 3)
-        for j, l in enumerate((0.32, 0.23, 0.17)):
-            a += curl * (0.35 + 0.75 * j)
-            q = add(p, (math.cos(a) * l * L, math.sin(a) * l * L, (z * 0.08)))
-            parts += [limb(p, q, r, r * 0.88, seg=14), ball(q, r * 0.9)]
+    # lying on its back, the wrist to the left, the fingers bent up on the right as if to hold somebody
+    parts = [limb((-0.74, 0.13, 0), (-0.45, 0.13, 0), 0.15, 0.15, sq=0.8, hint=(0, 1, 0)), kit.subdiv(box((-0.16, 0.12, -0.01), (0.56, 0.2, 0.6), bevel=0.08), 1)]
+    lines = []
+    for z, L, bend in ((-0.255, 0.8, (0.5, 1.15, 1.75)), (-0.085, 0.98, (0.3, 0.8, 1.3)), (0.085, 1.0, (0.25, 0.65, 1.05)), (0.245, 0.8, (0.45, 1.0, 1.5))):
+        p, r = (0.08, 0.13, z), 0.078
+        for l, a in zip((0.3, 0.22, 0.17), bend):
+            q = add(p, (math.cos(a) * l * L, math.sin(a) * l * L, z * 0.06))
+            parts.append(limb(p, q, r, r * 0.9, seg=14, sq=1.08))
+            lines.append((q, r, a))
             p, r = q, r * 0.88
-    parts += [limb((-0.36, 0.17, 0.2), (-0.12, 0.24, 0.35), 0.105, 0.088), limb((-0.12, 0.24, 0.35), (0.1, 0.36, 0.33), 0.085, 0.066), ball((-0.27, 0.2, 0.18), 0.12)]
-    hand = kit.fuse(parts, 0.016, 3)
-    kit.inflate(hand, (-0.12, 0.27, -0.02), 0.2, -0.055)
-    for p0, p1 in (((-0.32, 0.26, -0.2), (0.05, 0.22, 0.12)), ((-0.3, 0.27, 0.05), (0.06, 0.23, -0.2)), ((-0.36, 0.28, 0.1), (-0.05, 0.25, 0.16))):
-        kit.crease(hand, p0, p1, 0.022, 0.018)
-    kit.noise_displace(hand, 0.012, 0.2, 3)
-    kit.noise_displace(hand, 0.004, 0.03, 8)
+    parts += [limb((-0.34, 0.15, 0.2), (-0.12, 0.22, 0.38), 0.095, 0.078), limb((-0.12, 0.22, 0.38), (0.08, 0.36, 0.36), 0.076, 0.06)]
+    hand = kit.fuse(parts, 0.013, 2)
+    kit.inflate(hand, (-0.14, 0.25, -0.01), 0.2, -0.05)
+    for (x, y, z), r, a in lines[::3] + lines[1::3]:  # the folds of the joints, on the palm's side
+        n = (-math.sin(a) * r, math.cos(a) * r)
+        kit.crease(hand, (x + n[0], y + n[1], z - 0.06), (x + n[0], y + n[1], z + 0.06), 0.012, 0.014)
+    for p0, p1 in (((-0.3, 0.23, -0.2), (0.04, 0.22, 0.02)), ((-0.36, 0.23, 0.12), (-0.02, 0.21, 0.14))):
+        kit.crease(hand, p0, p1, 0.018, 0.016)
+    kit.noise_displace(hand, 0.006, 0.05, 3)
     kit.deform(hand, lambda p: (p[0], max(0.0, p[1]), p[2]))
-    kit.cut(hand, f.boulder((-0.86, 0.16, 0), 0.24, sq=(0.7, 1.2, 1.3), seed=5, n=20))
+    kit.cut(hand, f.boulder((-0.88, 0.16, 0), 0.22, sq=(0.7, 1.2, 1.3), seed=5, n=20))
+    kit.cut(hand, f.boulder((0.5, 0.72, -0.27), 0.12, seed=9, n=16))  # a fingertip is gone
     it.add(hand, rock, 2.0)
-    it.add(kit.join([f.boulder((x, r * 0.5, z), r, seed=i + 20, n=12) for i, (x, z, r) in enumerate(((-0.8, 0.2, 0.09), (-0.86, -0.12, 0.07), (-0.7, 0.3, 0.05), (0.3, 0.36, 0.05), (0.62, 0.33, 0.06), (-0.75, -0.27, 0.06)))], 'rubble'), rock, 1.0)
-    # rain has stood in the palm: moss, and a coin or two left for luck
-    f.moss(it, [((-0.16, 0.235, 0.0), 0.09), ((-0.5, 0.28, 0.02), 0.08), ((0.1, 0.2, 0.09), 0.05), ((-0.62, 0.24, -0.1), 0.06)])
+    it.add(kit.join([f.boulder((x, r * 0.5, z), r, seed=i + 20, n=12) for i, (x, z, r) in enumerate(((-0.8, 0.2, 0.09), (-0.86, -0.12, 0.07), (-0.7, 0.3, 0.05), (0.3, 0.36, 0.05), (0.62, 0.33, 0.06), (0.55, -0.34, 0.07)))], 'rubble'), rock, 0.9)
+    f.moss(it, [((-0.16, 0.2, 0.0), 0.08), ((-0.5, 0.25, 0.02), 0.07), ((-0.62, 0.22, -0.09), 0.05)])
     it.finish()
 
 
@@ -651,34 +654,29 @@ def ballista():
 
 @recipe('fallen_adventurer')
 def fallen_adventurer():
-    it = Piece('fallen_adventurer', tris=4200, turn=(0.0, 0, 0.3))
-    bone, hide = paint(BONE, 'bone', wash=1.0), paint('#5e4028', 'leather', wash=1.0)
-    # on his side, one arm reaching out
-    chest = f.ribcage((0, 0, 0), 0.115, 0.27, n=7)
-    kit.transform(chest, rot=(-1.45, 0.0, 0), at=(0, 0.09, 0.02))
-    kit.transform(chest, rot=(0, 1.2, 0))
-    it.add(chest, bone, 1.4)
-
-    def jerkin(u, v):  # a leather coat, open down the front, sunk onto the ribs
-        a = 0.45 + u * (TAU - 0.9)
-        r = 0.155 + 0.02 * v + 0.012 * math.sin(a * 5 + v * 4)
-        return (-0.26 + 0.36 * v, max(0.012, 0.085 + math.cos(a) * r * 0.62), math.sin(a) * r)
-    it.add(kit.transform(sheet(jerkin, 48, 16, 0.012), rot=(0, -0.37, 0), at=(-0.02, 0, -0.01)), hide, 1.5)
-    f.skull(it, (-0.4, 0.075, -0.13), 0.075, rot=(-0.9, -1.0, 0.35))
-    limbs = [((-0.24, 0.1, -0.2), (-0.42, 0.03, -0.36)), ((-0.42, 0.03, -0.36), (-0.3, 0.02, -0.44)), ((-0.2, 0.06, 0.12), (-0.36, 0.03, 0.25)), ((-0.36, 0.03, 0.25), (-0.44, 0.02, 0.4)), ((0.12, 0.06, 0.05), (0.3, 0.035, 0.22)), ((0.3, 0.035, 0.22), (0.44, 0.03, 0.06)), ((0.13, 0.05, 0.12), (0.12, 0.03, 0.34)), ((0.12, 0.03, 0.34), (0.32, 0.03, 0.41))]
+    it = Piece('fallen_adventurer', tris=3800, turn=(0.0, 0, 0.3))
+    bone, hide, cloak = paint(BONE, 'bone', wash=1.0), paint('#6a4526', 'leather', wash=1.0), paint('#54302c', 'cloth', wash=1.0, vary=0.12)
+    # flat on the back along x, the head at the left, on a cloak spread under it
+    it.add(sheet(lambda u, v: (-0.32 + 0.62 * u, 0.012 + 0.01 * math.sin(u * 13 + v * 7) * math.sin(v * 9), (v - 0.5) * (0.36 + 0.34 * u) + 0.03 * math.sin(u * 8)), 30, 20, 0.01), cloak, 0.9)
+    f.skull(it, (-0.36, 0.075, 0.02), 0.08, rot=(-1.15, 0, 0.45))
+    chest = f.ribcage((0, 0, 0), 0.115, 0.24, n=6)
+    kit.transform(chest, rot=(-math.pi / 2, 0, 0))
+    kit.transform(chest, rot=(0, math.pi / 2, 0), at=(-0.02, 0.1, 0))
+    it.add(chest, bone, 1.3)
+    vest = [sheet(lambda u, v: (-0.24 + 0.27 * u, 0.055 + 0.1 * math.sin(v * 1.9) , k * (0.17 - 0.12 * v ** 2 + 0.012 * math.sin(u * 9))), 14, 10, 0.014) for k in (-1, 1)]
+    it.add(kit.join(vest, 'vest'), hide, 1.0)
+    it.add(kit.join([ball((0.1, 0.06, k * 0.06), 0.055, sq=(0.8, 0.7, 1)) for k in (-1, 1)] + [limb((0.02, 0.05, 0), (0.12, 0.05, 0), 0.022, 0.026)], 'hips'), bone, 0.6)
+    it.add(limb((0.06, 0.1, -0.13), (0.06, 0.1, 0.13), 0.018, 0.018, sq=0.5), hide, 0.4)
+    limbs = [((-0.22, 0.07, 0.16), (-0.08, 0.05, 0.28)), ((-0.08, 0.05, 0.28), (0.0, 0.13, 0.12)), ((-0.22, 0.07, -0.16), (-0.3, 0.04, -0.3)), ((-0.3, 0.04, -0.3), (-0.42, 0.03, -0.4)), ((0.13, 0.05, 0.07), (0.27, 0.17, 0.12)), ((0.27, 0.17, 0.12), (0.37, 0.05, 0.13)), ((0.13, 0.05, -0.07), (0.27, 0.04, -0.12)), ((0.27, 0.04, -0.12), (0.4, 0.04, -0.13))]
     it.add(kit.join([f.bone(a, b, 0.018) for a, b in limbs], 'limbs'), bone, 1.6)
-    it.add(kit.fuse([limb((0.07, 0.06, 0.0), (0.14, 0.055, 0.15), 0.05, 0.05), ball((0.1, 0.07, 0.03), 0.055), ball((0.14, 0.065, 0.12), 0.055)], 0.01, 1), bone, 0.6)
-    h = (-0.45, 0.018, 0.42)
-    it.add(kit.join([tube([h, add(h, (-0.03 + dx * 0.3, 0.012, 0.02)), add(h, (-0.02 + dx, -0.006, 0.055))], [0.008, 0.006, 0.004], seg=5) for dx in (-0.045, -0.02, 0.005, 0.03)], 'hand'), bone, 0.5)
-    for x, z, a in ((0.45, 0.02, -0.4), (0.37, 0.43, 0.3)):  # his boots
-        b = kit.fuse([limb((0, 0.045, 0), (0, 0.045, 0.1), 0.045, 0.038), limb((0, 0.05, 0), (-0.06, 0.055, -0.03), 0.045, 0.05)], 0.008, 1)
-        it.add(kit.transform(b, rot=(0, a, 0), at=(x, 0, z)), hide, 0.7)
-    # pack, sword, and a last torch
-    pack = kit.fuse([box((0, 0.08, 0), (0.2, 0.15, 0.14), bevel=0.04), limb((-0.11, 0.17, 0), (0.11, 0.17, 0), 0.04, 0.04)], 0.01, 2)
-    it.add(kit.transform(kit.noise_displace(pack, 0.005, 0.08, 2), rot=(0, 0.6, 0), at=(0.16, 0, -0.3)), paint('#6d5a3a', 'cloth', wash=1.0), 0.8)
-    steel = paint('#7b6a5c', 'metal', rough=0.5, wash=1.0)
-    it.add(blade((-0.12, 0.012, 0.4), (0.0, 0.012, 0.46), 0.036, 0.012), steel, 0.2)
-    it.add(kit.join([blade((-0.18, 0.014, 0.33), (0.0, 0.016, 0.47), 0.04, 0.014), limb((-0.215, 0.018, 0.365), (-0.145, 0.018, 0.29), 0.01, 0.01, seg=7), limb((-0.18, 0.018, 0.328), (-0.25, 0.02, 0.272), 0.011, 0.01, seg=7)], 'sword'), steel, 0.6)
+    for x, z in ((0.39, 0.13), (0.42, -0.14)):  # boots, toes up
+        it.add(kit.fuse([limb((x - 0.07, 0.045, z), (x, 0.042, z), 0.036, 0.04), limb((x, 0.045, z), (x + 0.02, 0.125, z), 0.036, 0.028)], 0.008, 1), hide, 0.7)
+    # a hand still on the hilt at the chest, the blade down along the leg
+    steel = paint('#8a7f76', 'metal', rough=0.45, wash=1.0)
+    it.add(kit.join([blade((0.02, 0.15, 0.1), (0.36, 0.03, 0.3), 0.045, 0.014), limb((-0.02, 0.165, 0.05), (0.05, 0.15, 0.145), 0.011, 0.011, seg=7), limb((0.02, 0.155, 0.1), (-0.06, 0.185, 0.055), 0.012, 0.011, seg=7), ball((-0.068, 0.188, 0.05), 0.019)], 'sword'), steel, 0.9)
+    # the lamp that went out, and the pack
+    it.add(kit.join([box((-0.36, 0.055, 0.34), (0.1, 0.1, 0.13), rot=(0.1, 0.5, 0), bevel=0.03), limb((-0.4, 0.12, 0.29), (-0.31, 0.12, 0.38), 0.03, 0.03)], 'pack'), paint('#77623c', 'cloth', wash=1.0), 0.7)
+    it.add(lathe([(0, 0), (0.035, 0), (0.03, 0.012), (0.026, 0.06), (0.036, 0.07), (0.012, 0.09), (0, 0.092)], c=(-0.44, 0.0, -0.26), seg=10), iron(), 0.5)
     it.finish()
 
 
@@ -816,9 +814,9 @@ def spear_saw():
     it.finish()
 
 
-@recipe('use_gong')
-def use_gong():
-    it = Piece('use_gong', tris=3600, turn=(0, 0, 0.4))
+@recipe('tool_gong')
+def tool_gong():
+    it = Piece('tool_gong', tris=3600, turn=(0, 0, 0.4))
     red = paint('#5a2a22', 'wood', wash=0.9, edge=0.8)
     for s in (-1, 1):
         it.add(kit.join([limb((s * 0.4, 0.05, 0), (s * 0.37, 0.98, 0), 0.036, 0.032, seg=10), box((s * 0.4, 0.035, 0), (0.1, 0.07, 0.5), bevel=0.018), limb((s * 0.4, 0.07, 0.19), (s * 0.39, 0.3, 0.02), 0.02, 0.02, seg=8), limb((s * 0.4, 0.07, -0.19), (s * 0.39, 0.3, -0.02), 0.02, 0.02, seg=8)], 'post'), red, 0.9)
