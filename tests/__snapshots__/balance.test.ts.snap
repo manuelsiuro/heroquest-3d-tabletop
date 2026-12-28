@@ -133,13 +133,7 @@ exports[`every quest is winnable and the curve rises > a seeded playthrough of t
     "y": 3,
   },
   {
-    "a": "cast",
-    "spell": "ember_burst",
-    "x": 11,
-    "y": 2,
-  },
-  {
-    "a": "end",
+    "a": "guard",
   },
   {
     "a": "attack",
@@ -147,6 +141,11 @@ exports[`every quest is winnable and the curve rises > a seeded playthrough of t
   },
   {
     "a": "roll",
+  },
+  {
+    "a": "move",
+    "x": 12,
+    "y": 3,
   },
   {
     "a": "move",
