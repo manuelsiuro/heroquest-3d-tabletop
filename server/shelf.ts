@@ -6,7 +6,7 @@
 // quest is never gone on with after its end, nor lost at its beginning.
 
 import { randomBytes } from 'node:crypto';
-import { cpSync, mkdirSync, readdirSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { mendDone, mendRoom, questOfSave, questSave } from '../src/table/mend';
 import { newRoom } from '../src/table/room';
@@ -94,6 +94,13 @@ export class Shelf {
     return { ...room, quest: { ...quest, id: parseInt(q.key) }, over: null, rev: Math.max(room.rev, Number(q.rev) || 0), done: mendDone(q.done, room.players) };
   }
 
+  /** The table to be taken elsewhere, while another may be open: the quest of a scenario stays here, and the game's own scenario is left as it is. */
+  look(id: string): Room | null {
+    const [room, q] = this.kept(id) ?? [];
+    const quest = room?.at === 'land' && q ? questOfSave(q) : null;
+    return room ? { ...room, quest } : null;
+  }
+
   /** Newest first. */
   backups(id: string): string[] {
     const dir = this.at(id, 'backups');
@@ -107,18 +114,25 @@ export class Shelf {
     const begun = quest && !was?.quest;
     // the company before it sets out, and before a quest's end changes it
     if ((was?.campaign || was?.run) && Boolean(was.quest) !== Boolean(quest) && isThere(file)) this.backup(id, was.rev);
-    if (begun) this.keys.set(id, `${room.rev}-${now}`);
-    if (!quest) this.keys.delete(id);
-    const key = this.keys.get(id) ?? null;
+    const key = begun ? `${room.rev}-${now}` : quest ? (this.keys.get(id) ?? null) : null;
     if (quest && (begun || quest !== was?.quest || room.done !== was?.done)) writeWhole(this.at(id, 'quest.json'), JSON.stringify({ ...questSave(quest, now), key, rev: room.rev, done: room.done }));
     const { quest: _, vote: __, lent: ___, here: ____, ...kept } = room;
     if (!was || !quest || begun || Object.keys(kept).some((k) => k !== 'rev' && k !== 'done' && room[k as keyof Room] !== was[k as keyof Room])) writeWhole(file, JSON.stringify({ ...kept, quest: key, savedAt: now }));
-    if (!quest && was?.quest) forget(this.at(id, 'quest.json'));
+    // (only now: had something not been written, the quest before would still be the table's own)
+    if (key) this.keys.set(id, key);
+    else this.keys.delete(id);
+    if (!quest && was?.quest) {
+      try {
+        forget(this.at(id, 'quest.json'));
+      } catch {
+        // (no table says that it is its own any more)
+      }
+    }
   }
 
   private backup(id: string, rev: number) {
     mkdirSync(this.at(id, 'backups'), { recursive: true });
-    cpSync(this.at(id, 'table.json'), this.at(id, 'backups', `${rev}.json`));
+    writeWhole(this.at(id, 'backups', `${rev}.json`), readFileSync(this.at(id, 'table.json'), 'utf8'));
     for (const old of this.backups(id).slice(BACKUPS)) forget(this.at(id, 'backups', old));
   }
 

@@ -2,11 +2,12 @@
 // want one. Neither a device's word nor a number is written down as it is.
 
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { isRaw } from '../src/game/saveCheck';
 import { oneOf, WRONG } from '../src/table/shape';
 import { COLOURS, type Colour, type Player, type PlayerId } from '../src/table/types';
-import { readJson, writeWhole } from './files';
+import { isThere, readJson, writeWhole } from './files';
 
 interface Person extends Player {
   devices: string[];
@@ -35,6 +36,8 @@ export class People {
   constructor(root: string) {
     this.file = join(root, 'players.json');
     const raw = readJson(this.file);
+    // (a damaged list is put aside, not written over: the tables still know their players)
+    if (!isRaw(raw) && isThere(this.file)) renameSync(this.file, join(root, `players.damaged-${Date.now()}.json`));
     const list = isRaw(raw) && Array.isArray(raw.players) ? raw.players : [];
     for (const p of list) {
       if (!isRaw(p) || typeof p.id !== 'string' || typeof p.name !== 'string') continue;
@@ -65,17 +68,17 @@ export class People {
   add(name: string, colour: Colour, device: string, pin: string | undefined, now: number): Player {
     const p: Person = { id: randomBytes(6).toString('hex'), name, colour, devices: [], quests: 0, won: 0, last: now };
     this.people.push(p);
-    this.give(p.id, device, now);
+    this.give(p, device, now);
     if (pin) this.setPin(p.id, pin);
     return { id: p.id, name, colour };
   }
 
-  /** From now on this device is theirs. */
-  give(id: PlayerId, device: string, now: number): void {
+  /** From now on this device is theirs. A player this computer has never heard of (their table came from another) is known from now on. */
+  give({ id, name, colour }: Player, device: string, now: number): void {
     const word = hash(device);
     for (const p of this.people) p.devices = p.devices.filter((d) => d !== word);
-    const p = this.get(id);
-    if (!p) return;
+    if (!this.get(id)) this.people.push({ id, name, colour, devices: [], quests: 0, won: 0, last: now });
+    const p = this.get(id)!;
     p.devices = [...p.devices, word].slice(-DEVICES);
     p.last = now;
     this.save();

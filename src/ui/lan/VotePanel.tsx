@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { audio } from '../../game/audio';
 import { t } from '../../i18n';
 import type { Shown } from '../../table/protocol';
-import { headOf } from '../../table/seats';
 import type { PlayerId, Vote } from '../../table/types';
 import { mayDecide } from '../../table/votes';
 import { Dot } from './parts';
@@ -20,7 +19,7 @@ export function VotePanel({ session, room, vote, you }: { session: LanSession; r
     return () => clearInterval(tick);
   }, []);
   const mine = vote.picks[you];
-  const settles = headOf(room) === you && mayDecide({ here: room.here, vote: { ...vote, since } }, now);
+  const settles = mayDecide({ ...room, vote: { ...vote, since } }, you, now);
   const left = vote.closes ? Math.max(0, Math.ceil((vote.closes - vote.since - (now - since)) / 1000)) : null;
   const only = vote.options.length === 1;
   const answers = [...vote.options.map((o, i) => ({ option: i as number | null, words: orderWords(o.order, room, session.view.link.packs) })), { option: null, words: t(only ? 'lan.vote.no' : 'lan.vote.none') }];
@@ -35,10 +34,11 @@ export function VotePanel({ session, room, vote, you }: { session: LanSession; r
       aria-label={t(`lan.vote.${vote.ask}`)}
       aria-live="polite"
       inert={!you}
+      data-over
     >
       <div className="scroll-y flex min-h-0 flex-col gap-1.5 px-4 pt-4 pb-4">
         <h2 className="f-title text-[1.05rem] leading-tight">
-          {t(`lan.vote.${vote.ask}`)} {left !== null && <span className="f-num text-[#e8c27a]">{left}</span>}
+          {t(`lan.vote.${vote.ask}`)} {left !== null && <span className="f-num text-[#e8c27a]" aria-hidden="true">{left}</span>}
         </h2>
         <p className="text-[0.82rem] text-[#cdbb98]">{t('lan.vote.asked', { name: nameOf(room, vote.by) })}</p>
         {answers.map(({ option, words }) => (

@@ -1714,6 +1714,11 @@
   }
 }
 /* the shared screen (ui/lan/Wall.tsx): nobody touches it, so it has no buttons but for what is being chosen */
+/* (the corner by the chapter's card, whose button the wall does not have) */
+.lan-corner-wall.lan-corner[data-up='camp'] {
+  right: calc(env(safe-area-inset-right) + 12px);
+  left: auto;
+}
 .lan-wall {
   --actionbar-h: 12px;
   --tray-h: 260px;

@@ -227,6 +227,9 @@ export function useQuestPlay(o: {
           if (ours) brought.current = next.events;
           await show.current(sRef.current, { state: next.state, events: next.events }, ours);
         } else {
+          logRef.current = next.log;
+          setLog(next.log);
+          tallyRef.current = structuredClone(next.tally);
           goOnWith(next.state);
           world.current?.sync(next.state, visibleOf(next.state));
           if (isOver(next.state)) latest.current.onEnd(over(next.state));

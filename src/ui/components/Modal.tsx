@@ -75,7 +75,16 @@ export function Modal({
       }
       if (e.key === 'Tab') {
         const items = [...el.querySelectorAll<HTMLElement>('button:not(:disabled), [href], input, select, [tabindex]:not([tabindex="-1"])')];
+        // (a question to the company lies over every dialog: the keys come to it after the dialog's own)
+        const over = [...document.querySelectorAll<HTMLElement>('[data-over]:not([inert]) button')];
         if (!items.length) return;
+        if (over.length) {
+          const ring = [...items, ...over];
+          const at = ring.indexOf(document.activeElement as HTMLElement);
+          e.preventDefault();
+          ring[at < 0 ? 0 : (at + (e.shiftKey ? -1 : 1) + ring.length) % ring.length].focus();
+          return;
+        }
         // the button that had the focus is gone (an answer given, a thing sold): back in, never behind the dialog
         if (!el.contains(document.activeElement)) {
           e.preventDefault();

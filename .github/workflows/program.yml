@@ -28,12 +28,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npm run program -- ${{ matrix.systems }} --zip
+      # (not through npm: PowerShell takes the -- for itself)
+      - run: npx tsx scripts/program.ts ${{ matrix.systems }} --zip
       - run: npm run program:check
       - uses: actions/upload-artifact@v5
         with:
           name: programs-${{ matrix.on }}
           path: program/*.zip
+          if-no-files-found: error
           # (they are packed already)
           compression-level: 0
           retention-days: 7
@@ -53,5 +55,6 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          for system in windows-x64 mac-arm64 mac-x64 linux-x64; do test -s "programs/ashen-vaults-$system.zip"; done
           version="$(node -p "require('./package.json').version")"
           gh release create "v$version" programs/*.zip --target "$GITHUB_SHA" --title "Ashen Vaults $version" --notes "The program that hosts a table for 2 to 4 players on a home network. Take the folder out of the archive and start the program in it; its READ ME says how."

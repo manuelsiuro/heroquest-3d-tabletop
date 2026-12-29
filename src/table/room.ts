@@ -51,7 +51,7 @@ export interface Clock {
 /** What the table remembers of its words, its chronicle and each player's last orders. */
 const CHAT_LINES = 200;
 const LOG_LINES = 200;
-const ORDERS_KEPT = 12;
+const ORDERS_KEPT = 40;
 
 /** The most who may play at one table: as many as there are heroes. */
 export const MOST_PLAYERS = HERO_ORDER.length;
@@ -219,8 +219,7 @@ const ORDERS: { [O in Order['o']]: Rule<O> } = {
   decide(t, by, { option }, clock) {
     const { vote } = t.room;
     if (!vote || (option !== null && !(option in vote.options))) return 'lan.err.noVote';
-    if (by !== headOf(t.room)) return 'lan.err.leader';
-    if (!mayDecide(t.room, clock.now)) return 'lan.err.wait';
+    if (!mayDecide(t.room, by, clock.now)) return by === headOf(t.room) ? 'lan.err.wait' : 'lan.err.leader';
     choose(t, option, clock);
     return null;
   },

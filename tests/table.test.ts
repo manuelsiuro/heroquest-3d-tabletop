@@ -21,7 +21,7 @@ import { hostStep, newRoom, roomStep, stairs, type Clock } from '../src/table/ro
 import { headOf, LEND_AFTER, playerOf } from '../src/table/seats';
 import { WRONG } from '../src/table/shape';
 import { COLOURS, PHRASES, type HostOrder, type Order, type Player, type PlayerId, type Room, type RoomResult } from '../src/table/types';
-import { FOLLOW, PATIENCE } from '../src/table/votes';
+import { FOLLOW, LONG, PATIENCE } from '../src/table/votes';
 
 const VALUABLES = Object.keys(VALUABLE_GOLD) as ValuableId[];
 /** The first chapter of the vale. */
@@ -226,6 +226,20 @@ describe('what the company decides together', () => {
     expect(two.room().quest).toBeNull();
     two.host({ h: 'left', id: 'p0' });
     expect(two.room().quest).not.toBeNull();
+  });
+
+  it('is taken back by whoever asked, and settled by anybody when the leader has long said nothing', async () => {
+    const t = await new Table(2).begun();
+    t.give('p1', out);
+    expect(t.give('p1', { o: 'pick', option: null })).toBeNull();
+    expect(t.room().vote).toBeNull();
+    expect(t.room().quest).toBeNull();
+    t.give('p1', out);
+    t.now += PATIENCE;
+    expect(t.give('p1', { o: 'decide', option: 0 })).toBe('lan.err.leader');
+    t.now += LONG;
+    expect(t.give('p1', { o: 'decide', option: 0 })).toBeNull();
+    expect(t.room().quest).not.toBeNull();
   });
 
   it('follows whoever leads the way unless somebody says no', async () => {

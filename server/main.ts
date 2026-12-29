@@ -89,17 +89,18 @@ async function main() {
     try {
       return await startHost({ game, data, port, tell, reopen: true, onQuit: () => void stop() });
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'EADDRINUSE' || tries <= 0 || option('port')) throw e;
+      // (EACCES: Windows keeps some ports for itself)
+      if (!['EADDRINUSE', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '') || tries <= 0 || option('port')) throw e;
       return start(port + 1, tries - 1);
     }
   };
   try {
     host = await start(Number(option('port') ?? 5320));
+    place.at(host.port);
   } catch (e) {
     place.release();
     throw e;
   }
-  place.at(host.port);
   // (SIGHUP: the window it runs in is closed)
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(s, () => void stop());
   process.on('uncaughtExceptionMonitor', (e) => tell(`stopped by: ${e.stack ?? e.message}`));

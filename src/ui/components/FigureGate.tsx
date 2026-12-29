@@ -2,6 +2,7 @@
 // retry when the download fails (first visit on a bad connection).
 import { ReactNode, useEffect, useState } from 'react';
 import { t, useLang } from '../../i18n';
+import { useDevice } from './device';
 import { loadFigures, loadQuestFigures } from '../../render/models';
 
 export function FigureGate({ ids, title, onBack, children }: { ids: readonly string[]; /** Where the company goes. */ title: string; onBack(): void; children: ReactNode }) {
@@ -47,6 +48,13 @@ export function FigureGate({ ids, title, onBack, children }: { ids: readonly str
       clearTimeout(timer);
     };
   }, [key, attempt]);
+  // (nobody presses the button of a screen on the wall)
+  const wall = useDevice() === 'wall';
+  useEffect(() => {
+    if (!wall || state !== 'failed') return;
+    const again = setTimeout(() => setAttempt((n) => n + 1), 5000);
+    return () => clearTimeout(again);
+  }, [wall, state]);
 
   if (state === 'ready') return <>{children}</>;
   return (

@@ -25,6 +25,9 @@ export const LIMITS = {
   rate: 30,
   burst: 90,
   devices: 16,
+  /** A line on which nobody says hello is closed after this long; and how many of them one address may have. */
+  hello: 5_000,
+  strangers: 8,
   /** A device that has said nothing this long is gone. */
   silent: 15_000,
   /** A player whose last device is gone may be back at once: only after this long is the table told. */
@@ -45,7 +48,10 @@ interface Device {
   word: string | null;
   role: Role;
   player: PlayerId | null;
+  /** The table it was last told whole: what happens there is told to those who know it. */
+  table: string | null;
   seen: number;
+  since: number;
   heard: number;
   /** Messages it may still send now. */
   left: number;
@@ -84,6 +90,9 @@ export interface Host {
 const LOCAL = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 /** A name that only this house can have given: a page from elsewhere cannot pass for the host's own. */
 const HOUSE = /^(localhost|\[[0-9a-f:.]+\]|\d{1,3}(\.\d{1,3}){3}|[a-z0-9-]+(\.local|\.lan|\.home)?)(:\d+)?$/i;
+
+/** The desk's page is only ever opened by these names: any other that leads here was made to. */
+const DESK_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
 
 const sameHouse = ({ headers: { host = '', origin } }: IncomingMessage): boolean => {
   if (!HOUSE.test(host)) return false;
@@ -137,7 +146,10 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
   }
 
   const known = (): Known[] => (room?.players ?? []).map((p) => ({ ...p, here: room!.here.includes(p.id), pin: people.hasPin(p.id) }));
-  const welcome = (d: Device) => send(d, { m: 'welcome', device: d.word!, you: d.player, known: known(), room: room && shown(room) });
+  const welcome = (d: Device) => {
+    d.table = room?.id ?? null;
+    send(d, { m: 'welcome', device: d.word!, you: d.player, known: known(), room: room && shown(room) });
+  };
 
   // -------------------------------------------------------------- the table
 
@@ -152,13 +164,17 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
       tell(`cannot save: ${String(e)}`);
       return false;
     }
+    // (it is on the disk: whatever fails from here on, this is the table)
+    room = now;
     let before = was;
     for (const { room: after, news } of turns) {
-      all({ m: 'turn', patch: patchOf(before, after), news });
-      if (news.n === 'over' && after.over) people.played(after.here, after.over.won, Date.now());
+      all({ m: 'turn', patch: patchOf(before, after), news }, (d) => d.table === now.id);
+      if (news.n === 'over' && after.over) safely(() => people.played(after.here, after.over!.won, Date.now()));
       before = after;
     }
-    room = now;
+    // (nobody is left to say whether it is them: as if they had come to an empty table)
+    if (was.here.length && !now.here.length) for (const k of knocks.values()) setImmediate(() => void safely(() => answered(k, !people.hasPin(k.as), 'lan.err.pin')));
+    else if (headOf(was) !== headOf(now)) for (const k of knocks.values()) asked(k);
     if (was.players !== now.players || was.here !== now.here) all({ m: 'known', known: known() }, (d) => !d.player);
     leg = now.quest?.travel && now.quest.travel !== was.quest?.travel ? { rev: now.rev, since: Date.now() } : now.quest?.travel ? leg : null;
     paced();
@@ -199,7 +215,7 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
     if (!watching.every((d) => d.seen >= to) && Date.now() - since < most.leg) return;
     leg = null;
     // (after what is being told now)
-    setImmediate(() => void tellTable({ h: 'onward' }));
+    setImmediate(() => void safely(() => tellTable({ h: 'onward' })));
   }
 
   // -------------------------------------------------------------- who comes and goes
@@ -223,7 +239,7 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
       id,
       setTimeout(() => {
         leaving.delete(id);
-        if (!isHere(id)) tellTable({ h: 'left', id });
+        if (!isHere(id)) safely(() => tellTable({ h: 'left', id }));
       }, most.grace),
     );
   }
@@ -245,6 +261,7 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
       wrong(d.from);
       return bye(d, 'code');
     }
+    if ([...devices].filter((o) => o.word).length >= most.devices) return bye(d, 'full');
     d.word = device && device.length >= 20 ? device : people.newDevice();
     d.role = role;
     d.seen = room?.rev ?? 0;
@@ -276,10 +293,10 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
         for (const old of knocks.values()) if (old.device === d) unknock(old);
         if (!room.here.length) return refuse(d, 'lan.err.pin');
         knocks.set(k.id, k);
-        all({ m: 'knock', knock: k.id, as }, (o) => o.player === headOf(room!));
+        asked(k);
         return send(d, { m: 'wait' });
       }
-      people.give(as, d.word!, Date.now());
+      people.give(p, d.word!, Date.now());
       return sits(d, as);
     }
     const said = (name ?? '').replace(/\s+/g, ' ').trim();
@@ -297,6 +314,8 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
     sits(d, p.id);
   }
 
+  /** Whoever leads just now is asked about it. */
+  const asked = (k: Knock) => all({ m: 'knock', knock: k.id, as: k.as }, (o) => o.player !== null && o.player === headOf(room!));
   function unknock(k: Knock) {
     knocks.delete(k.id);
     all({ m: 'knock', knock: k.id, as: null }, (o) => Boolean(o.player));
@@ -305,10 +324,16 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
   function admit(d: Device, { knock, yes }: ToHost & { m: 'admit' }) {
     const k = knocks.get(knock);
     if (!k || !room || d.player !== headOf(room)) return refuse(d, 'lan.err.leader');
+    answered(k, yes);
+  }
+
+  function answered(k: Knock, yes: boolean, no = 'lan.err.no') {
+    if (!room || !knocks.has(k.id)) return;
     unknock(k);
     if (!devices.has(k.device) || k.device.player) return;
-    if (!yes || !room.players.some((p) => p.id === k.as)) return refuse(k.device, 'lan.err.no');
-    people.give(k.as, k.device.word!, Date.now());
+    const p = room.players.find((x) => x.id === k.as);
+    if (!yes || !p) return refuse(k.device, no);
+    people.give(p, k.device.word!, Date.now());
     sits(k.device, k.as);
   }
 
@@ -332,6 +357,8 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
       case 'ping':
         return send(d, { m: 'pong', at: m.at });
       case 'pin':
+        // (hashing one takes the host a moment: not thirty times a second)
+        d.left -= 15;
         if (d.player) people.setPin(d.player, m.pin || undefined);
         return;
       case 'leave': {
@@ -357,6 +384,7 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
     room = next;
     for (const d of devices) {
       d.player = null;
+      d.table = null;
       d.seen = 0;
     }
     for (const d of [...devices]) {
@@ -416,9 +444,9 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
 
   function desk(req: IncomingMessage, res: ServerResponse, what: string, id: string) {
     const answer = (status: number, body: unknown) => res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body));
-    if (!LOCAL.has(req.socket.remoteAddress ?? '')) return answer(403, { why: 'lan.err.desk' });
+    if (!LOCAL.has(req.socket.remoteAddress ?? '') || !DESK_HOST.test(req.headers.host ?? '')) return answer(403, { why: 'lan.err.desk' });
     if (what === 'export' && req.method === 'GET') {
-      const found = room?.id === id ? room : safely(() => shelf.load(id));
+      const found = room?.id === id ? room : safely(() => shelf.look(id));
       if (!found) return answer(404, { why: 'lan.err.unread' });
       return void res.writeHead(200, { 'content-type': 'application/json', 'content-disposition': `attachment; filename="ashen-vaults-${id}.json"` }).end(shelf.export(found, Date.now()));
     }
@@ -453,6 +481,7 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
   const http = createServer((req, res) => {
     res.setHeader('x-content-type-options', 'nosniff');
     res.setHeader('referrer-policy', 'no-referrer');
+    res.setHeader('content-security-policy', "frame-ancestors 'self'");
     if (!sameHouse(req)) return void res.writeHead(403).end();
     const asked = /^\/desk\/([a-z]+)(?:\/([a-z0-9]+))?$/.exec(req.url ?? '');
     if (asked) return desk(req, res, asked[1], asked[2] ?? '');
@@ -465,13 +494,13 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
     path: '/table',
     maxPayload: most.message,
     perMessageDeflate: { threshold: 1024 },
-    verifyClient: ({ req }: { req: IncomingMessage }) => sameHouse(req) && devices.size < most.devices * 2,
+    verifyClient: ({ req }: { req: IncomingMessage }) => sameHouse(req) && [...devices].filter((d) => !d.word && d.from === (req.socket.remoteAddress ?? '')).length < most.strangers,
   });
   // (it says again what `http` says: a port that is taken is told below)
   wss.on('error', () => {});
   wss.on('connection', (ws, req) => {
     const now = Date.now();
-    const d: Device = { ws, from: req.socket.remoteAddress ?? '', word: null, role: 'pad', player: null, seen: 0, heard: now, left: most.burst, filled: now };
+    const d: Device = { ws, from: req.socket.remoteAddress ?? '', word: null, role: 'pad', player: null, table: null, seen: 0, since: now, heard: now, left: most.burst, filled: now };
     devices.add(d);
     ws.on('pong', () => (d.heard = Date.now()));
     ws.on('error', () => ws.terminate());
@@ -492,7 +521,6 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
       if (d.player && room) rises(d.player);
       paced();
     });
-    if ([...devices].length > most.devices) bye(d, 'full');
   });
 
   let beats = 0;
@@ -500,7 +528,7 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
     const now = Date.now();
     beats++;
     for (const d of devices) {
-      if (now - d.heard > most.silent) d.ws.terminate();
+      if (now - d.heard > most.silent || (!d.word && now - d.since > most.hello)) d.ws.terminate();
       else if (beats % 5 === 0 && d.ws.readyState === d.ws.OPEN) d.ws.ping();
     }
     if (room?.vote) safely(() => tellTable({ h: 'tick' }));

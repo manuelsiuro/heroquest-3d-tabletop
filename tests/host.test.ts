@@ -152,6 +152,25 @@ describe('the door', () => {
     expect(readdirSync(join(data(), 'tables'))).toEqual([]);
   });
 
+  it('answers the desk by this computer’s own names alone, and in no other page’s frame', async () => {
+    const { port } = await start();
+    const by = (host: string) =>
+      new Promise<number>((ok, no) => {
+        request({ port, host: '127.0.0.1', path: '/desk/state', headers: { host, origin: `http://${host}`, 'x-desk': '1' } }, (res) => (res.resume(), ok(res.statusCode!))).on('error', no).end();
+      });
+    expect([await by('evil.local'), await by(`192.168.1.20:${port}`), await by(`localhost:${port}`), await by('127.0.0.1')]).toEqual([403, 403, 200, 200]);
+    expect((await fetch(`http://localhost:${port}/`)).headers.get('content-security-policy')).toContain('frame-ancestors');
+  });
+
+  it('is not kept shut by lines on which nobody says who they are', async () => {
+    const { port, code } = await start({ hello: 300 });
+    const mute = Array.from({ length: 20 }, () => new Raw(`ws://localhost:${port}/table`));
+    let gone = 0;
+    for (const m of mute) m.on('error', () => {}).on('close', () => gone++);
+    await soon(() => gone === 20, 'all let go', 4000);
+    await open(at(port, code));
+  });
+
   it('lets go of a device that floods it', async () => {
     const { port, code } = await start();
     const d = await open(at(port, code));
@@ -234,6 +253,72 @@ describe('players', () => {
   });
 });
 
+describe('whoever comes back', () => {
+  it('needs one line only, however long they were away', async () => {
+    const { port, code } = await start();
+    await asks('new', '');
+    const [a] = (await sat(1)).devs;
+    const lines: string[] = [];
+    const again = await open(at(port, code, { onState: (s) => void (lines.at(-1) !== s.line && lines.push(s.line)) }));
+    again.link.say({ m: 'enter', name: 'Ben' });
+    await soon(() => a.link.state.room!.here.length === 2, 'Ben sits');
+    // (the first attempt comes after the table has been told that he is gone)
+    const { rev } = a.link.state.room!;
+    again.link.cut();
+    await soon(() => a.link.state.room!.rev === rev + 2 && again.link.state.room!.rev === rev + 2, 'gone, and back');
+    await new Promise((ok) => setTimeout(ok, 300));
+    expect(lines).toEqual(['open', 'lost', 'open']);
+    expect(again.link.state.room!.rev).toBe(a.link.state.room!.rev);
+  });
+
+  it('is let in by whoever leads now', async () => {
+    const { port, code } = await start();
+    await asks('new', '');
+    const { devs } = await sat(3);
+    const [a, b, c] = devs;
+    const id = c.link.state.you!;
+    c.link.close();
+    const other = await open(at(port, code));
+    other.link.say({ m: 'enter', as: id });
+    await soon(() => a.link.state.knocks.length, 'the leader is asked');
+    a.link.close();
+    await soon(() => b.link.state.knocks.length, 'the next one is asked');
+    b.link.say({ m: 'admit', knock: b.link.state.knocks[0].knock, yes: true });
+    await soon(() => other.link.state.you === id, 'in');
+  });
+
+  it('waits for nobody when the last one who could say so is gone', async () => {
+    const { port, code } = await start();
+    await asks('new', '');
+    const [a] = (await sat(1)).devs;
+    const id = a.link.state.you!;
+    const other = await open(at(port, code));
+    other.link.say({ m: 'enter', as: id });
+    await soon(() => a.link.state.knocks.length, 'asked');
+    a.link.close();
+    await soon(() => other.link.state.you === id, 'in');
+    expect(other.link.state.room!.here).toEqual([id]);
+  });
+
+  it('is known by their table, though the list of players is damaged', async () => {
+    await start();
+    await asks('new', '');
+    const w = await sat(2);
+    const [{ id }] = w.room().players;
+    const table = w.room().id;
+    for (const d of w.devs) d.link.close();
+    await host!.close();
+    writeFileSync(join(data(), 'players.json'), '{"v":1,"pla');
+    await start();
+    expect(readdirSync(data()).filter((f) => f.startsWith('players.damaged-'))).toHaveLength(1);
+    await asks('open', '', table);
+    const d = await open(at(host!.port, host!.code));
+    d.link.say({ m: 'enter', as: id });
+    await soon(() => d.link.state.room?.here.includes(id), 'here');
+    expect(d.link.state.you).toBe(id);
+  });
+});
+
 describe('saves', () => {
   it('gives a company from a game alone a table, and gives it back', async () => {
     await start();
@@ -245,6 +330,50 @@ describe('saves', () => {
     const file = readSaveFile(out);
     expect(typeof file).toBe('object');
     expect(unlike((file as { campaign: object }).campaign, c)).toBeNull();
+  });
+
+  it('stands by what is on the disk when something else cannot be written', async () => {
+    await start();
+    await asks('new', '');
+    const w = await sat(1);
+    const by = w.room().players[0].id;
+    await sitDown(w);
+    await together(w, by, { o: 'begin', region: 'vale', difficulty: 'story' });
+    const { id } = w.room();
+    // (a folder where the file would be written: what a full disk does)
+    const blocked = join(data(), 'players.json.new');
+    mkdirSync(join(blocked, 'x'), { recursive: true });
+    expect(await playStory(w, 1)).toBe(1);
+    expect(w.room().campaign!.completed).toHaveLength(1);
+    expect(new Shelf(join(data(), 'tables')).load(id)!.campaign!.completed).toHaveLength(1);
+    expect(errors.splice(0).length).toBeGreaterThan(0);
+    rmSync(blocked, { recursive: true, force: true });
+
+    // a quest whose end cannot be written goes on, and is there at the next start
+    expect(await together(w, by, { o: 'setOut', quest: chaptersOf({ region: 'vale' })[1].id })).toBeNull();
+    const table = join(data(), 'tables', id, 'table.json.new');
+    mkdirSync(join(table, 'x'), { recursive: true });
+    expect(await w.send(by, { o: 'abandon' })).toBe('lan.err.disk');
+    rmSync(table, { recursive: true, force: true });
+    const { active } = w.room().quest!.state;
+    expect(await w.send(by, { o: 'act', hero: active, a: { a: 'roll' } })).toBeNull();
+    expect(errors.splice(0)).toHaveLength(1);
+    expect(unlike(new Shelf(join(data(), 'tables')).load(id)!.quest!.state, w.room().quest!.state)).toBeNull();
+  }, 30_000);
+
+  it('gives a table away without touching the scenario another one is with', async () => {
+    await start();
+    const [one, two] = getBundledScenarios();
+    const tables: string[] = [];
+    let w!: Around;
+    for (const { id } of [one, two]) {
+      tables.push((await asks('new', '')).body.id);
+      for (const l of links.splice(0)) l.close();
+      w = await sat(1);
+      expect(await w.send(w.room().players[0].id, { o: 'tale', pack: id })).toBeNull();
+    }
+    expect((await fetch(`http://localhost:${host!.port}/desk/export/${tables[0]}`)).status).toBe(200);
+    expect(await w.send(w.room().players[0].id, { o: 'act', hero: w.room().quest!.state.active, a: { a: 'roll' } })).toBeNull();
   });
 
   it('is never without a table: its last backup stands in for a damaged one, whatever moment it stopped at', () => {

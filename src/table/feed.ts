@@ -2,6 +2,8 @@
 
 import { onBoard } from '../engine/queries';
 import type { GameEvent, GameState, HeroClass } from '../engine/types';
+import type { Tally } from '../engine/tally';
+import type { LogLine } from '../ui/chronicle';
 import type { News, PlayerId } from './types';
 import type { Shown } from './protocol';
 
@@ -23,6 +25,9 @@ export interface Step {
   state: GameState;
   /** To be played on the board; null: the state is simply so (a walk taken back, a line that was cut). */
   events: GameEvent[] | null;
+  /** The chronicle and the feats up to here, for a device that has not seen all of it. */
+  log: LogLine[];
+  tally: Tally;
 }
 
 /** So far behind, a device stops telling and shows how things are. */
@@ -65,7 +70,7 @@ export const questFeed = () => new Feed<Step>((s) => ({ ...s, events: null }));
 export function stepOf(news: News, now: Shown): Step | null {
   if (!now.quest) return null;
   const { rev } = now;
-  const { state } = now.quest;
-  if (news.n === 'quest') return { rev, by: news.by, state, events: news.events };
-  return news.n === 'undo' || news.n === 'look' ? { rev, state, events: null } : null;
+  const { state, log, tally } = now.quest;
+  if (news.n === 'quest') return { rev, by: news.by, state, events: news.events, log, tally };
+  return news.n === 'undo' || news.n === 'look' ? { rev, state, events: null, log, tally } : null;
 }

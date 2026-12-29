@@ -92,12 +92,16 @@ const read = (system: Program): string => {
   const en = mac
     ? `1. Double-click "${start}". The first time, the Mac says that it cannot check the program.\n   Open System Settings > Privacy & Security, scroll down, and choose "Open Anyway".\n2. A small window opens, then the host's page in your browser.`
     : windows
-      ? `1. Take the whole folder out of the archive (right-click > Extract All).\n2. Double-click "${start}". The first time, Windows may show a blue window:\n   choose "More info", then "Run anyway".\n3. If Windows asks about the network, allow private networks.\n   A small window opens, then the host's page in your browser.`
+      ? `1. Take the whole folder out of the archive (right-click > Extract All).\n2. Double-click "${start}". The first time, Windows may show a blue window:\n   choose "More info", then "Run anyway".\n3. If Windows asks about the network, allow private networks.\n   A small window opens, then the host's page in your browser.
+4. Windows may fall asleep if nobody touches this computer, and the table with it:
+   Settings > System > Power, sleep: Never, while you play.`
       : `1. Start "${start}" (from a terminal: ./${start}).\n2. The host's page opens in your browser.`;
   const fr = mac
     ? `1. Double-clique sur « ${start} ». La première fois, le Mac dit qu'il ne peut pas vérifier\n   le programme. Ouvre Réglages Système > Confidentialité et sécurité, descends, puis choisis\n   « Ouvrir quand même ».\n2. Une petite fenêtre s'ouvre, puis la page de l'hôte dans ton navigateur.`
     : windows
-      ? `1. Sors tout le dossier de l'archive (clic droit > Extraire tout).\n2. Double-clique sur « ${start} ». La première fois, Windows peut montrer une fenêtre bleue :\n   choisis « Informations complémentaires », puis « Exécuter quand même ».\n3. Si Windows pose une question sur le réseau, autorise les réseaux privés.\n   Une petite fenêtre s'ouvre, puis la page de l'hôte dans ton navigateur.`
+      ? `1. Sors tout le dossier de l'archive (clic droit > Extraire tout).\n2. Double-clique sur « ${start} ». La première fois, Windows peut montrer une fenêtre bleue :\n   choisis « Informations complémentaires », puis « Exécuter quand même ».\n3. Si Windows pose une question sur le réseau, autorise les réseaux privés.\n   Une petite fenêtre s'ouvre, puis la page de l'hôte dans ton navigateur.
+4. Windows peut se mettre en veille si personne ne touche cet ordinateur, et la table avec lui :
+   Paramètres > Système > Alimentation, veille : Jamais, le temps de jouer.`
       : `1. Lance « ${start} » (dans un terminal : ./${start}).\n2. La page de l'hôte s'ouvre dans ton navigateur.`;
   return `ASHEN VAULTS, FOR 2 TO 4 PLAYERS AT HOME
 
@@ -143,7 +147,7 @@ async function make(system: Program, main: string, zip: boolean) {
   if (!zip) return console.log(join(dir, start));
   const pack = join(out, `ashen-vaults-${system}.zip`);
   rmSync(pack, { force: true });
-  if (process.platform === 'win32') run('tar', ['-a', '-c', '-f', pack, FOLDER], top);
+  if (process.platform === 'win32') run(join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'), ['-a', '-c', '-f', pack, FOLDER], top);
   else run('zip', ['-q', '-r', '-X', pack, FOLDER], top);
   console.log(pack);
 }

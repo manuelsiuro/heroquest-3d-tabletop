@@ -332,6 +332,6 @@ function Board({ session, view, room, you, quest, marking, onMarked, onLog, onHe
     },
   };
   return (
-    <Quest start={quest.start} campaign={quest.campaign} resume={quest.fresh ? null : quest.resume} store={null} remote={remote} onExit={() => session.go({ id: 'table' })} onLog={onLog} onHelp={onHelp} onSettings={onSettings} onEnd={session.ended} />
+    <Quest start={quest.start} campaign={quest.campaign} resume={quest.fresh ? null : quest.resume} store={null} remote={remote} onExit={() => session.go({ id: 'table' })} onLog={quest.of.tale || quest.of.day ? undefined : onLog} onHelp={onHelp} onSettings={onSettings} onEnd={session.ended} />
   );
 }

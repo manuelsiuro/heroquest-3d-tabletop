@@ -110,11 +110,15 @@ export function LevelUp({ campaign, who, act, onLater, onDone }: { campaign: Cam
       heroes={waiting}
       onLater={onLater}
       onTake={(picks) => {
-        const made = waiting.flatMap((h) => (picks[h.cls] ? [{ h, gain: picks[h.cls]! }] : []));
+        // (at a table of several, another player's hero is not this one's to raise)
+        const made = waiting.flatMap((h) => {
+          const gain = picks[h.cls];
+          return gain && act({ t: 'choose', hero: h.cls, gain }).ok ? [{ h, gain }] : [];
+        });
+        if (!made.length) return;
         audio.play('levels');
         for (const { h } of made) menuStage.play(h.cls, 'cheer');
         setTaken(made);
-        for (const { h, gain } of made) act({ t: 'choose', hero: h.cls, gain });
       }}
     />
   );

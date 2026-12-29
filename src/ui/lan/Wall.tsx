@@ -79,7 +79,7 @@ export function WallCorner({ room, url, up, onSettings, onLeave }: { room: Shown
   const said = came.filter((c) => now - c.at < SAID).slice(-3);
   return (
     <>
-      <div className="forge-ui lan-corner pointer-events-none fixed z-[45] flex items-end gap-3" data-up={up}>
+      <div className="forge-ui lan-corner lan-corner-wall pointer-events-none fixed z-[45] flex items-end gap-3" data-up={up}>
         {said.length > 0 && (
           <ul className="flex max-w-[min(24rem,40vw)] flex-col gap-1.5" role="log">
             {said.map(({ line }) => (

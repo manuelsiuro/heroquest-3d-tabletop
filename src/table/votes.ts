@@ -5,12 +5,14 @@ import { questById } from '../content/quests';
 import { worldOf } from '../engine/journey';
 import { tripOf, wayTo } from '../engine/vale';
 import type { CampAction } from '../engine/camp/actions';
-import { headOf } from './seats';
+import { headOf, type Company } from './seats';
 import type { Order, PlayerId, Room, Vote } from './types';
 
 /** How long a journey on the board waits for a no, and how long the leader waits for an answer, in milliseconds. */
 export const FOLLOW = 8_000;
 export const PATIENCE = 20_000;
+/** After this long nobody need wait for the leader either. */
+export const LONG = 60_000;
 
 /** The camp's actions that are the company's to decide, and the question each one answers. */
 const ASKS: Partial<Record<CampAction['t'], string>> = {
@@ -70,6 +72,7 @@ export function propose(v: Vote | null, ask: string, by: PlayerId, order: Order,
 /** What the company has decided: an answer, null for nothing, or undefined while it is not settled. */
 export function verdict(r: Room, now: number): number | null | undefined {
   const v = r.vote!;
+  if (takenBack(v)) return null;
   const picks = r.here.filter((p) => p in v.picks).map((p) => v.picks[p]);
   const count = new Map<number | null, number>();
   for (const p of picks) count.set(p, (count.get(p) ?? 0) + 1);
@@ -83,5 +86,12 @@ export function verdict(r: Room, now: number): number | null | undefined {
   return lead !== undefined && first.includes(lead) ? lead : undefined;
 }
 
-/** Whether the leader may settle it alone now: somebody lets the company wait, or nobody agrees. */
-export const mayDecide = (r: Pick<Room, 'here' | 'vote'>, now: number): boolean => Boolean(r.vote) && (now - r.vote!.since >= PATIENCE || r.here.every((p) => p in r.vote!.picks));
+/** Whether `by` may settle it alone now: the leader once somebody lets the company wait or nobody agrees, anybody once the leader does. */
+export function mayDecide(r: Company & Pick<Room, 'vote'>, by: PlayerId, now: number): boolean {
+  if (!r.vote || !by) return false;
+  const waited = now - r.vote.since;
+  return waited >= LONG || (by === headOf(r) && (waited >= PATIENCE || r.here.every((p) => p in r.vote!.picks)));
+}
+
+/** Whoever asked takes it back before anybody else has answered. */
+const takenBack = (v: Vote): boolean => v.picks[v.by] === null && Object.keys(v.picks).length === 1;

@@ -213,6 +213,34 @@ describe('a device at the table', () => {
     expect(ana.view.screen.id).toBe('vale');
   }, 60_000);
 
+  it('that slept is brought up to date: the stairs that are gone, and the chronicle', async () => {
+    await start();
+    const [ana, ben] = [await sit('Ana'), await sit('Ben')];
+    await soon(() => open.every((s) => s.view.link.room?.here.length === 2), 'both here');
+    const wire: Wire = { room: () => ana.view.link.room as unknown as Room, send: (by, order) => open.find((x) => x.view.link.you === by)!.link.send(order) };
+    await sitDown(wire);
+    await together(wire, ana.view.link.you!, { o: 'begin', region: 'coast', difficulty: 'story' });
+    // (a page of the way down, and no stairs)
+    await soon(() => ben.view.screen.id === 'opening', 'the story');
+    ben.go({ id: 'descend' });
+    ben.link.cut();
+    await soon(() => ben.view.link.line === 'open', 'back');
+    expect(ben.view.screen.id).toBe('vale');
+
+    await together(wire, ana.view.link.you!, { o: 'setOut', quest: chaptersOf(ana.view.campaign!)[0].id });
+    await soon(() => ben.view.screen.id === 'quest', 'the quest');
+    ben.link.cut();
+    const hero = heroesOf(ana.view.link.room!, ana.view.link.you!)[0];
+    expect(await ana.link.send({ o: 'act', hero, a: { a: 'roll' } })).toBeNull();
+    await soon(() => ben.view.link.line === 'open' && ben.view.link.room!.rev === ana.view.link.room!.rev, 'back again');
+    const { screen } = ben.view;
+    if (screen.id !== 'quest') throw new Error(screen.id);
+    let last;
+    for (let step = screen.quest.feed.next(); step; step = screen.quest.feed.next()) last = step;
+    expect(last?.log).toEqual(ana.view.link.room!.quest!.log);
+    expect(last?.tally).toEqual(ana.view.link.room!.quest!.tally);
+  }, 30_000);
+
   it('on a phone tells how things went only after the shared screen has shown it', async () => {
     await start();
     const wall = await joins('display');

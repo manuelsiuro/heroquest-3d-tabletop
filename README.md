@@ -1128,6 +1128,8 @@ ask the first time; the READ ME in the folder says what to press.
 To work on it: the dashboard's **Table of several** page, or `npm run lan` and `npx tsx scripts/dev/lanBots.ts`
 (bots that sit down beside you; `--lead --play=delve|daily|<scenario>` to play alone, with a shared screen to
 watch). `scripts/dev/lanRun.ts` plays whole campaigns through sockets and measures the host.
+`scripts/dev/lanSoak.ts` is a long evening on a bad network (lines that lag, stand still and break, a host that is
+killed), table after table, for as many minutes as asked.
 
 ## Developer tool
 

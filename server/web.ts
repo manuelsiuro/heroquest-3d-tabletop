@@ -3,6 +3,7 @@
 import { createReadStream, readFileSync, realpathSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, sep } from 'node:path';
+import { pipeline } from 'node:stream';
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
@@ -45,7 +46,8 @@ export function serveFile(root: string, req: IncomingMessage, res: ServerRespons
   const send = (status: number, more: object, from = 0, to = size - 1) => {
     res.writeHead(status, { ...head, ...more, 'content-length': to - from + 1 });
     if (req.method === 'HEAD' || !size) return void res.end();
-    createReadStream(file, { start: from, end: to }).on('error', () => res.destroy()).pipe(res);
+    // (a page that is closed half-way leaves no file open)
+    pipeline(createReadStream(file, { start: from, end: to }), res, () => {});
   };
   // Safari only plays a film it can ask for in parts
   const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
