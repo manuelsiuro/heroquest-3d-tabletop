@@ -1,4 +1,15 @@
 {
+  "canyon": {
+    "take": "canyon-202.flac",
+    "seed": 202,
+    "setting": "Red canyons",
+    "prompt": "Dark folk ambient, an echoing melody on a wooden flute between rock walls, a deep plucked lute, slow hand drums, a low bowed drone, G minor, 62 BPM, a narrow red canyon, watched from above, tense and ancient, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 3944901,
+    "rate": 48000,
+    "seconds": 82.185,
+    "gainDb": 6.5
+  },
   "catacomb": {
     "take": "catacomb-303.flac",
     "seed": 303,
@@ -21,6 +32,17 @@
     "seconds": 80.41,
     "gainDb": 2.4
   },
+  "coastmap": {
+    "take": "coastmap-101.flac",
+    "seed": 101,
+    "setting": "The map of the Wrack Coast",
+    "prompt": "Dark medieval folk ambient, a brave rolling sea ballad melody on a wooden concertina and a bowed fiddle, a strummed cittern rocking like a boat, a soft frame drum, a low drone, D dorian, 78 BPM, an old harbour song about ships that never came home, wind and wide grey water, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 4209689,
+    "rate": 48000,
+    "seconds": 87.702,
+    "gainDb": -3.7
+  },
   "combat": {
     "take": "combat-101.flac",
     "seed": 101,
@@ -31,6 +53,39 @@
     "rate": 48000,
     "seconds": 79.999,
     "gainDb": -1.1
+  },
+  "deepmap": {
+    "take": "deepmap-101.flac",
+    "seed": 101,
+    "setting": "The map of the Greendeep",
+    "prompt": "Dark folk ambient, a dreamy circling melody on a wooden ocarina and a plucked harp, a kalimba like dripping water, a bowed psaltery shimmering behind, soft hand drums on hollow wood, F lydian, 74 BPM, a forest of giant trees that remembers, green, old and full of wonder, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 3424173,
+    "rate": 48000,
+    "seconds": 71.337,
+    "gainDb": -3.9
+  },
+  "dunes": {
+    "take": "dunes-202.flac",
+    "seed": 202,
+    "setting": "Open sand of the Amber Waste",
+    "prompt": "Dark folk ambient, a slow sinuous melody on a low reed pipe, a plucked long-necked lute, a dry frame drum, a shimmering high drone like heat, D phrygian, 66 BPM, endless dunes at noon, bright, empty and dangerous, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 4176167,
+    "rate": 48000,
+    "seconds": 87.003,
+    "gainDb": -0.8
+  },
+  "dunesmap": {
+    "take": "dunesmap-202.flac",
+    "seed": 202,
+    "setting": "The map of the Amber Waste",
+    "prompt": "Dark folk ambient, a long winding travel melody on a breathy reed pipe and a bowed vielle, a plucked long-necked lute in a steady walking pattern, soft hand drums and small finger bells, a warm drone, E phrygian, 80 BPM, a caravan under a sun that does not set, golden, wide and thirsty, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 3378009,
+    "rate": 48000,
+    "seconds": 70.375,
+    "gainDb": 11.9
   },
   "flooded": {
     "take": "flooded-101.flac",
@@ -76,6 +131,17 @@
     "seconds": 88.333,
     "gainDb": 2.7
   },
+  "glacier": {
+    "take": "glacier-404.flac",
+    "seed": 404,
+    "setting": "Blue ice",
+    "prompt": "Dark medieval folk ambient, a slow clear melody on a tin whistle over a plucked harp that repeats a simple pattern, small glass bells, a high bowed psaltery shimmering, no drums, B minor, 60 BPM, inside blue ice where people lie asleep, beautiful, still and sad, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 3839974,
+    "rate": 48000,
+    "seconds": 79.999,
+    "gainDb": -1.3
+  },
   "graveyard": {
     "take": "graveyard-101.flac",
     "seed": 101,
@@ -86,6 +152,17 @@
     "rate": 48000,
     "seconds": 45.01,
     "gainDb": -6.2
+  },
+  "greendeep": {
+    "take": "greendeep-101.flac",
+    "seed": 101,
+    "setting": "Roots and giant trees",
+    "prompt": "Dark medieval folk ambient, a curious winding melody on a wooden recorder over a plucked lute, a harp answering, a light wooden hand drum, a soft vielle drone, G dorian, 72 BPM, between the roots of giant trees, green light, mysterious and alive, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 3456002,
+    "rate": 48000,
+    "seconds": 72.0,
+    "gainDb": -1.7
   },
   "mine": {
     "take": "mine-303.flac",
@@ -98,6 +175,17 @@
     "seconds": 73.34,
     "gainDb": 1.3
   },
+  "mire": {
+    "take": "mire-404.flac",
+    "seed": 404,
+    "setting": "Black water and glowing fungi",
+    "prompt": "Dark medieval folk ambient, an eerie slow melody on a wooden recorder, a plucked psaltery like drops falling in still water, a bowed vielle shimmering behind, a sparse hand drum, F minor, 62 BPM, black water and glowing mushrooms at night, dreamlike and uneasy, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 3850526,
+    "rate": 48000,
+    "seconds": 80.219,
+    "gainDb": 4.2
+  },
   "peaks": {
     "take": "peaks-303.flac",
     "seed": 303,
@@ -109,6 +197,17 @@
     "seconds": 59.552,
     "gainDb": 4.8
   },
+  "rimemap": {
+    "take": "rimemap-303.flac",
+    "seed": 303,
+    "setting": "The map of the White Marches",
+    "prompt": "Dark medieval folk ambient, a noble cold melody on a bowed lyre and a low wooden flute, a plucked harp like falling snow, a deep slow frame drum, a horn drone far away, A minor, 66 BPM, a long winter road between dying hearths, vast, white and stubborn, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 3954816,
+    "rate": 48000,
+    "seconds": 82.392,
+    "gainDb": 0.3
+  },
   "ruin": {
     "take": "ruin-303.flac",
     "seed": 303,
@@ -119,6 +218,28 @@
     "rate": 48000,
     "seconds": 53.062,
     "gainDb": 8.5
+  },
+  "shore": {
+    "take": "shore-202.flac",
+    "seed": 202,
+    "setting": "Beaches and tide pools of the Wrack Coast",
+    "prompt": "Dark medieval folk ambient, a lonely swaying melody on a tin whistle, a concertina breathing slowly behind it, a sparsely plucked cittern, a soft drone, G dorian, 64 BPM, a beach at ebb with the ribs of a wreck, salt wind, uneasy and sad, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 3368708,
+    "rate": 48000,
+    "seconds": 70.181,
+    "gainDb": 0.0
+  },
+  "skerries": {
+    "take": "skerries-303.flac",
+    "seed": 303,
+    "setting": "Black rocks and surf",
+    "prompt": "Dark medieval folk ambient, a tense low melody on a bowed rebec, a deep frame drum like waves striking rock, a muffled bell under water, a growling hurdy-gurdy drone, C minor, 70 BPM, black rocks in the surf at night, dangerous and cold, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 3167990,
+    "rate": 48000,
+    "seconds": 66.0,
+    "gainDb": 10.8
   },
   "streets": {
     "take": "streets-303.flac",
@@ -163,6 +284,17 @@
     "rate": 48000,
     "seconds": 58.262,
     "gainDb": 4.2
+  },
+  "tundra": {
+    "take": "tundra-303.flac",
+    "seed": 303,
+    "setting": "Snowfields and bent pines",
+    "prompt": "Dark medieval folk ambient, a thin sorrowful melody on a bone whistle, a slowly plucked harp, a bowed lyre drone, a sparse frame drum like footsteps in snow, E minor, 58 BPM, a snowfield under a low sun, lonely and hard, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 4072342,
+    "rate": 48000,
+    "seconds": 84.84,
+    "gainDb": 0.3
   },
   "vale": {
     "take": "vale-202.flac",

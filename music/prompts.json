@@ -146,56 +146,81 @@
     {
       "id": "coastmap",
       "setting": "The map of the Wrack Coast",
-      "prompt": "Dark medieval folk ambient, a brave rolling sea ballad melody on a wooden concertina and a bowed fiddle, a strummed cittern rocking like a boat, a soft frame drum, a low drone, D dorian, 78 BPM, an old harbour song about ships that never came home, wind and wide grey water, instrumental, no vocals, steady throughout, no intro, no ending, no fade."
+      "prompt": "Dark medieval folk ambient, a brave rolling sea ballad melody on a wooden concertina and a bowed fiddle, a strummed cittern rocking like a boat, a soft frame drum, a low drone, D dorian, 78 BPM, an old harbour song about ships that never came home, wind and wide grey water, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+      "takes": [
+        101
+      ]
     },
     {
       "id": "dunesmap",
       "setting": "The map of the Amber Waste",
-      "prompt": "Dark folk ambient, a long winding travel melody on a breathy reed pipe and a bowed vielle, a plucked long-necked lute in a steady walking pattern, soft hand drums and small finger bells, a warm drone, E phrygian, 80 BPM, a caravan under a sun that does not set, golden, wide and thirsty, instrumental, no vocals, steady throughout, no intro, no ending, no fade."
+      "prompt": "Dark folk ambient, a long winding travel melody on a breathy reed pipe and a bowed vielle, a plucked long-necked lute in a steady walking pattern, soft hand drums and small finger bells, a warm drone, E phrygian, 80 BPM, a caravan under a sun that does not set, golden, wide and thirsty, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+      "takes": [
+        202
+      ]
     },
     {
       "id": "rimemap",
       "setting": "The map of the White Marches",
-      "prompt": "Dark medieval folk ambient, a noble cold melody on a bowed lyre and a low wooden flute, a plucked harp like falling snow, a deep slow frame drum, a horn drone far away, A minor, 66 BPM, a long winter road between dying hearths, vast, white and stubborn, instrumental, no vocals, steady throughout, no intro, no ending, no fade."
+      "prompt": "Dark medieval folk ambient, a noble cold melody on a bowed lyre and a low wooden flute, a plucked harp like falling snow, a deep slow frame drum, a horn drone far away, A minor, 66 BPM, a long winter road between dying hearths, vast, white and stubborn, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+      "takes": [
+        303
+      ]
     },
     {
       "id": "deepmap",
       "setting": "The map of the Greendeep",
-      "prompt": "Dark folk ambient, a dreamy circling melody on a wooden ocarina and a plucked harp, a kalimba like dripping water, a bowed psaltery shimmering behind, soft hand drums on hollow wood, F lydian, 74 BPM, a forest of giant trees that remembers, green, old and full of wonder, instrumental, no vocals, steady throughout, no intro, no ending, no fade."
+      "prompt": "Dark folk ambient, a dreamy circling melody on a wooden ocarina and a plucked harp, a kalimba like dripping water, a bowed psaltery shimmering behind, soft hand drums on hollow wood, F lydian, 74 BPM, a forest of giant trees that remembers, green, old and full of wonder, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+      "takes": [
+        101
+      ]
     },
     {
       "id": "shore",
       "setting": "Beaches and tide pools of the Wrack Coast",
-      "prompt": "Dark medieval folk ambient, a lonely swaying melody on a tin whistle, a concertina breathing slowly behind it, a sparsely plucked cittern, a soft drone, G dorian, 64 BPM, a beach at ebb with the ribs of a wreck, salt wind, uneasy and sad, instrumental, no vocals, steady throughout, no intro, no ending, no fade."
+      "prompt": "Dark medieval folk ambient, a lonely swaying melody on a tin whistle, a concertina breathing slowly behind it, a sparsely plucked cittern, a soft drone, G dorian, 64 BPM, a beach at ebb with the ribs of a wreck, salt wind, uneasy and sad, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+      "takes": [
+        202
+      ]
     },
     {
       "id": "skerries",
       "setting": "Black rocks and surf",
-      "prompt": "Dark medieval folk ambient, a tense low melody on a bowed rebec, a deep frame drum like waves striking rock, a muffled bell under water, a growling hurdy-gurdy drone, C minor, 70 BPM, black rocks in the surf at night, dangerous and cold, instrumental, no vocals, steady throughout, no intro, no ending, no fade."
+      "prompt": "Dark medieval folk ambient, a tense low melody on a bowed rebec, a deep frame drum like waves striking rock, a muffled bell under water, a growling hurdy-gurdy drone, C minor, 70 BPM, black rocks in the surf at night, dangerous and cold, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+      "takes": [
+        303
+      ]
     },
     {
       "id": "dunes",
       "setting": "Open sand of the Amber Waste",
-      "prompt": "Dark folk ambient, a slow sinuous melody on a low reed pipe, a plucked long-necked lute, a dry frame drum, a shimmering high drone like heat, D phrygian, 66 BPM, endless dunes at noon, bright, empty and dangerous, instrumental, no vocals, steady throughout, no intro, no ending, no fade."
+      "prompt": "Dark folk ambient, a slow sinuous melody on a low reed pipe, a plucked long-necked lute, a dry frame drum, a shimmering high drone like heat, D phrygian, 66 BPM, endless dunes at noon, bright, empty and dangerous, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+      "takes": [
+        202
+      ]
     },
     {
       "id": "canyon",
       "setting": "Red canyons",
-      "prompt": "Dark folk ambient, an echoing melody on a wooden flute between rock walls, a deep plucked lute, slow hand drums, a low bowed drone, G minor, 62 BPM, a narrow red canyon, watched from above, tense and ancient, instrumental, no vocals, steady throughout, no intro, no ending, no fade."
+      "prompt": "Dark folk ambient, an echoing melody on a wooden flute between rock walls, a deep plucked lute, slow hand drums, a low bowed drone, G minor, 62 BPM, a narrow red canyon, watched from above, tense and ancient, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+      "takes": [
+        202
+      ]
     },
     {
       "id": "tundra",
       "setting": "Snowfields and bent pines",
-      "prompt": "Dark medieval folk ambient, a thin sorrowful melody on a bone whistle, a slowly plucked harp, a bowed lyre drone, a sparse frame drum like footsteps in snow, E minor, 58 BPM, a snowfield under a low sun, lonely and hard, instrumental, no vocals, steady throughout, no intro, no ending, no fade."
+      "prompt": "Dark medieval folk ambient, a thin sorrowful melody on a bone whistle, a slowly plucked harp, a bowed lyre drone, a sparse frame drum like footsteps in snow, E minor, 58 BPM, a snowfield under a low sun, lonely and hard, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+      "takes": [
+        303
+      ]
     },
     {
       "id": "glacier",
       "setting": "Blue ice",
       "prompt": "Dark medieval folk ambient, a slow clear melody on a tin whistle over a plucked harp that repeats a simple pattern, small glass bells, a high bowed psaltery shimmering, no drums, B minor, 60 BPM, inside blue ice where people lie asleep, beautiful, still and sad, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
       "takes": [
-        404,
-        505,
-        606
+        404
       ]
     },
     {
@@ -203,9 +228,7 @@
       "setting": "Roots and giant trees",
       "prompt": "Dark medieval folk ambient, a curious winding melody on a wooden recorder over a plucked lute, a harp answering, a light wooden hand drum, a soft vielle drone, G dorian, 72 BPM, between the roots of giant trees, green light, mysterious and alive, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
       "takes": [
-        404,
-        505,
-        606
+        101
       ]
     },
     {
@@ -213,9 +236,7 @@
       "setting": "Black water and glowing fungi",
       "prompt": "Dark medieval folk ambient, an eerie slow melody on a wooden recorder, a plucked psaltery like drops falling in still water, a bowed vielle shimmering behind, a sparse hand drum, F minor, 62 BPM, black water and glowing mushrooms at night, dreamlike and uneasy, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
       "takes": [
-        404,
-        505,
-        606
+        404
       ]
     },
     {

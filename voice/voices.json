@@ -228,6 +228,106 @@
     "rootsinger": {
       "en": "rootsinger-a",
       "fr": "rootsinger-a"
+    },
+    "foe.fathom": {
+      "en": "captain-a",
+      "fr": "captain-a"
+    },
+    "foe.noonthrone": {
+      "en": "regent-a",
+      "fr": "regent-a"
+    },
+    "foe.winterkeep": {
+      "en": "jarl-a",
+      "fr": "jarl-a"
+    },
+    "foe.rootthrone": {
+      "en": "gardener-a",
+      "fr": "gardener-a"
+    },
+    "foe.stilltomb": {
+      "en": "jarl-a",
+      "fr": "jarl-a"
+    },
+    "foe.ropewalk": {
+      "en": "matron-a",
+      "fr": "matron-a"
+    },
+    "foe.coast.smugglers": {
+      "en": "matron-a",
+      "fr": "matron-a"
+    },
+    "foe.rime.mammoth": {
+      "en": "ogre-a",
+      "fr": "ogre-a"
+    },
+    "foe.rime.trollbridge": {
+      "en": "ogre-a",
+      "fr": "ogre-a"
+    },
+    "foe.kelpdeep": {
+      "en": "ogre-a",
+      "fr": "ogre-a"
+    },
+    "foe.brinehall": {
+      "en": "dead-a",
+      "fr": "dead-a"
+    },
+    "foe.frozenfleet": {
+      "en": "dead-a",
+      "fr": "dead-a"
+    },
+    "foe.stillmill": {
+      "en": "dead-a",
+      "fr": "dead-a"
+    },
+    "foe.hulk": {
+      "en": "hunter-a",
+      "fr": "hunter-a"
+    },
+    "foe.coast.sealskin": {
+      "en": "hunter-a",
+      "fr": "hunter-a"
+    },
+    "foe.heartwood": {
+      "en": "warlord-a",
+      "fr": "warlord-a"
+    },
+    "foe.bonemarket": {
+      "en": "hunter-a",
+      "fr": "hunter-a"
+    },
+    "foe.glasskiln": {
+      "en": "stone-a",
+      "fr": "stone-a"
+    },
+    "foe.seedvault": {
+      "en": "stone-a",
+      "fr": "stone-a"
+    },
+    "foe.dunes.stargazer": {
+      "en": "orc-a",
+      "fr": "orc-a"
+    },
+    "foe.coast.foglight": {
+      "en": "matron-a",
+      "fr": "matron-a"
+    },
+    "foe.rime.whitestag": {
+      "en": "matron-a",
+      "fr": "matron-a"
+    },
+    "foe.rime.witchlights": {
+      "en": "jarl-a",
+      "fr": "jarl-a"
+    },
+    "foe.skywatch": {
+      "en": "dead-a",
+      "fr": "dead-a"
+    },
+    "foe.deep.mothfield": {
+      "en": "narrator-a",
+      "fr": "narrator-a"
     }
   },
   "pace": {
@@ -244,7 +344,11 @@
     "icefisher": 155,
     "mourner": 155,
     "beekeeper": 155,
-    "rootsinger": 150
+    "rootsinger": 150,
+    "captain": 145,
+    "regent": 150,
+    "jarl": 145,
+    "gardener": 135
   },
   "refs": {
     "narrator": {
@@ -466,6 +570,22 @@
     "rootsinger": {
       "en": "Come closer, I do not bite, I have not the teeth. You walk like a man who has lost something. Sit. We will listen for it.",
       "fr": "Approchez, je ne mords pas, je n’ai plus de quoi. Vous marchez comme quelqu’un qui a perdu quelque chose. Asseyez-vous. On va l’écouter venir."
+    },
+    "captain": {
+      "en": "I had three hundred and twelve souls aboard, and I knew each of them by name. Say them for me, one after another, and I will let the bell be still.",
+      "fr": "J’avais trois cent douze âmes à bord, et je les connaissais toutes par leur nom. Dites-les pour moi, l’une après l’autre, et je laisserai la cloche en repos."
+    },
+    "regent": {
+      "en": "Do sit down, all of you, there is shade over there by the wall. She will be back in a moment. She only went to fetch her ball from the garden.",
+      "fr": "Asseyez-vous donc, il y a de l’ombre là-bas, contre le mur. Elle revient dans un instant. Elle est seulement allée chercher sa balle au jardin."
+    },
+    "jarl": {
+      "en": "Close the door behind you, and do not stamp the snow off here. They sleep lightly at this hour. I have counted every breath since the autumn.",
+      "fr": "Fermez la porte derrière vous, et ne tapez pas la neige de vos bottes ici. Ils ont le sommeil léger à cette heure. Je compte chaque souffle depuis l’automne."
+    },
+    "gardener": {
+      "en": "I planted every one of them with my own hands, and I remember who lies under which. You have come a long way to make me forget it all.",
+      "fr": "Je les ai tous plantés de mes mains, et je me rappelle qui dort sous lequel. Vous avez fait un bien long chemin pour me faire tout oublier."
     }
   },
   "voices": {
@@ -1071,6 +1191,46 @@
       ],
       "name": "Liss Underbough, tiny and ancient",
       "instruct": "A blind singer of eighty, a tiny old woman. Very old, thin, reedy, quavering voice, half sung, sly and imperious, amused by everyone, sudden deep tenderness."
+    },
+    "captain-a": {
+      "role": "captain",
+      "seed": 201,
+      "pitch": [
+        75,
+        140
+      ],
+      "name": "Morrow Fairlead, drowned captain",
+      "instruct": "A drowned sea captain of sixty, male. Low, hoarse, waterlogged baritone voice, tired to the bone, counting, grieving and patient."
+    },
+    "regent-a": {
+      "role": "regent",
+      "seed": 202,
+      "pitch": [
+        95,
+        170
+      ],
+      "name": "The Regent of Dial, a father at noon",
+      "instruct": "A cultivated ruler of fifty, male. Warm, light, courteous baritone voice, absent and tender, gently refusing to hear bad news."
+    },
+    "jarl-a": {
+      "role": "jarl",
+      "seed": 203,
+      "pitch": [
+        140,
+        230
+      ],
+      "name": "Jarl Ysolt, a mother keeping watch",
+      "instruct": "A tall northern lady of fifty, female. Low, hushed, steady alto voice, frozen and sleepless, speaking softly so as not to wake children."
+    },
+    "gardener-a": {
+      "role": "gardener",
+      "seed": 204,
+      "pitch": [
+        130,
+        220
+      ],
+      "name": "Osmerelda, the last gardener",
+      "instruct": "A very old gardener who has become a tree, female. Slow, creaking, woody low voice, deep breaths, sorrowful and enormous."
     }
   },
   "samples": {
@@ -1243,6 +1403,18 @@
     ],
     "rootsinger": [
       "talk.rootsinger.hello"
+    ],
+    "captain": [
+      "foe.fathom.line"
+    ],
+    "regent": [
+      "foe.noonthrone.line"
+    ],
+    "jarl": [
+      "foe.winterkeep.line"
+    ],
+    "gardener": [
+      "foe.rootthrone.line"
     ]
   }
 }
