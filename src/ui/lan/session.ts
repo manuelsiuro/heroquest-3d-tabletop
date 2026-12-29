@@ -14,10 +14,15 @@ import { lendBook, type Written } from '../../game/book';
 import type { QuestSave } from '../../game/saves';
 import { Feed, questFeed, stepOf } from '../../table/feed';
 import { Link, type LinkState } from '../../table/link';
+import { companyOf, companyOut } from '../../table/plays';
 import type { Role, Shown } from '../../table/protocol';
+import { stairs } from '../../table/room';
 import { heroesOf } from '../../table/seats';
 import type { News, Order } from '../../table/types';
 import { asks } from '../../table/votes';
+import { isBlank } from '../../scenario/chapterTexts';
+import { activateFor, deactivateCustomScenario } from '../../scenario/customScenarios';
+import { hasCamp } from '../../scenario/run';
 import type { RoadTold } from '../camp/Road';
 import { questEnd, type QuestEnd } from '../screens/game/questEnd';
 import type { CampTurn, Followed } from '../vale/useJourney';
@@ -28,14 +33,27 @@ export type LanScreen =
   | { id: 'table' }
   | { id: 'opening' }
   | { id: 'camp' }
-  | { id: 'market'; back?: 'vale' | 'again'; order?: OrderId }
+  | { id: 'market'; back?: 'vale' | 'again' | 'delve'; order?: OrderId }
   | { id: 'vale'; to?: PlaceId }
   | { id: 'ending'; story?: number }
   | { id: 'again' }
   | { id: 'journal'; back: 'camp' | 'vale' }
-  | { id: 'descend'; questId: string }
+  // beside the story: the ways in
+  | { id: 'delve' | 'daily' | 'tales' }
+  /** The stairs between two floors of a delve. */
+  | { id: 'descend' }
+  // the scenario's own pages, and the camp between two of its chapters
+  | { id: 'prologue' | 'epilogue' | 'rest' }
   | { id: 'quest'; quest: QuestUp }
-  | { id: 'results'; end: QuestEnd; before: Campaign; written?: Written };
+  | { id: 'results'; end: QuestEnd; before: Campaign; of: QuestOf; written?: Written };
+
+/** What a quest belongs to, if not to the story. */
+export interface QuestOf {
+  /** Today's vault: the day. */
+  day?: string;
+  /** The scenario's. */
+  tale?: boolean;
+}
 
 /** The quest on this device's board. */
 export interface QuestUp {
@@ -43,6 +61,7 @@ export interface QuestUp {
   start: GameState;
   /** The company as it set out. */
   campaign: Campaign;
+  of: QuestOf;
   feed: Feed;
   startGold: number;
   /** Come back to, or joined, half way. */
@@ -59,7 +78,7 @@ export interface Mark {
 export interface View {
   link: LinkState;
   screen: LanScreen;
-  /** The company as this device shows it: on the map it may be some steps behind the table's. */
+  /** The company the table is with, as this device shows it: on the map it may be some steps behind the table's. */
   campaign: Campaign | null;
   /** Another company on the map than a moment ago: it is built anew. */
   mapKey: number;
@@ -85,6 +104,9 @@ const gathered = (room: Shown): boolean => {
   return playing.length > 0 && playing.every((p) => room.here.includes(p.id));
 };
 
+/** What a quest at the table belongs to. */
+const questOf = (r: Shown): QuestOf => (r.quest?.day ? { day: r.quest.day } : { tale: r.at === 'tale' });
+
 const mapFeed = () => new Feed<CampTurn>((turn) => ({ ...turn, a: null }));
 
 export class LanSession {
@@ -102,6 +124,8 @@ export class LanSession {
   private chosen = -1;
   /** The table sat at: its host may open another. */
   private at: string | null = null;
+  /** Whose company the table was with: another has other screens. */
+  private with = '';
   /** The company with what this player asked for just now, until the host has answered. */
   private ahead: Campaign | null = null;
 
@@ -131,6 +155,7 @@ export class LanSession {
   close() {
     this.behind = [];
     lendBook(null);
+    deactivateCustomScenario();
     this.link.close();
   }
 
@@ -142,6 +167,7 @@ export class LanSession {
     this.set({ note: { words, id: ++this.count } });
   }
 
+  private whose = (r: Shown): string => `${r.at}.${companyOf(r)?.started}`;
   private get room(): Shown | null {
     return this.link.state.room;
   }
@@ -182,12 +208,14 @@ export class LanSession {
   private asked = (order: Order): boolean => Boolean(this.room && this.room.here.length > 1 && asks(this.room, order));
 
   go = (screen: Exclude<LanScreen, { id: 'quest' }>) => {
+    // (a scenario's words are in the game while it is told, no longer)
+    if (this.room?.at !== 'tale' && screen.id !== 'results' && screen.id !== 'epilogue') deactivateCustomScenario();
     // (the map is up already: it only looks elsewhere)
     if (screen.id === 'vale' && this.view.screen.id === 'vale') return this.set({ screen });
     // (what was still to be shown is not: the next screen starts from how things are)
     this.clearMap();
     this.ahead = null;
-    this.set({ screen, campaign: this.room?.campaign ?? this.view.campaign, mapKey: this.view.mapKey + 1, ...(screen.id === 'camp' || screen.id === 'vale' ? {} : { road: null }) });
+    this.set({ screen, campaign: this.room ? companyOf(this.room) : this.view.campaign, mapKey: this.view.mapKey + 1, ...(screen.id === 'camp' || screen.id === 'vale' ? {} : { road: null }) });
     this.caughtUp();
   };
   private clearMap() {
@@ -198,11 +226,21 @@ export class LanSession {
   /** To the quest under way, or to the company's camp or map. */
   goOn = () => {
     const { room } = this;
-    if (room?.quest) this.toQuest(room, false);
-    else if (room?.campaign) this.go(this.home(room.campaign));
+    if (room?.quest) return this.toQuest(room, false);
+    const home = room ? this.home(room) : null;
+    // (a scenario without a camp goes from chapter to chapter)
+    if (home?.id === 'table' && room?.at === 'tale') {
+      // (somebody else may just have asked for the same)
+      void this.link.send({ o: 'chapter' }).then((why) => why && why !== 'lan.err.away' && this.say(t(why)));
+    }
+    else if (home) this.go(home);
   };
   /** The land's map is where a company is at home, but for Harrow Vale's before it has set out on it. */
-  private home = (c: Campaign): LanScreen & { id: 'vale' | 'camp' } => ({ id: c.region || c.world ? 'vale' : 'camp' });
+  private home(room: Shown): LanScreen & { id: 'vale' | 'camp' | 'prologue' | 'rest' | 'table' } {
+    const { at, pack, run, campaign: c } = room;
+    if (at === 'tale') return { id: !run!.done.length && !isBlank(pack!.campaign?.prologue) ? 'prologue' : hasCamp(pack!) && run!.done.length ? 'rest' : 'table' };
+    return { id: !c ? 'table' : c.region || c.world ? 'vale' : 'camp' };
+  }
 
   /** The company on the map (vale/useJourney.ts). */
   get follow(): Followed {
@@ -225,16 +263,30 @@ export class LanSession {
   ended = (end: QuestEnd) => {
     const { screen } = this.view;
     if (screen.id !== 'quest') return;
-    this.results(end, screen.quest.campaign);
+    this.results(end, screen.quest.campaign, screen.quest.of);
   };
-  private results(end: QuestEnd, before: Campaign) {
+  private results(end: QuestEnd, before: Campaign, of: QuestOf) {
+    const { room } = this;
+    if (of.tale && room?.pack) activateFor(room.pack, end.state.questId);
     // (a walk through a village has no results)
-    if (questById(end.state.questId).peaceful) return this.go({ id: 'vale' });
-    const { over, book } = this.room ?? {};
-    this.go({ id: 'results', end, before, ...(over?.written && book ? { written: { ...over.written, book } } : {}) });
+    if (questById(end.state.questId).peaceful && (!of.tale || end.won)) return of.tale ? this.afterTale() : this.go({ id: 'vale' });
+    const { over, book } = room ?? {};
+    this.go({ id: 'results', end, before, of, ...(over?.written && book ? { written: { ...over.written, book } } : {}) });
   }
   /** From the results, back to where the company set out from. */
-  after = (before: Campaign, questId: string) => this.go({ id: fromMap(before, questId) ? 'vale' : 'camp' });
+  after = (before: Campaign, questId: string) => {
+    // (nobody turns a shared screen's pages: it waits on the stairs with the others)
+    if (this.role === 'display' && this.room && stairs(this.room)) return this.go({ id: 'descend' });
+    this.go({ id: fromMap(before, questId) ? 'vale' : 'camp' });
+  };
+  /** From a chapter's results: to the scenario's camp, its next chapter, or its last page. */
+  afterTale = () => {
+    const { room } = this;
+    if (room?.pack && room.run?.over && room.pack.chapters.length > 1) return this.go({ id: 'epilogue' });
+    if (this.role === 'display' && (!room || this.home(room).id === 'table')) return;
+    if (room?.at === 'tale') this.goOn();
+    else this.go({ id: 'tales' });
+  };
 
   /** Everything up to `rev` has been shown here. */
   shown = (rev: number) => this.link.say({ m: 'seen', rev });
@@ -290,8 +342,12 @@ export class LanSession {
 
   private toQuest(room: Shown, fresh: boolean) {
     const { id, state, log, tally, startGold } = room.quest!;
-    const quest: QuestUp = { id, start: state, campaign: room.campaign!, feed: questFeed(), startGold, fresh, resume: { state, log, tally, startGold, savedAt: 0 } };
-    this.set({ screen: { id: 'quest', quest }, campaign: room.campaign, road: null, mark: null });
+    const company = companyOut(room);
+    const of = questOf(room);
+    if (of.tale) activateFor(room.pack!, state.questId);
+    else deactivateCustomScenario();
+    const quest: QuestUp = { id, start: state, campaign: company, of, feed: questFeed(), startGold, fresh, resume: { state, log, tally, startGold, savedAt: 0 } };
+    this.set({ screen: { id: 'quest', quest }, campaign: companyOf(room), road: null, mark: null });
     this.ahead = null;
     this.owed = [];
     this.shown(room.rev);
@@ -300,25 +356,29 @@ export class LanSession {
   /** The table as it is now: at the start, and after a line that was cut. */
   private sync(room: Shown | null) {
     const { screen } = this.view;
+    // (nor has whoever just sat down shown anything yet)
     const first = this.at !== (room?.id ?? null);
-    this.at = room?.id ?? null;
+    this.at = this.link.state.you || this.role === 'display' ? (room?.id ?? null) : null;
     this.ahead = null;
     this.behind = [];
     const watches = this.role === 'display';
     lendBook(room?.book ?? null);
     if (!room || (!this.link.state.you && !watches)) return this.go({ id: 'table' });
     this.clearMap();
-    this.set({ campaign: room.campaign, mapKey: this.view.mapKey + 1, road: null });
+    const moved = this.with !== '' && this.with !== this.whose(room);
+    this.with = this.whose(room);
+    this.set({ campaign: companyOf(room), mapKey: this.view.mapKey + 1, road: null });
     if (screen.id === 'quest' && !first) {
       const { quest } = screen;
       if (room.quest?.id === quest.id) return quest.feed.leap({ rev: room.rev, state: room.quest.state, events: null });
       if (room.quest) return this.toQuest(room, false);
       // it ended without this device
-      if (room.over?.state.questId === quest.start.questId) return this.results(questEnd(room.over.state, quest.startGold, room.over.tally), quest.campaign);
-      return this.go(this.home(room.campaign!));
+      if (room.over?.state.questId === quest.start.questId) return this.results(questEnd(room.over.state, quest.startGold, room.over.tally), quest.campaign, quest.of);
+      return this.go(this.home(room));
     }
     if (room.quest && (watches || (this.mine.length && (first || screen.id !== 'table')))) return this.toQuest(room, false);
-    if (first || !room.campaign) this.go(watches && room.campaign && gathered(room) ? this.home(room.campaign) : { id: 'table' });
+    if (first || !companyOf(room)) this.go(watches && companyOf(room) && gathered(room) ? this.home(room) : { id: 'table' });
+    else if (moved && screen.id !== 'table') this.go(this.home(room));
     this.caughtUp();
   }
 
@@ -328,10 +388,11 @@ export class LanSession {
     if (now.book !== was.book) lendBook(now.book);
     if (news.n === 'chosen') this.chosen = now.rev;
     const everybody = this.chosen === now.rev - 1;
-    const words = newsWords(news, was, now, this.role === 'display' ? '' : you, everybody);
+    const words = newsWords(news, was, now, this.role === 'display' ? '' : you, everybody, this.link.state.packs);
     if (words) this.say(words);
 
-    if (was.campaign !== now.campaign && now.campaign) this.company(news, was, now);
+    this.with = this.whose(now);
+    if (companyOf(was) !== companyOf(now) && companyOf(now)) this.company(news, was, now);
     if (this.role === 'display') this.lookUp(news, now);
     // (on the board every step says for itself that it has been shown)
     this.caughtUp();
@@ -349,10 +410,15 @@ export class LanSession {
       }
       case 'over':
         // (on the board, once its last step has been shown: `ended`)
-        if (screen.id !== 'quest' && now.over) this.results(questEnd(now.over.state, was.quest?.startGold ?? 0, now.over.tally), { ...was.campaign!, party: now.over.before });
+        if (screen.id !== 'quest' && now.over) this.results(questEnd(now.over.state, was.quest?.startGold ?? 0, now.over.tally), companyOut(was), questOf(was));
         return;
       case 'abandoned':
-        return screen.id === 'quest' ? this.go({ id: fromMap(screen.quest.campaign, screen.quest.start.questId) ? 'vale' : 'camp' }) : undefined;
+        if (screen.id !== 'quest') return;
+        if (screen.quest.of.day) return this.go({ id: this.role === 'display' ? this.home(now).id : 'daily' });
+        return this.go({ id: screen.quest.of.tale ? this.home(now).id : fromMap(screen.quest.campaign, screen.quest.start.questId) ? 'vale' : 'camp' });
+      case 'tale':
+      case 'turned':
+        return this.go(this.home(now));
       case 'began':
         return this.go({ id: 'opening' });
       case 'mark':
@@ -363,16 +429,16 @@ export class LanSession {
   /** A shared screen has nobody to turn its pages: it goes where the company is. */
   private lookUp(news: News, now: Shown) {
     const { id } = this.view.screen;
-    if (!now.campaign || now.quest || id === 'quest' || id === 'vale' || id === 'camp') return;
-    if (news.n === 'camp' ? MOVES.has(news.a.t) : id === 'table' && news.n === 'came' && gathered(now)) this.go(this.home(now.campaign));
+    if (!companyOf(now) || now.quest || id === 'quest' || id === 'vale' || id === 'camp') return;
+    if (news.n === 'camp' ? MOVES.has(news.a.t) : id === 'table' && news.n === 'came' && gathered(now)) this.go(this.home(now));
   }
 
   /** The company did something: shown at once, but on the map, where one thing comes after the other. */
   private company(news: News, was: Shown, now: Shown) {
     const { screen } = this.view;
     this.ahead = null;
-    const before = was.campaign;
-    const campaign = now.campaign!;
+    const before = companyOf(was);
+    const campaign = companyOf(now)!;
     if (news.n === 'camp' && before) {
       const { a, ok, gains } = news;
       if (a.t === 'road' && a.choice) this.set({ road: { before, told: { choice: a.choice, ok, gains: gains as RoadTold['gains'] } } });

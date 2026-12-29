@@ -1,18 +1,20 @@
 // A table of several players (src/table/): whose hands each hero is in, what the company decides
 // together, who comes and goes, and whole quests played by bots who only have orders to give.
 import { describe, expect, it } from 'vitest';
-import { allPlay, playStory, sitDown, together, type Wire } from '../bot/botTable';
+import { allPlay, playDay, playDelve, playStory, playTale, sitDown, together, type Wire } from '../bot/botTable';
 import { badValue, flaws, freeze, pick, randomAction, unlike } from '../bot/fuzz';
 import { randomCampAction } from '../bot/randomCamp';
 import { VALUABLE_GOLD } from '../src/content/chests';
-import { PLACES, type PlaceId } from '../src/content/world/places';
+import type { PlaceId } from '../src/content/world/places';
 import { REGION_IDS } from '../src/content/world/region';
 import { chaptersOf, regionIn } from '../src/content/world/regions';
 import { companyGets } from '../src/engine/campaign';
 import { questHere, returnBoard, worldOf } from '../src/engine/journey';
 import { wayTo } from '../src/engine/vale';
+import { dayOf } from '../src/engine/daily';
 import { DIFFICULTIES, HERO_ORDER, type HeroClass, type ValuableId } from '../src/engine/types';
 import { rng } from '../src/lib/math';
+import { getBundledScenarios } from '../src/scenario/bundled';
 import { checkOrder } from '../src/table/orders';
 import { patchOf, readMessage, shown } from '../src/table/protocol';
 import { hostStep, newRoom, roomStep, stairs, type Clock } from '../src/table/room';
@@ -32,7 +34,7 @@ class Table implements Wire {
   now = 1_000_000;
   seeds = 0;
   room_: Room;
-  clock: Clock = { now: 0, seed: () => ++this.seeds };
+  clock: Clock = { now: 0, seed: () => ++this.seeds, pack: (id) => PACKS.find((p) => p.id === id) ?? null };
   constructor(players = 2) {
     this.room_ = freeze(newRoom('t', 'Test'));
     for (let i = 0; i < players; i++) this.host({ h: 'join', player: who(i) });
@@ -71,6 +73,11 @@ class Table implements Wire {
     return this;
   }
 }
+
+/** A bundled scenario of one chapter, and two of them as one campaign, with a camp between. */
+const [ONE] = getBundledScenarios();
+const BOTH = { ...ONE, id: 'both', chapters: getBundledScenarios().slice(0, 2).map((p) => p.chapters[0]), campaign: { camp: true, prologue: { en: 'Once.', fr: '' }, epilogue: { en: 'The end.', fr: '' } } };
+const PACKS = [ONE, BOTH];
 
 const mine = (r: Room, id: PlayerId) => HERO_ORDER.filter((h) => playerOf(r, h) === id);
 
@@ -313,7 +320,7 @@ describe('messages', () => {
 function anyOrder(t: Table, r: () => number): Order {
   const room = t.room();
   const hero = pick(r, HERO_ORDER);
-  const { campaign, quest, vote } = room;
+  const { campaign, quest, vote, at, run } = room;
   const n = r();
   if (vote && n < 0.5) return r() < 0.8 ? { o: 'pick', option: pick(r, [null, 0, 0, 0, 1]) } : { o: 'decide', option: pick(r, [null, 0]) };
   if (n < 0.03) return { o: 'seat', hero, to: pick(r, [null, 'p0', 'p1', 'p2', 'p3']) };
@@ -321,13 +328,16 @@ function anyOrder(t: Table, r: () => number): Order {
   if (n < 0.05) return { o: 'phrase', id: pick(r, PHRASES) };
   if (n < 0.06) return { o: 'mark', at: { x: 3, y: 4 } };
   if (n < 0.08) return pick(r, [{ o: 'undo' }, { o: 'halt' }] as Order[]);
-  if (!campaign) return { o: 'begin', region: pick(r, REGION_IDS), difficulty: pick(r, DIFFICULTIES) };
   if (quest) {
-    if (n < 0.083) return { o: 'abandon' };
+    if (n < 0.087) return { o: 'abandon' };
     const a = randomAction(quest.state, r);
     return a ? { o: 'act', hero: 'hero' in a ? a.hero : r() < 0.85 ? quest.state.active : hero, a } : { o: 'act', hero, a: { a: 'end' } };
   }
-  if (n < 0.25) return { o: 'journey', to: pick(r, Object.keys(PLACES) as PlaceId[]) };
+  if (n < 0.1) return { o: 'begin', region: pick(r, REGION_IDS), difficulty: pick(r, DIFFICULTIES) };
+  if (n < 0.17) return pick(r, [{ o: 'daily', day: dayOf(new Date(t.now)) }, { o: 'tale', pack: BOTH.id, own: r() < 0.5 }, { o: 'tale', pack: ONE.id }, { o: 'chapter' }, { o: 'turn', to: 'land' }, { o: 'turn', to: 'tale' }] as Order[]);
+  if (at === 'tale') return n < 0.2 ? { o: 'chapter' } : { o: 'camp', a: randomCampAction(run!.campaign, r) };
+  if (!campaign) return { o: 'turn', to: 'land' };
+  if (n < 0.27) return { o: 'journey', to: pick(r, Object.keys(regionIn(campaign).places) as PlaceId[]) };
   if (n < 0.45) {
     const here = [questHere(campaign), returnBoard(campaign), stairs(room)?.quest, 'delve-long-2-0-7', FIRST].filter((q): q is string => Boolean(q));
     return { o: 'setOut', quest: pick(r, here), ...(r() < 0.6 ? { onMap: true } : {}) };
@@ -342,7 +352,7 @@ describe('whole tables', () => {
       const r = rng(seed * 977);
       const t = new Table(2 + (seed % 3));
       const players = t.room().players.map((p) => p.id);
-      for (let n = 0; n < 900; n++) {
+      for (let n = 0; n < 1500; n++) {
         t.now += Math.floor(r() * 4000);
         const said = `seed ${seed}, order ${n}`;
         const before = t.room();
@@ -364,6 +374,7 @@ describe('whole tables', () => {
         const room = t.room();
         expect(room.players.every((p) => room.here.includes(p.id) || room.left[p.id] !== undefined), said).toBe(true);
         if (room.quest && room.quest !== before.quest) expect(flaws(room.quest.state), said).toEqual([]);
+        if (room.run !== before.run) expect(badValue(room.run, 'run'), said).toBeNull();
         if (room.campaign !== before.campaign) expect(badValue(room.campaign, 'campaign'), said).toBeNull();
         // (something to trade with)
         if (!before.campaign && room.campaign) {
@@ -375,7 +386,7 @@ describe('whole tables', () => {
       }
       expect(unlike(JSON.parse(JSON.stringify(t.room())), t.room()), `seed ${seed}: through a save`).toBeNull();
     }
-    for (const o of ['act', 'setOut', 'journey', 'pick', 'decide', 'abandon', 'undo', 'camp.buy', 'camp.sell', 'camp.rest']) expect([...seen], o).toContain(o);
+    for (const o of ['daily', 'tale', 'chapter', 'turn', 'act', 'setOut', 'journey', 'pick', 'decide', 'abandon', 'undo', 'camp.buy', 'camp.sell', 'camp.rest']) expect([...seen], o).toContain(o);
   });
 
   it('plays the first chapters of every land with two, three and four bots', async () => {
@@ -399,5 +410,87 @@ describe('whole tables', () => {
     expect(t.try('p0', { o: 'camp', a: { t: 'buy', hero: mine(t.room(), 'p0')[0], trader: 'peddler', depth: 99, key: 'peddler:nothing' } }).error).toBe('lan.err.nothing');
     await together(t, 'p1', { o: 'setOut', quest: 'delve-long-2-1-7' });
     expect(t.room().quest!.state.mutators).toEqual(['darker_vaults']);
+  });
+
+  it('tries a lost floor again by the rules the delve began with', async () => {
+    const t = await new Table(2).begun();
+    await together(t, 'p0', { o: 'setOut', quest: 'delve-long-2-0-7', mutators: ['darker_vaults'] });
+    const { quest } = t.room();
+    const lost = { state: { ...quest!.state, questId: 'delve-long-2-1-7', phase: 'lost' as const }, won: false, gold: 0, tally: quest!.tally, before: [] };
+    t.room_ = freeze({ ...t.room(), quest: null, over: lost });
+    expect(stairs(t.room())).toBeNull();
+    await together(t, 'p1', { o: 'setOut', quest: 'delve-long-2-1-7', mutators: [] });
+    expect(t.room().quest!.state.mutators).toEqual(['darker_vaults']);
+  });
+
+  it('goes down the Deep Vaults with its own company, and keeps what it finds', async () => {
+    const t = await new Table(3).begun();
+    const before = t.room().campaign!;
+    await playDelve(t, 'delve-long-2-0-7', (r) => stairs(r)?.quest ?? null, 3);
+    expect(t.room().campaign).not.toBe(before);
+    expect(t.room().quest).toBeNull();
+  });
+});
+
+describe('beside the story', () => {
+  const day = dayOf(new Date(1_000_000));
+
+  it('plays today’s vault without a company of its own, and writes the day in the book', async () => {
+    const t = new Table(3);
+    await sitDown(t);
+    expect(t.give('p0', { o: 'daily', day: '2001-01-01' })).toBe('lan.err.notNow');
+    await playDay(t, day);
+    const { over, campaign, book, at } = t.room();
+    expect([over!.day, campaign, at]).toEqual([day, null, 'land']);
+    expect(book.days[day].tries).toBe(1);
+    // (a company that has begun its story stays as it is)
+    expect(t.give('p0', { o: 'begin', region: 'coast', difficulty: 'standard' })).toBeNull();
+    const kept = t.room().campaign;
+    await playDay(t, day);
+    expect(t.room().campaign).toBe(kept);
+    expect(t.room().book.days[day].tries).toBe(2);
+  });
+
+  it('plays a scenario of one chapter with a copy of the company', async () => {
+    const t = await new Table(2).begun();
+    const kept = t.room().campaign;
+    expect(t.give('p0', { o: 'tale', pack: 'nothing' })).toBe('lan.err.noPack');
+    await together(t, 'p1', { o: 'tale', pack: ONE.id });
+    expect(t.room().quest!.state.questId).toBe(ONE.chapters[0].quest.id);
+    expect(t.room().at).toBe('tale');
+    const u = await new Table(2).begun();
+    const was = u.room().campaign;
+    expect(await playTale(u, ONE.id, 1)).toBe(true);
+    expect([u.room().at, u.room().campaign === was, u.room().over!.tale]).toEqual(['land', true, true]);
+    expect(t.room().campaign).toBe(kept);
+  });
+
+  it('plays a scenario of several chapters with a company apart, puts it aside and takes it up', async () => {
+    const t = await new Table(2).begun();
+    const kept = t.room().campaign;
+    await together(t, 'p0', { o: 'tale', pack: 'both', difficulty: 'story' });
+    // (its prologue is read first)
+    expect([t.room().quest, t.room().at, t.room().run!.campaign.difficulty]).toEqual([null, 'tale', 'story']);
+    expect(t.give('p0', { o: 'journey', to: 'mill' as PlaceId })).toBe('lan.err.apart');
+    expect(t.give('p0', { o: 'camp', a: { t: 'rest' } })).toBe('lan.err.apart');
+    expect(t.give('p0', { o: 'setOut', quest: FIRST })).toBe('lan.err.apart');
+    await together(t, 'p1', { o: 'turn', to: 'land' });
+    expect(t.room().at).toBe('land');
+    await together(t, 'p1', { o: 'turn', to: 'tale' });
+    // what is bought there is that company's
+    const [hero] = mine(t.room(), 'p0');
+    t.room_ = freeze({ ...t.room(), run: { ...t.room().run!, campaign: companyGets(t.room().run!.campaign, 500) } });
+    const gold = () => t.room().run!.campaign.party.find((h) => h.cls === hero)!.gold;
+    const had = gold();
+    const other = HERO_ORDER.find((h) => h !== hero)!;
+    expect(t.give('p0', { o: 'camp', a: { t: 'giveGold', hero, to: other, n: 100 } })).toBeNull();
+    expect(gold()).toBe(had - 100);
+    expect(t.room().campaign).toBe(kept);
+    // to its end: the table is back at its story
+    expect(await playTale(t, 'both')).toBe(true);
+    expect(t.room().run!.tales).toHaveLength(2);
+    expect(t.room().over!.tale).toBe(true);
+    expect([t.room().at, t.room().run!.over, t.room().campaign === kept]).toEqual(['land', true, true]);
+    expect(t.give('p0', { o: 'turn', to: 'tale' })).toBe('lan.err.notNow');
   });
 });

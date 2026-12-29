@@ -1,17 +1,15 @@
 // A scenario as it is played: where the player is in it, how far its run has come (saved as it goes),
 // and every way from one of its parts to the next.
 import { useRef, useState } from 'react';
-import { questById } from '../../content/quests';
 import { campStep, type CampDo } from '../../engine/camp/step';
-import { veteranOf, newCampaign, type Campaign } from '../../engine/campaign';
-import { huntOf } from '../../engine/orders';
-import { createGame } from '../../engine/state';
+import type { Campaign } from '../../engine/campaign';
 import type { GameState } from '../../engine/types';
 import { chapterStore, chapterUnderWay, forgetRun, loadChapter, loadRun, saveRun, type QuestSave } from '../../game/saves';
 import { keepOurs } from '../../game/tabs';
-import { activateCustomScenario, deactivateCustomScenario } from '../../scenario/customScenarios';
+import { runOfCampaign } from '../../scenario/companies';
+import { activateCustomScenario, chapterGame, deactivateCustomScenario } from '../../scenario/customScenarios';
 import type { ScenarioPack } from '../../scenario/pack';
-import { chapterOf, chapterPrint, hasCamp, newRun, onPack, type ScenarioRun } from '../../scenario/run';
+import { chapterOf, chapterPrint, hasCamp, onPack, type ScenarioRun } from '../../scenario/run';
 import { questSeed } from '../app/questSeed';
 import { useOtherTab } from '../components/hooks';
 import type { QuestEnd } from '../screens/game/questEnd';
@@ -52,7 +50,7 @@ export function useScenario(mine: Campaign | null) {
   };
 
   const table = (pack: ScenarioPack, run: ScenarioRun, chapter: number, resume: QuestSave | null) => {
-    const start = resume?.state ?? newGame(pack, run, chapter);
+    const start = resume?.state ?? chapterGame(pack, run, chapter, (quest) => questSeed(run.campaign, quest));
     setLater(false);
     setPlay({ pack, run });
     setAt({ id: 'game', chapter, start, resume, key: Date.now(), before: run });
@@ -75,10 +73,7 @@ export function useScenario(mine: Campaign | null) {
     else setOut(pack, run);
   };
   /** A single chapter is played with a copy of the player's company. */
-  const playOne = (pack: ScenarioPack) => {
-    const c = mine ?? newCampaign();
-    begin(pack, newRun(pack, { party: c.party, past: veteranOf(c) }, c.difficulty ?? 'standard', Date.now()));
-  };
+  const playOne = (pack: ScenarioPack) => begin(pack, runOfCampaign(pack, mine, undefined, Date.now()));
 
   /** Where the company goes between two chapters. */
   const goOn = (pack: ScenarioPack, run: ScenarioRun) => {
@@ -136,11 +131,4 @@ export function useScenario(mine: Campaign | null) {
   };
 
   return { at, setAt, play, setPlay, later, setLater, taken, listAt, toList, setOut, begin, playOne, goOn, resume, act, keepOurTable, takeTheirTable };
-}
-
-/** A new game of a chapter, whose pack is active. */
-function newGame(pack: ScenarioPack, run: ScenarioRun, chapter: number): GameState {
-  const c = run.campaign;
-  const quest = questById(activateCustomScenario(pack, chapter));
-  return createGame(quest, c.party, questSeed(c, quest), { difficulty: c.difficulty, blessing: c.blessing, facts: run.facts, hunt: hasCamp(pack) ? huntOf(c, quest.id) : 0 });
 }

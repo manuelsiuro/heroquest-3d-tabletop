@@ -1,9 +1,10 @@
 // The game's own screens at a table of several: the same as alone, with the company's doings asked of the
 // host and everybody's told.
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { regionIn } from '../../content/world/regions';
 import { endingKey } from '../../content/world/regions/keys';
-import { learners, type Campaign } from '../../engine/campaign';
+import { parseDelveId } from '../../content/delve/spec';
+import { learners, newCampaign, type Campaign } from '../../engine/campaign';
 import { ledgerWaits } from '../../engine/ending';
 import { fromMap } from '../../engine/journey';
 import { unread } from '../../engine/logbook';
@@ -11,7 +12,10 @@ import { onBoard } from '../../engine/queries';
 import { mayBeginAgain } from '../../engine/reckoning';
 import type { GameState } from '../../engine/types';
 import { t } from '../../i18n';
+import { hasCamp, isCampaign } from '../../scenario/run';
+import { chapterNow } from '../../table/plays';
 import type { Shown } from '../../table/protocol';
+import { stairs } from '../../table/room';
 import { playerOf } from '../../table/seats';
 import type { PlayerId } from '../../table/types';
 import { LevelUp } from '../camp/LevelUp';
@@ -22,9 +26,12 @@ import { CampaignScreen } from '../screens/Campaign';
 import type { RemoteQuest } from '../screens/game/remote';
 import { Market } from '../screens/Market';
 import { Results } from '../screens/Results';
+import { ScenarioCamp } from '../scenario/ScenarioCamp';
+import { StoryPage } from '../scenario/StoryPage';
 import { SettingsPanel } from '../screens/Settings';
 import { COLOUR } from './parts';
 import type { LanSession, QuestUp, View } from './session';
+import { Tales } from './Tales';
 import { nameOf } from './words';
 
 // (a phone beside a shared screen never loads the 3D: these two are its own)
@@ -37,6 +44,9 @@ const JournalScreen = lazy(() => import('../screens/Journal').then((m) => ({ def
 const Vale3d = lazy(() => import('../screens/Vale3d').then((m) => ({ default: m.Vale3d })));
 const OpeningScreen = lazy(() => import('../screens/Opening').then((m) => ({ default: m.OpeningScreen })));
 const EndingScreen = lazy(() => import('../screens/Ending').then((m) => ({ default: m.EndingScreen })));
+const DelveScreen = lazy(() => import('../screens/Delve').then((m) => ({ default: m.DelveScreen })));
+const DescendScreen = lazy(() => import('../screens/Delve').then((m) => ({ default: m.DescendScreen })));
+const DailyScreen = lazy(() => import('../screens/Daily').then((m) => ({ default: m.DailyScreen })));
 const NextReckoning = lazy(() => import('../screens/NextReckoning').then((m) => ({ default: m.NextReckoning })));
 
 interface Props {
@@ -52,7 +62,8 @@ interface Props {
 export function Play(props: Props) {
   const { session, view } = props;
   const { screen } = view;
-  const campaign = view.campaign!;
+  // (today's vault and the scenarios ask for no company of the table's own)
+  const campaign = useMemo(() => view.campaign ?? newCampaign(), [view.campaign]);
   const [overlay, setOverlay] = useState<null | 'help' | 'settings'>(null);
   /** The logbook is open, with the quest under way if there is one. */
   const [log, setLog] = useState<{ quest: GameState | null } | null>(null);
@@ -159,6 +170,7 @@ function Up({ campaign, onLog, onHelp, onSettings, ...props }: Props & { campaig
             { id: 'camp', icon: 'candle', go: () => go({ id: 'camp' }) },
             { id: 'again', icon: 'scroll', go: () => go({ id: 'again' }) },
             { id: 'vale', icon: 'boots', go: () => go({ id: 'vale' }) },
+            { id: 'delve', icon: 'door', go: () => go({ id: 'delve' }) },
           ]}
         />
       );
@@ -170,8 +182,49 @@ function Up({ campaign, onLog, onHelp, onSettings, ...props }: Props & { campaig
       );
     case 'journal':
       return <JournalScreen party={campaign.party} onBack={() => go({ id: screen.back })} />;
+    case 'delve':
+      return (
+        <DelveScreen
+          campaign={campaign}
+          act={act}
+          onBegin={(quest, mutators) => void order({ o: 'setOut', quest, ...(mutators ? { mutators } : {}) })}
+          onMarket={() => go({ id: 'market', back: 'delve' })}
+          onBack={toTable}
+        />
+      );
+    case 'descend': {
+      const next = stairs(room)?.quest;
+      const d = next ? parseDelveId(next) : null;
+      return next && d && <DescendScreen questId={next} floor={d.floor + 1} floors={d.floors} campaign={campaign} act={act} first={mine[0]} onReady={() => setOut(next)} onBack={toTable} />;
+    }
+    case 'daily':
+      return <DailyScreen onPlay={(day) => void order({ o: 'daily', day })} onResume={() => {}} onBack={toTable} />;
+    case 'tales':
+      return <Tales session={session} room={room} packs={view.link.packs} />;
+    case 'prologue':
+    case 'epilogue': {
+      const last = screen.id === 'epilogue';
+      return room.pack && room.run && <StoryPage pack={room.pack} run={room.run} part={screen.id} onOn={() => (last ? go({ id: 'tales' }) : void order({ o: 'chapter' }))} onBack={toTable} />;
+    }
+    case 'rest':
+      return (
+        room.at === 'tale' &&
+        chapterNow(room) >= 0 && (
+          <ScenarioCamp
+            pack={room.pack!}
+            run={{ ...room.run!, campaign }}
+            act={act}
+            mine={mine}
+            waiting={(later, onLater) => <Waiting {...props} campaign={campaign} away={away !== null} later={later} onLater={onLater} />}
+            onStart={() => void order({ o: 'chapter' })}
+            onBack={toTable}
+          />
+        )
+      );
     case 'results': {
-      const { end, before } = screen;
+      const { end, before, of } = screen;
+      if (of.day) return <Results end={end} campaign={before} before={before} written={screen.written} custom day={of.day} onCamp={() => go({ id: 'daily' })} onRetry={() => void order({ o: 'daily', day: of.day! })} onPick={() => {}} />;
+      if (of.tale) return <ChapterResults {...props} screen={screen} waiting={waiting} />;
       const id = end.state.questId;
       const onMap = fromMap(before, id);
       const ends = end.won && id === regionIn(campaign).ending.chapter && ledgerWaits(campaign);
@@ -184,7 +237,8 @@ function Up({ campaign, onLog, onHelp, onSettings, ...props }: Props & { campaig
           onMap={onMap}
           to={ends ? endingKey(regionIn(campaign), 'open') : undefined}
           onCamp={() => (ends ? go({ id: 'ending' }) : session.after(before, id))}
-          onRetry={() => setOut(id, onMap)}
+          onRetry={() => void order({ o: 'setOut', quest: id, ...(onMap ? { onMap } : {}), ...(end.state.mutators ? { mutators: end.state.mutators } : {}) })}
+          onDescend={stairs(room) && parseDelveId(id) ? () => go({ id: 'descend' }) : undefined}
           onMarket={!onMap && !ends ? () => go({ id: 'market' }) : undefined}
           act={act}
           mine={mine}
@@ -195,6 +249,35 @@ function Up({ campaign, onLog, onHelp, onSettings, ...props }: Props & { campaig
     default:
       return null;
   }
+}
+
+/** How a chapter of the scenario ended (screens/ScenarioPlay.tsx, for several). */
+function ChapterResults({ session, room, screen, waiting }: Props & { screen: View['screen'] & { id: 'results' }; waiting: ReactNode }) {
+  const { end, before } = screen;
+  const { pack, run } = room;
+  if (!pack || !run) return null;
+  const several = isCampaign(pack);
+  const goesOn = several && room.at === 'tale';
+  const toCamp = hasCamp(pack) && run.done.length > 0;
+  const toTable = () => session.go({ id: 'table' });
+  return (
+    <>
+      <Results
+        end={end}
+        campaign={several ? run.campaign : before}
+        before={before}
+        custom={!several}
+        onCamp={() => (several && !end.won && !toCamp ? toTable() : session.afterTale())}
+        to={!several ? 'menu.customScenarios' : run.over ? 'scenario.toEnd' : toCamp ? 'result.toCampaign' : end.won ? 'scenario.nextChapter' : 'lan.toTable'}
+        onLeave={goesOn && (end.won || toCamp) ? toTable : undefined}
+        onRetry={() => void session.order(several ? { o: 'chapter' } : { o: 'tale', pack: pack.id })}
+        act={goesOn ? session.act : undefined}
+        mine={session.mine}
+        onPick={(pick) => goesOn && run.campaign.pendingTrinket && session.act({ t: 'trinket', hero: run.campaign.pendingTrinket.hero, pick })}
+      />
+      {goesOn && !toCamp && !run.campaign.pendingTrinket && waiting}
+    </>
+  );
 }
 
 /** What waits between two quests: the road's scene for everybody, a trinket and the levels for whose they are. */

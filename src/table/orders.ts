@@ -17,7 +17,7 @@ import { REGION_IDS } from '../content/world/region';
 import type { CampAction } from '../engine/camp/actions';
 import { BELT_ITEMS, DELVE_MUTATORS, DIFFICULTIES, GROWTH_STATS, HERO_ORDER, RISE_STATS, TALENTS, TRINKETS, type Action, type Goods } from '../engine/types';
 import { either, keyOf, list, maybe, oneOf, oneShape, orNull, shape, text, whole, yes, type Check } from './shape';
-import { PHRASES, type Order } from './types';
+import { PHRASES, PLAYINGS, type Order } from './types';
 
 /** The longest thing said at the table. */
 export const LONGEST = 300;
@@ -118,6 +118,10 @@ export const checkOrder = oneShape<Order, 'o'>('o', {
   journey: { to: place },
   setOut: { quest: id, onMap: maybe(yes), mutators: maybe(list(oneOf(DELVE_MUTATORS), DELVE_MUTATORS.length)) },
   again: { oaths: list(oneOf(OATH_IDS), OATH_IDS.length), region: oneOf(REGION_IDS) },
+  daily: { day: text(10) },
+  tale: { pack: text(200), own: maybe(yes), difficulty: maybe(oneOf(DIFFICULTIES)) },
+  chapter: {},
+  turn: { to: oneOf(PLAYINGS) },
   pick: { option },
   decide: { option },
   say: { text: text(LONGEST) },

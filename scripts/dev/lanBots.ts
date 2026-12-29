@@ -1,18 +1,22 @@
 // Bots who sit down at a table that is open (npm run lan) and play beside whoever is there, slowly enough
-// to be watched. Usage: npx tsx scripts/dev/lanBots.ts [--port=5320] [--bots=1] [--wait=900] [--lead] [--rest=0]
+// to be watched. Usage: npx tsx scripts/dev/lanBots.ts [--port=5320] [--bots=1] [--wait=900] [--lead] [--rest=0] [--play=delve|daily|<scenario>]
 // They take the heroes nobody has, are for whatever is asked, and leave the company's decisions to the
 // others; with --lead (and nobody else playing a hero) they play the whole story by themselves,
-// with a rest of so many milliseconds before each quest and journey, for a shared screen to catch up.
+// or with --play a delve of two floors, today's vault or a scenario, with a rest of so many milliseconds before each quest and journey, for a shared screen to catch up.
 import { heroTurn } from '../../bot/bot';
-import { playStory, sitDown, together, type Wire } from '../../bot/botTable';
+import { playDay, playDelve, playStory, playTale, sitDown, together, type Wire } from '../../bot/botTable';
 import type { BotRun } from '../../bot/run';
 import { campDepth, learners } from '../../src/engine/campaign';
 import { betweenQuests, noLog } from '../../bot/botCamp';
 import type { CampAction } from '../../src/engine/camp/actions';
+import { dayOf } from '../../src/engine/daily';
 import { onBoard } from '../../src/engine/queries';
 import { step } from '../../src/engine/reducer';
 import { HERO_ORDER } from '../../src/engine/types';
 import { Link } from '../../src/table/link';
+import { activateFor } from '../../src/scenario/customScenarios';
+import { companyOf } from '../../src/table/plays';
+import { stairs } from '../../src/table/room';
 import { heroesOf, playerOf } from '../../src/table/seats';
 import type { Room } from '../../src/table/types';
 
@@ -34,24 +38,45 @@ for (const name of ['Rook', 'Wren', 'Finch', 'Heron'].slice(0, Number(option('bo
   // (the same bots come back to their places)
   const old = link.state.known.find((p) => p.name === name);
   link.say(old ? { m: 'enter', as: old.id } : { m: 'enter', name });
-  await until(() => link.state.you);
+  await until(() => {
+    // (one of them leads, and is asked whether it is the next)
+    for (const l of links) for (const { knock, as } of l.state.knocks) if (as === old?.id) l.say({ m: 'admit', knock, yes: true });
+    return link.state.you;
+  });
 }
 const ours = (id: string | null) => links.find((l) => l.state.you === id);
 const room = () => links[0].state.room as unknown as Room;
+/** (a scenario's quest is unknown here until its scenario is in the game, as on any device) */
+let known = '';
+function learn({ at, pack, quest }: Room) {
+  if (at !== 'tale' || !quest || quest.day || known === quest.state.questId) return;
+  known = quest.state.questId;
+  activateFor(pack!, known);
+}
 
 if (process.argv.includes('--lead')) {
   const wire: Wire = {
-    room: () => ({ ...room(), here: room().here.filter(ours), players: room().players.filter((p) => ours(p.id)) }),
+    room: () => (learn(room()), { ...room(), here: room().here.filter(ours), players: room().players.filter((p) => ours(p.id)) }),
     async send(by, order) {
-      if (rest && (order.o === 'setOut' || order.o === 'journey')) await pause(rest);
+      if (rest && ['setOut', 'journey', 'chapter', 'daily', 'tale'].includes(order.o)) await pause(rest);
       const why = await ours(by)!.send(order);
       await pause(wait);
       return why;
     },
   };
   await sitDown(wire);
+  const play = option('play');
+  if (play === 'daily') {
+    await playDay(wire, dayOf(new Date()));
+    process.exit(0);
+  }
+  if (play && play !== 'delve') {
+    console.log(`${play}: ${(await playTale(wire, play)) ? 'over' : 'given up'}`);
+    process.exit(0);
+  }
   if (!room().campaign) await together(wire, wire.room().here[0], { o: 'begin', region: 'vale', difficulty: 'standard' });
-  console.log(`${await playStory(wire)} chapters won`);
+  if (play) console.log(`${await playDelve(wire, `delve-long-2-0-${1 + (Date.now() % 9999)}`, (r) => stairs(r)?.quest ?? null)} floors won`);
+  else console.log(`${await playStory(wire)} chapters won`);
   process.exit(0);
 }
 
@@ -61,7 +86,9 @@ for (const [i, hero] of HERO_ORDER.filter((h) => !room().seats[h]).entries()) {
 }
 for (;;) {
   await pause(wait);
-  const { vote, quest, campaign } = room();
+  learn(room());
+  const { vote, quest } = room();
+  const campaign = companyOf(room());
   if (vote) {
     const by = vote.picks[vote.by];
     for (const l of links) if (!(l.state.you! in vote.picks)) await l.send({ o: 'pick', option: by ?? 0 });

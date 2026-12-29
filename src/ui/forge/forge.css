@@ -1692,7 +1692,7 @@
 }
 /* (on a small screen the panels reach the bottom, and the top right is free) */
 @media (max-width: 640px), (max-height: 520px) {
-  .lan-corner:is([data-up='table'], [data-up='opening'], [data-up='market'], [data-up='journal'], [data-up='results'], [data-up='again']) {
+  .lan-corner:is([data-up='table'], [data-up='opening'], [data-up='market'], [data-up='journal'], [data-up='results'], [data-up='again'], [data-up='delve'], [data-up='descend'], [data-up='daily'], [data-up='tales'], [data-up='prologue'], [data-up='epilogue'], [data-up='rest']) {
     top: calc(var(--safe-top) + 8px);
     bottom: auto;
   }

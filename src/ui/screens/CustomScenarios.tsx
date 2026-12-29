@@ -3,7 +3,8 @@ import type { ScenarioPack } from '../../scenario/pack';
 import { deleteLibraryPack } from '../../scenario/library';
 import { isPackId, listScenarios, type ListedScenario } from '../../scenario/customScenarios';
 import type { Campaign } from '../../engine/campaign';
-import { chapterOf, isCampaign, packPrint, type ScenarioRun } from '../../scenario/run';
+import { runOfCampaign, runOfPack } from '../../scenario/companies';
+import { chapterOf, isCampaign, packPrint, pastOf, type ScenarioRun } from '../../scenario/run';
 import { audio } from '../../game/audio';
 import { forgetRun, listRuns } from '../../game/saves';
 import { t, useLang } from '../../i18n';
@@ -187,7 +188,15 @@ export function CustomScenariosScreen(props: {
           </article>
         )}
       </div>
-      {sel && ask === 'setOut' && 'pack' in sel && <SetOut pack={sel.pack} mine={props.mine} onGo={(run) => props.onBegin(sel.pack, run)} onClose={() => setAsk(null)} />}
+      {sel && ask === 'setOut' && 'pack' in sel && (
+        <SetOut
+          title={sel.pack.title}
+          past={pastOf(sel.pack)}
+          mine={props.mine}
+          onGo={(own, difficulty) => props.onBegin(sel.pack, own ? runOfCampaign(sel.pack, props.mine, difficulty, Date.now()) : runOfPack(sel.pack, difficulty, Date.now()))}
+          onClose={() => setAsk(null)}
+        />
+      )}
       {sel && ask === 'again' && 'pack' in sel && (
         <Confirm title={t('scenario.again')} text={t('scenario.againText')} yes={t('scenario.again')} onNo={() => setAsk(null)} onYes={() => { setAsk(null); begin(sel.pack); }} />
       )}

@@ -11,6 +11,8 @@ import type { Campaign } from '../engine/campaign';
 import type { Tally } from '../engine/tally';
 import type { Action, DelveMutator, Difficulty, GameEvent, GameState, HeroClass, PartyHero, School } from '../engine/types';
 import type { Book, Written } from '../game/book';
+import type { LocaleText, ScenarioPack } from '../scenario/pack';
+import type { ScenarioRun } from '../scenario/run';
 import type { LogLine } from '../ui/chronicle';
 
 export type PlayerId = string;
@@ -49,6 +51,15 @@ export type Order =
   | { o: 'journey'; to: PlaceId }
   | { o: 'setOut'; quest: string; onMap?: boolean; mutators?: DelveMutator[] }
   | { o: 'again'; oaths: OathId[]; region: RegionId }
+  // beside the story
+  /** Today's vault, with the day's company. */
+  | { o: 'daily'; day: string }
+  /** A scenario from its beginning, with the company it is made for, or with a copy of the table's (`own`; a single chapter always). */
+  | { o: 'tale'; pack: string; own?: boolean; difficulty?: Difficulty }
+  /** The scenario's next chapter. */
+  | { o: 'chapter' }
+  /** Back to the story, or to the scenario put aside. */
+  | { o: 'turn'; to: Playing }
   // a question to the company
   /** Is for one of its answers (null: for none). */
   | { o: 'pick'; option: number | null }
@@ -88,6 +99,24 @@ export interface Vote {
   closes?: number;
 }
 
+/** Which company the table is with. */
+export const PLAYINGS = ['land', 'tale'] as const;
+export type Playing = (typeof PLAYINGS)[number];
+
+/** A scenario the host has, as the devices are told of it. */
+export interface PackNote {
+  id: string;
+  title: LocaleText;
+  author: string;
+  about: LocaleText;
+  chapters: number;
+  foes: number;
+  /** The victories its own company comes with. */
+  past: number;
+  /** It cannot be played as it is. */
+  faulty?: true;
+}
+
 export interface ChatLine {
   id: number;
   at: number;
@@ -102,6 +131,8 @@ export interface Quest {
   state: GameState;
   log: LogLine[];
   tally: Tally;
+  /** It is that day's vault. */
+  day?: string;
   /** The company's gold as it set out. */
   startGold: number;
   /** A walk that can be taken back, and by whom. */
@@ -118,6 +149,9 @@ export interface QuestOver {
   tally: Tally;
   before: PartyHero[];
   written?: Omit<Written, 'book'>;
+  day?: string;
+  /** It was a chapter of the scenario. */
+  tale?: true;
 }
 
 export interface Room {
@@ -138,6 +172,11 @@ export interface Room {
   left: Record<PlayerId, number>;
   /** None yet: the company is still being chosen. */
   campaign: Campaign | null;
+  /** The last scenario played, and how far its company came; both or neither. */
+  pack: ScenarioPack | null;
+  run: ScenarioRun | null;
+  /** Whose company the table is with now. */
+  at: Playing;
   quest: Quest | null;
   over: QuestOver | null;
   /** The rest of a journey on the map, for after a meeting on it. */
@@ -154,6 +193,8 @@ export interface Room {
 export type News =
   | { n: 'join' | 'came' | 'left'; id: PlayerId }
   | { n: 'seat' | 'lead' | 'dropped' | 'began' | 'undo' | 'halt' | 'abandoned' | 'over' }
+  /** A scenario begins; the table goes back to its story, or to the scenario. */
+  | { n: 'tale' | 'turned' }
   | { n: 'quest'; by: PlayerId; hero: HeroClass; a: Action; events: GameEvent[] }
   | { n: 'look' }
   | ({ n: 'camp'; by: PlayerId; a: CampAction } & Omit<CampResult, 'campaign'>)

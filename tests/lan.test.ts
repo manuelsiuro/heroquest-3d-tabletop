@@ -4,9 +4,13 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { playStory, sitDown, together, type Wire } from '../bot/botTable';
+import { playDay, playDelve, playStory, playTale, sitDown, together, type Wire } from '../bot/botTable';
 import { startHost, type Host } from '../server/host';
 import { chaptersOf } from '../src/content/world/regions';
+import type { Campaign } from '../src/engine/campaign';
+import { dayOf } from '../src/engine/daily';
+import { hasKey } from '../src/i18n';
+import { getBundledScenarios } from '../src/scenario/bundled';
 import { createGame, freshParty } from '../src/engine/state';
 import { heroesOf } from '../src/table/seats';
 import { Feed, upFor } from '../src/table/feed';
@@ -167,6 +171,46 @@ describe('a device at the table', () => {
     }
     expect([...seen].sort()).toEqual(expect.arrayContaining(['quest', 'results', 'camp']));
     expect(wrong).toEqual([]);
+  }, 60_000);
+
+  it('goes through a delve’s floor, today’s vault and a scenario, and back to its story', async () => {
+    await start();
+    const [ana, wall] = [await sit('Ana'), await joins('display')];
+    const wire: Wire = { room: () => ana.view.link.room as unknown as Room, send: (_, order) => ana.link.send(order) };
+    /** Both screens show all there is to its end, and stand on the results. */
+    const show = async () => {
+      await soon(() => !ana.view.link.room!.quest && wall.view.link.room!.rev === ana.view.link.room!.rev, 'the end');
+      for (const s of [ana, wall]) {
+        const { screen, link } = s.view;
+        if (screen.id !== 'quest') throw new Error(screen.id);
+        for (let step = screen.quest.feed.next(); step; step = screen.quest.feed.next()) if (step.state.phase === 'won' || step.state.phase === 'lost') s.ended(questEnd(step.state, screen.quest.startGold, link.room!.over!.tally));
+        expect(s.view.screen.id).toBe('results');
+      }
+    };
+    await sitDown(wire);
+    // without a story of its own
+    await playDay(wire, dayOf(new Date()));
+    await show();
+    expect(ana.view.screen).toMatchObject({ of: { day: dayOf(new Date()) } });
+    const [pack] = getBundledScenarios();
+    const title = `quest.${pack.chapters[0].quest.id}.title`;
+    expect(await playTale(wire, pack.id, 1)).toBe(true);
+    await show();
+    expect(ana.view.screen).toMatchObject({ of: { tale: true } });
+    // the scenario's words are there while it is told, no longer
+    expect(hasKey(title)).toBe(true);
+    ana.afterTale();
+    expect(ana.view.screen.id).toBe('tales');
+    expect(hasKey(title)).toBe(false);
+    // the company sets out, and goes down
+    await together(wire, ana.view.link.you!, { o: 'begin', region: 'coast', difficulty: 'story' });
+    await soon(() => ana.view.screen.id === 'opening' && wall.view.screen.id === 'opening', 'the story');
+    await playDelve(wire, 'delve-long-2-0-7', () => null);
+    await show();
+    wall.after((wall.view.screen as { before: Campaign }).before, 'delve-long-2-0-7');
+    expect(wall.view.screen.id).toBe(ana.view.link.room!.over!.won ? 'descend' : 'camp');
+    ana.goOn();
+    expect(ana.view.screen.id).toBe('vale');
   }, 60_000);
 
   it('on a phone tells how things went only after the shared screen has shown it', async () => {

@@ -22,7 +22,7 @@ import { Join } from './Join';
 import { Page } from './parts';
 import { Play } from './Play';
 import { RolePage } from './Role';
-import { LanSession } from './session';
+import { LanSession, type LanScreen } from './session';
 import { TableScreen } from './Table';
 import { VotePanel } from './VotePanel';
 import { Lobby, useAddress, WallCorner } from './Wall';
@@ -40,6 +40,9 @@ const Behind = ({ plain }: { plain?: boolean }) => (
     )}
   </>
 );
+
+/** The screens that ask for no company of the table's own. */
+const APART: ReadonlySet<LanScreen['id']> = new Set(['quest', 'results', 'daily', 'tales', 'prologue', 'epilogue', 'rest']);
 
 const DEVICE: Record<Role, Device> = { classic: 'whole', pad: 'hand', display: 'wall' };
 
@@ -168,7 +171,8 @@ function AtTable({ session, code, onDesk, onRole }: Ways & { session: LanSession
   }, [screen.id]);
 
   const onMap = screen.id === 'vale' || screen.id === 'ending';
-  const inQuest = screen.id === 'quest' || screen.id === 'results';
+  const inQuest = screen.id === 'quest' || screen.id === 'results' || screen.id === 'descend';
+  const atTable = screen.id === 'table' || (!campaign && !APART.has(screen.id));
   const land = campaign ? regionIn(campaign).id : undefined;
   useEffect(() => {
     if (!inQuest) audio.setScene(onMap ? landScene(land) : 'title');
@@ -195,9 +199,9 @@ function AtTable({ session, code, onDesk, onRole }: Ways & { session: LanSession
         <p role="status">{t('lan.noTable.text')}</p>
       </Page>
     );
-  else if (wall && (screen.id === 'table' || !campaign)) page = <Lobby room={room} url={url} />;
+  else if (wall && atTable) page = <Lobby room={room} url={url} />;
   else if (!you && !wall) page = <Join session={session} link={link} onRole={onRole} />;
-  else if (screen.id === 'table' || !campaign) page = <TableScreen session={session} room={room} you={you!} onRole={onRole} />;
+  else if (atTable) page = <TableScreen session={session} room={room} you={you!} onRole={onRole} />;
   else page = <Play session={session} view={view} room={room} you={you ?? ''} marking={marking} onMarked={() => setMarking(false)} />;
 
   const knock = you && room && headOf(room!) === you ? link.knocks[0] : undefined;
@@ -210,7 +214,7 @@ function AtTable({ session, code, onDesk, onRole }: Ways & { session: LanSession
       {seated && (
         <>
           {wall ? (
-            <WallCorner key={room!.id} room={room!} url={url} up={campaign ? screen.id : 'table'} onSettings={() => setSettings(true)} onLeave={onDesk ?? onRole} />
+            <WallCorner key={room!.id} room={room!} url={url} up={atTable ? 'table' : screen.id} onSettings={() => setSettings(true)} onLeave={onDesk ?? onRole} />
           ) : (
             <Corner key={room!.id} session={session} room={room!} you={you!} up={screen.id} onMark={screen.id === 'quest' ? () => setMarking(true) : undefined} />
           )}

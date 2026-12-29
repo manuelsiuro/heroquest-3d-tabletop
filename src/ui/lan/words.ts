@@ -6,15 +6,18 @@ import type { CampAction } from '../../engine/camp/actions';
 import type { Campaign } from '../../engine/campaign';
 import { worldOf } from '../../engine/journey';
 import type { Shown } from '../../table/protocol';
-import type { News, Order, PlayerId } from '../../table/types';
+import { chapterNow, companyOf } from '../../table/plays';
+import type { News, Order, PackNote, PlayerId } from '../../table/types';
 import { t } from '../../i18n';
+import { said } from '../scenario/words';
 import { questT } from '../text';
 import { deedWords } from '../vale/Doing';
 
 export const nameOf = (room: Shown, id: PlayerId | null | undefined): string => room.players.find((p) => p.id === id)?.name ?? '';
 
 /** An order as an answer to the company's question. */
-export function orderWords(o: Order, c: Campaign | null): string {
+export function orderWords(o: Order, room: Shown, packs: readonly PackNote[]): string {
+  const c = companyOf(room);
   switch (o.o) {
     case 'setOut':
       return t('lan.do.setOut', { quest: questT(o.quest, 'title') });
@@ -26,6 +29,14 @@ export function orderWords(o: Order, c: Campaign | null): string {
       return t('lan.do.abandon');
     case 'again':
       return t('lan.do.again');
+    case 'daily':
+      return t('lan.do.setOut', { quest: t('daily.title') });
+    case 'tale':
+      return t('lan.do.setOut', { quest: said(packs.find((p) => p.id === o.pack)?.title) });
+    case 'chapter':
+      return t('lan.do.setOut', { quest: said(room.pack?.chapters[chapterNow(room)]?.i18n.title) });
+    case 'turn':
+      return o.to === 'land' ? t('lan.table.toStory') : t('lan.do.setOut', { quest: said(room.pack?.title) });
     case 'camp':
       return c ? campWords(o.a, c) : '';
     default:
@@ -63,7 +74,7 @@ function campWords(a: CampAction, c: Campaign): string {
 const TOLD: ReadonlySet<CampAction['t']> = new Set(['flee', 'rest', 'sleep', 'meal', 'build', 'bless', 'order', 'difficulty', 'layDown']);
 
 /** What there is to say in a word about something that happened; null: nothing, or the screens show it. `everybody`: the company had to agree to it first, so who asked has not been told yet either. */
-export function newsWords(news: News, was: Shown, now: Shown, you: PlayerId | null, everybody: boolean): string | null {
+export function newsWords(news: News, was: Shown, now: Shown, you: PlayerId | null, everybody: boolean, packs: readonly PackNote[]): string | null {
   switch (news.n) {
     case 'join':
     case 'came':
@@ -79,7 +90,7 @@ export function newsWords(news: News, was: Shown, now: Shown, you: PlayerId | nu
     case 'chosen':
       if (news.failed) return t('lan.vote.failed');
       // (alone in having asked for it, whoever did knows)
-      return news.option ? t('lan.vote.passed', { what: orderWords(news.option, was.campaign) }) : t('lan.vote.refused');
+      return news.option ? t('lan.vote.passed', { what: orderWords(news.option, was, packs) }) : t('lan.vote.refused');
     case 'mark':
       return 'place' in news.at && news.by !== you ? `${nameOf(now, news.by)} : ${t(`place.${news.at.place}.name`)}` : null;
     case 'camp':

@@ -4,10 +4,10 @@ import { FOLK_IDS, type FolkId } from '../content/world/folk';
 import { HERO_ORDER, type HeroClass } from '../engine/types';
 import { checkOrder } from './orders';
 import { maybe, oneOf, oneShape, orNull, shape, text, whole, WRONG, yes } from './shape';
-import { COLOURS, type Colour, type News, type Order, type Player, type PlayerId, type Quest, type Room } from './types';
+import { COLOURS, type Colour, type News, type Order, type PackNote, type Player, type PlayerId, type Quest, type Room } from './types';
 
 /** Changes with the messages: a page of another version loads itself again. */
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 
 /** How a device takes part: the whole game on its own screen, the table's shared screen, or a player's hand of buttons beside one. */
 export const ROLES = ['classic', 'display', 'pad'] as const;
@@ -49,6 +49,8 @@ export type ToDevice =
   /** `device`: to be kept, and said in the next `hello`. */
   | { m: 'welcome'; device: string; you: PlayerId | null; known: Known[]; room: Shown | null }
   | { m: 'known'; known: Known[] }
+  /** The scenarios the host has. */
+  | { m: 'packs'; packs: PackNote[] }
   /** What changed at the table, and what happened. */
   | { m: 'turn'; patch: Partial<Shown>; news: News }
   | { m: 'ok'; id: string }

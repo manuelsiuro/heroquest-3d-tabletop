@@ -13,9 +13,12 @@ import { startHost, type Host, type HostOptions } from '../server/host';
 import { Shelf } from '../server/shelf';
 import { chaptersOf } from '../src/content/world/regions';
 import { companyGets, newCampaign } from '../src/engine/campaign';
+import { dayOf } from '../src/engine/daily';
 import { readSaveFile } from '../src/game/transfer';
 import { SAVE_VERSION } from '../src/game/storage';
 import { rng } from '../src/lib/math';
+import { getBundledScenarios } from '../src/scenario/bundled';
+import { deactivateCustomScenario } from '../src/scenario/customScenarios';
 import { Link, type LinkOptions } from '../src/table/link';
 import { PROTOCOL } from '../src/table/protocol';
 import { hostStep, roomStep } from '../src/table/room';
@@ -245,7 +248,7 @@ describe('saves', () => {
   it('is never without a table: its last backup stands in for a damaged one, whatever moment it stopped at', () => {
     const shelf = new Shelf(join(data(), 'tables'));
     let room = shelf.create('Friday', 1);
-    const clock = { now: 5, seed: () => 3 };
+    const clock = { now: 5, seed: () => 3, pack: () => null };
     const take = (out: ReturnType<typeof roomStep>) => {
       expect(out.error).toBeUndefined();
       const next = out.turns.at(-1)!.room;
@@ -281,6 +284,72 @@ describe('saves', () => {
   });
 });
 
+describe('scenarios', () => {
+  const [one, two] = getBundledScenarios();
+  const both = { ...one, id: 'my/pack …', title: { en: 'Mine', fr: 'Le mien' }, chapters: [one.chapters[0], two.chapters[0]] };
+
+  it('keeps those put on this computer, and tells the devices of them', async () => {
+    await start();
+    await asks('new', 'Friday');
+    const w = await sat(1);
+    const packs = () => w.devs[0].link.state.packs;
+    const bundled = getBundledScenarios().length;
+    await soon(() => packs().length === bundled, 'those of the game');
+    expect((await asks('scenario', '{"version":1}')).body).toEqual({ why: 'lan.err.pack.broken' });
+    expect((await asks('scenario', JSON.stringify(both))).status).toBe(200);
+    await soon(() => packs().length === bundled + 1, 'one more');
+    expect(packs()[0]).toMatchObject({ id: both.id, chapters: 2, title: both.title });
+    await host!.close();
+    await start();
+    const [mine] = (await asks('state')).body.scenarios as Array<{ key: string }>;
+    expect((await asks('unscenario', '', mine.key)).status).toBe(200);
+    expect((await asks('state')).body.scenarios).toEqual([]);
+  });
+
+  it('goes on with a chapter, or with today’s vault, after the host was away', async () => {
+    await start();
+    await asks('new', 'Friday');
+    const { devs } = await sat(1);
+    const [{ link }] = devs;
+    await asks('scenario', JSON.stringify(both));
+    const device = devs[0].words.at(-1)!;
+    const again = async () => {
+      link.close();
+      await host!.close();
+      deactivateCustomScenario();
+      await start();
+      const [{ id }] = (await asks('state')).body.tables as Array<{ id: string }>;
+      expect((await asks('open', '', id)).status).toBe(200);
+      const d = await open(at(host!.port, host!.code, { device }));
+      await soon(() => d.link.state.you, 'back');
+      return d.link;
+    };
+    const act = async (l: Link) => {
+      const { state } = l.state.room!.quest!;
+      expect(await l.send({ o: 'act', hero: state.active, a: { a: state.heroes.some((h) => h.id === state.active && h.turn.rolled) ? 'end' : 'roll' } })).toBeNull();
+      return l.state.room!;
+    };
+    // (without a prologue it sets out at once; no company of the table's own has to be there)
+    expect(await link.send({ o: 'tale', pack: both.id })).toBeNull();
+    const before = await act(link);
+    let now = await again();
+    expect(now.state.room).toMatchObject({ at: 'tale', campaign: null, pack: { id: both.id } });
+    expect(unlike(now.state.room!.quest!.state, before.quest!.state)).toBeNull();
+    await act(now);
+    expect(await now.send({ o: 'abandon' })).toBeNull();
+    expect(await now.send({ o: 'turn', to: 'land' })).toBeNull();
+    expect(await now.send({ o: 'daily', day: dayOf(new Date()) })).toBeNull();
+    const vault = await act(now);
+    now = await again();
+    expect(now.state.room!.quest!.day).toBe(dayOf(new Date()));
+    expect(unlike(now.state.room!.quest!.state, vault.quest!.state)).toBeNull();
+    // what was put aside is still there
+    expect(await now.send({ o: 'abandon' })).toBeNull();
+    expect(await now.send({ o: 'turn', to: 'tale' })).toBeNull();
+    expect(await now.send({ o: 'chapter' })).toBeNull();
+  });
+});
+
 describe('a bad evening', () => {
   it('finds a host that was away as soon as it is back', async () => {
     const { port, code } = await start();
@@ -290,6 +359,34 @@ describe('a bad evening', () => {
     await new Promise((ok) => setTimeout(ok, 700));
     host = await startHost({ game: game(), data: data(), port });
     await soon(() => d.link.state.line === 'open', 'back', 3500);
+  });
+
+  it('keeps what was asked until the table is open again', async () => {
+    const { port } = await start();
+    await asks('new', '');
+    const w = await sat(2);
+    const { id } = w.room();
+    const [a, b] = w.devs;
+    await host!.close();
+    await soon(() => a.link.state.line === 'lost', 'it is gone');
+    const asked = a.link.send({ o: 'say', text: 'still here' });
+    host = await startHost({ game: game(), data: data(), port });
+    // (back before anybody has opened a table)
+    await soon(() => a.link.state.line === 'open' && !a.link.state.room, 'back, and no table');
+    expect(await Promise.race([asked, new Promise((ok) => setTimeout(ok, 200, 'waits'))])).toBe('waits');
+    await asks('open', '', id);
+    expect(await asked).toBeNull();
+    await soon(() => b.link.state.room?.chat.length, 'told');
+    expect(b.link.state.room!.chat).toHaveLength(1);
+    // another table is not the one it was asked of
+    await asks('close', '');
+    await soon(() => !a.link.state.room, 'closed');
+    await host!.close();
+    await soon(() => a.link.state.line === 'lost', 'gone again');
+    const other = a.link.send({ o: 'say', text: 'for the first' });
+    host = await startHost({ game: game(), data: data(), port });
+    await asks('new', '');
+    expect(await other).toBe('lan.err.gone');
   });
 
   it('plays on through cut lines, orders sent twice, and a host that is killed', async () => {

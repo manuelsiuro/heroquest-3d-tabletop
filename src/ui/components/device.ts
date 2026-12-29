@@ -11,10 +11,11 @@ export const useDevice = () => useContext(Held);
 
 /** How long a page stays up for a whole room to read it, in milliseconds: by its words. */
 const READ = { least: 7000, letter: 62, most: 60_000 };
-const readFor = (words: string) => Math.min(READ.most, Math.max(READ.least, words.length * READ.letter));
+const readFor = (words: string, least: number) => Math.min(READ.most, Math.max(least, words.length * READ.letter));
+const TICK = 500;
 
-/** On a screen nobody touches, a page goes on by itself: once there was time to read `keys` (its texts), and the voice is done. */
-export function useGoesOn(next: (() => void) | null, keys: readonly string[]) {
+/** On a screen nobody touches, a page goes on by itself: once there was time to read `keys` (its texts), and the voice is done. `least`: where there is more to look at than words. */
+export function useGoesOn(next: (() => void) | null, keys: readonly string[], least = READ.least) {
   const wall = useDevice() === 'wall';
   const latest = useRef(next);
   latest.current = next;
@@ -22,14 +23,15 @@ export function useGoesOn(next: (() => void) | null, keys: readonly string[]) {
   const on = wall && next !== null;
   useEffect(() => {
     if (!on) return;
-    const start = Date.now();
-    const due = readFor(page.split(',').map((k) => t(k)).join(' '));
+    const due = readFor(page.split(',').map((k) => t(k)).join(' '), least);
+    // (a page whose 3D scene is still loading stands still, and nobody reads it yet: that time does not count)
+    let gone = 0;
     const tick = setInterval(() => {
-      const gone = Date.now() - start;
+      gone += TICK;
       if (gone < due || (voice.speaking && gone < READ.most * 2)) return;
       clearInterval(tick);
       latest.current?.();
-    }, 500);
+    }, TICK);
     return () => clearInterval(tick);
-  }, [on, page]);
+  }, [on, page, least]);
 }

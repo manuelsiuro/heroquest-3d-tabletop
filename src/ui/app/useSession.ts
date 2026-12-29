@@ -10,10 +10,9 @@ import type { OrderId } from '../../content/orders';
 import { questGame } from '../../engine/camp/quest';
 import { campStep, type CampDo } from '../../engine/camp/step';
 import { newCampaign, type Campaign } from '../../engine/campaign';
-import { dailyOf } from '../../engine/daily';
+import { dailyGame, dailyOf } from '../../engine/daily';
 import { setOutOn } from '../../engine/journey';
 import { noted } from '../../engine/logbook';
-import { createGame } from '../../engine/state';
 import type { DelveMutator, GameState } from '../../engine/types';
 import type { Written } from '../../game/book';
 import { clearQuest, dailyStore, deleteSaveSlot, loadCampaign, loadDaily, loadQuest, saveCampaign, takeTheirs, type QuestSave } from '../../game/saves';
@@ -127,13 +126,12 @@ export function useSession() {
 
   /** Today's vault, from the start or where it was left. */
   const playDaily = (day: string, resume: QuestSave | null = null) => {
-    const d = dailyOf(day);
     if (!resume) {
       // (a new start is the player's own choice: it goes over what another tab stored, which is then told)
       loadDaily(day);
       dailyStore(day).clear();
     }
-    setScreen({ id: 'game', start: resume?.state ?? createGame(questById(d.questId), d.party, d.seed, { mutators: d.mutators }), resume, key: Date.now(), day });
+    setScreen({ id: 'game', start: resume?.state ?? dailyGame(dailyOf(day)), resume, key: Date.now(), day });
   };
 
   /** A delve floor won with floors still below: the way down (the stair's short screen, then the next floor). */

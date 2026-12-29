@@ -43,6 +43,11 @@ export function asks(r: Pick<Room, 'campaign'>, order: Order): string | null {
     }
     case 'setOut':
       return questById(order.quest).peaceful ? null : 'next';
+    case 'daily':
+    case 'tale':
+    case 'chapter':
+    case 'turn':
+      return 'next';
     case 'again':
       return 'again';
     case 'abandon':

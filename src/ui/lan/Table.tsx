@@ -5,13 +5,15 @@ import { HERO_ORDER, type Difficulty, type HeroClass } from '../../engine/types'
 import { audio } from '../../game/audio';
 import { t } from '../../i18n';
 import type { Shown } from '../../table/protocol';
+import { stairs } from '../../table/room';
 import { cannotSeat, headOf, playerOf } from '../../table/seats';
 import type { PlayerId } from '../../table/types';
 import { DifficultyButton } from '../camp/DifficultyButton';
 import { Confirm } from '../components/Modal';
-import { Icon } from '../forge/icons';
+import { Icon, type IconName } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';
 import { LAND_LOOK, landName } from '../lands';
+import { said } from '../scenario/words';
 import { questT } from '../text';
 import { Dot, Page } from './parts';
 import type { LanSession } from './session';
@@ -27,6 +29,14 @@ export function TableScreen({ session, room, you, onRole }: { session: LanSessio
   const [land, setLand] = useState<RegionId>('vale');
   const [difficulty, setDifficulty] = useState<Difficulty>('standard');
   const { campaign, quest } = room;
+  const tale = room.at === 'tale';
+  /** What else there is to play, beside the story. */
+  const beside: Array<{ id: 'descend' | 'delve' | 'daily' | 'tales'; icon: IconName; title: string; no?: boolean }> = [
+    ...(stairs(room) && !tale ? [{ id: 'descend' as const, icon: 'door' as const, title: t('lan.table.stairs') }] : []),
+    { id: 'delve', icon: 'door', title: t('delve.title'), no: !campaign || tale },
+    { id: 'daily', icon: 'hourglass', title: t('daily.title') },
+    { id: 'tales', icon: 'scroll', title: t('menu.customScenarios') },
+  ];
 
   const footer = (
     <>
@@ -38,9 +48,14 @@ export function TableScreen({ session, room, you, onRole }: { session: LanSessio
           {t('lan.table.abandon')}
         </button>
       )}
-      {campaign ? (
+      {tale && !quest && (
+        <button className={SMALL} onClick={() => void order({ o: 'turn', to: 'land' })}>
+          {t('lan.table.toStory')}
+        </button>
+      )}
+      {campaign || quest || tale ? (
         <button className="f-btn f-btn-ember !min-h-12 flex-1 sm:flex-none sm:px-10" onClick={session.goOn}>
-          {t(quest ? 'lan.table.toQuest' : 'lan.table.toCamp')}
+          {t(quest ? 'lan.table.toQuest' : tale ? 'lan.table.toTale' : 'lan.table.toCamp')}
         </button>
       ) : (
         leads && (
@@ -66,7 +81,7 @@ export function TableScreen({ session, room, you, onRole }: { session: LanSessio
             {t('lan.table.noWall')}
           </p>
         )}
-        {quest && <p className="text-[#e3d3b4]">{questT(quest.state.questId, 'title')}</p>}
+        {(quest || tale) && <p className="text-[#e3d3b4]">{[tale && said(room.pack!.title), quest && (quest.day ? t('daily.title') : questT(quest.state.questId, 'title'))].filter(Boolean).join(' · ')}</p>}
         <div className="grid gap-5 sm:grid-cols-[2fr_3fr]">
           <section className="flex flex-col gap-2">
             <h2 className="f-kicker">{t('lan.table.players')}</h2>
@@ -111,7 +126,7 @@ export function TableScreen({ session, room, you, onRole }: { session: LanSessio
             {HERO_ORDER.some((h) => !room.seats[h] && !room.lent[h]) && <p className="text-[0.84rem] leading-snug text-[#cdbb98]">{t('lan.table.unseated')}</p>}
           </section>
         </div>
-        {!campaign &&
+        {!campaign && !quest && !tale &&
           (leads ? (
             <section className="flex flex-col gap-2">
               <h2 className="f-kicker">{t('lan.table.land')}</h2>
@@ -129,6 +144,21 @@ export function TableScreen({ session, room, you, onRole }: { session: LanSessio
           ) : (
             <p className="text-[#e3d3b4]">{t('lan.table.waitLeader', { name: nameOf(room, head) })}</p>
           ))}
+        {!quest && (
+          <section className="flex flex-col gap-2">
+            <h2 className="f-kicker">{t(campaign ? 'lan.table.beside' : 'lan.table.besideFirst')}</h2>
+            <div className="flex flex-wrap gap-1.5">
+              {beside.map(({ id, icon, title, no }) => (
+                <button key={id} className={SMALL} disabled={no} onClick={() => session.go({ id })}>
+                  <Icon name={icon} size={17} />
+                  {title}
+                </button>
+              ))}
+            </div>
+            {!campaign && <p className="text-[0.84rem] leading-snug text-[#cdbb98]">{t('lan.table.delveLater')}</p>}
+            {campaign && tale && <p className="text-[0.84rem] leading-snug text-[#cdbb98]">{t('lan.table.delveApart')}</p>}
+          </section>
+        )}
         <button className="self-start min-h-11 text-left text-[0.88rem] text-[#cdbb98] underline decoration-[#7d6f5d] underline-offset-4" onClick={onRole}>
           {t(`lan.role.${session.role}`)} · {t('lan.role.change')}
         </button>

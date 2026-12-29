@@ -1,6 +1,7 @@
 // The host's own page: which table is open, and how the others find it. Everything is asked of the host
 // program (server/host.ts), which answers this computer only.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isGameQuest } from '../../content/quests';
 import type { RegionId } from '../../content/world/region';
 import { audio } from '../../game/audio';
 import { getLang, t } from '../../i18n';
@@ -8,7 +9,9 @@ import { Confirm } from '../components/Modal';
 import { Icon } from '../forge/icons';
 import { LAND_LOOK, landName } from '../lands';
 import { questT } from '../text';
+import type { LocaleText } from '../../scenario/pack';
 import type { Role } from '../../table/protocol';
+import { said } from '../scenario/words';
 import { Field, INPUT, Page } from './parts';
 import { Qr } from './Qr';
 
@@ -17,6 +20,8 @@ interface Summary {
   name: string;
   players: string[];
   region: RegionId | null;
+  /** The scenario it is with. */
+  tale: LocaleText | null;
   won: number;
   quest: string | null;
   savedAt: number;
@@ -28,6 +33,8 @@ export interface DeskState {
   port: number;
   open: string | null;
   tables: Summary[];
+  /** Those put here from files. */
+  scenarios: Array<{ key: string; title: LocaleText }>;
   devices: Array<{ role: string; player: string | null }>;
 }
 
@@ -56,6 +63,7 @@ export function Desk({ first, onPlay }: { first: DeskState; onPlay(code: string,
   const [name, setName] = useState('');
   const [gone, setGone] = useState<Summary | null>(null);
   const file = useRef<HTMLInputElement>(null);
+  const packFile = useRef<HTMLInputElement>(null);
   const look = useCallback(async () => {
     const now = await deskState();
     if (now) setS(now);
@@ -153,7 +161,7 @@ export function Desk({ first, onPlay }: { first: DeskState; onPlay(code: string,
                 <span className="min-w-0 flex-1 basis-48">
                   <span className="block truncate font-display leading-tight font-bold text-[#f0dcb4]">{x.broken ? t('lan.desk.broken') : called(x)}</span>
                   <span className="block text-[0.82rem] leading-snug text-[#cdbb98]">
-                    {[x.region && landName(x.region), x.region && t('lan.desk.won', { n: x.won }), x.quest && questT(x.quest, 'title'), x.savedAt && new Date(x.savedAt).toLocaleString(getLang(), { dateStyle: 'medium', timeStyle: 'short' })].filter(Boolean).join(' · ')}
+                    {[x.region && landName(x.region), x.region && t('lan.desk.won', { n: x.won }), x.tale ? said(x.tale) : x.quest && isGameQuest(x.quest) && questT(x.quest, 'title'), x.savedAt && new Date(x.savedAt).toLocaleString(getLang(), { dateStyle: 'medium', timeStyle: 'short' })].filter(Boolean).join(' · ')}
                   </span>
                 </span>
                 {x.id === s.open ? (
@@ -207,6 +215,35 @@ export function Desk({ first, onPlay }: { first: DeskState; onPlay(code: string,
             }}
           />
         </form>
+        <section className="flex flex-col gap-2">
+          <h2 className="f-kicker">{t('lan.desk.packs')}</h2>
+          <p className="text-[0.86rem] leading-snug text-[#cdbb98]">{t('lan.desk.packs.text')}</p>
+          <ul className="flex flex-col gap-1.5">
+            {s.scenarios.map((x) => (
+              <li key={x.key} className="f-socket flex items-center gap-2 px-3 py-1">
+                <Icon name="scroll" size={20} className="shrink-0 text-[#d9a35a]" />
+                <span className="min-w-0 flex-1 font-display leading-tight font-bold break-words text-[#f0dcb4]">{said(x.title)}</span>
+                <button className="f-ghost size-11" aria-label={t('scenario.remove')} title={t('scenario.remove')} onClick={() => void act('unscenario', x.key)}>
+                  <Icon name="close" size={15} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button className="f-btn !min-h-11 self-start" onClick={() => packFile.current?.click()}>
+            {t('scenario.import')}
+          </button>
+          <input
+            ref={packFile}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (f) await act('scenario', undefined, await f.text());
+            }}
+          />
+        </section>
       </Page>
       {gone && (
         <Confirm

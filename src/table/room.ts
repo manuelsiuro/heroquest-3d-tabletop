@@ -17,6 +17,7 @@ import { companyAfter, questGame } from '../engine/camp/quest';
 import { campStep } from '../engine/camp/step';
 import { campDepth, newCampaign, unlockedQuests, type Campaign } from '../engine/campaign';
 import { cloneState } from '../engine/clone';
+import { dailyGame, dailyOf } from '../engine/daily';
 import { lookedAt } from '../engine/finds/carry';
 import { questHere, returnBoard, setOutOn, villageSeed, worldOf } from '../engine/journey';
 import { noted } from '../engine/logbook';
@@ -27,8 +28,14 @@ import { newTally, tally } from '../engine/tally';
 import { travelGoesOn } from '../engine/travel';
 import { wayTo } from '../engine/vale';
 import { EMPTY_BOOK, writeQuest } from '../game/book';
+import { isBlank } from '../scenario/chapterTexts';
+import { runOfCampaign, runOfPack } from '../scenario/companies';
+import { chapterGame, faultsOf } from '../scenario/customScenarios';
+import type { ScenarioPack } from '../scenario/pack';
+import { afterScenarioChapter, isCampaign } from '../scenario/run';
 import { linesFor, newNarration } from '../ui/chronicle';
 import { questText, ref } from '../ui/text';
+import { chapterNow, companyOf, companyOut, isToday, talePaused } from './plays';
 import { came, cannotSeat, dropped, gone, headOf, playerOf, seat } from './seats';
 import type { ChatLine, HostOrder, News, Order, PlayerId, Quest, Room, RoomResult, Turn } from './types';
 import { asks, mayDecide, propose, verdict } from './votes';
@@ -37,6 +44,8 @@ export interface Clock {
   now: number;
   /** A new seed at each call. */
   seed(): number;
+  /** One of the host's scenarios. */
+  pack(id: string): ScenarioPack | null;
 }
 
 /** What the table remembers of its words, its chronicle and each player's last orders. */
@@ -59,6 +68,9 @@ export const newRoom = (id: string, name: string): Room => ({
   here: [],
   left: {},
   campaign: null,
+  pack: null,
+  run: null,
+  at: 'land',
   quest: null,
   over: null,
   way: [],
@@ -151,6 +163,8 @@ const ORDERS: { [O in Order['o']]: Rule<O> } = {
   begin(t, by, { region, difficulty, schools }, { now }) {
     if (by !== headOf(t.room)) return 'lan.err.leader';
     if (t.room.campaign) return 'lan.err.begun';
+    if (t.room.quest) return 'lan.err.away';
+    if (t.room.at === 'tale') return 'lan.err.apart';
     let campaign: Campaign = { ...newCampaign(undefined, difficulty, region), started: now };
     // (schools a hero cannot have leave them those they come with)
     for (const { cls } of campaign.party) if (schools?.[cls]) campaign = campStep(campaign, { t: 'schools', hero: cls, schools: schools[cls] }).campaign;
@@ -190,6 +204,10 @@ const ORDERS: { [O in Order['o']]: Rule<O> } = {
   journey: put,
   setOut: put,
   again: put,
+  daily: put,
+  tale: put,
+  chapter: put,
+  turn: put,
   pick(t, by, { option }, clock) {
     const { vote } = t.room;
     if (!vote) return 'lan.err.noVote';
@@ -230,7 +248,7 @@ function say(t: Telling, line: Omit<ChatLine, 'id'>) {
 // ---------------------------------------------------------------- who may do what
 
 /** Why `by` cannot have this done as things stand, or null (the rules of the game themselves are asked when it is done). */
-function cannot(r: Room, by: PlayerId, order: Order): string | null {
+function cannot(r: Room, by: PlayerId, order: Order, { now }: Clock): string | null {
   switch (order.o) {
     case 'act':
       return r.quest ? mayAct(r, by, order) : 'lan.err.noQuest';
@@ -243,7 +261,15 @@ function cannot(r: Room, by: PlayerId, order: Order): string | null {
     case 'setOut':
       return maySetOut(r, order);
     case 'again':
-      return !r.quest && r.campaign && mayBeginAgain(r.campaign) ? null : 'lan.err.notNow';
+      return !r.quest && r.at === 'land' && r.campaign && mayBeginAgain(r.campaign) ? null : 'lan.err.notNow';
+    case 'daily':
+      return r.quest ? 'lan.err.away' : isToday(order.day, now) ? null : 'lan.err.notNow';
+    case 'tale':
+      return r.quest ? 'lan.err.away' : null;
+    case 'chapter':
+      return r.quest ? 'lan.err.away' : r.at === 'tale' && chapterNow(r) >= 0 ? null : 'lan.err.notNow';
+    case 'turn':
+      return r.quest ? 'lan.err.away' : (order.to === 'land' ? r.at === 'tale' : talePaused(r)) ? null : 'lan.err.notNow';
     default:
       return 'lan.err.notNow';
   }
@@ -259,8 +285,12 @@ function mayAct(r: Room, by: PlayerId, { hero, a }: Order & { o: 'act' }): strin
   return playerOf(r, who) === by ? null : 'lan.err.notYours';
 }
 
+/** What only the story of a land has: its map, its roads and evenings, its Reckoning. */
+const OF_LANDS: ReadonlySet<CampAction['t']> = new Set(['road', 'talk', 'difficulty', 'layDown', 'ledger', 'read', 'settle', 'flee', 'rest', 'sleep', 'meal', 'build', 'deed', 'told']);
+
 function mayCamp(r: Room, by: PlayerId, a: CampAction): string | null {
-  if (!r.campaign) return 'lan.err.notBegun';
+  if (!companyOf(r)) return 'lan.err.notBegun';
+  if (r.at === 'tale' && OF_LANDS.has(a.t)) return 'lan.err.apart';
   // with a quest under way the party that counts is the one down there
   if (r.quest && a.t !== 'read') return 'lan.err.away';
   // (walks go by `journey`, and the peddler waits at the delves' stairs)
@@ -269,12 +299,16 @@ function mayCamp(r: Room, by: PlayerId, a: CampAction): string | null {
 }
 
 /** The company stands on a delve's stairs: a floor won, others below. */
-export function stairs(r: Room): { quest: string } | null {
-  const d = r.over?.won ? parseDelveId(r.over.state.questId) : null;
+export function stairs(r: Pick<Room, 'over'>): { quest: string } | null {
+  const d = r.over?.won && !r.over.day ? parseDelveId(r.over.state.questId) : null;
   return d && d.floor < d.floors - 1 ? { quest: delveId({ ...d, floor: d.floor + 1 }) } : null;
 }
 
+/** The floor of a delve the company has just lost: it may try it again. */
+const lostFloor = ({ over }: Room): string | null => (over && !over.won && !over.day ? over.state.questId : null);
+
 function mayGo(r: Room, to: PlaceId): string | null {
+  if (r.at === 'tale') return 'lan.err.apart';
   if (!r.campaign) return 'lan.err.notBegun';
   if (r.quest) return 'lan.err.away';
   const w = worldOf(r.campaign);
@@ -287,6 +321,7 @@ const waits = (c: Campaign) => Boolean(c.road || c.pendingTrinket);
 
 function maySetOut(r: Room, { quest, onMap, mutators }: Order & { o: 'setOut' }): string | null {
   const c = r.campaign;
+  if (r.at === 'tale') return 'lan.err.apart';
   if (!c) return 'lan.err.notBegun';
   if (r.quest) return 'lan.err.away';
   if (waits(c)) return 'lan.err.waits';
@@ -294,7 +329,7 @@ function maySetOut(r: Room, { quest, onMap, mutators }: Order & { o: 'setOut' })
   if (isDelve(quest)) {
     const d = parseDelveId(quest);
     const fresh = d && d.floor === 0 && COMPANY_SIZES.includes(d.size) && COMPANY_FLOORS.includes(d.floors);
-    return fresh || quest === stairs(r)?.quest ? null : 'lan.err.notNow';
+    return fresh || quest === stairs(r)?.quest || quest === lostFloor(r) ? null : 'lan.err.notNow';
   }
   const { ambush, meeting } = worldOf(c);
   if (onMap && meeting) return 'lan.err.waits';
@@ -307,7 +342,7 @@ function maySetOut(r: Room, { quest, onMap, mutators }: Order & { o: 'setOut' })
 
 /** An order that may be carried out: at once, or once the company is for it. Alone, one's own word is enough. */
 function put(t: Telling, by: PlayerId, order: Order, clock: Clock): string | null {
-  const no = cannot(t.room, by, order);
+  const no = cannot(t.room, by, order, clock);
   if (no) return no;
   const ask = asks(t.room, order);
   if (!ask || t.room.here.length < 2) return perform(t, by, order, clock);
@@ -343,7 +378,7 @@ function choose(t: Telling, option: number | null, clock: Clock) {
 
 function perform(t: Telling, by: PlayerId, order: Order, clock: Clock): string | null {
   // (things may have changed since the question was asked)
-  const no = cannot(t.room, by, order);
+  const no = cannot(t.room, by, order, clock);
   if (no) return no;
   switch (order.o) {
     case 'act':
@@ -362,20 +397,56 @@ function perform(t: Telling, by: PlayerId, order: Order, clock: Clock): string |
       t.tell({ n: 'began' }, { campaign: noted(next), over: null, way: [] });
       return null;
     }
+    case 'daily':
+      begun(t, dailyGame(dailyOf(order.day)), { day: order.day }, clock);
+      return null;
+    case 'tale':
+      return tale(t, order, clock);
+    case 'chapter':
+      chapter(t, clock);
+      return null;
+    case 'turn':
+      t.tell({ n: 'turned' }, { at: order.to, over: null, way: [] });
+      return null;
     default:
       return 'lan.err.notNow';
   }
 }
 
+/** A quest is on the table, with the company that has set out on it. */
+function begun(t: Telling, state: GameState, { day, ...change }: Partial<Room> & { day?: string }, { now }: Clock) {
+  const id = state.questId;
+  const first = { id: now * 1000, round: 1, tone: 'info' as const, text: ref('log.start', { quest: questText(id, 'title'), goal: questText(id, 'goal') }) };
+  t.tell({ n: 'setOut', quest: id }, { ...change, over: null, way: [], vote: null, quest: { id: t.room.rev + 1, state, log: [first], tally: newTally(), startGold: state.heroes.reduce((n, h) => n + h.gold, 0), ...(day ? { day } : {}) } });
+}
+
+/** A scenario from its beginning. The one before is over with it; the land's own company stays as it is. */
+function tale(t: Telling, { pack: id, own, difficulty = 'standard' }: Order & { o: 'tale' }, clock: Clock): string | null {
+  const pack = clock.pack(id);
+  if (!pack || faultsOf(pack).length) return 'lan.err.noPack';
+  const { campaign } = t.room;
+  const run = !isCampaign(pack) ? runOfCampaign(pack, campaign, undefined, clock.now) : own ? runOfCampaign(pack, campaign, difficulty, clock.now) : runOfPack(pack, difficulty, clock.now);
+  // (no chapter of it may be played: there is nothing to begin)
+  if (run.over) return 'lan.err.nothing';
+  t.tell({ n: 'tale' }, { pack, run, at: 'tale', over: null, way: [] });
+  if (isBlank(pack.campaign?.prologue)) chapter(t, clock);
+  return null;
+}
+
+function chapter(t: Telling, clock: Clock) {
+  const { pack, run } = t.room;
+  const state = chapterGame(pack!, run!, chapterNow(t.room), (quest) => (quest.peaceful ? villageSeed(run!.campaign, quest.id) : clock.seed()));
+  begun(t, state, {}, clock);
+}
+
 function setOut(t: Telling, { quest: id, onMap = false, mutators }: Order & { o: 'setOut' }, clock: Clock): string | null {
+  const { over } = t.room;
   const campaign = noted(setOutOn(t.room.campaign!, id, onMap));
-  const def = questById(id);
-  // (a floor further down keeps the rules the delve began with)
-  const rules = mutators ?? (stairs(t.room)?.quest === id ? t.room.over!.state.mutators : undefined);
+  // (a floor further down, or tried again, keeps the rules the delve began with)
+  const rules = parseDelveId(id)?.floor ? over?.state.mutators : mutators;
   // (a village stays the same between two visits)
-  const state = questGame(campaign, id, def.peaceful ? villageSeed(campaign, id) : clock.seed(), rules);
-  const first = { id: clock.now * 1000, round: 1, tone: 'info' as const, text: ref('log.start', { quest: questText(id, 'title'), goal: questText(id, 'goal') }) };
-  t.tell({ n: 'setOut', quest: id }, { campaign, over: null, way: [], vote: null, quest: { id: t.room.rev + 1, state, log: [first], tally: newTally(), startGold: campaign.party.reduce((n, h) => n + h.gold, 0) } });
+  const seed = questById(id).peaceful ? villageSeed(campaign, id) : clock.seed();
+  begun(t, questGame(campaign, id, seed, rules), { campaign }, clock);
   return null;
 }
 
@@ -417,21 +488,35 @@ function chronicle(round: number, events: Parameters<typeof linesFor>[0], s: Gam
 }
 
 /** The quest is over: the company goes home with what it has. */
-function end(t: Telling, { state, tally: own, startGold }: Quest, { now }: Clock) {
-  const before = t.room.campaign!;
-  const campaign = companyAfter(before, state);
-  // (a walk through a village is no quest to write about)
-  if (questById(state.questId).peaceful) return t.tell({ n: 'over' }, { campaign, quest: null, over: null, vote: null });
+function end(t: Telling, { state, tally: own, startGold, day }: Quest, { now }: Clock) {
+  const { peaceful } = questById(state.questId);
+  const out = companyOut(t.room);
   const gold = Math.max(0, state.heroes.reduce((n, h) => n + (h.alive ? h.gold : 0), 0) - startGold);
-  const { book, ...written } = writeQuest(t.room.book, state, own, campaign, { gold, now });
-  t.tell({ n: 'over' }, { campaign, book, quest: null, vote: null, over: { state, won: state.phase === 'won', gold, tally: own, before: before.party, written } });
+  const over = { state, won: state.phase === 'won', gold, tally: own, before: out.party };
+  const done = (change: Partial<Room>) => t.tell({ n: 'over' }, { ...change, quest: null, vote: null });
+  if (t.room.at === 'tale' && !day) {
+    const { pack } = t.room;
+    const next = afterScenarioChapter(pack!, t.room.run!, chapterNow(t.room), state);
+    // (a single chapter is over with its quest, won or lost)
+    const run = isCampaign(pack!) ? next : { ...next, over: true as const };
+    return done({ run, at: run.over ? 'land' : 'tale', over: peaceful && over.won ? null : { ...over, tale: true } });
+  }
+  const campaign = day ? out : companyAfter(out, state);
+  // (a walk through a village is no quest to write about)
+  if (peaceful) return done({ campaign, over: null });
+  const { book, ...written } = writeQuest(t.room.book, state, own, campaign, { gold, now, ...(day ? { day } : {}) });
+  done({ book, ...(day ? {} : { campaign }), over: { ...over, written, ...(day ? { day } : {}) } });
 }
 
 function camp(t: Telling, by: PlayerId, asked: CampAction, { now }: Clock): string | null {
-  const was = t.room.campaign!;
+  const was = companyOf(t.room)!;
   const a: CampAction = asked.t === 'buy' ? { ...asked, depth: depthOf(t.room, asked.trader) } : asked.t === 'read' ? { t: 'read', ...(t.room.quest?.state.facts ? { facts: t.room.quest.state.facts } : {}) } : asked;
   const { campaign, ok, gains } = campStep(was, a);
   if (campaign === was) return 'lan.err.nothing';
+  if (t.room.at === 'tale') {
+    t.tell({ n: 'camp', by, a, ok, gains }, { run: { ...t.room.run!, campaign } });
+    return null;
+  }
   const deed = a.t === 'ledger' ? deedOfWay(regionIn(campaign).ending.fact, a.way) : null;
   const { book } = t.room;
   t.tell({ n: 'camp', by, a, ok, gains }, { campaign: noted(campaign), ...(deed && book.deeds[deed] === undefined ? { book: { ...book, deeds: { ...book.deeds, [deed]: now } } } : {}) });
@@ -440,8 +525,8 @@ function camp(t: Telling, by: PlayerId, asked: CampAction, { now }: Clock): stri
   return null;
 }
 
-/** How deep the traders are stocked: as the campaign has it, or the peddler as the floor below. */
-const depthOf = (r: Room, trader: TraderId): number => (trader === 'peddler' ? questDepth(questById(stairs(r)!.quest)) : campDepth(r.campaign!));
+/** How deep the traders are stocked: as the campaign has it, as the scenario's next chapter, or the peddler as the floor below. */
+const depthOf = (r: Room, trader: TraderId): number => (r.at === 'tale' ? questDepth(r.pack!.chapters[chapterNow(r)].quest) : trader === 'peddler' ? questDepth(questById(stairs(r)!.quest)) : campDepth(r.campaign!));
 
 /** From place to place on the map, until something stands in the way. */
 function walk(t: Telling, by: PlayerId, way: Room['way']): string | null {

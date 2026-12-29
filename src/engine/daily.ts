@@ -2,13 +2,14 @@
 // too. It touches no campaign; the day's best score is kept in the company's book.
 
 import { delveId } from '../content/delve/spec';
+import { questById } from '../content/quests';
 import { FINDS, type FindId } from '../content/finds/finds';
 import { slotOf } from '../content/finds/powers';
 import { findTable } from '../content/finds/placing';
 import { TALENT_PATHS } from '../content/growth';
 import { putOnFind, receiveFind, wearable } from './finds/carry';
 import { hash, int, weighted } from './rng';
-import { freshParty } from './state';
+import { createGame, freshParty } from './state';
 import { DELVE_MUTATORS, type DelveMutator, type GameState, type PartyHero } from './types';
 
 export interface Daily {
@@ -53,6 +54,9 @@ export function dailyOf(day: string): Daily {
   });
   return { day, questId: delveId({ size: 'long', floors: 1, floor: 0, seed }), seed, mutators, party };
 }
+
+/** The day's vault from its beginning: the same dice for everybody. */
+export const dailyGame = ({ questId, party, seed, mutators }: Daily): GameState => createGame(questById(questId), party, seed, { mutators });
 
 /** What a day's run is worth: the master felled, the foes, the gold; less for the rounds and for each fall. */
 export const DAILY_SCORE = { won: 500, foe: 12, gold: 0.5, round: 6, fall: 40 };

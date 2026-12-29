@@ -11,6 +11,8 @@ import { join } from 'node:path';
 import { mendDone, mendRoom, questOfSave, questSave } from '../src/table/mend';
 import { newRoom } from '../src/table/room';
 import type { Room } from '../src/table/types';
+import { activateFor } from '../src/scenario/customScenarios';
+import type { LocaleText } from '../src/scenario/pack';
 import { isRaw } from '../src/game/saveCheck';
 import { SAVE_VERSION } from '../src/game/storage';
 import { readSaveFile } from '../src/game/transfer';
@@ -24,6 +26,8 @@ export interface Summary {
   name: string;
   players: string[];
   region: string | null;
+  /** The scenario the table is with. */
+  tale: LocaleText | null;
   /** Chapters won. */
   won: number;
   /** A quest under way. */
@@ -51,9 +55,9 @@ export class Shelf {
       .map((id): Summary => {
         const raw = readJson(this.at(id, 'table.json'));
         const savedAt = isRaw(raw) && typeof raw.savedAt === 'number' ? raw.savedAt : 0;
-        const r = this.load(id);
-        if (!r) return { id, name: '', players: [], region: null, won: 0, quest: null, savedAt, broken: true };
-        return { id, name: r.name, players: r.players.map((p) => p.name), region: r.campaign?.region ?? (r.campaign ? 'vale' : null), won: r.campaign?.completed.length ?? 0, quest: r.quest?.state.questId ?? null, savedAt };
+        const [r, q] = this.kept(id) ?? [];
+        if (!r) return { id, name: '', players: [], region: null, tale: null, won: 0, quest: null, savedAt, broken: true };
+        return { id, name: r.name, players: r.players.map((p) => p.name), region: r.campaign?.region ?? (r.campaign ? 'vale' : null), tale: r.at === 'tale' ? r.pack!.title : null, won: r.campaign?.completed.length ?? 0, quest: q && isRaw(q.state) && typeof q.state.questId === 'string' ? q.state.questId : null, savedAt };
       })
       .sort((a, b) => b.savedAt - a.savedAt);
   }
@@ -65,21 +69,29 @@ export class Shelf {
     return room;
   }
 
-  /** The table as it was left; its last backup if the file is damaged. */
-  load(id: string): Room | null {
+  /** The table between two quests, and the quest that is its own as it was written; its last backup if the file is damaged. */
+  private kept(id: string): [Room, (Record<string, unknown> & { key: string }) | null] | null {
     for (const file of [this.at(id, 'table.json'), ...this.backups(id).map((b) => this.at(id, 'backups', b))]) {
       const raw = readJson(file);
       const room = mendRoom(raw);
       if (!room || room.id !== id) continue;
       const q = readJson(this.at(id, 'quest.json'));
       const key = isRaw(raw) ? raw.quest : null;
-      if (typeof key !== 'string' || !isRaw(q) || q.key !== key) return room;
-      const quest = questOfSave(q);
-      if (!quest) return room;
-      this.keys.set(id, key);
-      return { ...room, quest: { ...quest, id: parseInt(key) }, over: null, rev: Math.max(room.rev, Number(q.rev) || 0), done: mendDone(q.done, room.players) };
+      return [room, typeof key === 'string' && isRaw(q) && q.key === key ? { ...q, key } : null];
     }
     return null;
+  }
+
+  /** The table as it was left. */
+  load(id: string): Room | null {
+    const [room, q] = this.kept(id) ?? [];
+    if (!room || !q) return room ?? null;
+    // (a scenario's quest can only be read with its scenario in the game)
+    if (room.at === 'tale' && isRaw(q.state)) activateFor(room.pack!, String(q.state.questId));
+    const quest = questOfSave(q);
+    if (!quest) return room;
+    this.keys.set(id, q.key);
+    return { ...room, quest: { ...quest, id: parseInt(q.key) }, over: null, rev: Math.max(room.rev, Number(q.rev) || 0), done: mendDone(q.done, room.players) };
   }
 
   /** Newest first. */
@@ -94,7 +106,7 @@ export class Shelf {
     const file = this.at(id, 'table.json');
     const begun = quest && !was?.quest;
     // the company before it sets out, and before a quest's end changes it
-    if (was?.campaign && Boolean(was.quest) !== Boolean(quest) && isThere(file)) this.backup(id, was.rev);
+    if ((was?.campaign || was?.run) && Boolean(was.quest) !== Boolean(quest) && isThere(file)) this.backup(id, was.rev);
     if (begun) this.keys.set(id, `${room.rev}-${now}`);
     if (!quest) this.keys.delete(id);
     const key = this.keys.get(id) ?? null;
@@ -117,7 +129,7 @@ export class Shelf {
 
   /** The table as a save of the game for one player. */
   export(room: Room, now: number): string {
-    return JSON.stringify({ version: SAVE_VERSION, campaign: room.campaign, quest: room.quest ? questSave(room.quest, now) : null, book: room.book, scenarios: [], exportedAt: now }, null, 2);
+    return JSON.stringify({ version: SAVE_VERSION, campaign: room.campaign, quest: room.quest && room.at === 'land' && !room.quest.day ? questSave(room.quest, now) : null, book: room.book, scenarios: [], exportedAt: now }, null, 2);
   }
 
   /** A new table with the company of such a save. */

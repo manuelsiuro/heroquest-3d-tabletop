@@ -157,11 +157,14 @@ export function DescendScreen(props: {
   floors: number;
   campaign?: Campaign;
   act: CampDo;
+  /** The hero to begin with. */
+  first?: HeroClass;
   onReady(): void;
+  onBack?(): void;
 }) {
   useLang();
   const { questId, campaign, act, onReady } = props;
-  const [who, setWho] = useState<HeroClass>('sellsword');
+  const [who, setWho] = useState<HeroClass>(props.first ?? 'sellsword');
   const [pack, setPack] = useState(false);
   const hero = campaign?.party.find((h) => h.cls === who);
   return (
@@ -191,6 +194,11 @@ export function DescendScreen(props: {
         </div>
         <div className="flex gap-2 px-5 pt-1.5 pb-5 sm:px-6">
           {campaign && <SpellBookButton className="!min-h-[3.25rem]" campaign={campaign} act={act} />}
+          {props.onBack && (
+            <button className="f-btn !min-h-[3.25rem]" onClick={props.onBack}>
+              {t('menu.back')}
+            </button>
+          )}
           <button
             className="f-btn f-btn-ember min-w-0 flex-1 !min-h-[3.25rem] text-[1.02rem]"
             onClick={() => {

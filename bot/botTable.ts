@@ -6,6 +6,7 @@ import { chaptersOf } from '../src/content/world/regions';
 import type { CampAction } from '../src/engine/camp/actions';
 import { campDepth } from '../src/engine/campaign';
 import type { Action, GameState, HeroClass } from '../src/engine/types';
+import { chapterNow, companyOf } from '../src/table/plays';
 import { heroesOf, playerOf } from '../src/table/seats';
 import type { Order, PlayerId, Room } from '../src/table/types';
 import { heroTurn } from './bot';
@@ -63,10 +64,11 @@ async function must(w: Wire, by: PlayerId | null, order: Order) {
 
 /** Between two quests, as a careful company does. */
 async function campOut(w: Wire): Promise<void> {
-  const { pendingTrinket } = w.room().campaign!;
+  const { pendingTrinket } = companyOf(w.room())!;
   if (pendingTrinket) await must(w, playerOf(w.room(), pendingTrinket.hero), { o: 'camp', a: { t: 'trinket', hero: pendingTrinket.hero, pick: pendingTrinket.options[0] } });
   const log = { ...noLog(), did: [] as CampAction[] };
-  betweenQuests(w.room().campaign!, log, campDepth(w.room().campaign!));
+  const company = companyOf(w.room())!;
+  betweenQuests(company, log, campDepth(company));
   for (const a of log.did) await must(w, 'hero' in a ? playerOf(w.room(), a.hero) : w.room().here[0], { o: 'camp', a });
 }
 
@@ -86,6 +88,42 @@ export async function playStory(w: Wire, quests = Infinity, tries = 12): Promise
     won++;
   }
   return won;
+}
+
+/** Plays today's vault once. */
+export async function playDay(w: Wire, day: string): Promise<void> {
+  await must(w, w.room().here[0], { o: 'daily', day });
+  await playOut(w);
+}
+
+/** Goes down a delve from its first floor, trying each floor again a few times; gives back how many floors were won. */
+export async function playDelve(w: Wire, first: string, next: (r: Room) => string | null, tries = 6): Promise<number> {
+  let won = 0;
+  for (let floor: string | null = first, k = 0; floor && k < tries; ) {
+    await must(w, w.room().here[k % w.room().here.length], { o: 'setOut', quest: floor });
+    await playOut(w);
+    if (w.room().over?.won) {
+      won++;
+      k = 0;
+      floor = next(w.room());
+    } else k++;
+    await campOut(w);
+  }
+  return won;
+}
+
+/** Plays a scenario to its end, or until a chapter was lost too often; gives back whether its last chapter was reached. */
+export async function playTale(w: Wire, pack: string, tries = 12): Promise<boolean> {
+  await must(w, w.room().here[0], { o: 'tale', pack });
+  for (let k = 0; k < tries && !w.room().run!.over; k++) {
+    if (!w.room().quest) await must(w, w.room().here[k % w.room().here.length], { o: 'chapter' });
+    const before = chapterNow(w.room());
+    await playOut(w);
+    if (w.room().run!.over) return true;
+    if (chapterNow(w.room()) !== before) k = 0;
+    await campOut(w);
+  }
+  return Boolean(w.room().run!.over);
 }
 
 /** A sitting for tests: the four heroes shared out between those who play. */

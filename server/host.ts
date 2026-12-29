@@ -11,6 +11,7 @@ import { patchOf, PROTOCOL, readMessage, shown, type Known, type Role, type ToDe
 import { hostStep, MOST_PLAYERS, roomStep, type Clock } from '../src/table/room';
 import { headOf } from '../src/table/seats';
 import { COLOURS, type HostOrder, type PlayerId, type Room, type RoomResult } from '../src/table/types';
+import { Packs } from './packs';
 import { People } from './people';
 import { Shelf } from './shelf';
 import { serveFile } from './web';
@@ -98,6 +99,7 @@ export async function startHost({ game, data, port, limits, tell = () => {} }: H
   const most = { ...LIMITS, ...limits };
   const people = new People(data);
   const shelf = new Shelf(join(data, 'tables'));
+  const packs = new Packs(join(data, 'scenarios'));
   const devices = new Set<Device>();
   const knocks = new Map<string, Knock>();
   const wrongs = new Map<string, { n: number; since: number }>();
@@ -110,7 +112,7 @@ export async function startHost({ game, data, port, limits, tell = () => {} }: H
   /** Who talks with a villager just now, for the shared screens. */
   let speaker: Device | null = null;
 
-  const clock = (): Clock => ({ now: Date.now(), seed: () => randomInt(1, 2 ** 31 - 1) });
+  const clock = (): Clock => ({ now: Date.now(), seed: () => randomInt(1, 2 ** 31 - 1), pack: packs.get });
 
   // -------------------------------------------------------------- telling
 
@@ -242,6 +244,7 @@ export async function startHost({ game, data, port, limits, tell = () => {} }: H
     d.seen = room?.rev ?? 0;
     if (p && role !== 'display' && room?.players.some((x) => x.id === p.id)) sits(d, p.id);
     else welcome(d);
+    send(d, { m: 'packs', packs: packs.notes() });
     if (role === 'pad') send(d, { m: 'seen', rev: shownRev });
     paced();
   }
@@ -358,7 +361,7 @@ export async function startHost({ game, data, port, limits, tell = () => {} }: H
 
   /** Each gives what to answer; a word alone is why not. */
   const DESK: Record<string, (id: string, body: string) => unknown> = {
-    state: () => ({ code: people.code, addresses: houseAddresses(), port: at(), open: room?.id ?? null, tables: shelf.list(), devices: [...devices].filter((d) => d.word).map((d) => ({ role: d.role, player: d.player })) }),
+    state: () => ({ code: people.code, addresses: houseAddresses(), port: at(), open: room?.id ?? null, tables: shelf.list(), scenarios: packs.mine(), devices: [...devices].filter((d) => d.word).map((d) => ({ role: d.role, player: d.player })) }),
     new: (_, body) => {
       const made = shelf.create(body.trim().slice(0, 40), Date.now());
       open(made);
@@ -383,6 +386,16 @@ export async function startHost({ game, data, port, limits, tell = () => {} }: H
     import: (_, body) => {
       const made = shelf.import('', body, Date.now());
       return typeof made === 'string' ? `lan.err.save.${made}` : { id: made.id };
+    },
+    scenario: (_, body) => {
+      const why = packs.add(body);
+      all({ m: 'packs', packs: packs.notes() });
+      return why ? `lan.err.pack.${why}` : {};
+    },
+    unscenario: (key) => {
+      packs.remove(key);
+      all({ m: 'packs', packs: packs.notes() });
+      return {};
     },
   };
 

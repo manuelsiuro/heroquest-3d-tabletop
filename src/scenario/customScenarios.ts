@@ -8,10 +8,14 @@ import { chapterTexts, isBlank, talkKeys } from './chapterTexts';
 import { parseScenario } from './parseScenario';
 import { libraryPacks, upsertLibraryPack } from './library';
 import type { LocaleText, ScenarioChapter, ScenarioPack } from './pack';
+import { hasCamp, type ScenarioRun } from './run';
 import { isGameKey, removeI18nOverlayKeys, setI18nOverlay } from '../i18n';
+import { huntOf } from '../engine/orders';
+import { createGame } from '../engine/state';
+import type { GameState, QuestDef } from '../engine/types';
 import { validateQuest } from '../engine/validate';
 import { FOLK_IDS } from '../content/world/folk';
-import { isGameQuest, registerCustomQuest, unregisterCustomQuest } from '../content/quests';
+import { isGameQuest, questById, registerCustomQuest, unregisterCustomQuest } from '../content/quests';
 
 /** A quest that bears the id of one of the game (a changed copy of it), or of a place of a land, whose words it would have, plays under another. */
 const playedId = (questId: string): string => (isGameQuest(questId) || isGameKey(`quest.${questId}.title`) ? `custom.${questId}` : questId);
@@ -137,4 +141,17 @@ export function deactivateCustomScenario(): void {
   active?.quests.forEach(unregisterCustomQuest);
   removeI18nOverlayKeys(active?.keys ?? []);
   active = null;
+}
+
+/** The pack in the game again for a quest of it that is under way, or just over. */
+export function activateFor(pack: ScenarioPack, questId: string): void {
+  const chapter = pack.chapters.findIndex((c) => playedId(c.quest.id) === questId);
+  activateCustomScenario(pack, Math.max(0, chapter));
+}
+
+/** A new game of a chapter with the run's company; its pack is active from now on. */
+export function chapterGame(pack: ScenarioPack, run: ScenarioRun, chapter: number, seed: (quest: QuestDef) => number): GameState {
+  const c = run.campaign;
+  const quest = questById(activateCustomScenario(pack, chapter));
+  return createGame(quest, c.party, seed(quest), { difficulty: c.difficulty, blessing: c.blessing, facts: run.facts, hunt: hasCamp(pack) ? huntOf(c, quest.id) : 0 });
 }

@@ -23,7 +23,7 @@ export function VotePanel({ session, room, vote, you }: { session: LanSession; r
   const settles = headOf(room) === you && mayDecide({ here: room.here, vote: { ...vote, since } }, now);
   const left = vote.closes ? Math.max(0, Math.ceil((vote.closes - vote.since - (now - since)) / 1000)) : null;
   const only = vote.options.length === 1;
-  const answers = [...vote.options.map((o, i) => ({ option: i as number | null, words: orderWords(o.order, room.campaign) })), { option: null, words: t(only ? 'lan.vote.no' : 'lan.vote.none') }];
+  const answers = [...vote.options.map((o, i) => ({ option: i as number | null, words: orderWords(o.order, room, session.view.link.packs) })), { option: null, words: t(only ? 'lan.vote.no' : 'lan.vote.none') }];
   const answer = (option: number | null) => {
     audio.play('click');
     void session.order({ o: settles ? 'decide' : 'pick', option });

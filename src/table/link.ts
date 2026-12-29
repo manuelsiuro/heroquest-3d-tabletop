@@ -2,7 +2,7 @@
 // happens is sent again under the same number, which the host carries out once.
 
 import { PROTOCOL, type Known, type Role, type Shown, type Talk, type ToDevice, type ToHost } from './protocol';
-import type { News, Order, PlayerId } from './types';
+import type { News, Order, PackNote, PlayerId } from './types';
 
 export interface LinkState {
   /** `closed`: it will not come back by itself (`why`). */
@@ -11,6 +11,8 @@ export interface LinkState {
   you: PlayerId | null;
   known: Known[];
   room: Shown | null;
+  /** The scenarios the host has. */
+  packs: PackNote[];
   /** What the shared screens have shown; null: there is none. */
   seen: number | null;
   /** On a shared screen: the talk that one of the players has open. */
@@ -49,7 +51,7 @@ interface Pending {
 }
 
 export class Link {
-  state: LinkState = { line: 'joining', you: null, known: [], room: null, seen: null, talk: null, knocks: [], waiting: false, delay: null };
+  state: LinkState = { line: 'joining', you: null, known: [], room: null, packs: [], seen: null, talk: null, knocks: [], waiting: false, delay: null };
   private ws: WebSocket | null = null;
   private device: string | undefined;
   private heard = 0;
@@ -59,6 +61,8 @@ export class Link {
   private pulse: ReturnType<typeof setInterval>;
   private pending = new Map<string, Pending>();
   private count = 0;
+  /** The last table this device was at. */
+  private table: string | null = null;
   /** (a device that starts anew does not use its old numbers again) */
   private born = Date.now().toString(36);
 
@@ -160,20 +164,25 @@ export class Link {
     this.heard = Date.now();
     switch (m.m) {
       case 'welcome': {
-        const other = this.state.room && this.state.room.id !== m.room?.id;
+        const other = this.table !== null && m.room !== null && this.table !== m.room.id;
+        if (m.room) this.table = m.room.id;
         this.tries = 0;
         clearTimeout(this.retry);
         this.device = m.device;
         this.o.keep(m.device);
         this.set({ line: 'open', you: m.you, known: m.known, room: m.room, waiting: false, talk: null, ...(other ? { knocks: [] } : {}) });
         // (what was asked of a table that is no longer there is not for this one)
-        if (other || !m.you) this.settleAll('lan.err.gone');
+        if (other || (m.room && !m.you)) this.settleAll('lan.err.gone');
         this.o.onTable?.(m.room);
+        // (a host that starts again has no table open at first: what was asked waits for it)
+        if (!m.room) return;
         for (const [id, { order }] of this.pending) this.say({ m: 'order', id, order });
         return;
       }
       case 'known':
         return this.set({ known: m.known });
+      case 'packs':
+        return this.set({ packs: m.packs });
       case 'turn': {
         const was = this.state.room;
         if (!was) return;

@@ -107,7 +107,7 @@ export function Results({
   const delveDone = end.won && delve !== null && delve.floor === delve.floors - 1;
   const words = day ? (end.won ? 'daily.won' : 'daily.lost') : (story ?? (delveDone ? 'result.delveDone' : end.won && delve ? 'result.delveWonText' : end.won && custom ? 'result.customWon' : end.won ? 'result.wonText' : 'result.lostText'));
   useVoice(words);
-  useGoesOn(onCamp, [words, words]);
+  useGoesOn(onCamp, [words, words], 14_000);
   const { lessons = 0 } = campaign;
   const reward = questPay(q.reward, end.state);
   // what of it the Reckoning and its oaths brought
