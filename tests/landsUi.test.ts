@@ -8,14 +8,25 @@ import { REGIONS, REGION_LIST } from '../src/content/world/regions';
 import { atChapter } from '../src/dev/lands';
 import { newCampaign } from '../src/engine/campaign';
 import { openingOf } from '../src/engine/ending';
+import { questHere, worldOf } from '../src/engine/journey';
+import { logbookOf } from '../src/engine/logbook';
+import { greeting, replies, unheard } from '../src/engine/talk';
 import { newWorld, type Trip } from '../src/engine/vale';
+import { FOLK_HOME, FOLK_IDS } from '../src/content/world/folk';
+import { PLACES, type PlaceId } from '../src/content/world/places';
+import { TALKS } from '../src/content/world/talks';
+import type { Campaign } from '../src/engine/campaign';
 import { AMBIENCES } from '../src/game/ambience/presets';
 import type { SaveSlotSummary } from '../src/game/saves';
 import { ensureLang, hasKey, LANGS, setLang, t } from '../src/i18n';
 import { SITES, sitesOf } from '../src/render/menuStages';
 import { deedsDone, landScene } from '../src/ui/lands';
 import { freeSlot, landToTry, progressOf } from '../src/ui/slots';
-import { chapterName, chapterNo } from '../src/ui/text';
+import { chapterName, chapterNo, pair, questT } from '../src/ui/text';
+import { doingsAt } from '../src/ui/vale/doings';
+import { newsIn, whyGo } from '../src/ui/vale/guide';
+import { layNames } from '../src/ui/vale/names';
+import { ruleNow, skyOf } from '../src/ui/vale/today';
 import { TripCost } from '../src/ui/vale/TripCost';
 
 vi.stubGlobal('window', Object.assign(new EventTarget(), { matchMedia: () => ({ matches: false }), innerWidth: 1440, innerHeight: 810 }));
@@ -79,6 +90,96 @@ describe('chapters', () => {
   });
 });
 
+/** What there is to do where the company stands, the first thing first. */
+function doings(c: Campaign) {
+  const { story, leads } = logbookOf(c);
+  const { at } = worldOf(c);
+  const act = { look: none, setOut: none, play: none, trade: none, change: none, sleep: none };
+  return doingsAt(c, at, { here: true, walking: false, trip: null, again: null, board: questHere(c), onward: story && story.at !== at ? { at: story.at, why: whyGo(story, leads) } : null }, act);
+}
+/** The company after it has talked with everybody in a village, as long as anybody had something to say. */
+function talked(c: Campaign, village: PlaceId): Campaign {
+  let facts = worldOf(c).facts;
+  for (let more = true; more; ) {
+    more = false;
+    for (const id of FOLK_IDS.filter((f) => FOLK_HOME[f] === village)) {
+      if (!unheard(TALKS[id], facts)) continue;
+      // every question asked, from the first words on
+      const seen = new Set([greeting(TALKS[id], facts)!]);
+      for (const n of seen)
+        for (const x of replies(n, facts)) {
+          if (x.facts?.some((f) => !facts.includes(f))) [facts, more] = [[...new Set([...facts, ...x.facts])], true];
+          const next = TALKS[id].find((y) => y.id === x.to);
+          if (next) seen.add(next);
+        }
+    }
+  }
+  return { ...c, world: { ...worldOf(c), facts } };
+}
+
+describe('what comes next', () => {
+  it.each(REGION_IDS)('in %s is always the next chapter once there is nothing new where the company stands', (id) => {
+    for (let n = 0; n < REGIONS[id].chapters.length; n++) {
+      const c = atChapter(null, id, n);
+      const next = worldOf(c).at;
+      // before the chapter's own board, that comes first
+      expect(doings(c)[0].label, `${id} ${n}`).toBe(t('vale.quest'));
+      for (const at of (Object.keys(REGIONS[id].places) as PlaceId[]).filter((p) => PLACES[p].village)) {
+        const come = { ...c, world: { ...worldOf(c), at } };
+        if (newsIn(come, at)) expect(doings(come)[0].label).toBe(t('vale.visit', { place: t(`place.${at}.name`) }));
+        const told = talked(come, at);
+        expect(newsIn(told, at), `${id} ${n} ${at}`).toBe(false);
+        const [first] = doings(told);
+        expect(first.label).toBe(t('vale.onward', { place: t(`place.${next}.name`) }));
+        expect(first.note).toBeTruthy();
+      }
+    }
+  });
+  it('is said right after a victory, before the small deed of the place', () => {
+    const c = atChapter(null, 'coast', 1);
+    const labels = doings({ ...c, world: { ...worldOf(c), at: 'lampfall' } }).map((d) => d.label);
+    expect(labels[0]).toContain(t('place.ropewalk.name'));
+  });
+  it('has the advice the company was given for its reason, else the goal', () => {
+    const c = atChapter(null, 'coast', 2);
+    const story = { kind: 'story', quest: 'wreckers', at: worldOf(c).at } as const;
+    expect(whyGo(story, [])).toBe(questT('wreckers', 'goal'));
+    expect(whyGo(story, [{ id: 'lampwright.wreckers', struck: false, fresh: false }])).toBe(t('lead.lampwright.wreckers'));
+    expect(whyGo(story, [{ id: 'lampwright.wreckers', struck: true, fresh: false }])).toBe(questT('wreckers', 'goal'));
+  });
+});
+
+describe('the names on the map', () => {
+  it('the next chapter’s waits at the edge while a panel or the view’s end hides its place, and says which way it lies', () => {
+    const free = { x: 0, y: 0, w: 480, h: 400 };
+    const name = (x: number, y: number, keep?: boolean) => ({ id: 'a', x, y, w: 100, rank: 2, keep });
+    expect(layNames([name(700, 200)], free, []).get('a')!.show).toBe('none');
+    const under = layNames([name(700, 200, true)], free, []).get('a')!;
+    expect(under).toMatchObject({ show: 'full', away: 0 });
+    expect(under.x + 60).toBeLessThanOrEqual(480);
+    expect(layNames([name(240, 900, true)], free, []).get('a')).toMatchObject({ show: 'full', away: 90 });
+    expect(layNames([name(240, 200, true)], free, []).get('a')!.away).toBeUndefined();
+  });
+});
+
+describe('the day on the map', () => {
+  it('has a word for its weather at every place', () => {
+    for (const r of REGION_LIST) for (const at of Object.keys(r.places) as PlaceId[]) for (let day = 1; day < 30; day++) expect(skyOf({ ...newWorld(r.id), at, day }).words).not.toContain('weather.');
+  });
+  it('tells which special roads are open now', () => {
+    const open = (id: (typeof REGION_IDS)[number]) => [0, 1, 2, 3].map((watch) => ruleNow({ ...newWorld(id), watch })?.good ?? null);
+    expect(open('coast')).toEqual([true, false, true, false]);
+    expect(open('deep')).toEqual([false, false, true, true]);
+    expect(open('dunes')).toEqual([null, false, null, null]);
+    expect(open('vale')).toEqual([null, null, null, null]);
+  });
+  it('tells of the snow when it slows the roads over the ice', () => {
+    const snowy = Array.from({ length: 40 }, (_, i) => ({ ...newWorld('rime'), day: i + 1 })).filter((w) => ruleNow(w));
+    expect(snowy.length).toBeGreaterThan(3);
+    for (const w of snowy) expect(skyOf(w).words).toBe(t('weather.snow'));
+  });
+});
+
 describe.each(LANGS)('in %s', (lang) => {
   beforeAll(() => setLang(lang));
   it('every land has its picture, its scene and its words', () => {
@@ -116,6 +217,11 @@ describe.each(LANGS)('in %s', (lang) => {
     // (the next story may be Harrow Vale's: only its name and its picture's words are there)
     const again = shown(createElement(NextReckoning, { campaign: atChapter(null, id, 99), away: false, onBegin: none, onMarket: none, onBack: none }));
     expect(again).toContain(t('reckoning.text.away').split('.')[0].replace(/'/g, '&#x27;'));
+  });
+  it('writes its colon the way the language does', () => expect(pair('a', 'b')).toMatch(lang === 'fr' ? /^a[\u00a0\u202f]: b$/ : /^a: b$/));
+  it('the title has one way into another land’s campaign, two into Harrow Vale’s', () => {
+    const ways = (id: (typeof REGION_IDS)[number]) => shown(createElement(Title, { campaign: atChapter(null, id, 2), slot: 0, onSelectSlot: none, onDeleteSlot: none, onContinue: none, onCampaign: none, onDelve: none, onVale: none, onCustom: none, onJournal: none, onDaily: none, onNew: none, onHelp: none, onSettings: none })).match(/title-way-name/g)!.length;
+    for (const id of OTHERS) expect(ways(id)).toBe(ways('vale') - 1);
   });
   it('a trip tells what the land adds to it', () => {
     const trip: Trip = { watches: 3, wait: 0, slowed: 0, arrival: 0, meals: 1, heat: 0, hungry: false, dark: false, risk: 0.1, sure: false };

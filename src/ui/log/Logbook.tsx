@@ -25,6 +25,7 @@ import { orderWords } from '../orders/parts';
 import { useShort } from '../stage/menuStage';
 import { chapterName, pairName, questT } from '../text';
 import { errandTitle, errandWords, questNamed, storyOver } from '../vale/Errands';
+import { newsAnywhere } from '../vale/guide';
 
 const TABS = ['tales', 'promises', 'leads'] as const;
 type Tab = (typeof TABS)[number];
@@ -151,7 +152,7 @@ function Now({ campaign, book, quest, inside, short, onPlace, onEnding }: { camp
         <Icon name={icon} size={18} className="mt-0.5 shrink-0 text-[#ff9a4a]" />
         <span className="min-w-0 flex-1 leading-snug">
           <span className="block font-display text-[0.9rem] leading-tight font-bold text-[#ffe2ac]">{head}</span>
-          {words && <span className={`block text-[0.88rem] text-[#e3d3b4] ${short ? 'truncate' : ''}`}>{words}</span>}
+          {words && <span className={`block text-[0.88rem] text-[#e3d3b4] ${short ? 'line-clamp-2' : ''}`}>{words}</span>}
         </span>
       </>
     );
@@ -251,7 +252,7 @@ export function Logbook(props: {
         {tab === 'tales' && <Tales tales={book.tales} />}
         {tab === 'promises' && (
           <>
-            {owed.length ? <ul className="flex flex-col gap-1.5">{owed.map((p) => <li key={p.quest}><PromiseRow p={p} onPlace={onPlace} /></li>)}</ul> : <Blank text={t(landKey('vale.promise.none', props.campaign.region))} />}
+            {owed.length ? <ul className="flex flex-col gap-1.5">{owed.map((p) => <li key={p.quest}><PromiseRow p={p} onPlace={onPlace} /></li>)}</ul> : <Blank text={t(newsAnywhere(props.campaign) ? landKey('vale.promise.none', props.campaign.region) : 'vale.promise.quiet')} />}
             {settled.length > 0 && <Heading>{t('logbook.settled')}</Heading>}
             <ul className="flex flex-col gap-1.5">{settled.map((p) => <li key={p.quest}><PromiseRow p={p} /></li>)}</ul>
           </>

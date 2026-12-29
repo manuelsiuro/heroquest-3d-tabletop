@@ -1,14 +1,14 @@
 # Ashen Vaults
 
-A 3D tabletop dungeon crawl (in French: *Les Caveaux de Cendre*).
+A 3D tabletop adventure (in French: *Les Caveaux de Cendre*).
 Four heroes, rune dice, twenty spells in four schools (a hero carries three of each school they know) and five lands, each with
 a campaign of its own on a map to travel: Harrow Vale and fallen Varnhold (ten chapters), the Wrack Coast, the Amber Waste, the White
 Marches and the Greendeep (eight each), with their villages to talk in, side quests, meetings and ambushes. The rooms are
 held by other creatures in each game: 283 to meet, and 255 finds to win, wear and trade with the traders. Beside the campaigns
 lie the Deep Vaults: generated floors with their own rooms, locks, treasure, side quests and levels for the heroes. The company gains levels
 and talents, grows close by the fire, has finds made to order and wakes relics; every story ends on a choice of the
-player's, and can be begun again, harder, in the same land or another. Harrow Vale and what all the lands share are read aloud (the
-other lands' own texts are silent so far). A level editor makes whole campaigns of one's own, which the game imports and plays. In English and French. Nothing is downloaded from an asset
+player's, and can be begun again, harder, in the same land or another. Harrow Vale and what all the lands share are read aloud, and
+in the other lands the masters, greetings, briefings and part of the talk (the rest is silent so far). A level editor makes whole campaigns of one's own, which the game imports and plays. In English and French. Nothing is downloaded from an asset
 store: the figures are built by Blender scripts kept in this repo, the music was generated with
 Stable Audio 3 from prompts kept in this repo (`music/`), the voices with Qwen3-TTS from descriptions in words
 (`voice/`), and the dungeon, its textures, the
@@ -558,8 +558,9 @@ trigger tells (`msg.*`), a victory. The words are always on screen; the voice on
 goes, the screen changes or the page is hidden. `useVoice(key)` reads the text a component shows.
 
 - **Made so far**: 821 lines in each language, Harrow Vale's and what every land shares (the heroes, the talks by the fire, the
-  road). The people, places and quests of the four other lands have their voices cast in `voice/voices.json`, but no recording yet: their texts are
-  silent, some 1,500 lines a language. `npx tsx voice/lines.ts --count` counts all there is to say.
+  road). The four other lands are cast in `voice/voices.json` and partly
+  recorded (masters, greetings, briefings, outcomes, some of the talk; more in English than in French): a line without a recording is silent.
+  `npx tsx voice/lines.ts --count` counts all there is to say.
 - `public/voice/manifest.json` lists the lines that exist, each with a hash of the text it was made
   from: **a text that is edited falls silent** until its line is made again. A missing file does nothing.
   With an empty manifest there are no voices, and Settings does not show their volume.

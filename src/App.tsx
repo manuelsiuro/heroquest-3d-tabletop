@@ -204,6 +204,8 @@ function CurrentScreen({ session, onLog, onHelp, onSettings }: ScreenProps) {
       return (
         <>
           <CampaignScreen
+            // (another campaign has other chapters)
+            key={campaign.started}
             campaign={campaign}
             onStart={(id) => startQuest(id)}
             onMarket={(order) => setScreen({ id: "market", order })}
