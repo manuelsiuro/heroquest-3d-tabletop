@@ -2,7 +2,7 @@
 // table after it and what happened, or why not. No clock, no luck and no network of its own: the host
 // (server/) gives the time and the seeds, keeps the result and tells everybody.
 
-import { DELVE_MUTATORS, type Action, type GameState, type HeroClass } from '../engine/types';
+import { DELVE_MUTATORS, HERO_ORDER, type Action, type GameState, type HeroClass } from '../engine/types';
 import { COMPANY_FLOORS, COMPANY_SIZES, delveId, isDelve, parseDelveId } from '../content/delve/spec';
 import { questDepth } from '../content/depth';
 import { DIFFICULTY_DEFS, difficultyOf } from '../content/difficulty';
@@ -28,7 +28,7 @@ import { EMPTY_BOOK, writeQuest } from '../game/book';
 import { linesFor, newNarration } from '../ui/chronicle';
 import { questText, ref } from '../ui/text';
 import { came, cannotSeat, dropped, gone, headOf, playerOf, seat } from './seats';
-import type { ChatLine, HostOrder, News, Order, Player, PlayerId, Quest, Room, RoomResult, Turn } from './types';
+import type { ChatLine, HostOrder, News, Order, PlayerId, Quest, Room, RoomResult, Turn } from './types';
 import { asks, mayDecide, propose, verdict } from './votes';
 
 export interface Clock {
@@ -42,16 +42,19 @@ const CHAT_LINES = 200;
 const LOG_LINES = 200;
 const ORDERS_KEPT = 12;
 
-export const newRoom = (id: string, name: string, first: Player): Room => ({
+/** The most who may play at one table: as many as there are heroes. */
+export const MOST_PLAYERS = HERO_ORDER.length;
+
+export const newRoom = (id: string, name: string): Room => ({
   v: 1,
   id,
   name,
   rev: 0,
-  players: [first],
+  players: [],
   seats: { sellsword: null, runesmith: null, ranger: null, arcanist: null },
   lent: {},
-  leader: first.id,
-  here: [first.id],
+  leader: null,
+  here: [],
   left: {},
   campaign: null,
   quest: null,
@@ -93,7 +96,8 @@ export function hostStep(room: Room, order: HostOrder, clock: Clock): RoomResult
     case 'join': {
       const { player } = order;
       const known = room.players.some((p) => p.id === player.id);
-      t.tell({ n: 'join', id: player.id }, came({ ...room, players: known ? room.players.map((p) => (p.id === player.id ? player : p)) : [...room.players, player] }, player.id));
+      if (!known && room.players.length >= MOST_PLAYERS) return REFUSED('lan.err.full');
+      t.tell({ n: 'join', id: player.id }, came({ ...room, leader: room.leader ?? player.id, players: known ? room.players.map((p) => (p.id === player.id ? player : p)) : [...room.players, player] }, player.id));
       break;
     }
     case 'came':

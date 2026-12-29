@@ -129,7 +129,8 @@ export interface Room {
   seats: Record<HeroClass, PlayerId | null>;
   /** Heroes lent while their player is away. */
   lent: Partial<Record<HeroClass, PlayerId>>;
-  leader: PlayerId;
+  /** Nobody yet: the first who sits down. */
+  leader: PlayerId | null;
   /** Who is here now; when the others left. */
   here: PlayerId[];
   left: Record<PlayerId, number>;

@@ -94,7 +94,11 @@ export function questUnderWay(): GameState | null {
 
 /** The quest kept under a key, to look at; null when this version cannot go on with it. */
 export function readQuest(key: string): QuestSave | null {
-  const q = readJSON<unknown>(key, null);
+  return mendQuest(readJSON<unknown>(key, null));
+}
+
+/** The same, wherever it was kept. */
+export function mendQuest(q: unknown): QuestSave | null {
   if (!playable(q)) return null;
   q.state = mendGame(q.state);
   // validate chronicle log array entries so corrupt saves never crash Chronicle
@@ -103,7 +107,8 @@ export function readQuest(key: string): QuestSave | null {
   return q;
 }
 
-const marked = (q: QuestSave): QuestSave => ({ ...q, ...madeBy(q.state.questId) });
+/** With the generation of what made its board. */
+export const marked = (q: QuestSave): QuestSave => ({ ...q, ...madeBy(q.state.questId) });
 export const saveQuest = (q: QuestSave, slot = getActiveSlot()) => writeShared(slotKeys(slot).quest, marked(q));
 export const clearQuest = (slot = getActiveSlot()) => void writeShared(slotKeys(slot).quest, null);
 

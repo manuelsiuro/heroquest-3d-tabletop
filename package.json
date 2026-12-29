@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --port 5291 --strictPort --host",
     "build": "tsc --noEmit && vite build",
+    "lan": "tsx server/main.ts",
     "preview": "vite preview --port 5292 --strictPort --host",
     "test": "vitest run",
     "test:watch": "vitest",

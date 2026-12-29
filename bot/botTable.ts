@@ -2,10 +2,9 @@
 // only, as devices do. What carries the orders is left to the caller: the rules themselves
 // (tests/table.test.ts) or a host behind real sockets (tests/host.test.ts).
 
-import { parseWorldId } from '../src/content/world/ids';
 import { chaptersOf } from '../src/content/world/regions';
+import type { CampAction } from '../src/engine/camp/actions';
 import { campDepth } from '../src/engine/campaign';
-import { worldOf } from '../src/engine/journey';
 import type { Action, GameState, HeroClass } from '../src/engine/types';
 import { heroesOf, playerOf } from '../src/table/seats';
 import type { Order, PlayerId, Room } from '../src/table/types';
@@ -36,7 +35,7 @@ export async function together(w: Wire, by: PlayerId, order: Order): Promise<str
 const heroOf = (s: GameState, a: Action): HeroClass => (a.a === 'pick' ? s.offer!.hero : 'hero' in a ? a.hero : s.active);
 
 /** Plays the quest under way to its end, or gives it up after so many rounds. */
-export async function playOut(w: Wire, maxRounds = 60): Promise<void> {
+async function playOut(w: Wire, maxRounds = 60): Promise<void> {
   const run: BotRun = { state: w.room().quest!.state, events: [], actions: [] };
   for (let turns = 0; w.room().quest; turns++) {
     const from = w.room().quest!.state;
@@ -56,18 +55,19 @@ export async function playOut(w: Wire, maxRounds = 60): Promise<void> {
   }
 }
 
-async function must(w: Wire, by: PlayerId, order: Order) {
+async function must(w: Wire, by: PlayerId | null, order: Order) {
+  if (!by) throw new Error(`nobody to say ${JSON.stringify(order)}`);
   const why = await together(w, by, order);
   if (why) throw new Error(`${by}: ${JSON.stringify(order)} is refused: ${why}`);
 }
 
 /** Between two quests, as a careful company does. */
-export async function campOut(w: Wire): Promise<void> {
+async function campOut(w: Wire): Promise<void> {
   const { pendingTrinket } = w.room().campaign!;
   if (pendingTrinket) await must(w, playerOf(w.room(), pendingTrinket.hero), { o: 'camp', a: { t: 'trinket', hero: pendingTrinket.hero, pick: pendingTrinket.options[0] } });
-  const log = { ...noLog(), did: [] };
+  const log = { ...noLog(), did: [] as CampAction[] };
   betweenQuests(w.room().campaign!, log, campDepth(w.room().campaign!));
-  for (const a of log.did as NonNullable<ReturnType<typeof noLog>['did']>) await must(w, 'hero' in a ? playerOf(w.room(), a.hero) : w.room().here[0], { o: 'camp', a });
+  for (const a of log.did) await must(w, 'hero' in a ? playerOf(w.room(), a.hero) : w.room().here[0], { o: 'camp', a });
 }
 
 /** Plays the story from where it is, `quests` chapters at most; gives back how many were won. */
@@ -96,6 +96,3 @@ export async function sitDown(w: Wire): Promise<void> {
 
 /** Whether everybody has somebody to play. */
 export const allPlay = (r: Room): boolean => r.players.every((p) => heroesOf(r, p.id).length > 0);
-
-/** Whether the company is on the road, with somebody or something in its way. */
-export const held = (r: Room): boolean => Boolean(r.campaign && (worldOf(r.campaign).ambush || worldOf(r.campaign).meeting || (r.quest && parseWorldId(r.quest.state.questId)?.wild)));

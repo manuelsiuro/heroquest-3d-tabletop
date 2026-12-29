@@ -1,0 +1,355 @@
+// The host (server/) behind real sockets: who gets in, what this computer alone may ask, lines that are
+// cut, and a program that is killed in the middle of the game.
+import { type ChildProcess, spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { request } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { WebSocket as Raw } from 'ws';
+import { playStory, sitDown, together, type Wire } from '../bot/botTable';
+import { pick, unlike } from '../bot/fuzz';
+import { startHost, type Host, type HostOptions } from '../server/host';
+import { Shelf } from '../server/shelf';
+import { chaptersOf } from '../src/content/world/regions';
+import { companyGets, newCampaign } from '../src/engine/campaign';
+import { readSaveFile } from '../src/game/transfer';
+import { SAVE_VERSION } from '../src/game/storage';
+import { rng } from '../src/lib/math';
+import { Link, type LinkOptions } from '../src/table/link';
+import { PROTOCOL } from '../src/table/protocol';
+import { hostStep, roomStep } from '../src/table/room';
+import type { Order, PlayerId, Room } from '../src/table/types';
+
+const FIRST = chaptersOf({ region: 'vale' })[0].id;
+let dir: string;
+let host: Host | null = null;
+const links: Link[] = [];
+
+const game = () => join(dir, 'game');
+const data = () => join(dir, 'data');
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'ashen-host-'));
+  mkdirSync(join(game(), 'assets'), { recursive: true });
+  writeFileSync(join(game(), 'index.html'), '<!doctype html><title>game</title>');
+  writeFileSync(join(game(), 'assets', 'a.js'), '0123456789');
+  writeFileSync(join(dir, 'secret.txt'), 'secret');
+});
+afterEach(async () => {
+  for (const l of links.splice(0)) l.close();
+  await host?.close();
+  host = null;
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const start = async (limits: HostOptions['limits'] = {}) => (host = await startHost({ game: game(), data: data(), port: 0, limits: { grace: 60, ...limits }, tell: (l) => void errors.push(l) }));
+const errors: string[] = [];
+
+/** Something true before long. */
+async function soon(what: () => unknown, said: string, most = 8000) {
+  for (const end = Date.now() + most; Date.now() < end; await new Promise((ok) => setTimeout(ok, 5))) if (what()) return;
+  throw new Error(`not in time: ${said}`);
+}
+
+interface Dev {
+  link: Link;
+  words: string[];
+  refused: string[];
+}
+const at = (port: number, code: string, more: Partial<LinkOptions> = {}): Dev => {
+  const d: Dev = { words: [], refused: [], link: null as never };
+  d.link = new Link({ url: `ws://localhost:${port}/table`, code, role: 'classic', keep: (w) => void d.words.push(w), onState: () => {}, onRefused: (w) => void d.refused.push(w), ...more });
+  links.push(d.link);
+  return d;
+};
+const open = async (d: Dev) => (await soon(() => d.link.state.line === 'open', 'the line is open'), d);
+const asks = async (what: string, body?: string, id = '', head: Record<string, string> = { 'x-desk': '1' }) => {
+  const res = await fetch(`http://localhost:${host!.port}/desk/${what}${id && `/${id}`}`, { method: body === undefined ? 'GET' : 'POST', body, headers: head });
+  return { status: res.status, body: (await res.json()) as Record<string, never> };
+};
+
+/** Devices around a table; the last one told is waited for. */
+class Around implements Wire {
+  constructor(public devs: Dev[]) {}
+  room = () => this.devs.map((d) => d.link.state.room!).reduce((a, b) => (b.rev > a.rev ? b : a)) as unknown as Room;
+  of = (id: PlayerId) => this.devs.find((d) => d.link.state.you === id)!;
+  send = (by: PlayerId, order: Order) => this.of(by).link.send(order);
+}
+
+async function sat(n: number, port = host!.port, code = host!.code): Promise<Around> {
+  const devs: Dev[] = [];
+  for (let i = 0; i < n; i++) {
+    const d = await open(at(port, code));
+    d.link.say({ m: 'enter', name: `Bot ${i}` });
+    await soon(() => d.link.state.you, `bot ${i} sits`);
+    devs.push(d);
+  }
+  await soon(() => devs.every((d) => d.link.state.room?.here.length === n), 'all here');
+  return new Around(devs);
+}
+
+describe('the door', () => {
+  it('serves the game, its parts, and nothing beside it', async () => {
+    const { port } = await start();
+    const url = `http://localhost:${port}`;
+    expect(await (await fetch(url)).text()).toContain('game');
+    const js = await fetch(`${url}/assets/a.js`);
+    expect(js.headers.get('content-type')).toContain('javascript');
+    expect((await fetch(`${url}/assets/a.js`, { headers: { 'if-none-match': js.headers.get('etag')! } })).status).toBe(304);
+    const part = await fetch(`${url}/assets/a.js`, { headers: { range: 'bytes=2-4' } });
+    expect([part.status, await part.text(), part.headers.get('content-range')]).toEqual([206, '234', 'bytes 2-4/10']);
+    expect((await fetch(`${url}/assets/a.js`, { headers: { range: 'bytes=20-30' } })).status).toBe(416);
+    const raw = (path: string, headers: Record<string, string> = {}) =>
+      new Promise<number>((ok) => request({ port, path, headers }, (res) => (res.resume(), ok(res.statusCode!))).end());
+    for (const path of ['/../secret.txt', '/%2e%2e/secret.txt', '/..%2fsecret.txt', '/assets/../../secret.txt', '/%00', '/%', '/assets', '/sw.js']) expect(await raw(path), path).toBe(404);
+    // a page from elsewhere that gives itself this computer's address
+    expect(await raw('/', { host: 'evil.example.com' })).toBe(403);
+    expect((await fetch(url, { method: 'POST', body: 'x' })).status).toBe(405);
+  });
+
+  it('lets in who knows the word, and no page from elsewhere', async () => {
+    const { port, code } = await start({ wrong: 3 });
+    const no = at(port, 'WRONG');
+    await soon(() => no.link.state.line === 'closed', 'refused');
+    expect(no.link.state.why).toBe('code');
+    await open(at(port, code.toLowerCase()));
+
+    const raw = (headers: Record<string, string>, first?: string) =>
+      new Promise<string>((ok) => {
+        const ws = new Raw(`ws://localhost:${port}/table`, { headers });
+        ws.on('unexpected-response', (_q, res) => ok(String(res.statusCode)));
+        ws.on('error', () => ok('error'));
+        ws.on('open', () => (first ? ws.send(first) : ok('open')));
+        ws.on('message', (m) => ok(String(m)));
+      });
+    expect(await raw({ origin: 'https://evil.example.com' })).toBe('401');
+    expect(await raw({ origin: `http://localhost:${port}` })).toBe('open');
+    expect(await raw({}, JSON.stringify({ m: 'hello', v: PROTOCOL + 1, code, role: 'pad' }))).toContain('version');
+    expect(await raw({}, JSON.stringify({ m: 'order', id: 'x', order: { o: 'halt' } }))).toContain('code');
+    expect(await raw({}, 'nonsense')).toContain('refused');
+    // whoever tries word after word is not heard any more, even with the right one
+    for (let i = 0; i < 3; i++) await raw({}, JSON.stringify({ m: 'hello', v: PROTOCOL, code: `NO${i}`, role: 'pad' }));
+    expect(await raw({}, JSON.stringify({ m: 'hello', v: PROTOCOL, code, role: 'pad' }))).toContain('bye');
+  });
+
+  it('answers the desk on this computer, and only to its own page', async () => {
+    await start();
+    expect((await asks('state', undefined, '', {})).status).toBe(404);
+    expect((await asks('state', undefined, '', { 'x-desk': '1', origin: 'https://evil.example.com' }).catch(() => ({ status: 403 }))).status).toBe(403);
+    expect((await asks('constructor')).status).toBe(404);
+    expect((await asks('open', '', 'aaaaaaaa')).status).toBe(400);
+    const { body } = await asks('new', 'Friday');
+    const state = (await asks('state')).body as unknown as { open: string; tables: Array<{ id: string; name: string }> };
+    expect(state.open).toBe(body.id);
+    expect(state.tables).toMatchObject([{ id: body.id, name: 'Friday' }]);
+    expect((await asks('remove', '', body.id)).status).toBe(200);
+    expect(readdirSync(join(data(), 'tables'))).toEqual([]);
+  });
+
+  it('lets go of a device that floods it', async () => {
+    const { port, code } = await start();
+    const d = await open(at(port, code));
+    for (let i = 0; i < 200; i++) d.link.say({ m: 'ping', at: i });
+    await soon(() => d.link.state.line === 'lost', 'let go');
+  });
+});
+
+describe('players', () => {
+  it('come back by their device, their number, or the leader’s word', async () => {
+    const { port, code } = await start();
+    await asks('new', 'Friday');
+    const a = await open(at(port, code));
+    a.link.say({ m: 'enter', name: 'Ana', colour: 'sky', pin: '1234' });
+    await soon(() => a.link.state.you, 'Ana sits');
+    const b = await open(at(port, code));
+    b.link.say({ m: 'enter', name: ' ana ' });
+    await soon(() => b.refused.includes('lan.err.name'), 'one Ana only');
+    b.link.say({ m: 'enter', name: 'Ben', colour: 'sky' });
+    await soon(() => b.link.state.you, 'Ben sits');
+    const ben = b.link.state.you!;
+    const ana = a.link.state.you!;
+    expect(b.link.state.room!.players.map((p) => p.name)).toEqual(['Ana', 'Ben']);
+    expect(new Set(b.link.state.room!.players.map((p) => p.colour)).size).toBe(2);
+    expect(readFileSync(join(data(), 'players.json'), 'utf8')).not.toMatch(/1234"/);
+    expect(readFileSync(join(data(), 'players.json'), 'utf8')).not.toContain(b.words[0]);
+
+    // the same device, without the table's word
+    b.link.close();
+    await soon(() => !a.link.state.room!.here.includes(ben), 'Ben has left');
+    const again = await open(at(port, 'NOPE', { device: b.words[0] }));
+    expect(again.link.state.you).toBe(ben);
+    again.link.close();
+
+    // another device: the leader says whether it is Ben
+    const c = await open(at(port, code));
+    expect(c.link.state.known).toMatchObject([{ id: ana, pin: true }, { id: ben, pin: false }]);
+    c.link.say({ m: 'enter', as: ben });
+    await soon(() => a.link.state.knocks.length, 'the leader is asked');
+    expect(c.link.state.waiting).toBe(true);
+    a.link.say({ m: 'admit', knock: a.link.state.knocks[0].knock, yes: false });
+    await soon(() => c.refused.includes('lan.err.no'), 'no');
+    c.link.say({ m: 'enter', as: ben });
+    await soon(() => a.link.state.knocks.length, 'the leader is asked again');
+    // (only the leader's word counts)
+    c.link.say({ m: 'admit', knock: a.link.state.knocks[0].knock, yes: true });
+    await soon(() => c.refused.includes('lan.err.leader'), 'not one’s own');
+    a.link.say({ m: 'admit', knock: a.link.state.knocks[0].knock, yes: true });
+    await soon(() => c.link.state.you === ben, 'yes');
+
+    // with a number, nobody needs to be asked
+    const d = await open(at(port, code));
+    d.link.say({ m: 'enter', as: ana, pin: '9999' });
+    await soon(() => d.refused.includes('lan.err.pin'), 'a wrong number');
+    d.link.say({ m: 'enter', as: ana, pin: '1234' });
+    await soon(() => d.link.state.you === ana, 'the right one');
+  });
+
+  it('keeps a shared screen out of the seats, and holds the phones back until it has shown what happened', async () => {
+    const { port, code } = await start();
+    await asks('new', '');
+    const tv = await open(at(port, code, { role: 'display' }));
+    tv.link.say({ m: 'enter', name: 'TV' });
+    await soon(() => tv.refused.length, 'a screen does not play');
+    const pad = await open(at(port, code, { role: 'pad' }));
+    pad.link.say({ m: 'enter', name: 'Ana' });
+    await soon(() => pad.link.state.you, 'Ana sits');
+    const rev = pad.link.state.room!.rev;
+    expect(pad.link.state.seen).toBeLessThan(rev);
+    tv.link.say({ m: 'seen', rev });
+    await soon(() => pad.link.state.seen === rev, 'shown');
+    tv.link.close();
+    await soon(() => pad.link.state.seen === null, 'no screen, no waiting');
+  });
+});
+
+describe('saves', () => {
+  it('gives a company from a game alone a table, and gives it back', async () => {
+    await start();
+    const c = companyGets(newCampaign(undefined, 'standard', 'coast'), 123);
+    expect((await asks('import', '{}')).body.why).toBe('lan.err.save.broken');
+    expect((await asks('import', JSON.stringify({ version: SAVE_VERSION + 1 }))).body.why).toBe('lan.err.save.version');
+    const { body } = await asks('import', JSON.stringify({ version: SAVE_VERSION, campaign: c, quest: null, book: null, scenarios: [], settings: null }));
+    const out = await (await fetch(`http://localhost:${host!.port}/desk/export/${body.id}`)).text();
+    const file = readSaveFile(out);
+    expect(typeof file).toBe('object');
+    expect(unlike((file as { campaign: object }).campaign, c)).toBeNull();
+  });
+
+  it('is never without a table: its last backup stands in for a damaged one, whatever moment it stopped at', () => {
+    const shelf = new Shelf(join(data(), 'tables'));
+    let room = shelf.create('Friday', 1);
+    const clock = { now: 5, seed: () => 3 };
+    const take = (out: ReturnType<typeof roomStep>) => {
+      expect(out.error).toBeUndefined();
+      const next = out.turns.at(-1)!.room;
+      shelf.save(room, next, clock.now++);
+      room = next;
+    };
+    const file = (...f: string[]) => join(data(), 'tables', room.id, ...f);
+    take(hostStep(room, { h: 'join', player: { id: 'p', name: 'Ana', colour: 'sky' } }, clock));
+    take(roomStep(room, 'p', { o: 'begin', region: 'vale', difficulty: 'standard' }, clock));
+    take(roomStep(room, 'p', { o: 'setOut', quest: FIRST }, clock));
+    const early = readFileSync(file('quest.json'), 'utf8');
+    take(roomStep(room, 'p', { o: 'act', hero: room.quest!.state.active, a: { a: 'roll' } }, clock));
+    expect(unlike(shelf.load(room.id)!.quest!.state, JSON.parse(JSON.stringify(room.quest!.state)))).toBeNull();
+    // the quest is over, and the computer stops before its file is gone
+    const last = readFileSync(file('quest.json'), 'utf8');
+    take(roomStep(room, 'p', { o: 'abandon' }, clock));
+    writeFileSync(file('quest.json'), last);
+    expect(shelf.load(room.id)!.quest).toBeNull();
+    // or in the middle of writing the next
+    take(roomStep(room, 'p', { o: 'setOut', quest: FIRST }, clock));
+    writeFileSync(file('quest.json'), early);
+    expect(shelf.load(room.id)!.quest).toBeNull();
+    writeFileSync(file('table.json'), '{"v":1,"id":');
+    const saved = shelf.load(room.id)!;
+    expect(saved.players[0].name).toBe('Ana');
+    expect(saved.campaign).not.toBeNull();
+    expect(shelf.list()[0].broken).toBeUndefined();
+    for (let i = 0; i < 9; i++) {
+      take(roomStep(room, 'p', { o: 'abandon' }, clock));
+      take(roomStep(room, 'p', { o: 'setOut', quest: FIRST }, clock));
+    }
+    expect(shelf.backups(room.id)).toHaveLength(10);
+  });
+});
+
+describe('a bad evening', () => {
+  it('finds a host that was away as soon as it is back', async () => {
+    const { port, code } = await start();
+    const d = await open(at(port, code));
+    await host!.close();
+    await soon(() => d.link.state.line === 'lost', 'it is gone');
+    await new Promise((ok) => setTimeout(ok, 700));
+    host = await startHost({ game: game(), data: data(), port });
+    await soon(() => d.link.state.line === 'open', 'back', 3500);
+  });
+
+  it('plays on through cut lines, orders sent twice, and a host that is killed', async () => {
+    let child: ChildProcess;
+    const port = 20_000 + Math.floor(Math.random() * 20_000);
+    const said: string[] = [];
+    const run = () => {
+      child = spawn(process.execPath, ['--import', 'tsx', 'server/main.ts', `--port=${port}`, `--data=${data()}`, `--game=${game()}`], { stdio: ['ignore', 'ignore', 'pipe'] });
+      child.stderr!.on('data', (d: Buffer) => said.push(String(d)));
+    };
+    const up = async () => {
+      for (let i = 0; i < 400; i++) {
+        const res = await fetch(`http://localhost:${port}/desk/state`, { headers: { 'x-desk': '1' } }).catch(() => null);
+        if (res) return (await res.json()) as { code: string; open: string | null; tables: Array<{ id: string }> };
+        await new Promise((ok) => setTimeout(ok, 25));
+      }
+      throw new Error(`the host does not start: ${said.join('')}`);
+    };
+    const desk = (what: string) => fetch(`http://localhost:${port}/desk/${what}`, { method: 'POST', headers: { 'x-desk': '1' } });
+    run();
+    try {
+      const { code } = await up();
+      await desk('new');
+      const w = await sat(3, port, code);
+      const { id } = w.room();
+      const r = rng(7);
+      const done = { cut: 0, killed: 0 };
+      const plain = w.send;
+      let n = 0;
+      w.send = async (by, order) => {
+        n++;
+        const d = w.of(by);
+        const calm = !w.room().vote && order.o !== 'pick';
+        const going = d.link.send(order);
+        if (r() < 0.05) {
+          // the line goes, perhaps before the order has left
+          pick(r, w.devs).link.cut();
+          done.cut++;
+        }
+        if (calm && order.o === 'act' && n % 70 === 0) {
+          child.kill('SIGKILL');
+          done.killed++;
+          await new Promise((ok) => child.once('exit', ok));
+          const kept = new Shelf(join(data(), 'tables')).load(id)!;
+          // whatever a device was told is on the disk
+          expect(kept.rev).toBeGreaterThanOrEqual(w.room().rev);
+          run();
+          await up();
+          await desk(`open/${id}`);
+        }
+        const why = await going;
+        await soon(() => w.devs.every((x) => x.link.state.line === 'open' && x.link.state.you && x.link.state.room!.here.length === 3 && x.link.state.room!.rev === w.room().rev), 'everybody back');
+        return why;
+      };
+      await sitDown(w);
+      expect(await together(w, w.room().leader!, { o: 'begin', region: 'vale', difficulty: 'story' })).toBeNull();
+      expect(await playStory(w, 2)).toBe(2);
+      w.send = plain;
+      expect(done.cut).toBeGreaterThan(5);
+      expect(done.killed).toBeGreaterThan(0);
+      for (const d of w.devs) expect(unlike(d.link.state.room, w.room())).toBeNull();
+      expect(said).toEqual([]);
+    } finally {
+      child!.kill('SIGKILL');
+    }
+  }, 180_000);
+});
+
+it('has nothing to complain about', () => expect(errors).toEqual([]));

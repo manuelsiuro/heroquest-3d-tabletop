@@ -11,7 +11,7 @@ export const PROTOCOL = 1;
 export const ROLES = ['classic', 'display', 'pad'] as const;
 export type Role = (typeof ROLES)[number];
 
-export const LONGEST_NAME = 16;
+const LONGEST_NAME = 16;
 
 export type ToHost =
   /** The first word. `code`: the table's, from its picture code; `device`: what the host gave this device before. */
@@ -47,6 +47,8 @@ export type ToDevice =
   | { m: 'ok'; id: string }
   /** An i18n key. */
   | { m: 'refused'; id?: string; why: string }
+  /** What every shared screen has shown (null: there is none, nobody has to wait for it). */
+  | { m: 'seen'; rev: number | null }
   /** Somebody asks the leader for a player back; `null`: no more. */
   | { m: 'knock'; knock: string; as: PlayerId | null }
   /** The leader has been asked. */

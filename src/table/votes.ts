@@ -74,7 +74,7 @@ export function verdict(r: Room, now: number): number | null | undefined {
   if (picks.length < r.here.length && !(v.closes !== undefined && now >= v.closes)) return undefined;
   if (first.length === 1) return first[0];
   // a tie: the leader's side has it
-  const lead = v.picks[headOf(r)];
+  const lead = v.picks[headOf(r) ?? ''];
   return lead !== undefined && first.includes(lead) ? lead : undefined;
 }
 

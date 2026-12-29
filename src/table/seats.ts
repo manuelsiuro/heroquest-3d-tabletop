@@ -9,10 +9,10 @@ export const LEND_AFTER = 60_000;
 const isHere = (r: Room, id: PlayerId | null | undefined): id is PlayerId => Boolean(id && r.here.includes(id));
 
 /** The one who breaks ties: the leader, or while they are away the first of those who are here. */
-export const headOf = (r: Room): PlayerId => (isHere(r, r.leader) || !r.here.length ? r.leader : r.players.find((p) => isHere(r, p.id))!.id);
+export const headOf = (r: Room): PlayerId | null => (isHere(r, r.leader) || !r.here.length ? r.leader : (r.players.find((p) => isHere(r, p.id))?.id ?? null));
 
 /** Who plays a hero now. */
-export const playerOf = (r: Room, hero: HeroClass): PlayerId => r.lent[hero] ?? r.seats[hero] ?? headOf(r);
+export const playerOf = (r: Room, hero: HeroClass): PlayerId | null => r.lent[hero] ?? r.seats[hero] ?? headOf(r);
 
 export const heroesOf = (r: Room, id: PlayerId): HeroClass[] => HERO_ORDER.filter((h) => playerOf(r, h) === id);
 

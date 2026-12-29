@@ -34,8 +34,8 @@ class Table implements Wire {
   room_: Room;
   clock: Clock = { now: 0, seed: () => ++this.seeds };
   constructor(players = 2) {
-    this.room_ = freeze(newRoom('t', 'Test', who(0)));
-    for (let i = 1; i < players; i++) this.host({ h: 'join', player: who(i) });
+    this.room_ = freeze(newRoom('t', 'Test'));
+    for (let i = 0; i < players; i++) this.host({ h: 'join', player: who(i) });
   }
   room = () => this.room_;
   private take({ turns, error }: RoomResult) {
@@ -109,6 +109,16 @@ describe('seats', () => {
     expect(t.room().leader).toBe('p1');
     for (const h of theirs) expect(t.room().seats[h]).toBeNull();
     expect(t.give('p2', { o: 'seat', hero: theirs[0], to: 'p2' })).toBeNull();
+  });
+});
+
+describe('the door', () => {
+  it('lets four players in, the first of them the leader', () => {
+    const t = new Table(4);
+    expect(t.room().leader).toBe('p0');
+    expect(t.host({ h: 'join', player: who(4) })).toBe('lan.err.full');
+    expect(t.host({ h: 'join', player: { ...who(1), name: 'Another name' } })).toBeNull();
+    expect(t.room().players.map((p) => p.name)).toEqual(['Player 0', 'Another name', 'Player 2', 'Player 3']);
   });
 });
 
