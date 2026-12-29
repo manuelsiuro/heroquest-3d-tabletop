@@ -7,7 +7,8 @@
 
 import * as THREE from 'three';
 import { buildCompany } from './menuCompany';
-import { INITIAL_MENU_STATE, MenuStage, MenuState, QuestMark, Stage } from './menuStages';
+import { INITIAL_MENU_STATE, type MenuStage, type MenuState } from './menuState';
+import type { Stage } from './menuStages';
 import { buildMap } from './menuTable';
 import type { HeroClass } from '../engine/types';
 import type { Quality, RigAnim } from './types';
@@ -29,9 +30,6 @@ const POST: PostProfile = {
     high: { bloom: { strength: 0.45, radius: 0.55, threshold: 0.86 }, grade: { grain: 0.02 }, aa: 'smaa' },
   },
 };
-
-export { INITIAL_MENU_STATE };
-export type { MenuStage, MenuState, QuestMark };
 
 export interface TitleSceneOptions {
   reducedMotion: boolean;

@@ -10,7 +10,7 @@ import type { Pouch } from '../../../engine/pouch';
 import { messageKey, phaseKey, t } from '../../../i18n';
 import type { AnimHooks, DiceHighlight, DiceRequest } from '../../../render/animator';
 import type { DiceTray } from '../../../render/dice3d';
-import type { World } from '../../../render/scene/world';
+import type { Board } from './board';
 import { barkMs, bossesInSight, createBarker, type Bark } from '../../barks';
 import { useTransient } from '../../components/hooks';
 import { trophyWords } from '../../orders/parts';
@@ -18,7 +18,7 @@ import type { BannerState } from '../../hud/Banner';
 import type { EventCardState } from '../../hud/EventCard';
 
 export function useFeedback(o: {
-  world: RefObject<World | null>;
+  world: RefObject<Board | null>;
   tray: RefObject<DiceTray | null>;
   settings: RefObject<Settings>;
   busy: boolean;

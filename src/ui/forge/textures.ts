@@ -4,7 +4,7 @@
 
 import { FRAMES } from './frames';
 import { rng } from '../../lib/math';
-import { makeCanvas } from '../../render/canvas';
+import { makeCanvas } from '../../lib/canvas';
 
 
 /** Blotchy value noise, drawn tileable by wrapping each blob at the edges. */

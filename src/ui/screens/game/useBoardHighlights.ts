@@ -8,7 +8,7 @@ import { besideFoe } from '../../../engine/finds/blow';
 import { guardShoots, guardTiles, onGuard } from '../../../engine/guard';
 import { canTravel, travelPath } from '../../../engine/travel';
 import { HERO_ORDER, type GameState, type HeroClass, type HeroState, type MonsterState } from '../../../engine/types';
-import type { World } from '../../../render/scene/world';
+import type { Board } from './board';
 import { isTileTarget, modePicksTile, type Mode } from './modes';
 
 /** Board tiles of a list of targets (figures and barrels by where they stand). */
@@ -28,7 +28,7 @@ const figureTargets = (s: GameState, targets: string[]): string[] =>
   targets.filter((id) => !isTileTarget(id) && !s.pieces?.some((p) => p.id === id)).map((id) => (HERO_ORDER.includes(id as HeroClass) ? `hero:${id}` : `monster:${id}`));
 
 export function useBoardHighlights(
-  world: RefObject<World | null>,
+  world: RefObject<Board | null>,
   o: { s: GameState; h: HeroState | null; reach: Map<number, number[]> | null; mode: Mode; targets: string[]; hover: number | null; /** Standing guard waits for a yes: show its tiles. */ guarding: boolean; busy: boolean }
 ) {
   const { s, h, reach, mode, targets, hover, guarding, busy } = o;

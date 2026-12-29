@@ -1676,6 +1676,13 @@
   left: calc(env(safe-area-inset-left) + 12px);
   flex-direction: row-reverse;
 }
+/* (a phone on its side: the cards take the whole edge, and there is room between them and the actions) */
+@media (max-height: 520px) {
+  .lan-corner[data-up='quest'] {
+    left: calc(env(safe-area-inset-left) + 88px);
+    bottom: calc(var(--safe-bottom) + 12px);
+  }
+}
 /* (between the chapters and the quest's sheet) */
 @media (min-width: 641px) {
   .lan-corner[data-up='camp'] {
@@ -1685,7 +1692,7 @@
 }
 /* (on a small screen the panels reach the bottom, and the top right is free) */
 @media (max-width: 640px), (max-height: 520px) {
-  .lan-corner:is([data-up='table'], [data-up='market'], [data-up='journal'], [data-up='results'], [data-up='again']) {
+  .lan-corner:is([data-up='table'], [data-up='opening'], [data-up='market'], [data-up='journal'], [data-up='results'], [data-up='again']) {
     top: calc(var(--safe-top) + 8px);
     bottom: auto;
   }
@@ -1705,4 +1712,12 @@
   body:has([aria-modal='true']) .lan-corner {
     display: none;
   }
+}
+/* the shared screen (ui/lan/Wall.tsx): nobody touches it, so it has no buttons but for what is being chosen */
+.lan-wall {
+  --actionbar-h: 12px;
+  --tray-h: 260px;
+}
+.lan-wall :is(.f-btn, .f-ghost, .coach, .skip) {
+  display: none;
 }

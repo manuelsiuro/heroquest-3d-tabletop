@@ -5,6 +5,7 @@
 import type { OrderId } from '../../content/orders';
 import { questById } from '../../content/quests';
 import type { PlaceId } from '../../content/world/places';
+import type { CampAction } from '../../engine/camp/actions';
 import { campStep, type CampDo } from '../../engine/camp/step';
 import type { Campaign } from '../../engine/campaign';
 import { fromMap } from '../../engine/journey';
@@ -13,7 +14,7 @@ import { lendBook, type Written } from '../../game/book';
 import type { QuestSave } from '../../game/saves';
 import { Feed, questFeed, stepOf } from '../../table/feed';
 import { Link, type LinkState } from '../../table/link';
-import type { Shown } from '../../table/protocol';
+import type { Role, Shown } from '../../table/protocol';
 import { heroesOf } from '../../table/seats';
 import type { News, Order } from '../../table/types';
 import { asks } from '../../table/votes';
@@ -69,6 +70,21 @@ export interface View {
   mark: Mark | null;
 }
 
+/** What somebody says or answers is told at once, even beside a shared screen. */
+const AT_ONCE: ReadonlySet<News['n']> = new Set(['said', 'asked', 'chosen', 'mark', 'join', 'came', 'left', 'lead', 'seat', 'dropped']);
+/** The quest's steps wait on the board itself (`ready`), which is busy until then. */
+const ON_BOARD: ReadonlySet<News['n']> = new Set(['quest', 'undo', 'look']);
+/** What the company does that a shared screen looks up for. */
+const MOVES: ReadonlySet<CampAction['t']> = new Set(['walk', 'settle', 'road', 'flee', 'rest', 'sleep', 'build', 'deed']);
+/** A phone waits no longer than this for a shared screen to have shown something. */
+const PATIENCE = 30_000;
+
+/** Everybody who plays somebody is here. */
+const gathered = (room: Shown): boolean => {
+  const playing = room.players.filter((p) => heroesOf(room, p.id).length);
+  return playing.length > 0 && playing.every((p) => room.here.includes(p.id));
+};
+
 const mapFeed = () => new Feed<CampTurn>((turn) => ({ ...turn, a: null }));
 
 export class LanSession {
@@ -77,6 +93,11 @@ export class LanSession {
   private told = new Set<() => void>();
   private map = mapFeed();
   private count = 0;
+  /** What the map has still to show, the oldest first. */
+  private owed: Campaign[] = [];
+  /** On a phone beside a shared screen: what that screen has not shown yet, the oldest first. */
+  private behind: Array<{ rev: number; go(): void }> = [];
+  private waits: Array<{ rev: number; done(): void }> = [];
   /** The turn in which the company last chose something: what came of it is for everybody to read. */
   private chosen = -1;
   /** The table sat at: its host may open another. */
@@ -84,15 +105,19 @@ export class LanSession {
   /** The company with what this player asked for just now, until the host has answered. */
   private ahead: Campaign | null = null;
 
-  constructor(o: { url: string; code: string; device?: string; keep(device: string): void }) {
+  readonly role: Role;
+
+  constructor(o: { url: string; code: string; role?: Role; device?: string; keep(device: string): void }) {
+    this.role = o.role ?? 'classic';
     this.link = new Link({
       ...o,
-      role: 'classic',
+      role: this.role,
       onState: (link) => {
         if (this.view) this.set({ link });
+        this.release();
       },
       onTable: (room) => this.sync(room),
-      onTurn: (news, was, now) => this.turn(news, was, now),
+      onTurn: (news, was, now) => this.hear(news, was, now),
       onRefused: (why) => this.say(t(why)),
     });
     this.view = { link: this.link.state, screen: { id: 'table' }, campaign: null, mapKey: 0, road: null, note: null, mark: null };
@@ -104,6 +129,7 @@ export class LanSession {
   };
   look = () => this.view;
   close() {
+    this.behind = [];
     lendBook(null);
     this.link.close();
   }
@@ -159,11 +185,15 @@ export class LanSession {
     // (the map is up already: it only looks elsewhere)
     if (screen.id === 'vale' && this.view.screen.id === 'vale') return this.set({ screen });
     // (what was still to be shown is not: the next screen starts from how things are)
-    this.map = mapFeed();
+    this.clearMap();
     this.ahead = null;
     this.set({ screen, campaign: this.room?.campaign ?? this.view.campaign, mapKey: this.view.mapKey + 1, ...(screen.id === 'camp' || screen.id === 'vale' ? {} : { road: null }) });
-    this.seen();
+    this.caughtUp();
   };
+  private clearMap() {
+    this.map = mapFeed();
+    this.owed = [];
+  }
 
   /** To the quest under way, or to the company's camp or map. */
   goOn = () => {
@@ -182,7 +212,12 @@ export class LanSession {
       settle: (choice) => void this.order({ o: 'camp', a: { t: 'settle', choice } }),
       next: map.next,
       listen: map.listen,
-      show: (campaign) => this.map === map && this.set({ campaign }),
+      show: (campaign) => {
+        if (this.map !== map) return;
+        this.set({ campaign });
+        this.owed.splice(0, this.owed.indexOf(campaign) + 1);
+        this.caughtUp();
+      },
     };
   }
 
@@ -203,7 +238,53 @@ export class LanSession {
 
   /** Everything up to `rev` has been shown here. */
   shown = (rev: number) => this.link.say({ m: 'seen', rev });
-  private seen = () => this.room && this.shown(this.room.rev);
+  /** Between two quests all there is to show is on the screen, but for the walks the map has not come to. */
+  private caughtUp() {
+    if (this.room && this.view.screen.id !== 'quest' && !this.owed.length) this.shown(this.room.rev);
+  }
+  /** Nobody can see this page now: nobody has to wait for it. */
+  unseen = () => this.room && this.shown(this.room.rev);
+
+  // ---------------------------------------------------------------- beside a shared screen
+
+  private early(rev: number): boolean {
+    const { line, seen } = this.link.state;
+    return this.role === 'pad' && line === 'open' && seen !== null && seen < rev;
+  }
+  /** Until the shared screens have shown the table's turn `rev`: a phone never tells how the dice fell before they lie. */
+  ready = (rev: number): Promise<void> | null =>
+    this.early(rev)
+      ? new Promise((done) => {
+          const wait = { rev, done };
+          this.waits.push(wait);
+          setTimeout(() => {
+            this.waits = this.waits.filter((w) => w !== wait);
+            done();
+          }, PATIENCE);
+        })
+      : null;
+  private release() {
+    const due = this.waits.filter((w) => !this.early(w.rev));
+    this.waits = this.waits.filter((w) => !due.includes(w));
+    for (const w of due) w.done();
+  }
+
+  private hear(news: News, was: Shown, now: Shown) {
+    if (this.role === 'display' && typeof document !== 'undefined' && document.hidden) this.shown(now.rev);
+    if (this.role !== 'pad' || AT_ONCE.has(news.n)) return this.turn(news, was, now);
+    this.behind.push({ rev: ON_BOARD.has(news.n) ? 0 : now.rev, go: () => this.turn(news, was, now) });
+    if (this.behind.length === 1) void this.tellOn();
+  }
+  private async tellOn() {
+    for (let next = this.behind[0]; next; next = this.behind[0]) {
+      const wait = this.ready(next.rev);
+      if (wait) await wait;
+      // (the line was cut meanwhile: the table was told whole)
+      if (this.behind[0] !== next) return;
+      next.go();
+      this.behind.shift();
+    }
+  }
 
   // ---------------------------------------------------------------- what the table tells
 
@@ -212,6 +293,8 @@ export class LanSession {
     const quest: QuestUp = { id, start: state, campaign: room.campaign!, feed: questFeed(), startGold, fresh, resume: { state, log, tally, startGold, savedAt: 0 } };
     this.set({ screen: { id: 'quest', quest }, campaign: room.campaign, road: null, mark: null });
     this.ahead = null;
+    this.owed = [];
+    this.shown(room.rev);
   }
 
   /** The table as it is now: at the start, and after a line that was cut. */
@@ -220,9 +303,11 @@ export class LanSession {
     const first = this.at !== (room?.id ?? null);
     this.at = room?.id ?? null;
     this.ahead = null;
+    this.behind = [];
+    const watches = this.role === 'display';
     lendBook(room?.book ?? null);
-    if (!room || !this.link.state.you) return this.go({ id: 'table' });
-    this.map = mapFeed();
+    if (!room || (!this.link.state.you && !watches)) return this.go({ id: 'table' });
+    this.clearMap();
     this.set({ campaign: room.campaign, mapKey: this.view.mapKey + 1, road: null });
     if (screen.id === 'quest' && !first) {
       const { quest } = screen;
@@ -232,9 +317,9 @@ export class LanSession {
       if (room.over?.state.questId === quest.start.questId) return this.results(questEnd(room.over.state, quest.startGold, room.over.tally), quest.campaign);
       return this.go(this.home(room.campaign!));
     }
-    if (room.quest && this.mine.length && (first || screen.id !== 'table')) return this.toQuest(room, false);
-    if (first || !room.campaign) this.go({ id: 'table' });
-    this.seen();
+    if (room.quest && (watches || (this.mine.length && (first || screen.id !== 'table')))) return this.toQuest(room, false);
+    if (first || !room.campaign) this.go(watches && room.campaign && gathered(room) ? this.home(room.campaign) : { id: 'table' });
+    this.caughtUp();
   }
 
   private turn(news: News, was: Shown, now: Shown) {
@@ -242,14 +327,14 @@ export class LanSession {
     const { you } = this.link.state;
     if (now.book !== was.book) lendBook(now.book);
     if (news.n === 'chosen') this.chosen = now.rev;
-    // (on the board every step says for itself that it has been shown)
-    if (screen.id !== 'quest') this.seen();
-
     const everybody = this.chosen === now.rev - 1;
-    const words = newsWords(news, was, now, you, everybody);
+    const words = newsWords(news, was, now, this.role === 'display' ? '' : you, everybody);
     if (words) this.say(words);
 
     if (was.campaign !== now.campaign && now.campaign) this.company(news, was, now);
+    if (this.role === 'display') this.lookUp(news, now);
+    // (on the board every step says for itself that it has been shown)
+    this.caughtUp();
 
     switch (news.n) {
       case 'setOut':
@@ -275,6 +360,13 @@ export class LanSession {
     }
   }
 
+  /** A shared screen has nobody to turn its pages: it goes where the company is. */
+  private lookUp(news: News, now: Shown) {
+    const { id } = this.view.screen;
+    if (!now.campaign || now.quest || id === 'quest' || id === 'vale' || id === 'camp') return;
+    if (news.n === 'camp' ? MOVES.has(news.a.t) : id === 'table' && news.n === 'came' && gathered(now)) this.go(this.home(now.campaign));
+  }
+
   /** The company did something: shown at once, but on the map, where one thing comes after the other. */
   private company(news: News, was: Shown, now: Shown) {
     const { screen } = this.view;
@@ -284,8 +376,12 @@ export class LanSession {
     if (news.n === 'camp' && before) {
       const { a, ok, gains } = news;
       if (a.t === 'road' && a.choice) this.set({ road: { before, told: { choice: a.choice, ok, gains: gains as RoadTold['gains'] } } });
-      if (screen.id === 'vale') return this.map.push({ a, ok, gains, was: before, now: campaign });
+      if (screen.id === 'vale') {
+        this.owed.push(campaign);
+        return this.map.push({ a, ok, gains, was: before, now: campaign });
+      }
     }
+    if (screen.id === 'vale') this.owed.push(campaign);
     if (screen.id === 'vale') this.map.leap({ a: null, ok: true, gains: [], was: before ?? campaign, now: campaign });
     else this.set({ campaign });
   }

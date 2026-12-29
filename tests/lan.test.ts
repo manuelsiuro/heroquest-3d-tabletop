@@ -1,8 +1,8 @@
 // A player's own device at a table of several (src/ui/lan/session.ts), without its screens: what it shows
 // must end up being what the table holds, whatever the pace and however often the line is cut.
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { playStory, sitDown, together, type Wire } from '../bot/botTable';
 import { startHost, type Host } from '../server/host';
@@ -12,6 +12,8 @@ import { heroesOf } from '../src/table/seats';
 import { Feed, upFor } from '../src/table/feed';
 import type { Room } from '../src/table/types';
 import { en } from '../src/i18n/en';
+import { letters } from '../src/ui/lan/pad/flatBoard';
+import type { Role } from '../src/table/protocol';
 import { LanSession } from '../src/ui/lan/session';
 import { questEnd } from '../src/ui/screens/game/questEnd';
 
@@ -49,7 +51,7 @@ describe('what waits to be shown', () => {
 });
 
 it('has words for everything a table says', () => {
-  const files = ['src/ui/lan', 'src/ui/screens', 'src/table', 'server'].flatMap((d) => readdirSync(d).map((f) => join(d, f))).filter((f) => /\.tsx?$/.test(f));
+  const files = ['src/ui/lan', 'src/ui/lan/pad', 'src/ui/screens', 'src/table', 'server'].flatMap((d) => readdirSync(d).map((f) => join(d, f))).filter((f) => /\.tsx?$/.test(f));
   const code = files.map((f) => readFileSync(f, 'utf8')).join('\n');
   const used = new Set([...code.matchAll(/'(lan\.[\w.]+)'/g)].map((m) => m[1]));
   expect(used.size).toBeGreaterThan(50);
@@ -57,6 +59,30 @@ it('has words for everything a table says', () => {
   // (and nothing is kept that no screen says)
   const made = [...code.matchAll(/`(lan\.[\w.]+)\$\{/g)].map((m) => m[1]);
   expect(Object.keys(en).filter((k) => k.startsWith('lan.') && !used.has(k) && !made.some((m) => k.startsWith(m)))).toEqual([]);
+});
+
+it('a phone beside a shared screen loads no 3D', () => {
+  const file = (from: string, spec: string) => ['', '.ts', '.tsx', '/index.ts', '/index.tsx'].map((e) => resolve(dirname(from), spec) + e).find((f) => existsSync(f) && statSync(f).isFile());
+  // (what a page loads at once: its imports, but for those of types alone)
+  const seen = new Map<string, string>();
+  const todo = ['src/ui/lan/LanApp.tsx', 'src/ui/lan/pad/Pad.tsx', 'src/ui/screens/Campaign.tsx', 'src/ui/screens/Market.tsx', 'src/ui/screens/Results.tsx', 'src/ui/screens/Ending.tsx', 'src/ui/screens/Opening.tsx'].map((f) => resolve(f));
+  const three: string[] = [];
+  for (let f = todo.pop(); f; f = todo.pop()) {
+    if (!/\.tsx?$/.test(f)) continue;
+    for (const [, spec] of readFileSync(f, 'utf8').matchAll(/^(?:import|export)\s+(?!type\b)(?:[^'"]*?from\s+)?['"]([^'"]+)['"]/gm)) {
+      if (spec.startsWith('three')) three.push(`${f} < ${seen.get(f)}`);
+      const to = spec.startsWith('.') ? file(f, spec) : undefined;
+      if (!to || seen.has(to)) continue;
+      seen.set(to, f);
+      todo.push(to);
+    }
+  }
+  expect(seen.size).toBeGreaterThan(200);
+  expect(three).toEqual([]);
+});
+
+it('marks a foe on a phone’s plan with two letters', () => {
+  expect(['Mudcreek Goblin', 'the Ropewife', 'Orc', 'Crâne d’os', 'Écumeur'].map(letters)).toEqual(['MG', 'Ro', 'Or', 'Co', 'Éc']);
 });
 
 describe('a device at the table', () => {
@@ -72,21 +98,28 @@ describe('a device at the table', () => {
     for (const end = Date.now() + 8000; Date.now() < end; await new Promise((ok) => setTimeout(ok, 3))) if (what()) return;
     throw new Error(`not in time: ${said}`);
   };
-  const sit = async (name: string) => {
-    const s = new LanSession({ url: `ws://localhost:${host.port}/table`, code: host.code, keep: () => {} });
+  const start = async () => {
+    dir = mkdtempSync(join(tmpdir(), 'ashen-lan-'));
+    mkdirSync(join(dir, 'game'));
+    writeFileSync(join(dir, 'game', 'index.html'), '<title>game</title>');
+    host = await startHost({ game: join(dir, 'game'), data: join(dir, 'data'), port: 0, tell: () => {} });
+    await fetch(`http://localhost:${host.port}/desk/new`, { method: 'POST', body: 'Coast', headers: { 'x-desk': '1' } });
+  };
+  const joins = async (role: Role) => {
+    const s = new LanSession({ url: `ws://localhost:${host.port}/table`, code: host.code, role, keep: () => {} });
     open.push(s);
     await soon(() => s.view.link.line === 'open', 'the line');
+    return s;
+  };
+  const sit = async (name: string, role: Role = 'classic') => {
+    const s = await joins(role);
     s.link.say({ m: 'enter', name });
     await soon(() => s.view.link.you, 'a seat');
     return s;
   };
 
   it('shows two players the same story to its end, and finds it again after a line that was cut', async () => {
-    dir = mkdtempSync(join(tmpdir(), 'ashen-lan-'));
-    mkdirSync(join(dir, 'game'));
-    writeFileSync(join(dir, 'game', 'index.html'), '<title>game</title>');
-    host = await startHost({ game: join(dir, 'game'), data: join(dir, 'data'), port: 0, tell: () => {} });
-    await fetch(`http://localhost:${host.port}/desk/new`, { method: 'POST', body: 'Coast', headers: { 'x-desk': '1' } });
+    await start();
     const [ana, ben] = [await sit('Ana'), await sit('Ben')];
     await soon(() => open.every((s) => s.view.link.room?.here.length === 2), 'both here');
     const seen = new Set<string>();
@@ -135,4 +168,50 @@ describe('a device at the table', () => {
     expect([...seen].sort()).toEqual(expect.arrayContaining(['quest', 'results', 'camp']));
     expect(wrong).toEqual([]);
   }, 60_000);
+
+  it('on a phone tells how things went only after the shared screen has shown it', async () => {
+    await start();
+    const wall = await joins('display');
+    const ana = await sit('Ana', 'pad');
+    const wire: Wire = { room: () => ana.view.link.room as unknown as Room, send: (_, order) => ana.link.send(order) };
+    await sitDown(wire);
+    expect(wall.view.screen.id).toBe('table');
+    await together(wire, ana.view.link.you!, { o: 'begin', region: 'coast', difficulty: 'standard' });
+    await soon(() => wall.view.screen.id === 'opening' && ana.view.screen.id === 'opening', 'the story');
+    ana.goOn();
+    const chapter = ana.view.campaign!;
+    expect(chapter.region).toBe('coast');
+    await together(wire, ana.view.link.you!, { o: 'setOut', quest: chaptersOf(chapter)[0].id });
+    await soon(() => wall.view.screen.id === 'quest' && ana.view.screen.id === 'quest', 'the quest');
+    await soon(() => ana.view.link.seen === ana.view.link.room!.rev, 'the wall is up to date');
+
+    const { you } = ana.view.link;
+    const hero = heroesOf(ana.view.link.room!, you!)[0];
+    expect(await ana.link.send({ o: 'act', hero, a: { a: 'roll' } })).toBeNull();
+    const { rev } = ana.view.link.room!;
+    const wait = ana.ready(rev);
+    expect(wait).not.toBeNull();
+    let shown = false;
+    void wait!.then(() => (shown = true));
+    await new Promise((ok) => setTimeout(ok, 60));
+    expect(shown).toBe(false);
+    wall.shown(rev);
+    await soon(() => shown, 'the wall has shown it');
+    expect(ana.ready(rev)).toBeNull();
+
+    // a talk is shown on the wall, until it is over or its phone is gone
+    const talk = { hero, folk: 'chandler', node: 'hello' } as const;
+    ana.link.say({ m: 'talk', talk });
+    await soon(() => wall.view.link.talk, 'the talk');
+    expect(wall.view.link.talk).toEqual(talk);
+    ana.link.cut();
+    await soon(() => wall.view.link.talk === null, 'the end of the talk');
+
+    // no shared screen any more: nobody to wait for
+    await soon(() => ana.view.link.line === 'open', 'back');
+    expect(await ana.link.send({ o: 'mark', at: { x: 1, y: 1 } })).toBeNull();
+    wall.close();
+    await soon(() => ana.view.link.seen === null, 'the wall is gone');
+    expect(ana.ready(ana.view.link.room!.rev)).toBeNull();
+  }, 30_000);
 });

@@ -26,6 +26,10 @@ export function TalkPanel(props: {
   /** Says it; null when the engine refuses. */
   onAnswer(node: string, reply: string): Promise<unknown>;
   onClose(): void;
+  /** Told of each page that is open, and of the end of the talk (null). */
+  onPage?(node: string | null): void;
+  /** The page to show, where another device has the talk. */
+  page?: string;
 }) {
   useLang();
   const short = useShort();
@@ -35,10 +39,16 @@ export function TalkPanel(props: {
   const [at, setAt] = useState<string | null>(null);
   const quest = questOf(s);
   const nodes = talksOf(quest, folk);
-  const node = (at && nodeOf(nodes, at)) || greeting(nodes, facts);
+  const open = props.page ?? at;
+  const node = (open && nodeOf(nodes, open)) || greeting(nodes, facts);
   const words = node ? `talk.${folk}.${node.id}` : 'talk.none';
   const choices = node ? replies(node, facts, speakers(s)) : [];
   useVoice(words);
+  const onPage = useRef(props.onPage);
+  onPage.current = props.onPage;
+  const page = node?.id;
+  useEffect(() => onPage.current?.(page ?? ''), [page]);
+  useEffect(() => () => onPage.current?.(null), []);
   const title = folkTitle(s.questId, folk);
 
   // the page turned and took its buttons with it: the keyboard goes on from the first answer
@@ -90,7 +100,7 @@ export function TalkPanel(props: {
           const gain = [r.gold && t('talk.gold', { n: pledge(r.gold, quest.order) }), ...(r.items ?? []).map((it) => t(`item.${it}.name`))].filter(Boolean).join(' · ');
           return (
             <li key={`${node.id}.${r.id}`}>
-              <button className="f-choice flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left" disabled={props.busy || poor} onClick={() => void answer(node, r)} data-autofocus={i === 0 ? true : undefined}>
+              <button className="f-choice flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left" disabled={(props.busy && !props.page) || poor} onClick={() => void answer(node, r)} data-autofocus={i === 0 ? true : undefined}>
                 {r.hero && <FramedPortrait cls={r.hero} size={40} hot />}
                 <span className="min-w-0 flex-1 text-[0.98rem] leading-snug text-[#f0dcb4]">
                   {r.hero && <span className="f-kicker block !text-[0.66rem]">{t(`hero.${r.hero}.name`)}</span>}

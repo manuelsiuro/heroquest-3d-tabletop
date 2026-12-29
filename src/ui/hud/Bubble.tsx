@@ -1,12 +1,12 @@
 // A hero's line, or a master's, over their head (ui/barks.ts); it follows them until it fades. Never over
 // the count of a boss's announced move: above it, or at the boss's feet where there is no room above.
 import { useEffect, useRef, type RefObject } from 'react';
-import type { World } from '../../render/scene/world';
+import type { Board } from '../screens/game/board';
 import { useVoice } from '../../game/voice';
 import { t } from '../../i18n';
 import { barkMs, type Bark } from '../barks';
 
-export function Bubble({ bark, world }: { bark: Bark; world: RefObject<World | null> }) {
+export function Bubble({ bark, world }: { bark: Bark; world: RefObject<Board | null> }) {
   const ref = useRef<HTMLDivElement>(null);
   useVoice(bark.key, { through: true, polite: !bark.foe, id: bark.id });
   useEffect(() => {

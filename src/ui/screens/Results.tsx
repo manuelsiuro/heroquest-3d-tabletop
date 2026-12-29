@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type RefObject } from 'react';
 import { aftermath, questT, reckoningName } from '../text';
 import { cycleOf, cyclePay, oathPay, questPay } from '../../content/reckoning';
 import { LESSONS } from '../../content/difficulty';
@@ -13,17 +13,25 @@ import type { Written } from '../../game/book';
 import { audio } from '../../game/audio';
 import { useVoice } from '../../game/voice';
 import { t, useLang } from '../../i18n';
+import { useGoesOn } from '../components/device';
 import { Icon, IconName } from '../forge/icons';
 import { StatSocket } from '../forge/screen';
 import { TrinketOffer } from '../hud/TrinketOffer';
 import { SidequestChips, SidequestList } from '../hud/Sidequests';
 import { menuStage, useMenuStage, useShort } from '../stage/menuStage';
 import type { QuestEnd } from './game/questEnd';
-import { JournalScreen } from './Journal';
 import { FindsGained } from './results/FindsGained';
 import { RelicsWoken } from './results/RelicsWoken';
 import { TrophiesGained } from './results/TrophiesGained';
 import { BondsGained, BookGains, CompanyFeats, LevelGained, OwnChoices } from './results/parts';
+
+const JournalScreen = lazy(() => import('./Journal').then((m) => ({ default: m.JournalScreen })));
+
+/** The keys go to the first button of what has just come up. */
+function FirstButton({ of }: { of: RefObject<HTMLElement | null> }) {
+  useEffect(() => of.current?.querySelector('button')?.focus(), [of]);
+  return null;
+}
 
 /**
  * Back in the vault with the company: they cheer a victory; a defeat is met in silence. A trinket
@@ -88,7 +96,6 @@ export function Results({
       opener.current?.focus();
       return;
     }
-    journal.current?.querySelector('button')?.focus();
     const back = (e: KeyboardEvent) => e.key === 'Escape' && setReading(false);
     window.addEventListener('keydown', back);
     return () => window.removeEventListener('keydown', back);
@@ -100,6 +107,7 @@ export function Results({
   const delveDone = end.won && delve !== null && delve.floor === delve.floors - 1;
   const words = day ? (end.won ? 'daily.won' : 'daily.lost') : (story ?? (delveDone ? 'result.delveDone' : end.won && delve ? 'result.delveWonText' : end.won && custom ? 'result.customWon' : end.won ? 'result.wonText' : 'result.lostText'));
   useVoice(words);
+  useGoesOn(onCamp, [words, words]);
   const { lessons = 0 } = campaign;
   const reward = questPay(q.reward, end.state);
   // what of it the Reckoning and its oaths brought
@@ -245,7 +253,10 @@ export function Results({
       </section>
       {reading && (
         <div ref={journal} className="anim-screen pointer-events-auto absolute inset-0">
-          <JournalScreen met={written?.newFoes} party={campaign.party} back={t('journal.back')} onBack={() => setReading(false)} />
+          <Suspense fallback={null}>
+            <JournalScreen met={written?.newFoes} party={campaign.party} back={t('journal.back')} onBack={() => setReading(false)} />
+            <FirstButton of={journal} />
+          </Suspense>
         </div>
       )}
       {offer && !chosen && (

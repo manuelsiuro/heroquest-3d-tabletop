@@ -19,7 +19,7 @@ import { nameOf } from './words';
 
 const SMALL = 'f-btn !min-h-11 !px-3 !text-[0.8rem]';
 
-export function TableScreen({ session, room, you }: { session: LanSession; room: Shown; you: PlayerId }) {
+export function TableScreen({ session, room, you, onRole }: { session: LanSession; room: Shown; you: PlayerId; /** To choose again what this device is. */ onRole(): void }) {
   const { order } = session;
   const head = headOf(room);
   const leads = head === you;
@@ -61,6 +61,11 @@ export function TableScreen({ session, room, you }: { session: LanSession; room:
   return (
     <>
       <Page kicker={room.name || t('lan.kicker')} title={t('lan.table.title')} wide footer={footer}>
+        {session.role === 'pad' && session.view.link.seen === null && (
+          <p className="f-sheet px-4 py-2.5 leading-snug" role="status">
+            {t('lan.table.noWall')}
+          </p>
+        )}
         {quest && <p className="text-[#e3d3b4]">{questT(quest.state.questId, 'title')}</p>}
         <div className="grid gap-5 sm:grid-cols-[2fr_3fr]">
           <section className="flex flex-col gap-2">
@@ -124,6 +129,9 @@ export function TableScreen({ session, room, you }: { session: LanSession; room:
           ) : (
             <p className="text-[#e3d3b4]">{t('lan.table.waitLeader', { name: nameOf(room, head) })}</p>
           ))}
+        <button className="self-start min-h-11 text-left text-[0.88rem] text-[#cdbb98] underline decoration-[#7d6f5d] underline-offset-4" onClick={onRole}>
+          {t(`lan.role.${session.role}`)} · {t('lan.role.change')}
+        </button>
       </Page>
       {ask && (
         <Confirm

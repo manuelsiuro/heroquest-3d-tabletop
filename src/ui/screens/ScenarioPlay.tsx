@@ -16,7 +16,7 @@ import { useScenario } from '../scenario/useScenario';
 import { Waiting } from '../camp/Waiting';
 import { questT } from '../text';
 import { CustomScenariosScreen } from './CustomScenarios';
-import { Game } from './Game';
+import { Game3d as Game } from './Game3d';
 import { Results } from './Results';
 
 /** What the app shows around it: the 3D menu's backdrop and song, or a table's own. */

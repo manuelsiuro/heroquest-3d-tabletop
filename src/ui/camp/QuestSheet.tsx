@@ -6,7 +6,7 @@ import { ledgerWaits } from '../../engine/ending';
 import { placeOf } from '../../content/world/places';
 import type { QuestDef } from '../../engine/types';
 import { t } from '../../i18n';
-import type { QuestMark } from '../../render/title';
+import type { QuestMark } from '../../render/menuState';
 import { Icon } from '../forge/icons';
 import { EndingNote } from '../ending/EndingNote';
 import { chapterName } from '../text';

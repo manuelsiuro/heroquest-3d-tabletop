@@ -11,29 +11,30 @@ import { onBoard } from '../../engine/queries';
 import { mayBeginAgain } from '../../engine/reckoning';
 import type { GameState } from '../../engine/types';
 import { t } from '../../i18n';
-import { gameFigures } from '../../render/models';
 import type { Shown } from '../../table/protocol';
 import { playerOf } from '../../table/seats';
 import type { PlayerId } from '../../table/types';
 import { LevelUp } from '../camp/LevelUp';
 import { RoadScene } from '../camp/Road';
-import { FigureGate } from '../components/FigureGate';
+import { useDevice } from '../components/device';
 import { TrinketOffer } from '../hud/TrinketOffer';
 import { CampaignScreen } from '../screens/Campaign';
 import type { RemoteQuest } from '../screens/game/remote';
 import { Market } from '../screens/Market';
 import { Results } from '../screens/Results';
 import { SettingsPanel } from '../screens/Settings';
-import { questT } from '../text';
 import { COLOUR } from './parts';
 import type { LanSession, QuestUp, View } from './session';
 import { nameOf } from './words';
 
-const Game = lazy(() => import('../screens/Game').then((m) => ({ default: m.Game })));
+// (a phone beside a shared screen never loads the 3D: these two are its own)
+const Quest3d = lazy(() => import('./Quest3d').then((m) => ({ default: m.Quest3d })));
+const PadQuest = lazy(() => import('./pad/Pad').then((m) => ({ default: m.PadQuest })));
+const PadVale = lazy(() => import('./pad/Pad').then((m) => ({ default: m.PadVale })));
 const Help = lazy(() => import('../screens/Help').then((m) => ({ default: m.Help })));
 const Logbook = lazy(() => import('../log/Logbook').then((m) => ({ default: m.Logbook })));
 const JournalScreen = lazy(() => import('../screens/Journal').then((m) => ({ default: m.JournalScreen })));
-const ValeScreen = lazy(() => import('../screens/Vale').then((m) => ({ default: m.ValeScreen })));
+const Vale3d = lazy(() => import('../screens/Vale3d').then((m) => ({ default: m.Vale3d })));
 const OpeningScreen = lazy(() => import('../screens/Opening').then((m) => ({ default: m.OpeningScreen })));
 const EndingScreen = lazy(() => import('../screens/Ending').then((m) => ({ default: m.EndingScreen })));
 const NextReckoning = lazy(() => import('../screens/NextReckoning').then((m) => ({ default: m.NextReckoning })));
@@ -86,6 +87,7 @@ function Up({ campaign, onLog, onHelp, onSettings, ...props }: Props & { campaig
   const { act, go, order } = session;
   const [levelsLater, setLevelsLater] = useState(false);
   const { mine } = session;
+  const ValeScreen = useDevice() === 'hand' ? PadVale : Vale3d;
   const away = room.quest?.state ?? null;
   const learning = !away && learners(campaign).some((h) => mine.includes(h));
   const follow = useMemo(() => session.follow, [session, mapKey]);
@@ -216,6 +218,7 @@ function Waiting({ session, view, room, campaign, away, later, onLater }: Props 
 function Board({ session, view, room, you, quest, marking, onMarked, onLog, onHelp, onSettings }: Props & { quest: QuestUp; onLog(quest: GameState): void; onHelp(): void; onSettings(): void }) {
   const { mine } = session;
   const { mark } = view;
+  const Quest = useDevice() === 'hand' ? PadQuest : Quest3d;
   const by = (id: PlayerId | null) => {
     const p = room.players.find((x) => x.id === id);
     return p && { name: p.name, colour: COLOUR[p.colour] };
@@ -229,6 +232,7 @@ function Board({ session, view, room, you, quest, marking, onMarked, onLog, onHe
     mayUndo: room.quest?.undo === you,
     travelling: Boolean(room.quest?.travel),
     send: session.link.send.bind(session.link),
+    ready: session.ready,
     shown: session.shown,
     owner: (id) => (mine.includes(id) ? null : (by(playerOf(room, id)) ?? null)),
     marking,
@@ -237,14 +241,14 @@ function Board({ session, view, room, you, quest, marking, onMarked, onLog, onHe
       void session.order({ o: 'mark', at: { x, y } });
     },
     mark: mark && 'x' in mark.at ? { id: mark.id, ...mark.at, name: '', colour: '#ffd25a', ...by(mark.by) } : null,
+    onTalk: (talk) => session.link.say({ m: 'talk', talk }),
+    talk: view.link.talk,
     waitsFor: (s) => {
       const names = new Set(s.heroes.filter((h) => onBoard(h) && !h.turn.done && !mine.includes(h.id)).map((h) => nameOf(room, playerOf(room, h.id))));
       return names.size ? t('lan.waitFor', { names: [...names].join(', ') }) : t('lan.waitTable');
     },
   };
   return (
-    <FigureGate ids={gameFigures(quest.start)} title={questT(quest.start.questId, 'title')} onBack={() => session.go({ id: 'table' })}>
-      <Game start={quest.start} campaign={quest.campaign} resume={quest.fresh ? null : quest.resume} store={null} remote={remote} onExit={() => session.go({ id: 'table' })} onLog={onLog} onHelp={onHelp} onSettings={onSettings} onEnd={session.ended} />
-    </FigureGate>
+    <Quest start={quest.start} campaign={quest.campaign} resume={quest.fresh ? null : quest.resume} store={null} remote={remote} onExit={() => session.go({ id: 'table' })} onLog={onLog} onHelp={onHelp} onSettings={onSettings} onEnd={session.ended} />
   );
 }

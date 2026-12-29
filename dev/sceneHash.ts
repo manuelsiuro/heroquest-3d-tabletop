@@ -19,7 +19,8 @@ const { newCampaign } = await import('../src/engine/campaign');
 const { createGame } = await import('../src/engine/state');
 const { loadFigures, gameFigures } = await import('../src/render/models');
 const { World } = await import('../src/render/scene/world');
-const { createTitleScene, INITIAL_MENU_STATE } = await import('../src/render/title');
+const { createTitleScene } = await import('../src/render/title');
+const { INITIAL_MENU_STATE } = await import('../src/render/menuState');
 
 // the title scene keeps its Scene to itself: every Scene something is added to is noted here
 const scenes = new Set<Scene>();

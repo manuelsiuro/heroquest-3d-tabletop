@@ -1,7 +1,7 @@
 // A small pointer at the edge of the free view, toward the goal or the nearest way on
 // (screens/game/goal.ts) while it is out of sight. A tap moves the view there.
 import { useEffect, useRef, type RefObject } from 'react';
-import type { World } from '../../render/scene/world';
+import type { Board } from '../screens/game/board';
 import { t, useLang } from '../../i18n';
 import { Icon } from '../forge/icons';
 import { uiScale } from '../forge/rem';
@@ -35,16 +35,16 @@ export function freeBox(el: HTMLElement, clear = 30): Box {
 }
 
 /** Keeps the acting hero in the free part of the view: as their turn comes, and once a walk ends. */
-export function useFollowHero(world: RefObject<World | null>, hero: { id: string; x: number; y: number } | null, still: boolean) {
+export function useFollowHero(world: RefObject<Board | null>, hero: { id: string; x: number; y: number } | null, still: boolean, always = false) {
   const { id, x, y } = hero ?? {};
   useEffect(() => {
     const root = document.querySelector<HTMLElement>('.hero-cards');
     const at = id !== undefined && still ? world.current?.tileOnScreen(x!, y!) : null;
-    if (at && root && edgePoint(at, freeBox(root))) world.current?.focus(x!, y!);
-  }, [world, id, x, y, still]);
+    if (at && root && (always || edgePoint(at, freeBox(root)))) world.current?.focus(x!, y!);
+  }, [world, id, x, y, still, always]);
 }
 
-export function GoalPointer({ spot, world }: { spot: NextSpot; world: RefObject<World | null> }) {
+export function GoalPointer({ spot, world }: { spot: NextSpot; world: RefObject<Board | null> }) {
   useLang();
   const ref = useRef<HTMLButtonElement>(null);
   const dart = useRef<HTMLSpanElement>(null);

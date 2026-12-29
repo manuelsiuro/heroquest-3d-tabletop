@@ -1,7 +1,7 @@
 // The quest's keyboard, from the key table (hud/keys.ts).
 import type { RefObject } from 'react';
 import { HERO_ORDER, type HeroClass } from '../../../engine/types';
-import type { World } from '../../../render/scene/world';
+import type { Board } from './board';
 import { useWindowKeys } from '../../components/hooks';
 import type { ActId, Menu } from '../../hud/heroButtons';
 import { KEYS } from '../../hud/keys';
@@ -9,7 +9,7 @@ import { KEYS } from '../../hud/keys';
 export function useGameKeys(o: {
   /** The quest intro or the game menu is up: the board takes no keys. */
   blocked: boolean;
-  world: RefObject<World | null>;
+  world: RefObject<Board | null>;
   act(id: ActId): void;
   selectHero(id: HeroClass): void;
   /** Opens or closes the spellbook or the belt. */

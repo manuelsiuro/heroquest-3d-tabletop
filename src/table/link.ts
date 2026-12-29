@@ -1,7 +1,7 @@
 // A device's line to the host. It comes back by itself when it is cut; an order on its way when that
 // happens is sent again under the same number, which the host carries out once.
 
-import { PROTOCOL, type Known, type Role, type Shown, type ToDevice, type ToHost } from './protocol';
+import { PROTOCOL, type Known, type Role, type Shown, type Talk, type ToDevice, type ToHost } from './protocol';
 import type { News, Order, PlayerId } from './types';
 
 export interface LinkState {
@@ -13,6 +13,8 @@ export interface LinkState {
   room: Shown | null;
   /** What the shared screens have shown; null: there is none. */
   seen: number | null;
+  /** On a shared screen: the talk that one of the players has open. */
+  talk: Talk | null;
   /** Of the leader: who asks for a player back. */
   knocks: Array<{ knock: string; as: PlayerId }>;
   /** The leader has been asked about this device. */
@@ -47,7 +49,7 @@ interface Pending {
 }
 
 export class Link {
-  state: LinkState = { line: 'joining', you: null, known: [], room: null, seen: null, knocks: [], waiting: false, delay: null };
+  state: LinkState = { line: 'joining', you: null, known: [], room: null, seen: null, talk: null, knocks: [], waiting: false, delay: null };
   private ws: WebSocket | null = null;
   private device: string | undefined;
   private heard = 0;
@@ -163,7 +165,7 @@ export class Link {
         clearTimeout(this.retry);
         this.device = m.device;
         this.o.keep(m.device);
-        this.set({ line: 'open', you: m.you, known: m.known, room: m.room, waiting: false, ...(other ? { knocks: [] } : {}) });
+        this.set({ line: 'open', you: m.you, known: m.known, room: m.room, waiting: false, talk: null, ...(other ? { knocks: [] } : {}) });
         // (what was asked of a table that is no longer there is not for this one)
         if (other || !m.you) this.settleAll('lan.err.gone');
         this.o.onTable?.(m.room);
@@ -189,6 +191,8 @@ export class Link {
         return this.o.onRefused?.(m.why);
       case 'seen':
         return this.set({ seen: m.rev });
+      case 'talk':
+        return this.set({ talk: m.talk });
       case 'knock': {
         const { knock, as } = m;
         const knocks = this.state.knocks.filter((k) => k.knock !== knock);

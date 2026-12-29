@@ -3,11 +3,12 @@ import { devBridge } from '../../../dev/bridge';
 import { devStep } from '../../../engine/devOps';
 import type { HeroClass } from '../../../engine/types';
 import type { World } from '../../../render/scene/world';
+import type { Board } from './board';
 import type { QuestEnd } from './questEnd';
 import type { QuestTable } from './useQuestPlay';
 
 /** The developer drawer (dev server only) runs its cheats through the same path as the player's actions. `changed`: what it shows has changed. */
-export function useDevLink(o: { world: RefObject<World | null>; table: QuestTable; openLevelUp(id: HeroClass): void; onEnd(end: QuestEnd): void }, changed: readonly unknown[]) {
+export function useDevLink(o: { world: RefObject<Board | null>; table: QuestTable; openLevelUp(id: HeroClass): void; onEnd(end: QuestEnd): void }, changed: readonly unknown[]) {
   const latest = useRef(o);
   latest.current = o;
   const { world, table } = o;
@@ -15,7 +16,8 @@ export function useDevLink(o: { world: RefObject<World | null>; table: QuestTabl
     if (!import.meta.env.DEV) return;
     devBridge.game = {
       state: table.state,
-      world: () => world.current,
+      // (the drawer is for the 3D table)
+      world: () => world.current as World | null,
       busy: table.busy,
       run: async (fn) => {
         if (table.busy()) return 'busy';

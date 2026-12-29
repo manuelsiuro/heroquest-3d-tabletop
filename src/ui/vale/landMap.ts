@@ -1,28 +1,44 @@
-// A land's 3D map on its canvas, kept clear of what the screen lays over it.
+// What a land's map is, as its screen knows it: the 3D one (Vale3d.tsx), or the drawn one of a phone beside
+// a shared screen (ui/lan/pad/sheetMap.ts).
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { PlaceId } from '../../content/world/places';
 import type { RegionId } from '../../content/world/region';
 import type { Settings } from '../../game/settings';
-import { createValeMap, type ValeMap } from '../../render/vale/valeMap';
+import type { ValeMap, ValeMapOptions } from '../../render/vale/valeMap';
 import type { Box } from './names';
 import type { NamesHandle } from './PlaceNames';
 
-export function useValeMap(
-  map: RefObject<ValeMap | null>,
-  o: {
-    region: RegionId;
-    canvas: RefObject<HTMLCanvasElement | null>;
-    /** The plates over the map's top left, and the panel beside or below it: the last thing in it is the sheet. */
-    top: RefObject<HTMLElement | null>;
-    panel: RefObject<HTMLElement | null>;
-    names: RefObject<NamesHandle | null>;
-    settings: Settings;
-    tall: boolean;
-    /** On a short screen the plates count (on a tall one they always do), but nothing is above whoever is met. */
-    platesOver: boolean;
-    onPick(p: PlaceId): void;
-  }
-) {
+export type LandMap = Pick<ValeMap, 'show' | 'walk' | 'greet' | 'focus'>;
+
+export interface LandMapOptions {
+  region: RegionId;
+  canvas: RefObject<HTMLCanvasElement | null>;
+  /** The plates over the map's top left, and the panel beside or below it: the last thing in it is the sheet. */
+  top: RefObject<HTMLElement | null>;
+  panel: RefObject<HTMLElement | null>;
+  names: RefObject<NamesHandle | null>;
+  settings: Settings;
+  tall: boolean;
+  /** On a short screen the plates count (on a tall one they always do), but nothing is above whoever is met. */
+  platesOver: boolean;
+  onPick(p: PlaceId): void;
+}
+
+export type UseLandMap = (
+  map: RefObject<LandMap | null>,
+  o: LandMapOptions
+) => {
+  /** There is no map: a list of its places instead. */
+  failed: boolean;
+  /** Reads again what the screen lays over the map. */
+  lay(): void;
+  /** What the names of the places must keep clear of. */
+  measure(): { free: Box; over: Box[] };
+};
+
+/** The map's place on its screen, whichever draws it. */
+export const landMapBy = (create: (canvas: HTMLCanvasElement, o: ValeMapOptions) => ValeMap): UseLandMap => (shown, o) => {
+  const map = shown as RefObject<ValeMap | null>;
   const { region, canvas, top, panel, names, tall } = o;
   const { quality, reducedMotion } = o.settings;
   const [failed, setFailed] = useState(false);
@@ -39,7 +55,7 @@ export function useValeMap(
   useEffect(() => {
     if (!canvas.current) return;
     try {
-      map.current = createValeMap(canvas.current, {
+      map.current = create(canvas.current, {
         region,
         quality: quality === 'auto' ? (matchMedia('(pointer: coarse)').matches ? 'medium' : 'high') : quality,
         auto: quality === 'auto',
@@ -89,4 +105,4 @@ export function useValeMap(
   };
 
   return { failed, lay, measure };
-}
+};

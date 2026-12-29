@@ -7,7 +7,7 @@ import type { CampDo } from '../../engine/camp/step';
 import { Campaign, unlockedQuests } from '../../engine/campaign';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
-import type { QuestMark } from '../../render/title';
+import type { QuestMark } from '../../render/menuState';
 import { BlessingChip } from '../camp/BlessingChip';
 import { CampCompany } from '../camp/CampCompany';
 import { CampfireButton } from '../camp/Campfire';

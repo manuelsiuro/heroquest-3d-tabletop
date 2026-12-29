@@ -4,7 +4,8 @@
 import { useEffect } from 'react';
 import type { RegionId } from '../../content/world/region';
 import type { HeroClass } from '../../engine/types';
-import { INITIAL_MENU_STATE, type MenuStage, type MenuState, type QuestMark, type TitleScene } from '../../render/title';
+import { INITIAL_MENU_STATE, type MenuStage, type MenuState, type QuestMark } from '../../render/menuState';
+import type { TitleScene } from '../../render/title';
 import type { RigAnim } from '../../render/types';
 import { useViewport } from '../components/hooks';
 

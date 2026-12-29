@@ -17,11 +17,10 @@ import type { QuestSave, QuestStore } from '../../../game/saves';
 import { upFor } from '../../../table/feed';
 import type { Settings } from '../../../game/settings';
 import { t } from '../../../i18n';
-import { animate } from '../../../render/animator';
 import type { DiceTray } from '../../../render/dice3d';
-import type { World } from '../../../render/scene/world';
 import { linesFor, newNarration, type LogLine } from '../../chronicle';
 import { questText, ref } from '../../text';
+import type { Board, BoardMade } from './board';
 import { followTableAudio } from './tableAudio';
 import { questEnd, type QuestEnd } from './questEnd';
 import type { RemoteQuest } from './remote';
@@ -44,7 +43,9 @@ export function useQuestPlay(o: {
   /** The table this quest is played at with others: its host plays the rules. */
   remote?: RemoteQuest;
   settings: RefObject<Settings>;
-  world: RefObject<World | null>;
+  world: RefObject<Board | null>;
+  /** Plays a step on the board (none: it is only told). */
+  onBoard?: BoardMade['play'];
   tray: RefObject<DiceTray | null>;
   /** An action is asked for: the questions and tips on screen are out of date. */
   onOrder(): void;
@@ -139,7 +140,8 @@ export function useQuestPlay(o: {
         latest.current.onEvent(e);
       };
       try {
-        if (w) await animate(w, prev, res.state, res.events, { ...hooks, event: onEvent }, { fast: st.fast, reducedMotion: st.reducedMotion });
+        const { onBoard } = latest.current;
+        if (onBoard) await onBoard(prev, res, { ...hooks, event: onEvent }, { fast: st.fast, reducedMotion: st.reducedMotion });
         else res.events.forEach(onEvent);
       } catch (err) {
         console.error(err);
@@ -210,6 +212,16 @@ export function useQuestPlay(o: {
         const next = feed.next();
         if (!next) break;
         const { remote } = latest.current;
+        // (the shared screen still shows it: nothing can be done here meanwhile)
+        const wait = remote.ready(next.rev);
+        if (wait) {
+          busyRef.current = true;
+          setPlaying(true);
+          await wait;
+          busyRef.current = false;
+          setPlaying(false);
+          if (!on) break;
+        }
         if (next.events) {
           const ours = next.by === remote.you;
           if (ours) brought.current = next.events;

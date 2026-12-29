@@ -1,40 +1,69 @@
 // The game at a table of several (src/table/), on a page that the table's host serves: the host's own page
 // on its computer, and a player's place at the table everywhere. The website never loads this.
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import { regionIn } from '../../content/world/regions';
 import { audio } from '../../game/audio';
 import { useSettings } from '../../game/settings';
 import { KEYS, readJSON, writeJSON } from '../../game/storage';
 import { voice } from '../../game/voice';
 import { t, useLang } from '../../i18n';
+import { ROLES, type Role } from '../../table/protocol';
 import { headOf } from '../../table/seats';
 import { useAudioUnlock, useHoverSound, useSettingsAtWork } from '../app/globalEffects';
+import { DeviceIs, type Device } from '../components/device';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { useTransient } from '../components/hooks';
 import { ConfirmBar } from '../hud/ConfirmBar';
 import { landScene } from '../lands';
-import { MenuBackdrop } from '../stage/MenuBackdrop';
+import { SettingsPanel } from '../screens/Settings';
 import { Corner } from './Chat';
 import { Desk, deskState, type DeskState } from './Desk';
 import { Join } from './Join';
 import { Page } from './parts';
 import { Play } from './Play';
+import { RolePage } from './Role';
 import { LanSession } from './session';
 import { TableScreen } from './Table';
 import { VotePanel } from './VotePanel';
+import { Lobby, useAddress, WallCorner } from './Wall';
 import { nameOf } from './words';
+
+const MenuBackdrop = lazy(() => import('../stage/MenuBackdrop').then((m) => ({ default: m.MenuBackdrop })));
+/** What stands behind the pages: the menus' scene, but on a phone that draws no 3D. */
+const Behind = ({ plain }: { plain?: boolean }) => (
+  <>
+    <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_30%,#3a1c0c_0%,#0b0a09_75%)]" aria-hidden="true" />
+    {!plain && (
+      <Suspense fallback={null}>
+        <MenuBackdrop />
+      </Suspense>
+    )}
+  </>
+);
+
+const DEVICE: Record<Role, Device> = { classic: 'whole', pad: 'hand', display: 'wall' };
 
 /** What this device remembers of its host: who it is there, and the table's word. */
 interface Remembered {
   device?: string;
   code?: string;
+  role?: Role;
 }
 const remembered = () => readJSON<Remembered>(KEYS.lan, {});
 const remember = (r: Remembered) => writeJSON(KEYS.lan, { ...remembered(), ...r });
 
+/** What the address asks this device to be (`&as=display`), else what it was last time. */
+const roleOf = (): Role | null => {
+  const asked = new URLSearchParams(location.search).get('as') ?? remembered().role;
+  return ROLES.find((r) => r === asked) ?? null;
+};
+
 export function LanApp() {
   useLang();
-  useSettingsAtWork(useSettings());
+  const [role, setRole] = useState<Role | null>(roleOf);
+  const settings = useSettings();
+  // (the music and the voices are the shared screen's: in the same room, once is enough)
+  useSettingsAtWork(role === 'pad' ? { ...settings, music: 0, voice: 0 } : settings);
   useHoverSound();
   useAudioUnlock();
   /** The table's word: from the address the host shows. */
@@ -52,11 +81,36 @@ export function LanApp() {
     <ErrorBoundary onReset={() => location.reload()}>
       <div className="relative h-full w-full bg-ink">
         {code !== null ? (
-          <Seat code={code} onDesk={desk ? () => setCode(null) : undefined} />
+          role ? (
+            <DeviceIs value={DEVICE[role]}>
+              <Seat key={role} role={role} code={code} onDesk={desk ? () => setCode(null) : undefined} onRole={() => setRole(null)} />
+            </DeviceIs>
+          ) : (
+            <>
+              <Behind plain />
+              <RolePage
+                now={remembered().role ?? null}
+                onPick={(r) => {
+                  remember({ role: r });
+                  setRole(r);
+                }}
+                onBack={desk ? () => setCode(null) : undefined}
+              />
+            </>
+          )
         ) : (
           <>
-            <MenuBackdrop />
-            {desk && <Desk first={desk} onPlay={setCode} />}
+            <Behind />
+            {desk && (
+              <Desk
+                first={desk}
+                onPlay={(word, as) => {
+                  remember({ role: as });
+                  setRole(as);
+                  setCode(word);
+                }}
+              />
+            )}
           </>
         )}
       </div>
@@ -64,19 +118,26 @@ export function LanApp() {
   );
 }
 
-function openSession(code: string): LanSession {
+function openSession(code: string, role: Role): LanSession {
   const { protocol, host } = location;
   remember({ code });
-  return new LanSession({ url: `${protocol === 'https:' ? 'wss' : 'ws'}://${host}/table`, code, device: remembered().device, keep: (device) => remember({ device }) });
+  return new LanSession({ url: `${protocol === 'https:' ? 'wss' : 'ws'}://${host}/table`, code, role, device: remembered().device, keep: (device) => remember({ device }) });
 }
 
-function Seat({ code, onDesk }: { code: string; onDesk?(): void }) {
+interface Ways {
+  /** Back to the host's page (none: this is not its computer). */
+  onDesk?(): void;
+  /** To choose again what this device is. */
+  onRole(): void;
+}
+
+function Seat({ code, role, ...ways }: Ways & { code: string; role: Role }) {
   const [session, setSession] = useState<LanSession | null>(null);
   useEffect(() => {
-    const s = openSession(code);
+    const s = openSession(code, role);
     setSession(s);
     // (a phone that wakes up, or finds its network again)
-    const wake = () => document.visibilityState === 'visible' && s.link.wake();
+    const wake = () => (document.visibilityState === 'visible' ? s.link.wake() : s.unseen());
     document.addEventListener('visibilitychange', wake);
     addEventListener('online', wake);
     addEventListener('pageshow', wake);
@@ -86,17 +147,21 @@ function Seat({ code, onDesk }: { code: string; onDesk?(): void }) {
       removeEventListener('pageshow', wake);
       s.close();
     };
-  }, [code]);
-  return session && <AtTable session={session} onDesk={onDesk} />;
+  }, [code, role]);
+  return session && <AtTable session={session} code={code} {...ways} />;
 }
 
-function AtTable({ session, onDesk }: { session: LanSession; onDesk?(): void }) {
+function AtTable({ session, code, onDesk, onRole }: Ways & { session: LanSession; code: string }) {
+  const wall = session.role === 'display';
   const view = useSyncExternalStore(session.listen, session.look);
   const { link, screen, campaign, note } = view;
   const { room, you, line } = link;
   const [words, setWords] = useTransient<string>((w) => Math.max(3200, w.length * 65));
   useEffect(() => setWords(note?.words ?? null), [note, setWords]);
   const [marking, setMarking] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const url = useAddress(code);
+  useWall(wall);
   useEffect(() => {
     setMarking(false);
     return voice.stop;
@@ -109,7 +174,8 @@ function AtTable({ session, onDesk }: { session: LanSession; onDesk?(): void }) 
     if (!inQuest) audio.setScene(onMap ? landScene(land) : 'title');
   }, [inQuest, onMap, land]);
 
-  const seated = Boolean(room && you);
+  // (a shared screen has a place at the table, and nobody in it)
+  const seated = Boolean(room && (you || wall));
   let page;
   if (line === 'closed')
     page = (
@@ -129,21 +195,31 @@ function AtTable({ session, onDesk }: { session: LanSession; onDesk?(): void }) 
         <p role="status">{t('lan.noTable.text')}</p>
       </Page>
     );
-  else if (!you) page = <Join session={session} link={link} />;
-  else if (screen.id === 'table' || !campaign) page = <TableScreen session={session} room={room} you={you} />;
-  else page = <Play session={session} view={view} room={room} you={you} marking={marking} onMarked={() => setMarking(false)} />;
+  else if (wall && (screen.id === 'table' || !campaign)) page = <Lobby room={room} url={url} />;
+  else if (!you && !wall) page = <Join session={session} link={link} onRole={onRole} />;
+  else if (screen.id === 'table' || !campaign) page = <TableScreen session={session} room={room} you={you!} onRole={onRole} />;
+  else page = <Play session={session} view={view} room={room} you={you ?? ''} marking={marking} onMarked={() => setMarking(false)} />;
 
-  const knock = seated && headOf(room!) === you ? link.knocks[0] : undefined;
+  const knock = you && room && headOf(room!) === you ? link.knocks[0] : undefined;
   return (
     <>
-      {screen.id !== 'quest' && !(seated && onMap) && <MenuBackdrop />}
-      <div key={seated ? screen.id : 'out'} className="anim-screen absolute inset-0">
+      {screen.id !== 'quest' && !(seated && onMap) && <Behind plain={session.role === 'pad'} />}
+      <div key={seated ? screen.id : 'out'} className={`anim-screen absolute inset-0 ${wall ? 'lan-wall' : ''}`} inert={wall && seated}>
         {page}
       </div>
       {seated && (
         <>
-          <Corner key={room!.id} session={session} room={room!} you={you!} up={screen.id} onMark={screen.id === 'quest' ? () => setMarking(true) : undefined} />
-          {room!.vote && <VotePanel key={room!.vote.since} session={session} room={room!} vote={room!.vote} you={you!} />}
+          {wall ? (
+            <WallCorner key={room!.id} room={room!} url={url} up={campaign ? screen.id : 'table'} onSettings={() => setSettings(true)} onLeave={onDesk ?? onRole} />
+          ) : (
+            <Corner key={room!.id} session={session} room={room!} you={you!} up={screen.id} onMark={screen.id === 'quest' ? () => setMarking(true) : undefined} />
+          )}
+          {room!.vote && <VotePanel key={room!.vote.since} session={session} room={room!} vote={room!.vote} you={you ?? ''} />}
+          {settings && (
+            <div data-own>
+              <SettingsPanel onClose={() => setSettings(false)} />
+            </div>
+          )}
         </>
       )}
       {knock && (
@@ -161,6 +237,22 @@ function AtTable({ session, onDesk }: { session: LanSession; onDesk?(): void }) 
       {line === 'lost' && room ? <Strip alert>{t('lan.lost')}</Strip> : words && !marking && <Strip>{words}</Strip>}
     </>
   );
+}
+
+/** On a shared screen the words are larger, and a key pressed by chance does nothing to the game. */
+function useWall(on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    document.documentElement.dataset.wall = '';
+    const hold = (e: KeyboardEvent) => {
+      if (!(e.target as Element).closest?.('[data-own],[role=dialog]')) e.stopImmediatePropagation();
+    };
+    window.addEventListener('keydown', hold, true);
+    return () => {
+      delete document.documentElement.dataset.wall;
+      window.removeEventListener('keydown', hold, true);
+    };
+  }, [on]);
 }
 
 /** A line at the top of the screen, over whatever is up. */

@@ -6,7 +6,7 @@ import { activeHero, boardOfState, folkOf } from '../../engine/queries';
 import { unheardFrom, type Unheard } from '../../engine/talk';
 import type { GameState } from '../../engine/types';
 import { t, useLang } from '../../i18n';
-import type { World } from '../../render/scene/world';
+import type { Board } from '../screens/game/board';
 import { Icon, type IconName } from '../forge/icons';
 import { cap, folkName, folkTitle, tr } from '../text';
 import { layNames, NAME_H } from '../vale/names';
@@ -55,7 +55,7 @@ export function nearestFolk(s: GameState): Neighbour | undefined {
 /** Over a head; where another name is in the way, a little higher, or beside the feet. */
 const AT = [-NAME_H - 2, -2 * NAME_H - 4, 34];
 
-export function FolkNames({ state: s, world, onPick }: { state: GameState; world: RefObject<World | null>; onPick(x: number, y: number): void }) {
+export function FolkNames({ state: s, world, onPick }: { state: GameState; world: RefObject<Board | null>; onPick(x: number, y: number): void }) {
   const lang = useLang();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const people = useMemo(() => neighbours(s), [s, lang]);

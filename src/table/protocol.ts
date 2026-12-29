@@ -1,7 +1,9 @@
 // What a device and the host say to each other, one JSON message at a time.
 
+import { FOLK_IDS, type FolkId } from '../content/world/folk';
+import { HERO_ORDER, type HeroClass } from '../engine/types';
 import { checkOrder } from './orders';
-import { maybe, oneOf, oneShape, text, whole, WRONG, yes } from './shape';
+import { maybe, oneOf, oneShape, orNull, shape, text, whole, WRONG, yes } from './shape';
 import { COLOURS, type Colour, type News, type Order, type Player, type PlayerId, type Quest, type Room } from './types';
 
 /** Changes with the messages: a page of another version loads itself again. */
@@ -13,6 +15,9 @@ export type Role = (typeof ROLES)[number];
 
 export const MOST_NAME = 16;
 
+/** A talk that a player has open: with whom, and how far (engine/talk.ts). */
+export type Talk = { hero: HeroClass; folk: FolkId; node: string };
+
 export type ToHost =
   /** The first word. `code`: the table's, from its picture code; `device`: what the host gave this device before. */
   | { m: 'hello'; v: number; code: string; device?: string; role: Role }
@@ -23,6 +28,8 @@ export type ToHost =
   | { m: 'order'; id: string; order: Order }
   /** This device has shown everything up to `rev`. */
   | { m: 'seen'; rev: number }
+  /** This player talks with a villager, or no longer: the shared screens show it. */
+  | { m: 'talk'; talk: Talk | null }
   | { m: 'ping'; at: number }
   /** Another number for oneself, or none. */
   | { m: 'pin'; pin?: string }
@@ -49,6 +56,7 @@ export type ToDevice =
   | { m: 'refused'; id?: string; why: string }
   /** What every shared screen has shown (null: there is none, nobody has to wait for it). */
   | { m: 'seen'; rev: number | null }
+  | { m: 'talk'; talk: Talk | null }
   /** Somebody asks the leader for a player back; `null`: no more. */
   | { m: 'knock'; knock: string; as: PlayerId | null }
   /** The leader has been asked. */
@@ -63,6 +71,7 @@ const check = oneShape<ToHost, 'm'>('m', {
   admit: { knock: text(), yes },
   order: { id: text(40), order: checkOrder },
   seen: { rev: whole() },
+  talk: { talk: orNull(shape({ hero: oneOf(HERO_ORDER), folk: oneOf(FOLK_IDS), node: text(40) })) },
   ping: { at: whole() },
   pin: { pin: maybe(text(8)) },
   leave: {},

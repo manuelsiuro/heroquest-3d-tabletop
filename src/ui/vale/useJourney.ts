@@ -9,8 +9,8 @@ import { campStep, type CampDo, type CampResult } from '../../engine/camp/step';
 import type { Campaign } from '../../engine/campaign';
 import { worldOf } from '../../engine/journey';
 import { audio } from '../../game/audio';
-import type { ValeMap } from '../../render/vale/valeMap';
 import { gainSound } from '../camp/Road';
+import type { LandMap } from './landMap';
 import type { Outcome } from './Meeting';
 
 /** One thing a company of several players did, on its way to being shown. */
@@ -33,7 +33,7 @@ export interface Followed {
   show(c: Campaign): void;
 }
 
-export function useJourney(c: Campaign, map: RefObject<ValeMap | null>, o: { follow?: Followed; act: CampDo; /** The food ran out on the way. */ onHungry(): void }) {
+export function useJourney(c: Campaign, map: RefObject<LandMap | null>, o: { follow?: Followed; act: CampDo; /** The food ran out on the way. */ onHungry(): void }) {
   const [walking, setWalking] = useState(false);
   /** What came of a meeting, still on screen: the campaign has moved on already, the company on the map has not. */
   const [met, setMet] = useState<{ before: Campaign; done: Outcome } | null>(null);

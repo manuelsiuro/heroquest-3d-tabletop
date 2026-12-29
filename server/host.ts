@@ -107,6 +107,8 @@ export async function startHost({ game, data, port, limits, tell = () => {} }: H
   /** Since when the next leg of a journey waits, and for which turn. */
   let leg: { rev: number; since: number } | null = null;
   let shownRev: number | null = null;
+  /** Who talks with a villager just now, for the shared screens. */
+  let speaker: Device | null = null;
 
   const clock = (): Clock => ({ now: Date.now(), seed: () => randomInt(1, 2 ** 31 - 1) });
 
@@ -314,6 +316,10 @@ export async function startHost({ game, data, port, limits, tell = () => {} }: H
       case 'seen':
         d.seen = Math.max(d.seen, Math.min(m.rev, room?.rev ?? 0));
         return paced();
+      case 'talk':
+        if (!d.player || (!m.talk && speaker !== d)) return;
+        speaker = m.talk && d;
+        return all({ m: 'talk', talk: m.talk }, (o) => o.role === 'display');
       case 'ping':
         return send(d, { m: 'pong', at: m.at });
       case 'pin':
@@ -452,6 +458,7 @@ export async function startHost({ game, data, port, limits, tell = () => {} }: H
     ws.on('close', () => {
       devices.delete(d);
       for (const k of knocks.values()) if (k.device === d) unknock(k);
+      if (speaker === d) hear(d, { m: 'talk', talk: null });
       if (d.player && room) rises(d.player);
       paced();
     });

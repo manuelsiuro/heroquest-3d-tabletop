@@ -10,6 +10,7 @@ import { cannotChoose, roadGold, type RoadGain } from '../../engine/road';
 import { audio } from '../../game/audio';
 import { useVoice } from '../../game/voice';
 import { t, useLang } from '../../i18n';
+import { useGoesOn } from '../components/device';
 import { Modal } from '../components/Modal';
 import { itemDesc } from '../contentText';
 import { Icon, type IconName } from '../forge/icons';
@@ -95,6 +96,7 @@ export function RoadScene({ campaign, act, onDone, told }: { campaign: Campaign;
   const id = met.road!;
   const words = done ? `road.${id}.${done.choice}.${done.ok ? 'ok' : 'bad'}` : `road.${id}.text`;
   useVoice(words);
+  useGoesOn(done ? onDone : null, [words]);
   const pick = (choice: RoadChoice | null) => {
     const r = act({ t: 'road', choice });
     if (told !== undefined) return;

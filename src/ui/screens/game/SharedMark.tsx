@@ -1,12 +1,12 @@
 // "Look here": the place another player shows, pointed at for a few seconds.
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import type { World } from '../../../render/scene/world';
+import type { Board } from './board';
 import { audio } from '../../../game/audio';
 import { Icon } from '../../forge/icons';
 
 const SHOWN = 5000;
 
-export function SharedMark({ mark, world }: { mark: { x: number; y: number; name: string; colour: string }; world: RefObject<World | null> }) {
+export function SharedMark({ mark, world }: { mark: { x: number; y: number; name: string; colour: string }; world: RefObject<Board | null> }) {
   const ref = useRef<HTMLDivElement>(null);
   const [up, setUp] = useState(true);
   const { x, y } = mark;

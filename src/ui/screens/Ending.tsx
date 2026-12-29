@@ -1,6 +1,6 @@
 // The end of the campaign: the last choice (once), the epilogue that it and everything before it made,
 // and the closing page with the ways on. Read again from the camp, it begins at the epilogue.
-import { useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { placeOf } from '../../content/world/places';
 import { chaptersOf, regionIn } from '../../content/world/regions';
 import type { Campaign } from '../../engine/campaign';
@@ -10,8 +10,20 @@ import type { PastStory } from '../../engine/reckoning';
 import { Closing, type Door } from '../ending/Closing';
 import { Epilogue } from '../ending/Epilogue';
 import { LastChoice } from '../ending/LastChoice';
-import { ValeBackdrop } from '../ending/ValeBackdrop';
+import { useDevice } from '../components/device';
 import { deedsDone } from '../lands';
+
+const LandBehind = lazy(() => import('../ending/ValeBackdrop').then((m) => ({ default: m.ValeBackdrop })));
+/** (a phone beside a shared screen draws no land: it is on the wall) */
+function ValeBackdrop(props: ComponentProps<typeof LandBehind>) {
+  const none = <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_60%_40%,#3a1c0c_0%,#0b0a09_70%)]" aria-hidden="true" />;
+  if (useDevice() === 'hand') return none;
+  return (
+    <Suspense fallback={none}>
+      <LandBehind {...props} />
+    </Suspense>
+  );
+}
 
 /** `story`: the ending of one before this one, read again: its epilogue only. */
 export function EndingScreen({ campaign, story, doors, onDecide, onLater }: { campaign: Campaign; story?: PastStory; doors: readonly Door[]; onDecide(way: string): void; onLater(): void }) {

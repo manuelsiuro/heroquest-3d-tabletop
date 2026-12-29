@@ -8,7 +8,9 @@ import { Confirm } from '../components/Modal';
 import { Icon } from '../forge/icons';
 import { LAND_LOOK, landName } from '../lands';
 import { questT } from '../text';
+import type { Role } from '../../table/protocol';
 import { Field, INPUT, Page } from './parts';
+import { Qr } from './Qr';
 
 interface Summary {
   id: string;
@@ -46,26 +48,9 @@ export async function deskState(): Promise<DeskState | null> {
   }
 }
 
-function Qr({ url }: { url: string }) {
-  const [svg, setSvg] = useState('');
-  useEffect(() => {
-    let on = true;
-    void import('qrcode-generator').then(({ default: qrcode }) => {
-      const qr = qrcode(0, 'M');
-      qr.addData(url);
-      qr.make();
-      if (on) setSvg(`data:image/svg+xml,${encodeURIComponent(qr.createSvgTag({ cellSize: 8, margin: 24 }))}`);
-    });
-    return () => {
-      on = false;
-    };
-  }, [url]);
-  return svg ? <img src={svg} alt={url} className="aspect-square w-52 rounded-sm bg-white [@media(max-height:520px)]:w-36" /> : <span className="block aspect-square w-52" />;
-}
-
 const SMALL = 'f-btn !min-h-11 !px-3 !text-[0.8rem]';
 
-export function Desk({ first, onPlay }: { first: DeskState; onPlay(code: string): void }) {
+export function Desk({ first, onPlay }: { first: DeskState; onPlay(code: string, role: Role): void }) {
   const [s, setS] = useState(first);
   const [why, setWhy] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -107,8 +92,11 @@ export function Desk({ first, onPlay }: { first: DeskState; onPlay(code: string)
               <button className={SMALL} onClick={() => void act('close')}>
                 {t('lan.desk.close')}
               </button>
-              <button className="f-btn f-btn-ember !min-h-12 flex-1 sm:flex-none sm:px-8" onClick={() => onPlay(s.code)}>
+              <button className="f-btn !min-h-12 flex-1 sm:flex-none sm:px-6" onClick={() => onPlay(s.code, 'classic')}>
                 {t('lan.desk.play')}
+              </button>
+              <button className="f-btn f-btn-ember !min-h-12 flex-1 sm:flex-none sm:px-6" onClick={() => onPlay(s.code, 'display')}>
+                {t('lan.desk.show')}
               </button>
             </>
           )
@@ -121,7 +109,7 @@ export function Desk({ first, onPlay }: { first: DeskState; onPlay(code: string)
         )}
         {open && (
           <section className="flex flex-wrap items-center gap-5">
-            {urls.length > 0 && <Qr url={urls[0]} />}
+            {urls.length > 0 && <Qr url={urls[0]} className="w-52 [@media(max-height:520px)]:w-36" />}
             <div className="flex min-w-0 flex-1 basis-64 flex-col gap-2">
               <h2 className="f-title text-[1.25rem]">{called(open)}</h2>
               {urls.length ? (
@@ -141,7 +129,9 @@ export function Desk({ first, onPlay }: { first: DeskState; onPlay(code: string)
               <p className="text-[0.9rem] text-[#cdbb98]" role="status">
                 {t('lan.desk.devices', { n: s.devices.length })}
               </p>
-              <p className="text-[0.84rem] leading-snug text-[#cdbb98]">{t('lan.desk.keep')}</p>
+              <p className="text-[0.84rem] leading-snug text-[#cdbb98]">
+                {t('lan.desk.ways')} {t('lan.desk.keep')}
+              </p>
               <details className="text-[0.88rem] leading-snug text-[#cdbb98]">
                 <summary className="flex min-h-11 cursor-pointer items-center underline">{t('lan.desk.help')}</summary>
                 <ul className="flex list-disc flex-col gap-1 pl-5">

@@ -41,13 +41,13 @@ import { unread } from "./engine/logbook";
 import type { GameState } from "./engine/types";
 
 // Heavy secondary screens loaded on demand to keep initial App Shell fast
-const Game = lazy(() => import("./ui/screens/Game").then((m) => ({ default: m.Game })));
+const Game = lazy(() => import("./ui/screens/Game3d").then((m) => ({ default: m.Game3d })));
 const Help = lazy(() => import("./ui/screens/Help").then((m) => ({ default: m.Help })));
 const DelveScreen = lazy(() => import("./ui/screens/Delve").then((m) => ({ default: m.DelveScreen })));
 const DescendScreen = lazy(() => import("./ui/screens/Delve").then((m) => ({ default: m.DescendScreen })));
 const Logbook = lazy(() => import("./ui/log/Logbook").then((m) => ({ default: m.Logbook })));
 const JournalScreen = lazy(() => import("./ui/screens/Journal").then((m) => ({ default: m.JournalScreen })));
-const ValeScreen = lazy(() => import("./ui/screens/Vale").then((m) => ({ default: m.ValeScreen })));
+const ValeScreen = lazy(() => import("./ui/screens/Vale3d").then((m) => ({ default: m.Vale3d })));
 const OpeningScreen = lazy(() => import("./ui/screens/Opening").then((m) => ({ default: m.OpeningScreen })));
 const EndingScreen = lazy(() => import("./ui/screens/Ending").then((m) => ({ default: m.EndingScreen })));
 const NextReckoning = lazy(() => import("./ui/screens/NextReckoning").then((m) => ({ default: m.NextReckoning })));

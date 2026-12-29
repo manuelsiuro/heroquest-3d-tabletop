@@ -6,7 +6,7 @@ import { moveOf } from '../../content/bosses';
 import { monsterById } from '../../engine/queries';
 import type { GameEvent } from '../../engine/types';
 import type { BurstKind } from '../types';
-import { omenSigns } from '../scene/omenMarks';
+import { omenSigns } from '../scene/omenSigns';
 import { type Handlers, TEXT } from './context';
 
 type TraitNote = Extract<GameEvent, { t: 'trait' }>['trait'];

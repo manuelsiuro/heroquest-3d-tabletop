@@ -43,6 +43,10 @@
   html[data-text-size='large'] {
     --text-scale: 1.125;
   }
+  /* the shared screen of a table: read from the sofa */
+  html[data-wall] {
+    --text-scale: 1.2;
+  }
   /* a phone on its side: nothing under the camera's notch */
   #root {
     box-sizing: border-box;

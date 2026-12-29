@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { makeCanvas } from './canvas';
 import { glowMaterial, metalMaterial, paintMaterial, woodMaterial } from './materials';
 import { drawMap, MAP_D, MAP_W } from './menuMapSheet';
-import { mergeAll, type QuestMark, SITES, sitesOf, type Stage, type StageCtx } from './menuStages';
+import type { QuestMark } from './menuState';
+import { mergeAll, SITES, sitesOf, type Stage, type StageCtx } from './menuStages';
 import type { RegionId } from '../content/world/region';
 
 /** Where it stands in the title scene's world. */

@@ -1,24 +1,14 @@
 // The quest's 3D table and shared-context dice tray: built once when the game screen mounts,
 // kept in step with the graphics settings, disposed when it leaves.
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { visibleOf } from '../../../engine/queries';
-import type { BoardWeather } from '../../../content/world/weather';
-import type { GameState } from '../../../engine/types';
-import type { Settings } from '../../../game/settings';
 import { audio } from '../../../game/audio';
+import { animate } from '../../../render/animator';
 import { DiceTray } from '../../../render/dice3d';
-import { PickResult, World } from '../../../render/scene/world';
+import { World } from '../../../render/scene/world';
+import type { BoardMade, UseBoard } from './board';
 
-export function useWorld(o: {
-  canvas: RefObject<HTMLCanvasElement | null>;
-  tray: RefObject<HTMLDivElement | null>;
-  /** The state the table is built from. */
-  start: GameState;
-  settings: Settings;
-  weather?: BoardWeather;
-  onPick(p: PickResult, kind: 'hover' | 'click'): void;
-  onContextLost?(lost: boolean): void;
-}) {
+export const useWorld: UseBoard = (o) => {
   const world = useRef<World | null>(null);
   const tray = useRef<DiceTray | null>(null);
   const [failed, setFailed] = useState(false);
@@ -77,5 +67,14 @@ export function useWorld(o: {
     world.current?.setQuality(settings.quality);
   }, [settings.quality]);
 
-  return { world, tray, failed };
-}
+  const play = useCallback<NonNullable<BoardMade['play']>>(async (prev, res, hooks, st) => {
+    const board = world.current;
+    // (left in the middle of a step, the board may lack what the step still wants to show)
+    if (board) await animate(board, prev, res.state, res.events, hooks, st).catch((e: unknown) => {
+      if (board.alive) throw e;
+    });
+    else for (const e of res.events) hooks.event?.(e);
+  }, []);
+
+  return { world, tray, failed, play };
+};

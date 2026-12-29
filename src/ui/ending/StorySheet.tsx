@@ -4,6 +4,7 @@ import { useEffect, type ReactNode, type Ref } from 'react';
 import { audio } from '../../game/audio';
 import { useVoice, voice } from '../../game/voice';
 import { t } from '../../i18n';
+import { useGoesOn } from '../components/device';
 import { inFieldOrDialog, useWindowKeys } from '../components/hooks';
 import { Icon } from '../forge/icons';
 
@@ -45,6 +46,8 @@ export function StorySheet({ kicker, title, face, lines, page, of, next, skip, o
   useEffect(() => {
     if (rest) rest.split(',').forEach((k) => voice.then(k));
   }, [rest]);
+
+  useGoesOn(onNext, lines);
 
   const turn = (go: () => void) => {
     audio.play('page');
@@ -97,7 +100,7 @@ export function StorySheet({ kicker, title, face, lines, page, of, next, skip, o
             ))}
           </p>
           {page < of - 1 && (
-            <button className="min-h-11 px-2 text-[0.86rem] text-[#cdbb98] underline decoration-[#7d6f5d] underline-offset-4" onClick={() => turn(onSkip)}>
+            <button className="skip min-h-11 px-2 text-[0.86rem] text-[#cdbb98] underline decoration-[#7d6f5d] underline-offset-4" onClick={() => turn(onSkip)}>
               {skip}
             </button>
           )}

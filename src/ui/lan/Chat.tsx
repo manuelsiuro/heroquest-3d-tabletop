@@ -11,7 +11,7 @@ import { Icon } from '../forge/icons';
 import { COLOUR, INPUT } from './parts';
 import type { LanSession } from './session';
 
-function Line({ line, room }: { line: ChatLine; room: Shown }) {
+export function Line({ line, room }: { line: ChatLine; room: Shown }) {
   const by = room.players.find((p) => p.id === line.by);
   return (
     <p className="text-[0.95rem] leading-snug break-words text-[#f0dcb4]">

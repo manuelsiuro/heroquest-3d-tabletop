@@ -12,8 +12,9 @@ import { BELT_ITEMS, type GameState, type HeroClass } from '../../engine/types';
 import { audio } from '../../game/audio';
 import type { QuestSave, QuestStore } from '../../game/saves';
 import { updateSettings, useSettings } from '../../game/settings';
-import { omenSigns } from '../../render/scene/omenMarks';
+import { omenSigns } from '../../render/scene/omenSigns';
 import { t, useLang } from '../../i18n';
+import { useDevice } from '../components/device';
 import type { CameraView, PickResult } from '../../render/scene/world';
 import { takeStart } from '../barks';
 import { ActionBar } from '../hud/ActionBar';
@@ -48,16 +49,18 @@ import { useGameKeys } from './game/useGameKeys';
 import { useOrders } from './game/useOrders';
 import { usePanels } from './game/usePanels';
 import { usePicking, type GroundTipAt, type PendingMove } from './game/usePicking';
+import type { UseBoard } from './game/board';
 import type { RemoteQuest } from './game/remote';
 import { SharedMark } from './game/SharedMark';
 import type { QuestEnd } from './game/questEnd';
 import { useQuestPlay } from './game/useQuestPlay';
-import { useWorld } from './game/useWorld';
 
 const NO_PLANS: readonly FoePlan[] = [];
 const VIEWS: CameraView[] = ['table', 'iso', 'top', 'hero'];
 
 export function Game(props: {
+  /** What it is played on (Game3d.tsx: the 3D table). */
+  board: UseBoard;
   /** The game as it begins (App makes it, so that its figures are loaded first), or as it was saved. */
   start: GameState;
   campaign: Campaign;
@@ -77,6 +80,9 @@ export function Game(props: {
   onSettings(): void;
 }) {
   const lang = useLang();
+  /** On a wall nobody touches it: no actions, and the view goes with whoever acts. */
+  const device = useDevice();
+  const wall = device === 'wall';
   const settings = useSettings();
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -104,7 +110,8 @@ export function Game(props: {
 
   /** What the board tells, answered by the hooks below. */
   const fromBoard = useRef<{ onPick(p: PickResult, kind: 'hover' | 'click'): void; say(text: string): void }>({ onPick: () => {}, say: () => {} });
-  const { world, tray, failed } = useWorld({
+  const { board: useBoard } = props;
+  const { world, tray, failed, play } = useBoard({
     canvas: canvasRef,
     tray: trayRef,
     start: props.start,
@@ -131,6 +138,7 @@ export function Game(props: {
     settings: settingsRef,
     world,
     tray,
+    onBoard: play,
     onOrder: () => {
       setEndConfirm(null);
       setGuarding(false);
@@ -159,7 +167,17 @@ export function Game(props: {
   const { intro, covered, setInventory, setLevelMap, setMenu } = panels;
   const reach = useMemo(() => (h && h.alive && h.turn.rolled != null && h.turn.moveLeft > 0 ? reachable(s, h.id) : null), [s, h]);
   const spot = useMemo(() => nextSpot(s), [s]);
-  useFollowHero(world, h, !busy && !intro);
+  useFollowHero(world, h ?? (wall && s.phase === 'heroes' ? activeHero(s) : null), !busy && !intro, wall);
+  // the table has begun: whoever still reads the first page on their phone keeps nobody waiting
+  const { setIntro } = panels;
+  useEffect(() => {
+    if (wall && busy) setIntro(false);
+  }, [wall, busy, setIntro]);
+  // the eyes are on the shared screen: a phone says by itself that it is its player's turn (iPhones cannot)
+  const calls = device === 'hand' && !quest.peaceful && h !== null && !busy;
+  useEffect(() => {
+    if (calls) navigator.vibrate?.(70);
+  }, [calls, s.round]);
   // into a village: the view opens on the company and the villager nearest to it
   useEffect(() => {
     const near = quest.peaceful && !intro && !props.resume ? nearestFolk(props.start) : undefined;
@@ -248,6 +266,7 @@ export function Game(props: {
   const orders = useOrders(table, { setMode, setChoices, endConfirm, setEndConfirm, guarding, setGuarding, openTrade: panels.openTrade, openTalk: panels.openTalk, strike });
   fromBoard.current = {
     onPick: (p, kind) => {
+      if (wall) return;
       if (!remote?.marking || kind !== 'click' || p.tile == null) return onPick(p, kind);
       const { w } = boardOfState(s);
       remote.onMark(p.tile % w, Math.floor(p.tile / w));
@@ -258,7 +277,7 @@ export function Game(props: {
   // the open list as the player sees it (the belt shows only with something in it)
   const listShown = h != null && (barMenu === 'spells' || (barMenu === 'belt' && BELT_ITEMS.some((it) => beltCount(h, it) > 0)));
   useGameKeys({
-    blocked: covered,
+    blocked: covered || wall,
     world,
     act: orders.act,
     selectHero,
@@ -291,11 +310,11 @@ export function Game(props: {
   const question = Boolean(endConfirm || guarding || choices || pendingMove);
   const asking = question || Boolean(groundTip?.strike);
   // the lessons belong to the first quest; Guard's comes once, wherever its moment does
-  const tip = coach.hidden || !settings.coach || intro || idle ? null : isLesson(quest, s) ? coachTip(s, coach, matchMedia('(pointer: coarse)').matches) : !settings.guardTold && guardMoment(s) ? 'guard' : null;
+  const tip = coach.hidden || !settings.coach || intro || idle || wall ? null : isLesson(quest, s) ? coachTip(s, coach, matchMedia('(pointer: coarse)').matches) : !settings.guardTold && guardMoment(s) ? 'guard' : null;
   if (tip === 'guard') guardLesson.current = true;
 
   return (
-    <div ref={rootRef} className="relative h-full w-full overflow-hidden bg-ink select-none" {...pointerProps}>
+    <div ref={rootRef} data-board className="relative h-full w-full overflow-hidden bg-ink select-none" {...pointerProps}>
       <div className="absolute inset-0">
         <canvas ref={canvasRef} className="block h-full w-full touch-none" aria-label={questT(quest.id, 'title')} />
       </div>
@@ -319,7 +338,7 @@ export function Game(props: {
         className="pointer-events-none absolute right-2 flex flex-col items-end gap-1 sm:right-4"
         style={{ bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px))' }}
       >
-        <div ref={trayRef} className="h-[6.5rem] w-[13.75rem] sm:h-[7.5rem] sm:w-[16.25rem]" aria-hidden="true" />
+        <div ref={trayRef} hidden={device === 'hand'} className="h-[6.5rem] w-[13.75rem] sm:h-[7.5rem] sm:w-[16.25rem]" aria-hidden="true" />
         {diceCaption && (
           <p className="dice-caption forge-ui f-plate f-num px-4 py-1.5 text-[0.8rem] tracking-[0.06em] text-[#ffd9a0]" role="status">
             {diceCaption}
@@ -327,7 +346,7 @@ export function Game(props: {
         )}
       </div>
 
-      <ActionBar
+      {!wall && <ActionBar
         state={s}
         busy={busy || idle}
         foes={foesTurn}
@@ -342,7 +361,7 @@ export function Game(props: {
         onRefused={orders.refused}
         menu={barMenu}
         setMenu={setBarMenu}
-      />
+      />}
 
       {choices && !busy && <ChoiceBar choices={choices} onHover={setHover} onPick={(a) => void dispatch(a)} onClose={() => setChoices(null)} />}
       {pendingMove && h && !busy && (
@@ -433,7 +452,7 @@ export function Game(props: {
           }}
         />
       )}
-      <GamePanels s={s} h={h} busy={busy} table={table} panels={panels} orders={orders} world={world} onHelp={props.onHelp} onSettings={props.onSettings} onExit={props.onExit} leave={remote && t('lan.toTable')} />
+      <GamePanels s={s} h={h} busy={busy} table={table} panels={panels} orders={orders} world={world} onHelp={props.onHelp} onSettings={props.onSettings} onExit={props.onExit} leave={remote && t('lan.toTable')} remote={remote} />
     </div>
   );
 }

@@ -28,9 +28,15 @@
       // while (a broken offline copy, a missing file), forget the offline copy of the code and load once
       // more from the server. Never while files are still on their way (a slow connection), nor without
       // a server to load from; the models and music kept are not to blame and stay.
-      // main.tsx sets __ashenBooted.
+      // main.tsx sets __ashenRest, then __ashenBooted.
       (function () {
         function rescue() {
+          // (the rest of the code is still on its way: only once it has come, or could not)
+          var rest = window.__ashenRest;
+          if (rest) {
+            window.__ashenRest = null;
+            return void rest.then(function () { setTimeout(rescue, 15000); }, rescue);
+          }
           if (window.__ashenBooted || sessionStorage.getItem('ashenvaults.rescued')) return;
           // (HEAD: the offline copy answers GET only)
           fetch('./index.html', { method: 'HEAD', cache: 'no-store' }).then(function (res) {

@@ -1,7 +1,8 @@
 // Bots who sit down at a table that is open (npm run lan) and play beside whoever is there, slowly enough
-// to be watched. Usage: npx tsx scripts/dev/lanBots.ts [--port=5320] [--bots=1] [--wait=900] [--lead]
+// to be watched. Usage: npx tsx scripts/dev/lanBots.ts [--port=5320] [--bots=1] [--wait=900] [--lead] [--rest=0]
 // They take the heroes nobody has, are for whatever is asked, and leave the company's decisions to the
-// others; with --lead (and nobody else playing a hero) they play the whole story by themselves.
+// others; with --lead (and nobody else playing a hero) they play the whole story by themselves,
+// with a rest of so many milliseconds before each quest and journey, for a shared screen to catch up.
 import { heroTurn } from '../../bot/bot';
 import { playStory, sitDown, together, type Wire } from '../../bot/botTable';
 import type { BotRun } from '../../bot/run';
@@ -18,6 +19,7 @@ import type { Room } from '../../src/table/types';
 const option = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(option('port') ?? 5320);
 const wait = Number(option('wait') ?? 900);
+const rest = Number(option('rest') ?? 0);
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const until = async (ok: () => unknown) => {
   while (!ok()) await pause(20);
@@ -41,6 +43,7 @@ if (process.argv.includes('--lead')) {
   const wire: Wire = {
     room: () => ({ ...room(), here: room().here.filter(ours), players: room().players.filter((p) => ours(p.id)) }),
     async send(by, order) {
+      if (rest && (order.o === 'setOut' || order.o === 'journey')) await pause(rest);
       const why = await ours(by)!.send(order);
       await pause(wait);
       return why;

@@ -10,6 +10,7 @@ import { roadGold } from '../../engine/road';
 import { useVoice } from '../../game/voice';
 import { t, useLang } from '../../i18n';
 import { EFFECT_ICON, effectText, Gain, Rules } from '../camp/Road';
+import { useGoesOn } from '../components/device';
 import { Icon, type IconName } from '../forge/icons';
 
 export interface Outcome {
@@ -77,6 +78,7 @@ export function Meeting({ campaign: c, id, done, onPick, onDone, className }: {
   const { riddle, held } = MEETINGS[id];
   const words = done ? `meet.${id}.${done.choice}.${done.ok ? 'ok' : 'bad'}` : `meet.${id}.text`;
   useVoice(words);
+  useGoesOn(done ? onDone : null, [words]);
   const box = useRef<HTMLElement>(null);
   // the keys go to the first thing that can be done now
   useEffect(() => {

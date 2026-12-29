@@ -12,6 +12,7 @@ import { isRune } from '../../engine/finds/carry';
 import { findText } from '../findText';
 import { Icon } from '../forge/icons';
 import { FindArt } from '../forge/itemArt';
+import { useGoesOn } from '../components/device';
 import { Modal } from '../components/Modal';
 import type { GameState } from '../../engine/types';
 import { inVaults, openAir } from '../../content/world/openAir';
@@ -22,6 +23,7 @@ import { SidequestList } from './Sidequests';
 export function QuestIntro({ questId, state, onBegin }: { questId: string; state: GameState; onBegin(): void }) {
   useLang();
   useVoice(questText(questId, 'brief').k);
+  useGoesOn(onBegin, [questText(questId, 'brief').k]);
   const q = questById(questId);
   const delve = isDelve(questId);
   // a delve floor's rune, unless the company knew it and something else took its place

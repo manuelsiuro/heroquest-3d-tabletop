@@ -9,7 +9,7 @@ import { Icon } from '../forge/icons';
 import { COLOUR, Dot, Field, INPUT, Page } from './parts';
 import type { LanSession } from './session';
 
-export function Join({ session, link }: { session: LanSession; link: LinkState }) {
+export function Join({ session, link, onRole }: { session: LanSession; link: LinkState; /** To choose again what this device is. */ onRole(): void }) {
   const { known, room, waiting } = link;
   const [name, setName] = useState('');
   const taken = known.map((p) => p.colour);
@@ -36,7 +36,7 @@ export function Join({ session, link }: { session: LanSession; link: LinkState }
   };
 
   return (
-    <Page kicker={room?.name || t('lan.kicker')} title={t('lan.join.title')}>
+    <Page kicker={room?.name || t('lan.kicker')} title={t('lan.join.title')} onBack={onRole}>
       {waiting && (
         <p className="f-sheet px-4 py-3" role="status">
           {t('lan.join.wait')}

@@ -2,14 +2,9 @@
 // radial gradient, and a canvas turned into a texture. Imports only three (no state), so any render module can use it.
 
 import * as THREE from 'three';
+import { makeCanvas } from '../lib/canvas';
 
-/** A w×h canvas and its 2D context. */
-export function makeCanvas(w: number, h = w): [HTMLCanvasElement, CanvasRenderingContext2D] {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return [c, c.getContext('2d')!];
-}
+export { makeCanvas };
 
 /** Starts a path around a rectangle with rounded corners (`r` at most half the shorter side). */
 export function roundRect(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {

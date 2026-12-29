@@ -19,7 +19,6 @@ import { audio } from '../../game/audio';
 import { useSettings } from '../../game/settings';
 import { useVoice } from '../../game/voice';
 import { landKey, t, useLang } from '../../i18n';
-import type { ValeMap } from '../../render/vale/valeMap';
 import { FireTalk } from '../camp/FireTalk';
 import { inFieldOrDialog, useTransient, useViewport, useWindowKeys } from '../components/hooks';
 import { Icon } from '../forge/icons';
@@ -42,11 +41,13 @@ import { PlaceSheet } from '../vale/PlaceSheet';
 import { Status } from '../vale/Status';
 import { mapSky } from '../vale/today';
 import { useJourney, type Followed } from '../vale/useJourney';
-import { useValeMap } from '../vale/useValeMap';
+import type { LandMap, UseLandMap } from '../vale/landMap';
 
 const ARROWS: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 export function ValeScreen(props: {
+  /** What the land is drawn with (Vale3d.tsx: its 3D map). */
+  drawn: UseLandMap;
   campaign: Campaign;
   /** A quest left half way (any quest of the campaign): the vale waits for it. */
   away: GameState | null;
@@ -84,7 +85,7 @@ export function ValeScreen(props: {
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const map = useRef<ValeMap | null>(null);
+  const map = useRef<LandMap | null>(null);
   const names = useRef<NamesHandle>(null);
   const top = useRef<HTMLDivElement>(null);
   const mainButton = useRef<HTMLButtonElement>(null);
@@ -100,7 +101,8 @@ export function ValeScreen(props: {
   };
 
   // ---------------------------------------------------------------- the map
-  const { failed, lay, measure } = useValeMap(map, { region: land, canvas, top, panel, names, settings, tall, platesOver: short && !meeting, onPick: pick });
+  const { drawn: useMap } = props;
+  const { failed, lay, measure } = useMap(map, { region: land, canvas, top, panel, names, settings, tall, platesOver: short && !meeting, onPick: pick });
   const done = useMemo(() => [...seen.facts, ...deedsDone(seen)], [seen]);
   const way = useMemo(() => (sel === w.at || w.ambush || w.meeting ? [] : wayTo(w, sel)), [w, sel]);
   useEffect(() => {

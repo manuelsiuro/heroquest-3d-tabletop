@@ -10,7 +10,7 @@ import { Dot } from './parts';
 import type { LanSession } from './session';
 import { nameOf, orderWords } from './words';
 
-export function VotePanel({ session, room, vote, you }: { session: LanSession; room: Shown; vote: Vote; you: PlayerId }) {
+export function VotePanel({ session, room, vote, you }: { session: LanSession; room: Shown; vote: Vote; /** Nobody's (''): it is only shown. */ you: PlayerId }) {
   // when it was asked by this device's own clock: the host's may be hours away
   const [since] = useState(() => Date.now());
   const [now, setNow] = useState(since);
@@ -34,6 +34,7 @@ export function VotePanel({ session, room, vote, you }: { session: LanSession; r
       style={{ top: 'calc(var(--safe-top) + 8px)' }}
       aria-label={t(`lan.vote.${vote.ask}`)}
       aria-live="polite"
+      inert={!you}
     >
       <div className="scroll-y flex min-h-0 flex-col gap-1.5 px-4 pt-4 pb-4">
         <h2 className="f-title text-[1.05rem] leading-tight">

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type ComponentType } from 'react';
 import { audio } from '../../src/game/audio';
 import { getSettings } from '../../src/game/settings';
 import { ErrorBoundary } from '../../src/ui/components/ErrorBoundary';
-import { Game } from '../../src/ui/screens/Game';
+import { Game3d as Game } from '../../src/ui/screens/Game3d';
 import { Help } from '../../src/ui/screens/Help';
 import { SettingsPanel } from '../../src/ui/screens/Settings';
 import { PlaytestBar } from './playtest/PlaytestBar';
