@@ -1,0 +1,97 @@
+// Bots who sit down at a table that is open (npm run lan) and play beside whoever is there, slowly enough
+// to be watched. Usage: npx tsx scripts/dev/lanBots.ts [--port=5320] [--bots=1] [--wait=900] [--lead]
+// They take the heroes nobody has, are for whatever is asked, and leave the company's decisions to the
+// others; with --lead (and nobody else playing a hero) they play the whole story by themselves.
+import { heroTurn } from '../../bot/bot';
+import { playStory, sitDown, together, type Wire } from '../../bot/botTable';
+import type { BotRun } from '../../bot/run';
+import { campDepth, learners } from '../../src/engine/campaign';
+import { betweenQuests, noLog } from '../../bot/botCamp';
+import type { CampAction } from '../../src/engine/camp/actions';
+import { onBoard } from '../../src/engine/queries';
+import { step } from '../../src/engine/reducer';
+import { HERO_ORDER } from '../../src/engine/types';
+import { Link } from '../../src/table/link';
+import { heroesOf, playerOf } from '../../src/table/seats';
+import type { Room } from '../../src/table/types';
+
+const option = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split('=')[1];
+const port = Number(option('port') ?? 5320);
+const wait = Number(option('wait') ?? 900);
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const until = async (ok: () => unknown) => {
+  while (!ok()) await pause(20);
+};
+
+const { code } = (await (await fetch(`http://localhost:${port}/desk/state`, { headers: { 'x-desk': '1' } })).json()) as { code: string };
+const links: Link[] = [];
+for (const name of ['Rook', 'Wren', 'Finch', 'Heron'].slice(0, Number(option('bots') ?? 1))) {
+  const link = new Link({ url: `ws://localhost:${port}/table`, code, role: 'classic', keep: () => {}, onState: () => {}, onRefused: (why) => console.log(name, why) });
+  links.push(link);
+  await until(() => link.state.line === 'open' && link.state.room);
+  // (the same bots come back to their places)
+  const old = link.state.known.find((p) => p.name === name);
+  link.say(old ? { m: 'enter', as: old.id } : { m: 'enter', name });
+  await until(() => link.state.you);
+}
+const ours = (id: string | null) => links.find((l) => l.state.you === id);
+const room = () => links[0].state.room as unknown as Room;
+
+if (process.argv.includes('--lead')) {
+  const wire: Wire = {
+    room: () => ({ ...room(), here: room().here.filter(ours), players: room().players.filter((p) => ours(p.id)) }),
+    async send(by, order) {
+      const why = await ours(by)!.send(order);
+      await pause(wait);
+      return why;
+    },
+  };
+  await sitDown(wire);
+  if (!room().campaign) await together(wire, wire.room().here[0], { o: 'begin', region: 'vale', difficulty: 'standard' });
+  console.log(`${await playStory(wire)} chapters won`);
+  process.exit(0);
+}
+
+for (const [i, hero] of HERO_ORDER.filter((h) => !room().seats[h]).entries()) {
+  const link = links[i % links.length];
+  await link.send({ o: 'seat', hero, to: link.state.you });
+}
+for (;;) {
+  await pause(wait);
+  const { vote, quest, campaign } = room();
+  if (vote) {
+    const by = vote.picks[vote.by];
+    for (const l of links) if (!(l.state.you! in vote.picks)) await l.send({ o: 'pick', option: by ?? 0 });
+    continue;
+  }
+  if (!quest) {
+    // what is theirs to settle between two quests
+    const { pendingTrinket: offer } = campaign ?? {};
+    const own = offer && ours(playerOf(room(), offer.hero));
+    if (own) await own.send({ o: 'camp', a: { t: 'trinket', hero: offer.hero, pick: offer.options[0] } });
+    else if (campaign && learners(campaign).some((h) => ours(playerOf(room(), h)))) {
+      const log = { ...noLog(), did: [] as CampAction[] };
+      betweenQuests(campaign, log, campDepth(campaign));
+      for (const a of log.did) if ('hero' in a && a.t === 'choose') await ours(playerOf(room(), a.hero))?.send({ o: 'camp', a });
+    }
+    continue;
+  }
+  const { state } = quest;
+  const offered = state.offer && ours(playerOf(room(), state.offer.hero));
+  if (offered) {
+    await offered.send({ o: 'act', hero: state.offer!.hero, a: { a: 'pick', trinket: state.offer!.options[0] } });
+    continue;
+  }
+  const link = links.find((l) => heroesOf(room(), l.state.you!).some((id) => state.heroes.some((h) => h.id === id && onBoard(h) && !h.turn.done)));
+  if (!link || state.phase !== 'heroes') continue;
+  const hero = heroesOf(room(), link.state.you!).find((id) => state.heroes.some((h) => h.id === id && onBoard(h) && !h.turn.done))!;
+  const turned = state.active === hero ? state : step(state, { a: 'select', hero }).state;
+  const run: BotRun = { state: structuredClone(turned), events: [], actions: [] };
+  heroTurn(run);
+  for (const a of run.actions) {
+    if (a.a === 'select') continue;
+    // (somebody else did something meanwhile: it is thought out again)
+    if (await link.send({ o: 'act', hero, a })) break;
+    await pause(wait);
+  }
+}

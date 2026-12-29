@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { t, useLang } from '../../i18n';
 import { Confirm, Modal } from '../components/Modal';
 
-export function GameMenu(props: { onResume(): void; onHelp(): void; onSettings(): void; onLeave(): void }) {
+export function GameMenu(props: { /** What leaving is called where nothing is lost by it. */ leave?: string; onResume(): void; onHelp(): void; onSettings(): void; onLeave(): void }) {
   useLang();
   const [confirm, setConfirm] = useState(false);
   if (confirm)
@@ -19,8 +19,8 @@ export function GameMenu(props: { onResume(): void; onHelp(): void; onSettings()
         <button className="f-btn h-12" onClick={props.onSettings}>
           {t('menu.settings')}
         </button>
-        <button className="f-btn h-12" onClick={() => setConfirm(true)}>
-          {t('hud.abandon')}
+        <button className="f-btn h-12" onClick={() => (props.leave ? props.onLeave() : setConfirm(true))}>
+          {props.leave ?? t('hud.abandon')}
         </button>
       </div>
     </Modal>

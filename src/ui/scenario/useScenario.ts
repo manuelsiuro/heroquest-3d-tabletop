@@ -14,7 +14,7 @@ import type { ScenarioPack } from '../../scenario/pack';
 import { chapterOf, chapterPrint, hasCamp, newRun, onPack, type ScenarioRun } from '../../scenario/run';
 import { questSeed } from '../app/questSeed';
 import { useOtherTab } from '../components/hooks';
-import type { QuestEnd } from '../screens/game/useQuestPlay';
+import type { QuestEnd } from '../screens/game/questEnd';
 import { said } from './words';
 
 type At =

@@ -1,0 +1,92 @@
+// What the table's news and questions are called.
+
+import { regionIn } from '../../content/world/regions';
+import { wayKey } from '../../content/world/regions/keys';
+import type { CampAction } from '../../engine/camp/actions';
+import type { Campaign } from '../../engine/campaign';
+import { worldOf } from '../../engine/journey';
+import type { Shown } from '../../table/protocol';
+import type { News, Order, PlayerId } from '../../table/types';
+import { t } from '../../i18n';
+import { questT } from '../text';
+import { deedWords } from '../vale/Doing';
+
+export const nameOf = (room: Shown, id: PlayerId | null | undefined): string => room.players.find((p) => p.id === id)?.name ?? '';
+
+/** An order as an answer to the company's question. */
+export function orderWords(o: Order, c: Campaign | null): string {
+  switch (o.o) {
+    case 'setOut':
+      return t('lan.do.setOut', { quest: questT(o.quest, 'title') });
+    case 'journey':
+      return t('lan.do.journey', { place: t(`place.${o.to}.name`) });
+    case 'act':
+      return o.a.a === 'depart' ? t('lan.do.depart') : t('lan.do.travel', { hero: t(`hero.${o.hero}.name`) });
+    case 'abandon':
+      return t('lan.do.abandon');
+    case 'again':
+      return t('lan.do.again');
+    case 'camp':
+      return c ? campWords(o.a, c) : '';
+    default:
+      return '';
+  }
+}
+
+function campWords(a: CampAction, c: Campaign): string {
+  switch (a.t) {
+    case 'road':
+      return a.choice ? t(`road.${c.road}.${a.choice}`) : t('lan.do.leave');
+    case 'settle':
+      return a.choice ? t(`meet.${worldOf(c).meeting?.id}.${a.choice}`) : t('lan.do.leave');
+    case 'ledger':
+      return t(wayKey(regionIn(c), a.way));
+    case 'difficulty':
+      return t('lan.do.difficulty', { what: t(`difficulty.${a.to}`) });
+    case 'layDown':
+      return t('lan.do.layDown', { what: t(`oath.${a.id}`) });
+    case 'bless':
+      return t('lan.do.bless', { what: t(`blessing.${a.id}`) });
+    case 'order':
+      return t('lan.do.order', { what: t(`item.${a.id}.name`) });
+    case 'flee':
+    case 'rest':
+    case 'sleep':
+    case 'deed':
+    case 'build':
+      return t(`lan.do.${a.t}`);
+    default:
+      return '';
+  }
+}
+
+const TOLD: ReadonlySet<CampAction['t']> = new Set(['flee', 'rest', 'sleep', 'meal', 'build', 'bless', 'order', 'difficulty', 'layDown']);
+
+/** What there is to say in a word about something that happened; null: nothing, or the screens show it. `everybody`: the company had to agree to it first, so who asked has not been told yet either. */
+export function newsWords(news: News, was: Shown, now: Shown, you: PlayerId | null, everybody: boolean): string | null {
+  switch (news.n) {
+    case 'join':
+    case 'came':
+    case 'left': {
+      const key = { join: 'lan.told.joined', came: 'lan.told.came', left: 'lan.told.left' }[news.n];
+      // (somebody who has not sat down yet: it may be them)
+      return !you || news.id === you ? null : t(key, { name: nameOf(now, news.id) });
+    }
+    case 'lead':
+      return t('lan.told.lead', { name: nameOf(now, now.leader) });
+    case 'abandoned':
+      return t('lan.told.abandoned');
+    case 'chosen':
+      if (news.failed) return t('lan.vote.failed');
+      // (alone in having asked for it, whoever did knows)
+      return news.option ? t('lan.vote.passed', { what: orderWords(news.option, was.campaign) }) : t('lan.vote.refused');
+    case 'mark':
+      return 'place' in news.at && news.by !== you ? `${nameOf(now, news.by)} : ${t(`place.${news.at.place}.name`)}` : null;
+    case 'camp':
+      if (news.by === you && !everybody) return null;
+      if (news.a.t === 'deed') return deedWords(worldOf(was.campaign!).at, news.gains as Parameters<typeof deedWords>[1]);
+      return TOLD.has(news.a.t) ? t(`lan.told.${news.a.t}`) : null;
+    default:
+      return null;
+  }
+}

@@ -5,10 +5,12 @@
 import { DELVE_MUTATORS, HERO_ORDER, type Action, type GameState, type HeroClass } from '../engine/types';
 import { COMPANY_FLOORS, COMPANY_SIZES, delveId, isDelve, parseDelveId } from '../content/delve/spec';
 import { questDepth } from '../content/depth';
+import { deedOfWay } from '../content/deeds';
 import { DIFFICULTY_DEFS, difficultyOf } from '../content/difficulty';
 import { questById } from '../content/quests';
 import { isWorld } from '../content/world/ids';
 import type { PlaceId } from '../content/world/places';
+import { regionIn } from '../content/world/regions';
 import type { TraderId } from '../content/traders';
 import type { CampAction } from '../engine/camp/actions';
 import { companyAfter, questGame } from '../engine/camp/quest';
@@ -350,7 +352,7 @@ function perform(t: Telling, by: PlayerId, order: Order, clock: Clock): string |
       t.tell({ n: 'abandoned' }, { quest: null });
       return null;
     case 'camp':
-      return camp(t, by, order.a);
+      return camp(t, by, order.a, clock);
     case 'journey':
       return walk(t, by, wayTo(worldOf(t.room.campaign!), order.to));
     case 'setOut':
@@ -373,7 +375,7 @@ function setOut(t: Telling, { quest: id, onMap = false, mutators }: Order & { o:
   // (a village stays the same between two visits)
   const state = questGame(campaign, id, def.peaceful ? villageSeed(campaign, id) : clock.seed(), rules);
   const first = { id: clock.now * 1000, round: 1, tone: 'info' as const, text: ref('log.start', { quest: questText(id, 'title'), goal: questText(id, 'goal') }) };
-  t.tell({ n: 'setOut', quest: id }, { campaign, over: null, way: [], vote: null, quest: { state, log: [first], tally: newTally(), startGold: campaign.party.reduce((n, h) => n + h.gold, 0) } });
+  t.tell({ n: 'setOut', quest: id }, { campaign, over: null, way: [], vote: null, quest: { id: t.room.rev + 1, state, log: [first], tally: newTally(), startGold: campaign.party.reduce((n, h) => n + h.gold, 0) } });
   return null;
 }
 
@@ -425,12 +427,14 @@ function end(t: Telling, { state, tally: own, startGold }: Quest, { now }: Clock
   t.tell({ n: 'over' }, { campaign, book, quest: null, vote: null, over: { state, won: state.phase === 'won', gold, tally: own, before: before.party, written } });
 }
 
-function camp(t: Telling, by: PlayerId, asked: CampAction): string | null {
+function camp(t: Telling, by: PlayerId, asked: CampAction, { now }: Clock): string | null {
   const was = t.room.campaign!;
   const a: CampAction = asked.t === 'buy' ? { ...asked, depth: depthOf(t.room, asked.trader) } : asked.t === 'read' ? { t: 'read', ...(t.room.quest?.state.facts ? { facts: t.room.quest.state.facts } : {}) } : asked;
   const { campaign, ok, gains } = campStep(was, a);
   if (campaign === was) return 'lan.err.nothing';
-  t.tell({ n: 'camp', by, a, ok, gains }, { campaign: noted(campaign) });
+  const deed = a.t === 'ledger' ? deedOfWay(regionIn(campaign).ending.fact, a.way) : null;
+  const { book } = t.room;
+  t.tell({ n: 'camp', by, a, ok, gains }, { campaign: noted(campaign), ...(deed && book.deeds[deed] === undefined ? { book: { ...book, deeds: { ...book.deeds, [deed]: now } } } : {}) });
   // whoever stood on the road lets the company by
   if (a.t === 'settle') walk(t, by, t.room.way);
   return null;

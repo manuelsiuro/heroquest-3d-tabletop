@@ -22,9 +22,9 @@ const CAMP: TraderId[] = TRADER_IDS.filter((id) => id !== 'peddler');
  * `away`: the company is on a suspended quest with all it owns, so nothing can be traded or changed here.
  * `depth`: how deep the traders are stocked, if not as the campaign has it. `order`: opens on this order, at its trader, with the hero it suits best.
  */
-export function Market({ campaign, away, depth = campDepth(campaign), order, act, onDone }: { campaign: Campaign; away: boolean; depth?: number; order?: OrderId; act: CampDo; onDone(): void }) {
+export function Market({ campaign, away, depth = campDepth(campaign), order, first = 'sellsword', act, onDone }: { campaign: Campaign; away: boolean; depth?: number; order?: OrderId; /** Who trades first. */ first?: HeroClass; act: CampDo; onDone(): void }) {
   useLang();
-  const [who, setWho] = useState<HeroClass>(() => (order ? bestFor(campaign.party, order).cls : 'sellsword'));
+  const [who, setWho] = useState<HeroClass>(() => (order ? bestFor(campaign.party, order).cls : first));
   const [trader, setTrader] = useState<TraderId>(() => (order ? ORDERS[order].trader : null) ?? CAMP.find((id) => campStock(campaign, id, depth).some((o) => bargainOf(o) > 0)) ?? 'smith');
   const [pack, setPack] = useState(false);
   const h = campaign.party.find((x) => x.cls === who)!;

@@ -11,7 +11,7 @@ import { FramedPortrait } from '../../forge/parts';
 import { gainName, isTalent } from '../../contentText';
 import { TrinketBadge } from '../../forge/trinket';
 import { pairName } from '../../text';
-import type { QuestEnd } from '../game/useQuestPlay';
+import type { QuestEnd } from '../game/questEnd';
 
 /** A level the company reached with this victory (its choices wait at the camp). */
 export function LevelGained({ before, after }: { before: readonly PartyHero[]; after: readonly PartyHero[] }) {

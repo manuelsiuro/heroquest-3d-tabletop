@@ -3,7 +3,8 @@ import { devBridge } from '../../../dev/bridge';
 import { devStep } from '../../../engine/devOps';
 import type { HeroClass } from '../../../engine/types';
 import type { World } from '../../../render/scene/world';
-import type { QuestEnd, QuestTable } from './useQuestPlay';
+import type { QuestEnd } from './questEnd';
+import type { QuestTable } from './useQuestPlay';
 
 /** The developer drawer (dev server only) runs its cheats through the same path as the player's actions. `changed`: what it shows has changed. */
 export function useDevLink(o: { world: RefObject<World | null>; table: QuestTable; openLevelUp(id: HeroClass): void; onEnd(end: QuestEnd): void }, changed: readonly unknown[]) {

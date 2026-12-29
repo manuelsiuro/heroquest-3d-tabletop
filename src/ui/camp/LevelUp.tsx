@@ -92,10 +92,10 @@ interface Taken {
  * The company's choices, all on one screen (`who`: this hero's only): the heroes side by side, one at a
  * time where there is no room. Those left undecided wait. Shows nothing once no choice is left.
  */
-export function LevelUp({ campaign, who, act, onLater, onDone }: { campaign: Campaign; who?: HeroClass; act: CampDo; onLater(): void; /** Every choice is made, and seen. */ onDone?(): void }) {
+export function LevelUp({ campaign, who, act, onLater, onDone }: { campaign: Campaign; who?: HeroClass | readonly HeroClass[]; act: CampDo; onLater(): void; /** Every choice is made, and seen. */ onDone?(): void }) {
   useLang();
   const [taken, setTaken] = useState<Taken[] | null>(null);
-  const waiting = campaign.party.filter((h) => nextChoice(h) && (!who || h.cls === who));
+  const waiting = campaign.party.filter((h) => nextChoice(h) && (!who || who.includes(h.cls)));
   const over = () => {
     setTaken(null);
     // a hero left undecided was put off; with older choices left all go on to the next

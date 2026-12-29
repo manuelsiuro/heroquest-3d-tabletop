@@ -20,7 +20,7 @@ import { clearQuest, dailyStore, deleteSaveSlot, loadCampaign, loadDaily, loadQu
 import { getActiveSlot, setActiveSlot } from '../../game/storage';
 import { keepOurs } from '../../game/tabs';
 import { useOtherTab } from '../components/hooks';
-import type { QuestEnd } from '../screens/game/useQuestPlay';
+import type { QuestEnd } from '../screens/game/questEnd';
 import type { ScenarioView } from '../screens/ScenarioPlay';
 import { questSeed } from './questSeed';
 

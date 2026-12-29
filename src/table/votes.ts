@@ -29,7 +29,7 @@ const ASKS: Partial<Record<CampAction['t'], string>> = {
 };
 
 /** The question an order is an answer to; null: it needs no other word than one's own. */
-export function asks(r: Room, order: Order): string | null {
+export function asks(r: Pick<Room, 'campaign'>, order: Order): string | null {
   switch (order.o) {
     case 'camp':
       return ASKS[order.a.t] ?? null;
@@ -79,4 +79,4 @@ export function verdict(r: Room, now: number): number | null | undefined {
 }
 
 /** Whether the leader may settle it alone now: somebody lets the company wait, or nobody agrees. */
-export const mayDecide = (r: Room, now: number): boolean => Boolean(r.vote) && (now - r.vote!.since >= PATIENCE || r.here.every((p) => p in r.vote!.picks));
+export const mayDecide = (r: Pick<Room, 'here' | 'vote'>, now: number): boolean => Boolean(r.vote) && (now - r.vote!.since >= PATIENCE || r.here.every((p) => p in r.vote!.picks));

@@ -10,7 +10,7 @@ import { setSandbox } from '../../../src/game/storage';
 import { gameFigures, loadFigures } from '../../../src/render/models';
 import { nextChapter } from '../../../src/scenario/nextChapter';
 import type { PartyPreset, ScenarioChapter } from '../../../src/scenario/pack';
-import type { QuestEnd } from '../../../src/ui/screens/game/useQuestPlay';
+import type { QuestEnd } from '../../../src/ui/screens/game/questEnd';
 import { afterWin } from '../../runtime/campaignSimulator';
 import { startingAt, type PlaytestRun } from '../../runtime/playtestRun';
 import { registerEditorQuest } from '../../runtime/questRegistry';

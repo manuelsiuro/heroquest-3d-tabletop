@@ -62,11 +62,15 @@ export function mendBook(raw: unknown): Book {
   };
 }
 export const EMPTY_BOOK: Book = mendBook({});
-export const loadBook = (): Book => mendBook(readJSON<unknown>(KEYS.book, {}));
+/** At a table of several, the company's book is the host's: it is read instead of this device's own. */
+let lent: Book | null = null;
+export const lendBook = (b: Book | null) => void (lent = b);
+export const loadBook = (): Book => lent ?? mendBook(readJSON<unknown>(KEYS.book, {}));
 export const saveBook = (b: Book) => writeJSON(KEYS.book, b);
 
 /** Writes a deed earned outside a quest. */
 export function earnDeed(id: DeedId, now: number) {
+  if (lent) return;
   const b = loadBook();
   if (b.deeds[id] === undefined) saveBook({ ...b, deeds: { ...b.deeds, [id]: now } });
 }

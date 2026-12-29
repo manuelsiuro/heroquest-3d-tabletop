@@ -1659,3 +1659,50 @@
     outline-offset: 2px;
   }
 }
+
+/* A table of several (ui/lan): the chat's button, in the corner where the screen has nothing. */
+.lan-corner {
+  right: calc(env(safe-area-inset-right) + 12px);
+  bottom: calc(var(--safe-bottom) + 12px);
+}
+.lan-corner[data-up='quest'] {
+  /* (across from the dice and the chronicle, above the actions) */
+  bottom: calc(var(--safe-bottom) + var(--actionbar-h, 92px) + 12px);
+}
+.lan-corner[data-up='quest'],
+.lan-corner[data-up='vale'],
+.lan-corner[data-up='ending'] {
+  right: auto;
+  left: calc(env(safe-area-inset-left) + 12px);
+  flex-direction: row-reverse;
+}
+/* (between the chapters and the quest's sheet) */
+@media (min-width: 641px) {
+  .lan-corner[data-up='camp'] {
+    right: auto;
+    left: 46%;
+  }
+}
+/* (on a small screen the panels reach the bottom, and the top right is free) */
+@media (max-width: 640px), (max-height: 520px) {
+  .lan-corner:is([data-up='table'], [data-up='market'], [data-up='journal'], [data-up='results'], [data-up='again']) {
+    top: calc(var(--safe-top) + 8px);
+    bottom: auto;
+  }
+}
+/* (on a phone the map's panel has the whole bottom: under the day's plates) */
+@media (max-width: 640px) {
+  .lan-corner[data-up='vale'] {
+    top: calc(var(--safe-top) + 158px);
+    right: calc(env(safe-area-inset-right) + 12px);
+    bottom: auto;
+    left: auto;
+    flex-direction: row;
+  }
+}
+/* (on a small screen an open window has its own buttons where this one is) */
+@media (max-width: 900px), (max-height: 520px) {
+  body:has([aria-modal='true']) .lan-corner {
+    display: none;
+  }
+}

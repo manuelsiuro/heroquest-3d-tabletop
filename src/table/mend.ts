@@ -62,5 +62,5 @@ export const questSave = ({ state, log, tally, startGold }: Quest, now: number):
 export function questOfSave(raw: unknown): Quest | null {
   const q = mendQuest(raw);
   if (!q || q.state.phase === 'won' || q.state.phase === 'lost') return null;
-  return { state: q.state, log: q.log as LogLine[], tally: q.tally ?? { ...newTally(), partial: true }, startGold: q.startGold ?? 0 };
+  return { id: 0, state: q.state, log: q.log as LogLine[], tally: q.tally ?? { ...newTally(), partial: true }, startGold: q.startGold ?? 0 };
 }

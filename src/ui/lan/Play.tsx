@@ -1,0 +1,250 @@
+// The game's own screens at a table of several: the same as alone, with the company's doings asked of the
+// host and everybody's told.
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { regionIn } from '../../content/world/regions';
+import { endingKey } from '../../content/world/regions/keys';
+import { learners, type Campaign } from '../../engine/campaign';
+import { ledgerWaits } from '../../engine/ending';
+import { fromMap } from '../../engine/journey';
+import { unread } from '../../engine/logbook';
+import { onBoard } from '../../engine/queries';
+import { mayBeginAgain } from '../../engine/reckoning';
+import type { GameState } from '../../engine/types';
+import { t } from '../../i18n';
+import { gameFigures } from '../../render/models';
+import type { Shown } from '../../table/protocol';
+import { playerOf } from '../../table/seats';
+import type { PlayerId } from '../../table/types';
+import { LevelUp } from '../camp/LevelUp';
+import { RoadScene } from '../camp/Road';
+import { FigureGate } from '../components/FigureGate';
+import { TrinketOffer } from '../hud/TrinketOffer';
+import { CampaignScreen } from '../screens/Campaign';
+import type { RemoteQuest } from '../screens/game/remote';
+import { Market } from '../screens/Market';
+import { Results } from '../screens/Results';
+import { SettingsPanel } from '../screens/Settings';
+import { questT } from '../text';
+import { COLOUR } from './parts';
+import type { LanSession, QuestUp, View } from './session';
+import { nameOf } from './words';
+
+const Game = lazy(() => import('../screens/Game').then((m) => ({ default: m.Game })));
+const Help = lazy(() => import('../screens/Help').then((m) => ({ default: m.Help })));
+const Logbook = lazy(() => import('../log/Logbook').then((m) => ({ default: m.Logbook })));
+const JournalScreen = lazy(() => import('../screens/Journal').then((m) => ({ default: m.JournalScreen })));
+const ValeScreen = lazy(() => import('../screens/Vale').then((m) => ({ default: m.ValeScreen })));
+const OpeningScreen = lazy(() => import('../screens/Opening').then((m) => ({ default: m.OpeningScreen })));
+const EndingScreen = lazy(() => import('../screens/Ending').then((m) => ({ default: m.EndingScreen })));
+const NextReckoning = lazy(() => import('../screens/NextReckoning').then((m) => ({ default: m.NextReckoning })));
+
+interface Props {
+  session: LanSession;
+  view: View;
+  room: Shown;
+  you: PlayerId;
+  /** The next tap on the board shows the others that place. */
+  marking: boolean;
+  onMarked(): void;
+}
+
+export function Play(props: Props) {
+  const { session, view } = props;
+  const { screen } = view;
+  const campaign = view.campaign!;
+  const [overlay, setOverlay] = useState<null | 'help' | 'settings'>(null);
+  /** The logbook is open, with the quest under way if there is one. */
+  const [log, setLog] = useState<{ quest: GameState | null } | null>(null);
+  useEffect(() => setLog(null), [screen.id]);
+  return (
+    <Suspense fallback={null}>
+      <Up {...props} campaign={campaign} onLog={(quest) => setLog({ quest })} onHelp={() => setOverlay('help')} onSettings={() => setOverlay('settings')} />
+      {log && (
+        <Logbook
+          campaign={campaign}
+          quest={log.quest}
+          inside={screen.id === 'quest'}
+          onRead={() => session.act({ t: 'read', facts: log.quest?.facts })}
+          onPlace={(to) => {
+            setLog(null);
+            session.go({ id: 'vale', to });
+          }}
+          onEnding={() => session.go({ id: 'ending' })}
+          onCollection={screen.id === 'camp' || screen.id === 'vale' ? () => session.go({ id: 'journal', back: screen.id }) : undefined}
+          onClose={() => setLog(null)}
+        />
+      )}
+      {overlay === 'help' && <Help onClose={() => setOverlay(null)} />}
+      {overlay === 'settings' && <SettingsPanel onClose={() => setOverlay(null)} />}
+    </Suspense>
+  );
+}
+
+function Up({ campaign, onLog, onHelp, onSettings, ...props }: Props & { campaign: Campaign; onLog(quest: GameState | null): void; onHelp(): void; onSettings(): void }) {
+  const { session, view, room } = props;
+  const { screen, mapKey } = view;
+  const { act, go, order } = session;
+  const [levelsLater, setLevelsLater] = useState(false);
+  const { mine } = session;
+  const away = room.quest?.state ?? null;
+  const learning = !away && learners(campaign).some((h) => mine.includes(h));
+  const follow = useMemo(() => session.follow, [session, mapKey]);
+  const toTable = () => go({ id: 'table' });
+  const setOut = (quest: string, onMap = false) => void order({ o: 'setOut', quest, ...(onMap ? { onMap } : {}) });
+  const waiting = <Waiting {...props} campaign={campaign} away={away !== null} later={levelsLater} onLater={() => setLevelsLater(true)} />;
+  const logOpener = { unread: unread(campaign, away?.facts), onOpen: () => onLog(away) };
+  switch (screen.id) {
+    case 'quest':
+      return <Board {...props} key={screen.quest.id} quest={screen.quest} onLog={onLog} onHelp={onHelp} onSettings={onSettings} />;
+    case 'opening':
+      return <OpeningScreen key={campaign.started} campaign={campaign} onDone={() => go({ id: campaign.region ? 'vale' : 'camp' })} />;
+    case 'camp':
+      return (
+        <>
+          <CampaignScreen
+            key={campaign.started}
+            campaign={campaign}
+            onStart={(id) => setOut(id)}
+            onMarket={(id) => go({ id: 'market', order: id })}
+            onVale={(to) => go({ id: 'vale', to })}
+            onEnding={() => go({ id: 'ending' })}
+            onAgain={() => go({ id: 'again' })}
+            onStory={(story) => go({ id: 'ending', story })}
+            act={act}
+            onLevels={learning ? () => setLevelsLater(false) : undefined}
+            log={logOpener}
+            onBack={toTable}
+            onHelp={onHelp}
+            onSettings={onSettings}
+          />
+          {waiting}
+        </>
+      );
+    case 'market':
+      return <Market campaign={campaign} away={away !== null} order={screen.order} first={mine[0]} act={act} onDone={() => go({ id: screen.back ?? 'camp' })} />;
+    case 'vale':
+      return (
+        <>
+          <ValeScreen
+            key={`${campaign.started}.${mapKey}`}
+            campaign={campaign}
+            away={away}
+            look={screen}
+            log={logOpener}
+            act={act}
+            follow={follow}
+            onPlay={(id) => setOut(id, true)}
+            onResume={session.goOn}
+            onDrop={() => void order({ o: 'abandon' })}
+            onMarket={() => go({ id: 'market', back: 'vale' })}
+            waiting={learning}
+            first={mine[0]}
+            onBack={toTable}
+            onHelp={onHelp}
+            onSettings={onSettings}
+          />
+          {waiting}
+        </>
+      );
+    case 'ending':
+      return (
+        <EndingScreen
+          campaign={campaign}
+          story={campaign.stories?.[screen.story ?? -1]}
+          onDecide={(way) => void act({ t: 'ledger', way })}
+          onLater={() => go({ id: 'camp' })}
+          doors={[
+            { id: 'camp', icon: 'candle', go: () => go({ id: 'camp' }) },
+            { id: 'again', icon: 'scroll', go: () => go({ id: 'again' }) },
+            { id: 'vale', icon: 'boots', go: () => go({ id: 'vale' }) },
+          ]}
+        />
+      );
+    case 'again':
+      return (
+        mayBeginAgain(campaign) && (
+          <NextReckoning campaign={campaign} away={away !== null} onBegin={(oaths, region) => void order({ o: 'again', oaths: [...oaths], region: region ?? 'vale' })} onMarket={() => go({ id: 'market', back: 'again' })} onBack={() => go({ id: 'camp' })} />
+        )
+      );
+    case 'journal':
+      return <JournalScreen party={campaign.party} onBack={() => go({ id: screen.back })} />;
+    case 'results': {
+      const { end, before } = screen;
+      const id = end.state.questId;
+      const onMap = fromMap(before, id);
+      const ends = end.won && id === regionIn(campaign).ending.chapter && ledgerWaits(campaign);
+      return (
+        <Results
+          end={end}
+          campaign={campaign}
+          before={before}
+          written={screen.written}
+          onMap={onMap}
+          to={ends ? endingKey(regionIn(campaign), 'open') : undefined}
+          onCamp={() => (ends ? go({ id: 'ending' }) : session.after(before, id))}
+          onRetry={() => setOut(id, onMap)}
+          onMarket={!onMap && !ends ? () => go({ id: 'market' }) : undefined}
+          act={act}
+          mine={mine}
+          onPick={(pick) => campaign.pendingTrinket && act({ t: 'trinket', hero: campaign.pendingTrinket.hero, pick })}
+        />
+      );
+    }
+    default:
+      return null;
+  }
+}
+
+/** What waits between two quests: the road's scene for everybody, a trinket and the levels for whose they are. */
+function Waiting({ session, view, room, campaign, away, later, onLater }: Props & { campaign: Campaign; away: boolean; later: boolean; onLater(): void }) {
+  const { road } = view;
+  const { act, mine } = session;
+  const { pendingTrinket: offer } = campaign;
+  if (offer) {
+    if (mine.includes(offer.hero)) return <TrinketOffer offer={offer} worn={campaign.party.find((p) => p.cls === offer.hero)?.trinket} onPick={(pick) => act({ t: 'trinket', hero: offer.hero, pick })} />;
+    return (
+      <p className="forge-ui f-plate pointer-events-none fixed left-1/2 z-40 w-max max-w-[calc(100vw-24px)] -translate-x-1/2 px-4 py-2 text-[#f0dcb4]" style={{ bottom: 'calc(var(--safe-bottom) + 16px)' }} role="status">
+        {t('lan.told.trinket', { name: nameOf(room, playerOf(room, offer.hero)) })}
+      </p>
+    );
+  }
+  if (road || (campaign.road && !away)) return <RoadScene key="road" campaign={road?.before ?? campaign} act={act} told={road?.told ?? null} onDone={session.roadRead} />;
+  return away || later ? null : <LevelUp campaign={campaign} who={mine} act={act} onLater={onLater} />;
+}
+
+/** The quest on the board. */
+function Board({ session, view, room, you, quest, marking, onMarked, onLog, onHelp, onSettings }: Props & { quest: QuestUp; onLog(quest: GameState): void; onHelp(): void; onSettings(): void }) {
+  const { mine } = session;
+  const { mark } = view;
+  const by = (id: PlayerId | null) => {
+    const p = room.players.find((x) => x.id === id);
+    return p && { name: p.name, colour: COLOUR[p.colour] };
+  };
+  const remote: RemoteQuest = {
+    you,
+    mine,
+    feed: quest.feed,
+    tally: quest.resume.tally!,
+    startGold: quest.startGold,
+    mayUndo: room.quest?.undo === you,
+    travelling: Boolean(room.quest?.travel),
+    send: session.link.send.bind(session.link),
+    shown: session.shown,
+    owner: (id) => (mine.includes(id) ? null : (by(playerOf(room, id)) ?? null)),
+    marking,
+    onMark: (x, y) => {
+      onMarked();
+      void session.order({ o: 'mark', at: { x, y } });
+    },
+    mark: mark && 'x' in mark.at ? { id: mark.id, ...mark.at, name: '', colour: '#ffd25a', ...by(mark.by) } : null,
+    waitsFor: (s) => {
+      const names = new Set(s.heroes.filter((h) => onBoard(h) && !h.turn.done && !mine.includes(h.id)).map((h) => nameOf(room, playerOf(room, h.id))));
+      return names.size ? t('lan.waitFor', { names: [...names].join(', ') }) : t('lan.waitTable');
+    },
+  };
+  return (
+    <FigureGate ids={gameFigures(quest.start)} title={questT(quest.start.questId, 'title')} onBack={() => session.go({ id: 'table' })}>
+      <Game start={quest.start} campaign={quest.campaign} resume={quest.fresh ? null : quest.resume} store={null} remote={remote} onExit={() => session.go({ id: 'table' })} onLog={onLog} onHelp={onHelp} onSettings={onSettings} onEnd={session.ended} />
+    </FigureGate>
+  );
+}

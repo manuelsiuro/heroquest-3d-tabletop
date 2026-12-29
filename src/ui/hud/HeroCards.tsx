@@ -13,7 +13,15 @@ import { heroEffects } from './effects';
 import { growthLabel, LevelBadge, XpBar } from './Growth';
 import { pendingPicks } from '../../engine/growth';
 
-export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, onSelect }: { state: GameState; busy: boolean; /** The foes' turn is playing: no hero is up. */ foes: boolean; plans: readonly FoePlan[]; onSelect(id: HeroClass): void }) {
+/** Another player's hero: their first letter in their colour. */
+const OwnerMark = ({ name, colour }: { name: string; colour: string }) => (
+  <span className="absolute -bottom-1 -left-1.5 z-[2] flex size-[1.15rem] items-center justify-center rounded-full text-[0.7rem] font-bold text-[#140d08] shadow-[0_0_0_2px_#140d08]" style={{ background: colour }} title={name}>
+    <span aria-hidden="true">{[...name][0]?.toUpperCase()}</span>
+    <span className="sr-only">{name}</span>
+  </span>
+);
+
+export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, onSelect, owner }: { /** Whose a hero is, at a table of several. */ owner?(id: HeroClass): { name: string; colour: string } | null;  state: GameState; busy: boolean; /** The foes' turn is playing: no hero is up. */ foes: boolean; plans: readonly FoePlan[]; onSelect(id: HeroClass): void }) {
   useLang();
   const { peaceful } = questOf(s);
   // whom a boss's announced move would catch at the end of this round
@@ -25,7 +33,7 @@ export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, 
       aria-label={t('campaign.party')}
     >
       {s.heroes.map((h, i) => {
-        const active = !foes && s.phase === 'heroes' && s.active === h.id;
+        const active = !foes && s.phase === 'heroes' && s.active === h.id && !h.turn.done;
         const gone = !h.alive || h.escaped;
         const effects = heroEffects(h);
         const pool = maxMana(h);
@@ -82,6 +90,7 @@ export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, 
               {/* the level: a delve hero's there (a + while its choice waits), else the campaign's (on a phone the steps left take its place) */}
               {(h.growth ?? h.level) && <LevelBadge level={h.growth?.level ?? h.level!} waiting={pendingPicks(h) > 0} className={`absolute -top-2 -left-2 z-[2] ${stepsLeft ? 'max-sm:hidden' : ''}`} />}
               {/* the selected hero: a second tap opens the inventory */}
+              {owner?.(h.id) && <OwnerMark {...owner(h.id)!} />}
               {active && (
                 <span className="f-plate is-small absolute -top-1.5 -right-1.5 inline-flex h-[1.375rem] w-[1.375rem] items-center justify-center text-[#ffd28a]" aria-hidden="true">
                   <Icon name="bag" size={13} />

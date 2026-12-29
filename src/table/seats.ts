@@ -3,21 +3,24 @@
 import { HERO_ORDER, type HeroClass } from '../engine/types';
 import type { PlayerId, Room } from './types';
 
+/** What of a table says who is who. */
+export type Company = Pick<Room, 'players' | 'here' | 'leader' | 'seats' | 'lent'>;
+
 /** How long a player must be gone before their heroes may be lent, in milliseconds. */
 export const LEND_AFTER = 60_000;
 
-const isHere = (r: Room, id: PlayerId | null | undefined): id is PlayerId => Boolean(id && r.here.includes(id));
+const isHere = (r: Company, id: PlayerId | null | undefined): id is PlayerId => Boolean(id && r.here.includes(id));
 
 /** The one who breaks ties: the leader, or while they are away the first of those who are here. */
-export const headOf = (r: Room): PlayerId | null => (isHere(r, r.leader) || !r.here.length ? r.leader : (r.players.find((p) => isHere(r, p.id))?.id ?? null));
+export const headOf = (r: Company): PlayerId | null => (isHere(r, r.leader) || !r.here.length ? r.leader : (r.players.find((p) => isHere(r, p.id))?.id ?? null));
 
 /** Who plays a hero now. */
-export const playerOf = (r: Room, hero: HeroClass): PlayerId | null => r.lent[hero] ?? r.seats[hero] ?? headOf(r);
+export const playerOf = (r: Company, hero: HeroClass): PlayerId | null => r.lent[hero] ?? r.seats[hero] ?? headOf(r);
 
-export const heroesOf = (r: Room, id: PlayerId): HeroClass[] => HERO_ORDER.filter((h) => playerOf(r, h) === id);
+export const heroesOf = (r: Company, id: PlayerId): HeroClass[] => HERO_ORDER.filter((h) => playerOf(r, h) === id);
 
 /** Why `by` cannot give this hero to `to`, or null. */
-export function cannotSeat(r: Room, by: PlayerId, hero: HeroClass, to: PlayerId | null, now: number): string | null {
+export function cannotSeat(r: Company & Pick<Room, 'campaign' | 'left'>, by: PlayerId, hero: HeroClass, to: PlayerId | null, now: number): string | null {
   if (to && !r.players.some((p) => p.id === to)) return 'lan.err.nobody';
   const holder = r.seats[hero];
   // one's own, or a free one for oneself; before the company sets out the leader arranges it all

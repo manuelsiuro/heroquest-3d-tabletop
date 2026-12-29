@@ -20,6 +20,8 @@ export default defineConfig(({ command }) => ({
     // only a build is cached by the service worker (src/lib/catalogueUrl.ts)
     __CATALOGUE_FILES__: JSON.stringify(command === 'build' ? catalogueFiles(pub) : {}),
   },
+  // (/?lan: the game of a table of several, with its host beside it: npm run lan)
+  server: { proxy: { '/table': { target: 'ws://localhost:5320', ws: true }, '/desk': 'http://localhost:5320' } },
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 1500,

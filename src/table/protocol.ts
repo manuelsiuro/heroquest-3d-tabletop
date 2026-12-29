@@ -11,7 +11,7 @@ export const PROTOCOL = 1;
 export const ROLES = ['classic', 'display', 'pad'] as const;
 export type Role = (typeof ROLES)[number];
 
-const LONGEST_NAME = 16;
+export const MOST_NAME = 16;
 
 export type ToHost =
   /** The first word. `code`: the table's, from its picture code; `device`: what the host gave this device before. */
@@ -59,7 +59,7 @@ export type ToDevice =
 
 const check = oneShape<ToHost, 'm'>('m', {
   hello: { v: whole(), code: text(16), device: maybe(text(64)), role: oneOf(ROLES) },
-  enter: { name: maybe(text(LONGEST_NAME)), colour: maybe(oneOf(COLOURS)), as: maybe(text()), pin: maybe(text(8)) },
+  enter: { name: maybe(text(MOST_NAME)), colour: maybe(oneOf(COLOURS)), as: maybe(text()), pin: maybe(text(8)) },
   admit: { knock: text(), yes },
   order: { id: text(40), order: checkOrder },
   seen: { rev: whole() },

@@ -1,0 +1,180 @@
+// The table itself: who sits at it, who plays whom, and where the company goes next.
+import { useState } from 'react';
+import { REGION_IDS, type RegionId } from '../../content/world/region';
+import { HERO_ORDER, type Difficulty, type HeroClass } from '../../engine/types';
+import { audio } from '../../game/audio';
+import { t } from '../../i18n';
+import type { Shown } from '../../table/protocol';
+import { cannotSeat, headOf, playerOf } from '../../table/seats';
+import type { PlayerId } from '../../table/types';
+import { DifficultyButton } from '../camp/DifficultyButton';
+import { Confirm } from '../components/Modal';
+import { Icon } from '../forge/icons';
+import { FramedPortrait } from '../forge/parts';
+import { LAND_LOOK, landName } from '../lands';
+import { questT } from '../text';
+import { Dot, Page } from './parts';
+import type { LanSession } from './session';
+import { nameOf } from './words';
+
+const SMALL = 'f-btn !min-h-11 !px-3 !text-[0.8rem]';
+
+export function TableScreen({ session, room, you }: { session: LanSession; room: Shown; you: PlayerId }) {
+  const { order } = session;
+  const head = headOf(room);
+  const leads = head === you;
+  const [ask, setAsk] = useState<null | { title: string; text: string; yes: string; go(): void }>(null);
+  const [land, setLand] = useState<RegionId>('vale');
+  const [difficulty, setDifficulty] = useState<Difficulty>('standard');
+  const { campaign, quest } = room;
+
+  const footer = (
+    <>
+      <button className={SMALL} onClick={() => session.link.say({ m: 'leave' })}>
+        {t('lan.table.leaveTable')}
+      </button>
+      {quest && (
+        <button className={SMALL} onClick={() => setAsk({ title: t('lan.table.abandon'), text: t('lan.table.abandonConfirm'), yes: t('lan.table.abandon'), go: () => void order({ o: 'abandon' }) })}>
+          {t('lan.table.abandon')}
+        </button>
+      )}
+      {campaign ? (
+        <button className="f-btn f-btn-ember !min-h-12 flex-1 sm:flex-none sm:px-10" onClick={session.goOn}>
+          {t(quest ? 'lan.table.toQuest' : 'lan.table.toCamp')}
+        </button>
+      ) : (
+        leads && (
+          <button
+            className="f-btn f-btn-ember !min-h-12 flex-1 sm:flex-none sm:px-10"
+            onClick={() => {
+              audio.play('select');
+              void order({ o: 'begin', region: land, difficulty });
+            }}
+          >
+            {t('lan.table.begin')}
+          </button>
+        )
+      )}
+    </>
+  );
+
+  return (
+    <>
+      <Page kicker={room.name || t('lan.kicker')} title={t('lan.table.title')} wide footer={footer}>
+        {quest && <p className="text-[#e3d3b4]">{questT(quest.state.questId, 'title')}</p>}
+        <div className="grid gap-5 sm:grid-cols-[2fr_3fr]">
+          <section className="flex flex-col gap-2">
+            <h2 className="f-kicker">{t('lan.table.players')}</h2>
+            <ul className="flex flex-col gap-1.5">
+              {room.players.map((p) => {
+                const here = room.here.includes(p.id);
+                const about = [p.id === you && t('lan.table.you'), p.id === head && t('lan.table.leader'), !here && t('lan.table.away')].filter(Boolean).join(' · ');
+                return (
+                  <li key={p.id} className="f-socket flex min-h-12 items-center gap-2.5 px-3 py-1.5">
+                    <Dot {...p} away={!here} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-display leading-tight font-bold text-[#f0dcb4]">{p.name}</span>
+                      {about && <span className="block text-[0.8rem] leading-tight text-[#cdbb98]">{about}</span>}
+                    </span>
+                    {leads && p.id !== you && here && (
+                      <button className="f-ghost size-11" title={t('lan.table.makeLeader', { name: p.name })} aria-label={t('lan.table.makeLeader', { name: p.name })} onClick={() => void order({ o: 'lead', to: p.id })}>
+                        <Icon name="crown" size={17} />
+                      </button>
+                    )}
+                    {leads && !here && (
+                      <button
+                        className="f-ghost size-11"
+                        title={t('lan.table.drop', { name: p.name })}
+                        aria-label={t('lan.table.drop', { name: p.name })}
+                        onClick={() => setAsk({ title: t('lan.table.drop', { name: p.name }), text: t('lan.table.dropConfirm', { name: p.name }), yes: t('lan.table.drop', { name: p.name }), go: () => void order({ o: 'drop', id: p.id }) })}
+                      >
+                        <Icon name="close" size={15} />
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+          <section className="flex flex-col gap-2">
+            <h2 className="f-kicker">{t('lan.table.heroes')}</h2>
+            <ul className="flex flex-col gap-1.5">
+              {HERO_ORDER.map((hero) => (
+                <Seat key={hero} hero={hero} room={room} you={you} onSeat={(to) => void order({ o: 'seat', hero, to })} />
+              ))}
+            </ul>
+            {HERO_ORDER.some((h) => !room.seats[h] && !room.lent[h]) && <p className="text-[0.84rem] leading-snug text-[#cdbb98]">{t('lan.table.unseated')}</p>}
+          </section>
+        </div>
+        {!campaign &&
+          (leads ? (
+            <section className="flex flex-col gap-2">
+              <h2 className="f-kicker">{t('lan.table.land')}</h2>
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5" role="radiogroup" aria-label={t('lan.table.land')}>
+                {REGION_IDS.map((id) => (
+                  <button key={id} role="radio" aria-checked={id === land} title={t(`region.${id}.desc`)} className={`f-choice flex min-h-14 items-center gap-2 px-2.5 py-1.5 text-left text-[0.86rem] leading-tight font-bold ${id === land ? 'is-on' : ''}`} onClick={() => setLand(id)}>
+                    <Icon name={LAND_LOOK[id].icon} size={24} className="shrink-0" />
+                    {landName(id)}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[0.92rem] leading-snug text-[#e3d3b4]">{t(`region.${land}.desc`)}</p>
+              <DifficultyButton className="self-start" value={difficulty} note={t('party.difficultyLater')} easiest={null} onPick={setDifficulty} />
+            </section>
+          ) : (
+            <p className="text-[#e3d3b4]">{t('lan.table.waitLeader', { name: nameOf(room, head) })}</p>
+          ))}
+      </Page>
+      {ask && (
+        <Confirm
+          title={ask.title}
+          text={ask.text}
+          yes={ask.yes}
+          onNo={() => setAsk(null)}
+          onYes={() => {
+            setAsk(null);
+            ask.go();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/** One hero and whose they are. */
+function Seat({ hero, room, you, onSeat }: { hero: HeroClass; room: Shown; you: PlayerId; onSeat(to: PlayerId | null): void }) {
+  const owner = room.players.find((p) => p.id === room.seats[hero]);
+  const lent = room.lent[hero];
+  // (how long somebody has been gone is for the host's clock to say)
+  const may = (to: PlayerId | null) => !cannotSeat(room, you, hero, to, Infinity);
+  const others = room.players.filter((p) => p.id !== you && p.id !== playerOf(room, hero) && room.here.includes(p.id) && may(p.id));
+  return (
+    <li className="f-socket flex flex-wrap items-center gap-2 px-2 py-1.5">
+      <FramedPortrait cls={hero} size={44} />
+      <span className="min-w-0 flex-1 basis-32">
+        <span className="block font-display leading-tight font-bold text-[#f0dcb4]">{t(`hero.${hero}.name`)}</span>
+        <span className="flex items-center gap-1.5 text-[0.84rem] leading-tight text-[#cdbb98]">
+          {owner ? <Dot {...owner} size={16} away={!room.here.includes(owner.id)} /> : null}
+          {owner?.name ?? t('lan.table.free')}
+          {lent && ` · ${t('lan.table.lent', { name: nameOf(room, lent) })}`}
+        </span>
+      </span>
+      {(lent ?? owner?.id) !== you && may(you) && (
+        <button className={`${SMALL} f-btn-ember`} onClick={() => onSeat(you)}>
+          {t('lan.table.take')}
+        </button>
+      )}
+      {owner?.id === you && (
+        <button className={SMALL} onClick={() => onSeat(null)}>
+          {t('lan.table.leave')}
+        </button>
+      )}
+      {others.length > 0 && <span className="text-[0.84rem] text-[#cdbb98]" aria-hidden="true">{t('lan.table.giveTo')}</span>}
+      {others.map((p) => (
+        <button key={p.id} className="f-ghost size-11" title={t('lan.table.give', { name: p.name })} aria-label={t('lan.table.give', { name: p.name })} onClick={() => onSeat(p.id)}>
+          <Dot {...p} size={24} />
+        </button>
+      ))}
+    </li>
+  );
+}

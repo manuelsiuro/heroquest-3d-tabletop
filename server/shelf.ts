@@ -77,7 +77,7 @@ export class Shelf {
       const quest = questOfSave(q);
       if (!quest) return room;
       this.keys.set(id, key);
-      return { ...room, quest, over: null, rev: Math.max(room.rev, Number(q.rev) || 0), done: mendDone(q.done, room.players) };
+      return { ...room, quest: { ...quest, id: parseInt(key) }, over: null, rev: Math.max(room.rev, Number(q.rev) || 0), done: mendDone(q.done, room.players) };
     }
     return null;
   }

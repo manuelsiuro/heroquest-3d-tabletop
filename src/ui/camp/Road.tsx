@@ -78,16 +78,26 @@ export function Gain({ g }: { g: RoadGain }) {
   );
 }
 
-export function RoadScene({ campaign, act, onDone }: { campaign: Campaign; act: CampDo; onDone(): void }) {
+/** What was chosen on the road, and what came of it. */
+export interface RoadTold {
+  choice: RoadChoice;
+  ok: boolean;
+  gains: RoadGain[];
+}
+
+/** `told`: what the company chose together, once it has (none yet: null; alone: left out, the scene sees to it). */
+export function RoadScene({ campaign, act, onDone, told }: { campaign: Campaign; act: CampDo; onDone(): void; told?: RoadTold | null }) {
   useLang();
   // the scene as it was met: the campaign moves on as soon as something is chosen
   const [met] = useState(campaign);
-  const [done, setDone] = useState<{ choice: RoadChoice; ok: boolean; gains: RoadGain[] } | null>(null);
+  const [chosen, setDone] = useState<RoadTold | null>(null);
+  const done = told === undefined ? chosen : told;
   const id = met.road!;
   const words = done ? `road.${id}.${done.choice}.${done.ok ? 'ok' : 'bad'}` : `road.${id}.text`;
   useVoice(words);
   const pick = (choice: RoadChoice | null) => {
     const r = act({ t: 'road', choice });
+    if (told !== undefined) return;
     if (!choice) {
       audio.play('page');
       onDone();

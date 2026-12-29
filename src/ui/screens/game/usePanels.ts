@@ -30,7 +30,7 @@ export function usePanels(table: QuestTable, s: GameState, h: HeroState | null, 
   const dealer = h && trade ? tradersNear(s, boardOfState(s), h).find((x) => x.id === trade) : undefined;
   const talker = h && talk && folkNear(s, boardOfState(s), h).some((f) => f.id === talk) ? talk : undefined;
   // a level's choice waits: the hero it was opened for, else (unless put off this round) the active hero, else the first
-  const waiting = s.phase === 'heroes' ? s.heroes.filter((x) => x.alive && pendingPicks(x) > 0) : [];
+  const waiting = s.phase === 'heroes' ? s.heroes.filter((x) => x.alive && table.mine(x.id) && pendingPicks(x) > 0) : [];
   const grower = waiting.find((x) => x.id === growFor) ?? (growLater !== s.round ? (waiting.find((x) => x.id === s.active) ?? waiting[0]) : undefined);
 
   /** Opens a trader's counter, if the active hero stands beside them. */

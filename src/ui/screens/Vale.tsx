@@ -13,7 +13,7 @@ import type { Campaign } from '../../engine/campaign';
 import { talksWaiting } from '../../engine/fireside';
 import { boardId, questHere, returnBoard, worldOf } from '../../engine/journey';
 import { logbookOf } from '../../engine/logbook';
-import type { GameState } from '../../engine/types';
+import type { GameState, HeroClass } from '../../engine/types';
 import { tripOf, wayTo, wonAt } from '../../engine/vale';
 import { audio } from '../../game/audio';
 import { useSettings } from '../../game/settings';
@@ -41,7 +41,7 @@ import { PlaceNames, type NamesHandle } from '../vale/PlaceNames';
 import { PlaceSheet } from '../vale/PlaceSheet';
 import { Status } from '../vale/Status';
 import { mapSky } from '../vale/today';
-import { useJourney } from '../vale/useJourney';
+import { useJourney, type Followed } from '../vale/useJourney';
 import { useValeMap } from '../vale/useValeMap';
 
 const ARROWS: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -54,6 +54,8 @@ export function ValeScreen(props: {
   look: { to?: PlaceId };
   log: LogOpener;
   act: CampDo;
+  /** At a table of several: the company's moves come from there. */
+  follow?: Followed;
   onPlay(questId: string): void;
   onResume(): void;
   onDrop(): void;
@@ -61,6 +63,8 @@ export function ValeScreen(props: {
   onMarket(): void;
   /** The levels left choices to make: they are in the company's bags. */
   waiting: boolean;
+  /** Whose bags the company's window opens on. */
+  first?: HeroClass;
   onBack(): void;
   onHelp(): void;
   onSettings(): void;
@@ -84,7 +88,7 @@ export function ValeScreen(props: {
   const names = useRef<NamesHandle>(null);
   const top = useRef<HTMLDivElement>(null);
   const mainButton = useRef<HTMLButtonElement>(null);
-  const { walking, met, setOut, answer, meetingOver } = useJourney(c, map, { act: props.act, onHungry: () => setNote({ words: t('vale.hungry') }) });
+  const { walking, met, setOut, answer, meetingOver } = useJourney(c, map, { act: props.act, follow: props.follow, onHungry: () => setNote({ words: t('vale.hungry') }) });
   /** The company as the map shows it, and whom it has met. */
   const seen = met ? worldOf(met.before) : w;
   const meeting = walking ? undefined : seen.meeting;
@@ -286,6 +290,7 @@ export function ValeScreen(props: {
       {awake?.open && <FireTalk campaign={c} id={awake.id} act={props.act} onClose={() => setAwake(null)} />}
       {company && (
         <Company
+          first={props.first}
           campaign={c}
           act={props.act}
           onClose={() => setCompany(false)}

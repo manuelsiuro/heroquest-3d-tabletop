@@ -48,7 +48,10 @@ import { useGameKeys } from './game/useGameKeys';
 import { useOrders } from './game/useOrders';
 import { usePanels } from './game/usePanels';
 import { usePicking, type GroundTipAt, type PendingMove } from './game/usePicking';
-import { useQuestPlay, type QuestEnd } from './game/useQuestPlay';
+import type { RemoteQuest } from './game/remote';
+import { SharedMark } from './game/SharedMark';
+import type { QuestEnd } from './game/questEnd';
+import { useQuestPlay } from './game/useQuestPlay';
 import { useWorld } from './game/useWorld';
 
 const NO_PLANS: readonly FoePlan[] = [];
@@ -61,6 +64,8 @@ export function Game(props: {
   resume: QuestSave | null;
   /** Where the game is kept as it goes (null, a scenario of the library: nowhere). */
   store: QuestStore | null;
+  /** The table it is played at with others (alone: none). */
+  remote?: RemoteQuest;
   onExit(): void;
   /** The quest is won or lost: called at once, before its last action plays on the table (which the player may leave). */
   onOver?(end: QuestEnd): void;
@@ -122,6 +127,7 @@ export function Game(props: {
     campaign: props.campaign,
     resume: props.resume,
     store: props.store,
+    remote: props.remote,
     settings: settingsRef,
     world,
     tray,
@@ -145,7 +151,10 @@ export function Game(props: {
   });
   const { dispatch, stopTravel } = table;
 
-  const h = s.phase === 'heroes' ? activeHero(s) : null;
+  const { remote } = props;
+  // (with others at the table, the heroes of this player may all have had their turn, or be nobody)
+  const idle = remote !== undefined && (!remote.mine.includes(s.active) || activeHero(s).turn.done);
+  const h = s.phase === 'heroes' && !idle ? activeHero(s) : null;
   const panels = usePanels(table, s, h, !props.resume && !(quest.world && quest.peaceful && props.start.facts?.length));
   const { intro, covered, setInventory, setLevelMap, setMenu } = panels;
   const reach = useMemo(() => (h && h.alive && h.turn.rolled != null && h.turn.moveLeft > 0 ? reachable(s, h.id) : null), [s, h]);
@@ -209,6 +218,13 @@ export function Game(props: {
         setInventory(id);
         return;
       }
+      // another player's hero: only to look at
+      if (!table.mine(id)) {
+        const theirs = cur.heroes.find((x) => x.id === id)!;
+        world.current?.focus(theirs.x, theirs.y);
+        setInventory(id);
+        return;
+      }
       void dispatch({ a: 'select', hero: id });
     },
     [dispatch, setInventory, table, world]
@@ -230,7 +246,14 @@ export function Game(props: {
     meet: panels.meet,
   });
   const orders = useOrders(table, { setMode, setChoices, endConfirm, setEndConfirm, guarding, setGuarding, openTrade: panels.openTrade, openTalk: panels.openTalk, strike });
-  fromBoard.current = { onPick, say: table.showToast };
+  fromBoard.current = {
+    onPick: (p, kind) => {
+      if (!remote?.marking || kind !== 'click' || p.tile == null) return onPick(p, kind);
+      const { w } = boardOfState(s);
+      remote.onMark(p.tile % w, Math.floor(p.tile / w));
+    },
+    say: table.showToast,
+  };
 
   // the open list as the player sees it (the belt shows only with something in it)
   const listShown = h != null && (barMenu === 'spells' || (barMenu === 'belt' && BELT_ITEMS.some((it) => beltCount(h, it) > 0)));
@@ -268,7 +291,7 @@ export function Game(props: {
   const question = Boolean(endConfirm || guarding || choices || pendingMove);
   const asking = question || Boolean(groundTip?.strike);
   // the lessons belong to the first quest; Guard's comes once, wherever its moment does
-  const tip = coach.hidden || !settings.coach || intro ? null : isLesson(quest, s) ? coachTip(s, coach, matchMedia('(pointer: coarse)').matches) : !settings.guardTold && guardMoment(s) ? 'guard' : null;
+  const tip = coach.hidden || !settings.coach || intro || idle ? null : isLesson(quest, s) ? coachTip(s, coach, matchMedia('(pointer: coarse)').matches) : !settings.guardTold && guardMoment(s) ? 'guard' : null;
   if (tip === 'guard') guardLesson.current = true;
 
   return (
@@ -279,7 +302,7 @@ export function Game(props: {
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_55%,rgba(0,0,0,0.55)_100%)]" />
 
       <TopBar state={s} dread={feedback.liveDread ?? s.dread ?? 0} {...bar} chronicleOpen={chronicleOpen} onView={nextView} view={VIEWS[view]} log={logOpener} />
-      <HeroCards state={s} busy={busy} foes={foesTurn} plans={plans} onSelect={selectHero} />
+      <HeroCards state={s} busy={busy} foes={foesTurn} plans={plans} onSelect={selectHero} owner={remote?.owner} />
       {!busy && (
         <OmenBar
           state={s}
@@ -306,7 +329,7 @@ export function Game(props: {
 
       <ActionBar
         state={s}
-        busy={busy}
+        busy={busy || idle}
         foes={foesTurn}
         mode={mode}
         targets={targets}
@@ -339,6 +362,12 @@ export function Game(props: {
           </button>
         </AskBar>
       )}
+      {remote && idle && !busy && !travelling && s.phase === 'heroes' && (
+        <p className="forge-ui f-plate pointer-events-none absolute left-1/2 z-30 w-max max-w-[calc(100vw-24px)] -translate-x-1/2 px-4 py-2 text-center text-[0.9rem] text-[#f0dcb4]" style={{ bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px) + 12px)' }} role="status">
+          {remote.waitsFor(s)}
+        </p>
+      )}
+      {remote?.mark && <SharedMark key={remote.mark.id} mark={remote.mark} world={world} />}
       {endConfirm && h && !busy && (
         <ConfirmBar
           alert
@@ -404,7 +433,7 @@ export function Game(props: {
           }}
         />
       )}
-      <GamePanels s={s} h={h} busy={busy} table={table} panels={panels} orders={orders} world={world} onHelp={props.onHelp} onSettings={props.onSettings} onExit={props.onExit} />
+      <GamePanels s={s} h={h} busy={busy} table={table} panels={panels} orders={orders} world={world} onHelp={props.onHelp} onSettings={props.onSettings} onExit={props.onExit} leave={remote && t('lan.toTable')} />
     </div>
   );
 }

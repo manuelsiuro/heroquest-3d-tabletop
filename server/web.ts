@@ -1,6 +1,6 @@
 // The built game, served as it is; nothing outside its folder, and nothing but files.
 
-import { createReadStream, realpathSync, statSync } from 'node:fs';
+import { createReadStream, readFileSync, realpathSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, sep } from 'node:path';
 
@@ -27,6 +27,11 @@ export function serveFile(root: string, req: IncomingMessage, res: ServerRespons
   // (the host is always there: nothing to keep for offline, and an old copy would outlive an update)
   const file = url.startsWith('/sw.js') ? null : fileOf(root, url);
   if (!file) return void res.writeHead(404).end();
+  if (file.endsWith('index.html')) {
+    // (the page asks whom it was served by: src/ui/lan/served.ts)
+    const page = readFileSync(file, 'utf8').replace('<head>', '<head><meta name="ashen-host" content="table" />');
+    return void res.writeHead(200, { 'content-type': TYPES['.html'], 'cache-control': 'no-store', 'content-length': Buffer.byteLength(page) }).end(req.method === 'HEAD' ? undefined : page);
+  }
   const { size, mtimeMs } = statSync(file);
   const tag = `"${size.toString(36)}-${Math.floor(mtimeMs).toString(36)}"`;
   const head = {

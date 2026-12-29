@@ -20,6 +20,8 @@ export const KEYS = {
   /** Followed by a pack's id: how far its campaign has come, and its chapter under way (src/scenario/run.ts). */
   scenario: `${PREFIX}scenario.`,
   scenarioQuest: `${PREFIX}scenarioQuest.`,
+  /** What a host on the home network calls this device (src/ui/lan). */
+  lan: `${PREFIX}lan`,
 } as const;
 
 const clampSlot = (slot: number) => Math.max(0, Math.min(SAVE_SLOTS - 1, Math.floor(Number.isFinite(slot) ? slot : 0)));

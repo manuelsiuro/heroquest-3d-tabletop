@@ -280,6 +280,7 @@ export async function startHost({ game, data, port, limits, tell = () => {} }: H
     // somebody this computer knows from another table
     const old = people.owner(d.word!);
     const p = old && old.name.toLowerCase() === said.toLowerCase() ? old : people.add(said, theirs, d.word!, pin || undefined, Date.now());
+    if (p === old && pin) people.setPin(p.id, pin);
     const no = tellTable({ h: 'join', player: { id: p.id, name: said, colour: theirs } });
     if (no) return refuse(d, no);
     sits(d, p.id);

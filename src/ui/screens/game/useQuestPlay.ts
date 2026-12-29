@@ -14,6 +14,7 @@ import { travelGoesOn } from '../../../engine/travel';
 import type { Action, GameEvent, GameState, HeroClass, StepResult } from '../../../engine/types';
 import { audio } from '../../../game/audio';
 import type { QuestSave, QuestStore } from '../../../game/saves';
+import { upFor } from '../../../table/feed';
 import type { Settings } from '../../../game/settings';
 import { t } from '../../../i18n';
 import { animate } from '../../../render/animator';
@@ -22,14 +23,9 @@ import type { World } from '../../../render/scene/world';
 import { linesFor, newNarration, type LogLine } from '../../chronicle';
 import { questText, ref } from '../../text';
 import { followTableAudio } from './tableAudio';
+import { questEnd, type QuestEnd } from './questEnd';
+import type { RemoteQuest } from './remote';
 import { useFeedback } from './useFeedback';
-
-export interface QuestEnd {
-  state: GameState;
-  won: boolean;
-  stats: { rounds: number; gold: number; slain: number; fallen: number };
-  tally: Tally;
-}
 
 /** The chronicle keeps this many lines. */
 const LOG_LINES = 200;
@@ -45,6 +41,8 @@ export function useQuestPlay(o: {
   campaign: Campaign;
   resume: QuestSave | null;
   store: QuestStore | null;
+  /** The table this quest is played at with others: its host plays the rules. */
+  remote?: RemoteQuest;
   settings: RefObject<Settings>;
   world: RefObject<World | null>;
   tray: RefObject<DiceTray | null>;
@@ -61,7 +59,17 @@ export function useQuestPlay(o: {
   const latest = useRef(o);
   latest.current = o;
 
-  const [s, setS] = useState(o.start);
+  /** At a table of several: the hero of theirs the player chose. */
+  const chosen = useRef<HeroClass | null>(null);
+  /** The state with this player's own hero up. */
+  const own = useCallback((x: GameState): GameState => {
+    const { remote } = latest.current;
+    if (!remote) return x;
+    chosen.current = upFor(x, remote.mine, chosen.current);
+    return x.active === chosen.current ? x : { ...x, active: chosen.current };
+  }, []);
+
+  const [s, setS] = useState(() => own(o.start));
   const sRef = useRef(s);
   const [playing, setPlaying] = useState(false);
   const busyRef = useRef(false);
@@ -79,23 +87,13 @@ export function useQuestPlay(o: {
   const [undoState, setUndoState] = useState<GameState | null>(null);
   const undoRef = useRef<GameState | null>(null);
   // the campaign is only updated when a quest ends, so its purse is the quest's starting gold
-  const startGold = useRef(resume?.startGold ?? o.campaign.party.reduce((a, h) => a + h.gold, 0));
-  const tallyRef = useRef<Tally>(resume?.tally ?? { ...newTally(), ...(resume ? { partial: true } : {}) });
+  const startGold = useRef(o.remote?.startGold ?? resume?.startGold ?? o.campaign.party.reduce((a, h) => a + h.gold, 0));
+  const tallyRef = useRef<Tally>(structuredClone(o.remote?.tally) ?? resume?.tally ?? { ...newTally(), ...(resume ? { partial: true } : {}) });
   const feedback = useFeedback({ world, tray, settings, busy, resumed: resume ? o.start : null, pouch: o.campaign.pouch });
   const { hooks, tell, settle, showToast } = feedback;
 
   const over = useCallback((end: GameState): QuestEnd => {
-    const result: QuestEnd = {
-      state: end,
-      won: end.phase === 'won',
-      stats: {
-        rounds: end.round,
-        gold: Math.max(0, end.heroes.reduce((a, h) => a + (h.alive ? h.gold : 0), 0) - startGold.current),
-        slain: end.monsters.filter((m) => !m.alive).length,
-        fallen: end.heroes.filter((h) => !h.alive).length,
-      },
-      tally: tallyRef.current,
-    };
+    const result = questEnd(end, startGold.current, tallyRef.current);
     latest.current.onOver?.(result);
     return result;
   }, []);
@@ -109,20 +107,20 @@ export function useQuestPlay(o: {
   }, []);
   /** This state is the current one from now on. */
   const goOnWith = useCallback((next: GameState) => {
-    sRef.current = next;
-    setS(next);
-  }, []);
+    sRef.current = own(next);
+    setS(sRef.current);
+  }, [own]);
   const save = useCallback(() => {
     latest.current.store?.save({ state: sRef.current, log: logRef.current, savedAt: Date.now(), startGold: startGold.current, tally: tallyRef.current });
   }, []);
 
   /** Plays a step's events on the board, then makes its state current and saves it. */
   const play = useCallback(
-    async (prev: GameState, res: StepResult) => {
+    async (prev: GameState, res: StepResult, ours = true) => {
       const w = world.current;
       busyRef.current = true;
       setPlaying(true);
-      latest.current.onStep();
+      if (ours) latest.current.onStep();
       const st = settings.current;
       let round = prev.round;
       tally(tallyRef.current, res.events, res.state);
@@ -160,11 +158,86 @@ export function useQuestPlay(o: {
     [goOnWith, hooks, over, save, settings, settle, tell, world]
   );
 
+  /** An order is on its way to the host. */
+  const asking = useRef(false);
+  /** What this player's last order brought, and who waits for the board to have shown it. */
+  const brought = useRef<GameEvent[] | null>(null);
+  const still = useRef<Array<() => void>>([]);
+  const pumping = useRef(false);
+  const refuse = useCallback(
+    (why: string) => {
+      showToast(t(why));
+      audio.play('error');
+      return null;
+    },
+    [showToast]
+  );
+  /** Has the host carry out an action; what came of it once the board has shown it. */
+  const ask = useCallback(
+    async (remote: RemoteQuest, a: Action): Promise<GameEvent[] | null> => {
+      if (a.a === 'select') {
+        if (!remote.mine.includes(a.hero)) return null;
+        const h = sRef.current.heroes.find((x) => x.id === a.hero);
+        if (!h || h.turn.done) return refuse('err.cannotSelect');
+        chosen.current = a.hero;
+        goOnWith(sRef.current);
+        audio.play('select');
+        return [];
+      }
+      const hero = a.a === 'pick' ? (sRef.current.offer?.hero ?? sRef.current.active) : 'hero' in a ? a.hero : sRef.current.active;
+      asking.current = true;
+      brought.current = null;
+      const why = await remote.send({ o: 'act', hero, a });
+      asking.current = false;
+      if (why) return refuse(why);
+      if (pumping.current) await new Promise<void>((done) => still.current.push(done));
+      return brought.current;
+    },
+    [goOnWith, refuse]
+  );
+
+  /** At a table of several, everybody's steps come from the host and are shown one after the other. */
+  const { feed } = o.remote ?? {};
+  const show = useRef(play);
+  show.current = play;
+  useEffect(() => {
+    if (!feed) return;
+    let on = true;
+    const pump = async () => {
+      if (pumping.current) return;
+      pumping.current = true;
+      while (on && latest.current.remote) {
+        const next = feed.next();
+        if (!next) break;
+        const { remote } = latest.current;
+        if (next.events) {
+          const ours = next.by === remote.you;
+          if (ours) brought.current = next.events;
+          await show.current(sRef.current, { state: next.state, events: next.events }, ours);
+        } else {
+          goOnWith(next.state);
+          world.current?.sync(next.state, visibleOf(next.state));
+          if (isOver(next.state)) latest.current.onEnd(over(next.state));
+        }
+        latest.current.remote?.shown(next.rev);
+      }
+      pumping.current = false;
+      for (const done of still.current.splice(0)) done();
+    };
+    const off = feed.listen(() => void pump());
+    return () => {
+      on = false;
+      off();
+    };
+  }, [feed, goOnWith, over, world]);
+
   /** Carries out an action; its events (null: refused, or a step still plays). */
   const dispatch = useCallback(
     async (a: Action): Promise<GameEvent[] | null> => {
-      if (busyRef.current) return null;
+      if (busyRef.current || asking.current) return null;
       latest.current.onOrder();
+      const { remote } = latest.current;
+      if (remote) return ask(remote, a);
       const prev = sRef.current;
       const res = step(prev, a);
       if (res.error) {
@@ -177,13 +250,15 @@ export function useQuestPlay(o: {
       await play(prev, res);
       return res.events;
     },
-    [play, setUndo, showToast]
+    [ask, play, setUndo, showToast]
   );
 
   /** The company walks to a far place: leg after leg until it is there, something happens or the player stops it. */
   const travel = useCallback(
     async (a: Extract<Action, { a: 'travel' }>) => {
       if (travelRef.current || busyRef.current) return;
+      // (the host walks on by itself)
+      if (latest.current.remote) return void (await dispatch(a));
       travelRef.current = true;
       setTravelling(true);
       const goal = a.y * boardOfState(sRef.current).w + a.x;
@@ -197,14 +272,25 @@ export function useQuestPlay(o: {
     [dispatch]
   );
   const stopTravel = useCallback(() => {
+    if (latest.current.remote?.travelling) void latest.current.remote.send({ o: 'halt' });
     travelRef.current = false;
   }, []);
-  useEffect(() => stopTravel, [stopTravel]);
+  useEffect(
+    () => () => {
+      travelRef.current = false;
+    },
+    []
+  );
 
   /** The player looks at finds of a hero's: nothing of the game moves, only their mark goes. */
   const look = useCallback(
     (hero: HeroClass, ids: FindId[]) => {
       if (busyRef.current) return;
+      const { remote } = latest.current;
+      if (remote) {
+        if (remote.mine.includes(hero) && ids.length) void remote.send({ o: 'look', hero, ids });
+        return;
+      }
       const seen = (s: GameState) => {
         const next = cloneState(s);
         lookedAt(next.heroes.find((h) => h.id === hero)!, ids);
@@ -219,6 +305,11 @@ export function useQuestPlay(o: {
   );
 
   const undoMove = useCallback(() => {
+    const { remote } = latest.current;
+    if (remote) {
+      if (remote.mayUndo && !busyRef.current) void remote.send({ o: 'undo' }).then((why) => (why ? refuse(why) : audio.play('click')));
+      return;
+    }
     const prev = undoRef.current;
     if (!prev || busyRef.current || !mayUndo(sRef.current)) return;
     setUndo(null);
@@ -226,14 +317,16 @@ export function useQuestPlay(o: {
     world.current?.sync(prev, visibleOf(prev));
     save();
     audio.play('click');
-  }, [goOnWith, save, setUndo, world]);
+  }, [goOnWith, refuse, save, setUndo, world]);
 
   const table = useMemo(
     () => ({
       state: () => sRef.current,
       /** A step is playing. */
       busy: () => busyRef.current,
-      travelling: () => travelRef.current,
+      travelling: () => travelRef.current || Boolean(latest.current.remote?.travelling),
+      /** A hero in this player's hands: all of them, alone. */
+      mine: (id: HeroClass) => latest.current.remote?.mine.includes(id) ?? true,
       dispatch,
       travel,
       stopTravel,
@@ -245,5 +338,10 @@ export function useQuestPlay(o: {
     }),
     [dispatch, look, over, play, showToast, stopTravel, travel, undoMove]
   );
-  return { s, busy, travelling, log, canUndo: Boolean(mayUndo(s) && undoState && !busy && s.phase === 'heroes'), feedback, table };
+  // (a hero may change hands)
+  const hands = o.remote?.mine.join();
+  useEffect(() => {
+    if (hands !== undefined) goOnWith(sRef.current);
+  }, [goOnWith, hands]);
+  return { s, busy, travelling: travelling || Boolean(o.remote?.travelling), log, canUndo: Boolean((o.remote ? o.remote.mayUndo : mayUndo(s) && undoState) && !busy && s.phase === 'heroes'), feedback, table };
 }

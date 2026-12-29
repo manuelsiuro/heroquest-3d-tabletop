@@ -8,7 +8,7 @@ import type { CampDo } from '../../engine/camp/step';
 import { findsGained, pendingOffer, type Campaign } from '../../engine/campaign';
 import { wokenSince } from '../../engine/finds/deeds';
 import { deedsFelt } from '../../engine/echoes';
-import type { TrinketId } from '../../engine/types';
+import type { HeroClass, TrinketId } from '../../engine/types';
 import type { Written } from '../../game/book';
 import { audio } from '../../game/audio';
 import { useVoice } from '../../game/voice';
@@ -18,7 +18,7 @@ import { StatSocket } from '../forge/screen';
 import { TrinketOffer } from '../hud/TrinketOffer';
 import { SidequestChips, SidequestList } from '../hud/Sidequests';
 import { menuStage, useMenuStage, useShort } from '../stage/menuStage';
-import type { QuestEnd } from './game/useQuestPlay';
+import type { QuestEnd } from './game/questEnd';
 import { JournalScreen } from './Journal';
 import { FindsGained } from './results/FindsGained';
 import { RelicsWoken } from './results/RelicsWoken';
@@ -44,6 +44,7 @@ export function Results({
   onRetry,
   onMarket,
   onPick,
+  mine,
   onDescend,
   act,
 }: {
@@ -67,13 +68,16 @@ export function Results({
   onRetry(): void;
   onMarket?(): void;
   onPick(trinket: TrinketId | null): void;
+  /** The heroes whose trinkets are this player's to choose (none said: all of them). */
+  mine?: readonly HeroClass[];
   /** A delve floor won with more below: go down the stair. */
   onDescend?(): void;
   /** The company changes who wears and carries what it found (none: it keeps nothing of it). */
   act?: CampDo;
 }) {
   useLang();
-  const offer = custom ? null : pendingOffer(end.state) ?? campaign.pendingTrinket ?? null;
+  const due = custom ? null : pendingOffer(end.state) ?? campaign.pendingTrinket ?? null;
+  const offer = due && (!mine || mine.includes(due.hero)) ? due : null;
   const [chosen, setChosen] = useState(false);
   // the journal, open on the creatures just met
   const [reading, setReading] = useState(false);

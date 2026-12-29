@@ -3,6 +3,7 @@ import coast from './regions/coast.fr';
 import dunes from './regions/dunes.fr';
 import rime from './regions/rime.fr';
 import deep from './regions/deep.fr';
+import lan from './lan.fr';
 
 // Écrit avec des espaces ordinaires avant « ! ? : ; » : `frenchTypography` les
 // remplace par des espaces fines insécables. Registre : « tu » au joueur (boutons,
@@ -4445,6 +4446,7 @@ const raw: Record<Key, string> = {
   ...coast,
   ...dunes,
   ...rime,
+  ...lan,
   ...deep,
 };
 

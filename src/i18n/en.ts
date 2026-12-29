@@ -2,6 +2,7 @@ import coast from './regions/coast.en';
 import dunes from './regions/dunes.en';
 import rime from './regions/rime.en';
 import deep from './regions/deep.en';
+import lan from './lan.en';
 
 // The English table defines every key. Placeholders are {name}; plural forms are
 // "one|many" and are picked by the {n} parameter. Keys like %KeyR% are replaced
@@ -4461,6 +4462,7 @@ export const en = {
   ...coast,
   ...dunes,
   ...rime,
+  ...lan,
   ...deep,
 } as const;
 

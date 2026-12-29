@@ -203,6 +203,12 @@ describe('players', () => {
     await soon(() => d.refused.includes('lan.err.pin'), 'a wrong number');
     d.link.say({ m: 'enter', as: ana, pin: '1234' });
     await soon(() => d.link.state.you === ana, 'the right one');
+
+    // somebody known from another table may take a number there
+    await asks('new', 'Saturday');
+    await soon(() => a.link.state.line === 'open' && !a.link.state.known.length, 'an empty table');
+    c.link.say({ m: 'enter', name: 'Ben', pin: '4321' });
+    await soon(() => a.link.state.known.some((p) => p.id === ben && p.pin), 'Ben, with a number');
   });
 
   it('keeps a shared screen out of the seats, and holds the phones back until it has shown what happened', async () => {

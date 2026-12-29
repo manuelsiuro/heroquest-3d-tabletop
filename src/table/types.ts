@@ -97,6 +97,8 @@ export interface ChatLine {
 }
 
 export interface Quest {
+  /** Its own: the same board begun again is another quest. */
+  id: number;
   state: GameState;
   log: LogLine[];
   tally: Tally;

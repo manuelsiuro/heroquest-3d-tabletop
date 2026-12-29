@@ -72,7 +72,8 @@ function Segmented<T extends string>({ id, value, options, set }: { id: string; 
   );
 }
 
-export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset(): void }) {
+/** `onReset`: this device's progress is no longer what it was (none: it holds no progress, at a table of several). */
+export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset?(): void }) {
   useLang();
   const s = useSettings();
   const voiced = useVoicesExist();
@@ -98,7 +99,7 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
       reloadSettings();
       setSaveMsg(t('settings.importOk'));
       audio.play('buy');
-      onReset();
+      onReset?.();
     } else {
       setSaveMsg(t(result === 'full' ? 'settings.importFull' : result === 'version' ? 'settings.importOld' : 'settings.importFail'));
       audio.play('error');
@@ -115,7 +116,7 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
           resetProgress();
           setConfirm(false);
           setDone(true);
-          onReset();
+          onReset?.();
         }}
       />
     );
@@ -189,6 +190,8 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
       <Row label={t('settings.strikeConfirm')} id="set-strike-confirm">
         <Toggle id="set-strike-confirm" on={s.strikeConfirm} set={(v) => set({ strikeConfirm: v })} />
       </Row>
+      {onReset && (
+      <>
       <div className="mt-3 border-t border-[rgba(200,160,110,0.14)] pt-3">
         <p className="f-kicker mb-2 !text-[0.66rem]">{t('settings.offline')}</p>
         <OfflinePack />
@@ -206,10 +209,14 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
           {saveMsg && <span className="text-[0.85rem] text-[#e8c27a]">{saveMsg}</span>}
         </div>
       </div>
+      </>
+      )}
       <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[rgba(200,160,110,0.14)] pt-3">
-        <button className="f-btn f-btn-danger" onClick={() => setConfirm(true)}>
-          {t('settings.reset')}
-        </button>
+        {onReset && (
+          <button className="f-btn f-btn-danger" onClick={() => setConfirm(true)}>
+            {t('settings.reset')}
+          </button>
+        )}
         <button className="f-ghost !h-auto min-h-11 !w-auto shrink-0 px-3 font-display text-[0.85rem] font-bold tracking-wide whitespace-nowrap" onClick={resetSettings}>
           {t('settings.defaults')}
         </button>

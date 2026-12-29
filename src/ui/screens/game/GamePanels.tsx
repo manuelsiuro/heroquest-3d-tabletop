@@ -15,7 +15,7 @@ import type { useOrders } from './useOrders';
 import type { Panels } from './usePanels';
 import type { QuestTable } from './useQuestPlay';
 
-export function GamePanels({ s, h, busy, table, panels, orders, world, onHelp, onSettings, onExit }: {
+export function GamePanels({ s, h, busy, table, panels, orders, world, onHelp, onSettings, onExit, leave }: {
   s: GameState;
   h: HeroState | null;
   busy: boolean;
@@ -26,6 +26,8 @@ export function GamePanels({ s, h, busy, table, panels, orders, world, onHelp, o
   onHelp(): void;
   onSettings(): void;
   onExit(): void;
+  /** What leaving the screen is called where the quest goes on without it (none: it is given up). */
+  leave?: string;
 }) {
   const { dispatch } = table;
   const { covered, dealer, talker, grower, inventory, setInventory, setMenu, setLevelMap } = panels;
@@ -90,7 +92,7 @@ export function GamePanels({ s, h, busy, table, panels, orders, world, onHelp, o
       )}
 
       {/* a trinket offer waits for the step's animation, and for the menu, the panels and the map to close */}
-      {s.offer && s.phase === 'heroes' && calm && (
+      {s.offer && table.mine(s.offer.hero) && s.phase === 'heroes' && calm && (
         <TrinketOffer
           key={s.offer.options.join()}
           offer={s.offer}
@@ -117,6 +119,7 @@ export function GamePanels({ s, h, busy, table, panels, orders, world, onHelp, o
 
       {panels.menu && (
         <GameMenu
+          leave={leave}
           onResume={() => setMenu(false)}
           onHelp={() => {
             setMenu(false);
@@ -127,7 +130,7 @@ export function GamePanels({ s, h, busy, table, panels, orders, world, onHelp, o
             onSettings();
           }}
           onLeave={() => {
-            audio.stopMusic();
+            if (!leave) audio.stopMusic();
             onExit();
           }}
         />

@@ -30,6 +30,8 @@ export interface LinkOptions {
   /** Keeps the device's word for the next time. */
   keep(device: string): void;
   onState(s: LinkState): void;
+  /** The line is open (again): the table as it is, whatever was missed. */
+  onTable?(room: Shown | null): void;
   /** One thing that happened, with the table before and after it. */
   onTurn?(news: News, was: Shown, now: Shown): void;
   /** Something asked for outside an order was refused (an i18n key). */
@@ -164,6 +166,7 @@ export class Link {
         this.set({ line: 'open', you: m.you, known: m.known, room: m.room, waiting: false, ...(other ? { knocks: [] } : {}) });
         // (what was asked of a table that is no longer there is not for this one)
         if (other || !m.you) this.settleAll('lan.err.gone');
+        this.o.onTable?.(m.room);
         for (const [id, { order }] of this.pending) this.say({ m: 'order', id, order });
         return;
       }

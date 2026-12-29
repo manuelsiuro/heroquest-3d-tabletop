@@ -8,8 +8,8 @@ import { CampfireButton } from '../camp/Campfire';
 import { HeroPack } from '../market/HeroPack';
 import { SpellBookButton } from '../market/SpellBook';
 
-export function Company({ campaign, act, onClose }: { campaign: Campaign; act: CampDo; onClose(): void }) {
-  const [who, setWho] = useState<HeroClass>('sellsword');
+export function Company({ campaign, act, first = 'sellsword', onClose }: { campaign: Campaign; act: CampDo; /** Whose bags are open first. */ first?: HeroClass; onClose(): void }) {
+  const [who, setWho] = useState<HeroClass>(first);
   const { equipment: e, trinket } = campaign.party.find((h) => h.cls === who)!;
   const gear = [e.weapon, e.helm && 'helm', e.shield && 'buckler', e.body, trinket].filter(Boolean).map((id) => t(`item.${id}.name`));
   return (
