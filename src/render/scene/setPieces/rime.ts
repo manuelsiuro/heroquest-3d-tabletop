@@ -229,7 +229,7 @@ export const RIME_PIECES: Record<string, SetPiece> = {
     },
     build: winterHall,
   },
-  sleepers: { build: dormitory },
+  sleepers: { setting: { thinIce: true }, build: dormitory },
   'rime.mammoth': { plots: [[11, 6, 4, 4]], build: hillOfTusks },
   'rime.trollbridge': { build: houseOfDoors },
   'rime.witchlights': { live: dancers },

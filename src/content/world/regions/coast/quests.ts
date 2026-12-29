@@ -318,7 +318,7 @@ const SMUGGLERS: QuestDef = {
     { type: 'oil_jar', x: 1, y: 8 },
     { type: 'beast_pen', x: 17, y: 8 },
   ],
-  companion: { x: 2, y: 3 },
+  companion: { x: 2, y: 3, figure: 'lad' },
   objective: { kind: 'rescue' },
   wanderer: 'goblin',
   triggers: [{ id: 'boat', when: { kind: 'round', n: 8 }, spawn: [{ type: 'goblin', x: 17, y: 15 }, { type: 'orc', x: 16, y: 15 }], message: 'msg.smugglers.boat' }],

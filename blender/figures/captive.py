@@ -68,17 +68,28 @@ def euler(M):
     return (-e.x, -e.y, -e.z)
 
 
-def plumb(clip, n):
+def plumb(clip, n, sides='LR'):
     """The clip sampled at its n + 1 frames, each with the chain bones turned back against the arm and
     forearm: the broken chains keep hanging down (from the torso) however the arms move."""
     keys = []
     for i in range(n + 1):
         pose = anim.sample(clip, i / n)
-        for side in ('L', 'R'):
+        for side in sides:
             M = turn(pose.get('arm' + side, (0, 0, 0))) @ turn(pose.get('fore' + side, (0, 0, 0)))
             pose['chain' + side] = euler(M.transposed())
         keys.append((i / n, pose))
     return keys
+
+
+def hang(fig, clips, sides='LR'):
+    """Every one-shot clip (the figure's own `clips` and the kit's) with what hangs from the wrists kept plumb, key for
+    key with the frames."""
+    m = {**anim.MOTION, **fig.motion}
+    every = {**anim.biped_clips(m, fig.height), **clips}
+    fig.motion['clips'] = {}
+    for name, dur in anim.DUR.items():
+        d = dur * (1 + m['heavy'] * 0.25 if name == 'attack' else 1)
+        fig.motion['clips'][name] = plumb(every[name], max(2, round(d * anim.FPS)), sides)
 
 
 def build():
@@ -113,13 +124,7 @@ def build():
     # a slow shuffle: short steps, arms held in front, bent forward
     motion = dict(attack='thrust', cast='hands', shoot='throw', cadence=1.5, stride=0.22, heavy=0.4, armSwing=0.05, lean=0.1, flare='#c8d4ff')
     fig = Figure('captive', height=0.7, base_r=0.36, tris=9500, motion=motion)
-    # every one-shot clip (his own and the kit's) with the chains kept hanging, key for key with the frames
-    m = {**anim.MOTION, **motion}
-    every = {**anim.biped_clips(m, fig.height), **clips}
-    fig.motion['clips'] = {}
-    for name, dur in anim.DUR.items():
-        d = dur * (1 + m['heavy'] * 0.25 if name == 'attack' else 1)
-        fig.motion['clips'][name] = plumb(every[name], max(2, round(d * anim.FPS)))
+    hang(fig, clips)
     J = biped(fig, dict(hipY=0.35, hipW=0.045, kneeY=0.195, ankleY=0.04, waistY=0.415, shoulderY=0.535, shoulderW=0.092, neckY=0.56, headY=0.613, upper=0.125, fore=0.115, armR=(-0.22, 0.12), foreR=(-1.1, -0.45), armL=(-0.26, 0.12), foreL=(-1.05, -0.5), hunch=0.075, crouch=0.03))
     fig.socket('itemL', J['handL'])
     flesh = paint('#d2b29c', 'skin', wash=0.55, edge=0.25, grain=0.2, dirt=0.35)

@@ -395,8 +395,10 @@ export const stoneWall: Model = (m) => {
 };
 /** A post that marks the sands. */
 export const wayPost: Model = (m) => {
-  m.stick('#6e5e48', [[0, -0.2, 0], [0.04 * (m.seed % 3), 1.05, 0.03]], 0.075, 0.06, 5, '#2c362a');
-  m.block(m.seed % 2 ? '#e8e2d2' : '#c4553f', 0.19, 0.16, 0.19, 0.03 * (m.seed % 3), 0.95, 0.03);
+  m.stick('#6e5e48', [[0, -0.2, 0], [0.04 * (m.seed % 3), 1.05, 0.03]], 0.085, 0.07, 5, '#2c362a');
+  // (what is seen of it at the flood: a bright head, banded)
+  m.block('#e8e2d2', 0.23, 0.15, 0.23, 0.03 * (m.seed % 3), 0.72, 0.03);
+  m.block('#d0402c', 0.25, 0.2, 0.25, 0.04 * (m.seed % 3), 0.96, 0.03);
 };
 /** A small float on the boats' way. */
 export const buoy: Model = (m) => {

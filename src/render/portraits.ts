@@ -19,8 +19,12 @@ export function onPortraits(f: () => void) {
   };
 }
 
+/** How often, and how long after, it tries again when a renderer or a model could not be had. */
+const TRIES = 3;
+const AGAIN_MS = 4000;
+
 /** Renders the four portraits in the background (once per session). */
-export function renderPortraits() {
+export function renderPortraits(tries = TRIES) {
   if (started) return;
   started = true;
   const run = async () => {
@@ -59,8 +63,9 @@ export function renderPortraits() {
         await new Promise((r) => setTimeout(r, 30));
       }
     } catch {
-      // portraits are optional: crests stay for now, and the next call tries again
+      // portraits are optional: crests stay for now
       started = false;
+      if (tries > 1) setTimeout(() => renderPortraits(tries - 1), AGAIN_MS);
     } finally {
       renderer?.dispose();
       renderer?.forceContextLoss();

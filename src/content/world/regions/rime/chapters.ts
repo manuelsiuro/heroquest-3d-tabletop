@@ -443,7 +443,7 @@ const SLEEPERS: QuestDef = {
     { type: 'offering', x: 23, y: 6 },
     { type: 'spring', x: 3, y: 8 },
   ],
-  companion: { x: 6, y: 3 },
+  companion: { x: 6, y: 3, figure: 'mourner' },
   scenery: [
     { kind: 'cairn', x: 7, y: 15 },
     { kind: 'menhir', x: 8, y: 16 },

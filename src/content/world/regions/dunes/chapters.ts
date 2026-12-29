@@ -282,7 +282,7 @@ const GLASSKILN: QuestDef = {
     { look: 'tally_scratches', x: 23, y: 1, rot: 0 },
     { look: 'coal_spill', x: 5, y: 10 },
   ],
-  companion: { x: 22, y: 2 },
+  companion: { x: 22, y: 2, figure: 'lad' },
   objective: { kind: 'rescue' },
   wanderer: 'cinnabar_imp',
   triggers: [{ id: 'shift', when: { kind: 'round', n: 9 }, spawn: [{ type: 'mudcreek_goblin', x: 1, y: 6 }, { type: 'hatchet_orc', x: 1, y: 7 }], message: 'msg.glasskiln.shift' }],
@@ -857,7 +857,7 @@ const NOONTHRONE: QuestDef = {
   decor: [
     { look: 'mosaic_star', x: 12, y: 3 },
     { look: 'broken_glass', x: 5, y: 17 },
-    { look: 'runner_red', x: 12, y: 6 },
+    { look: 'runner_red', x: 12, y: 6, rot: 1 },
     { look: 'papers_scattered', x: 19, y: 11 },
     { look: 'portrait_noble', x: 5, y: 9, rot: 0 },
   ],

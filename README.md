@@ -150,7 +150,7 @@ runs them all, with the fingerprints that prove a clean-up changed nothing.
 
 ## Figures
 
-The sixty-three figures (four heroes, the companion, the captive, twelve monsters, the five
+The sixty-four figures (four heroes, the companion, the captive, the lad, twelve monsters, the five
 traders and forty villagers) are built in Blender 5.2
 by Python scripts, so they can be rebuilt from nothing or refined by hand.
 `src/render/models/figureList.ts` lists them, and a test checks that `public/models` holds

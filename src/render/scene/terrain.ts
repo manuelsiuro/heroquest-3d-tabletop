@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import type { Board } from '../../engine/board';
 import { TERRAINS, type Terrain } from '../../engine/types';
-import { createTerrainLayer, type TerrainKind, type TerrainLayer } from '../models/terrainTiles';
+import { createTerrainLayer, type GroundLook, type TerrainKind, type TerrainLayer } from '../models/terrainTiles';
 import { createMineCart, createRails, createVentMark, type MineCartProp, type RailsProp, type VentProp } from '../models/terrainPieces';
 import type { BurstKind, Quality, SceneHost } from '../types';
 import type { BiomeDef } from '../biomes';
@@ -156,12 +156,18 @@ export class TerrainScene {
     if (name === 'chasm-mist' && own.depths) m.color.set(own.depths);
   }
 
+  /** What this place makes of a ground (the kind's own look: undefined). */
+  private lookOf(kind: TerrainKind): GroundLook | undefined {
+    if (kind === 'embers') return this.biome.burning ? 'light' : this.biome.open?.ground?.vent && 'vent';
+    return kind === 'bones' && this.biome.thinIce ? 'thinIce' : undefined;
+  }
+
   private newLayer(kind: TerrainKind, tiles: number[]): TerrainLayer {
     const layer = createTerrainLayer(
       kind,
       tiles.map((i) => this.xy(i)),
       this.quality,
-      this.biome.burning ? 'light' : this.biome.open?.ground?.vent ? 'vent' : 'grate',
+      this.lookOf(kind),
     );
     layer.root.position.copy(this.origin);
     this.root.add(layer.root);

@@ -554,7 +554,8 @@ class Folk:
                 if fold:
                     self.fig.add(band(a, b, high - 0.1, high + 0.04, lr * 1.12, lr * 1.18), self.leather(fold), 'shin' + s, detail=0.4)
 
-    def trousers(self, color, kind='cloth', w=1.0):
+    def trousers(self, color, kind='cloth', w=1.0, to=0.9):
+        """to: how far down the shin they reach."""
         J, lr = self.J, self.leg_r * w
         m = paint(color, kind, wash=0.9, dirt=0.3) if isinstance(color, str) else color
         t = self.fig.skin('trousers', m, voxel=0.006 * self.k ** 0.5, detail=1.2)
@@ -562,7 +563,7 @@ class Folk:
         for s in 'LR':
             t.add(ball(J['hip' + s], lr * 1.3), 'hips')
             t.add(limb(J['hip' + s], J['knee' + s], lr * 1.3, lr * 1.05, bulge=lr * 0.12), 'leg' + s)
-            t.add(limb(J['knee' + s], lerp(J['knee' + s], J['ankle' + s], 0.9), lr * 1.05, lr * 0.8), 'shin' + s)
+            t.add(limb(J['knee' + s], lerp(J['knee' + s], J['ankle' + s], to), lr * 1.05, lr * 0.8), 'shin' + s)
         t.then(lambda o: kit.noise_displace(o, 0.004 * self.k, 0.035 * self.k, seed=3))
 
     def plate(self, metal, trim, w=1.05, arms=True, legs=True, shoulders=None, spikes=0, lames=3):

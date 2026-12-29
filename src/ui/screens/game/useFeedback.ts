@@ -120,7 +120,7 @@ export function useFeedback(o: {
       if (e.t === 'room') setEventCard({ id: Date.now(), kind: 'room', room: e.kind, hero: e.hero });
       if (e.t === 'echo') setEchoCard((c) => ({ id: Date.now(), kind: 'echo', echoes: [...(c?.echoes ?? []), e.id] }));
       // the warden fell: the place comes down (the top bar keeps a strip until everyone is out)
-      if (e.t === 'collapse') void hooks.banner(t('hud.collapse'), 'danger');
+      if (e.t === 'collapse') void hooks.banner(t(messageKey('hud.collapse', next.questId)), 'danger');
       if (e.t === 'bossPhase') {
         audio.setBoss(2);
         voice.say(phaseKey(next.monsters.find((m) => m.id === e.id)?.name, 'misc.bossPhase'));

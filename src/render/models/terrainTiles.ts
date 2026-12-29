@@ -33,7 +33,7 @@ import type { Terrain } from '../../engine/types';
 import { box, byQuality, chipBlock, flatQuad, instance, INTERIOR_ORDER, Kit, PUNCH_ORDER, rbox, rock, sphere, T } from './kit';
 import { mat } from './kitMaterials';
 import { type Builder, type Built, disposer, fadedTiles, layerMats, tileSeed, TileSet } from './terrainKit';
-import { buildAcid, buildBones, buildBrambles, buildGrass, buildIce, buildMud, buildOil, buildWeb } from './terrainMore';
+import { buildAcid, buildBones, buildBrambles, buildGrass, buildIce, buildThinIce, buildMud, buildOil, buildWeb } from './terrainMore';
 import { emit, fxEmber, makePool, type SetPiece, type Tile } from './pieceKit';
 import { cachedGeo, ownTex } from './kitCache';
 import { modelsReducedMotion } from './motion';
@@ -839,12 +839,12 @@ const LAYERS: Record<TerrainKind, { build: Builder; light?: { color: number; fli
   oil: { build: buildOil },
 };
 
-/** What embers are in a setting: coals under a grate, a vent open in the ground, light that burns where mirrors throw it. */
-export type EmberStyle = 'grate' | 'vent' | 'light';
-const EMBERS: Record<EmberStyle, Builder> = { grate: buildEmbers, vent: buildVent, light: buildLight };
+/** What a ground is made of in some places, its rules the same: embers a vent open in the sand, or light that burns where mirrors throw it; what crunches underfoot, ice worn thin. */
+export type GroundLook = 'vent' | 'light' | 'thinIce';
+const LOOKS: Record<GroundLook, Builder> = { vent: buildVent, light: buildLight, thinIce: buildThinIce };
 
 /** One object for every tile of a terrain kind (grid frame, see the header). */
-export function createTerrainLayer(kind: TerrainKind, tiles: Tile[], quality: Quality = 'medium', embers: EmberStyle = 'grate'): TerrainLayer {
+export function createTerrainLayer(kind: TerrainKind, tiles: Tile[], quality: Quality = 'medium', look?: GroundLook): TerrainLayer {
   const root = new THREE.Group();
   root.name = `terrain:${kind}`;
   let q = quality;
@@ -854,7 +854,7 @@ export function createTerrainLayer(kind: TerrainKind, tiles: Tile[], quality: Qu
   const light: LightAnchor | undefined = def.light && { position: new THREE.Vector3(), intensity: 0, ...def.light };
   const build = () => {
     cur?.dispose();
-    cur = (kind === 'embers' ? EMBERS[embers] : def.build)(new TileSet(list), list, q, light);
+    cur = (look ? LOOKS[look] : def.build)(new TileSet(list), list, q, light);
     root.add(cur.group);
   };
   build();

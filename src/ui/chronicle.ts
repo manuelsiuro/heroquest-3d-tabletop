@@ -198,11 +198,11 @@ const LINES: { [T in Exclude<GameEvent['t'], Untold>]: (e: Extract<GameEvent, { 
   echo: (e, { push }) => push(ref(`echo.${e.id}`), 'magic'),
   free: (e, { push, s, open }) => push(ref(open ? 'log.free.road' : 'log.free', { hero: heroName(e.hero), name: captiveName(s) }), 'victory'),
   lead: (e, { push, s }) => push(ref('log.lead', { hero: heroName(e.hero), name: captiveName(s) }), 'info'),
-  seal: (e, { push }) => push(ref('log.seal', { hero: heroName(e.hero), n: e.sealed, total: e.total }), 'victory'),
+  seal: (e, { push, s }) => push(ref(messageKey('log.seal', s.questId), { hero: heroName(e.hero), n: e.sealed, total: e.total }), 'victory'),
   escape(e, { push, s, biome, open }) {
     // out of a falling hall; by the gate of a graveyard, onto the quay of a drowned quarter
     push(
-      ref(s.collapse ? 'log.escapeCollapse' : biome === 'graveyard' || biome === 'sunken' ? `log.escape.${biome}` : open ? 'log.escape.road' : 'log.escape', { who: actorName(s, e.who) }),
+      ref(s.collapse ? messageKey('log.escapeCollapse', s.questId) : biome === 'graveyard' || biome === 'sunken' ? `log.escape.${biome}` : open ? 'log.escape.road' : 'log.escape', { who: actorName(s, e.who) }),
       'victory'
     );
   },
@@ -249,7 +249,7 @@ const LINES: { [T in Exclude<GameEvent['t'], Untold>]: (e: Extract<GameEvent, { 
   masonry: (e, { push }) => push(ref('log.masonry', { n: e.tiles.length }), 'danger'),
   // the damage lines follow, one per figure struck
   masonryFall: (_, { push }) => push(ref('log.masonryFall'), 'danger'),
-  collapse: (_, { push }) => push(ref('log.collapse'), 'danger'),
+  collapse: (_, { push, s }) => push(ref(messageKey('log.collapse', s.questId)), 'danger'),
   // one line per band, whatever its size
   cracks: (_, { push }) => push(ref('log.cracks'), 'danger'),
   // the damage line follows

@@ -96,6 +96,44 @@ export const buildIce: Builder = (ts, tiles, q) => {
   return { group, dispose: disposer(group) };
 };
 
+/** Ice over dark water, starred with cracks: a step on it is heard. */
+export const buildThinIce: Builder = (ts, tiles, q) => {
+  const { group } = sheet(ts, tiles, q, 'thinIce', 0.03, { roughness: 0.16, metalness: 0.1, opacity: 0.94 }, (c, s, r) => {
+    c.fillStyle = '#2f5f78';
+    c.fillRect(0, 0, s, s);
+    for (let i = 0; i < 40; i++) blot(c, r() * s, r() * s, 14 + r() * 36, r() < 0.6 ? '16,44,62' : '120,170,192', 0.4);
+    c.lineCap = 'round';
+    for (let i = 0; i < 5; i++) {
+      const [x, y] = [30 + r() * (s - 60), 30 + r() * (s - 60)];
+      const arms = 6 + Math.floor(r() * 4);
+      const ends: number[] = [];
+      for (let k = 0; k < arms; k++) {
+        let a = ((k + r() * 0.6) / arms) * Math.PI * 2;
+        let [px, py] = [x, y];
+        c.strokeStyle = `rgba(236,248,255,${0.6 + r() * 0.35})`;
+        for (let n = 0; n < 4; n++) {
+          a += (r() - 0.5) * 0.7;
+          c.lineWidth = 2.6 - n * 0.55;
+          c.beginPath();
+          c.moveTo(px, py);
+          px += Math.cos(a) * 13;
+          py += Math.sin(a) * 13;
+          c.lineTo(px, py);
+          c.stroke();
+          if (n === 1) ends.push(px, py);
+        }
+      }
+      // a ring round each star, where it sank under a foot
+      c.lineWidth = 1.2;
+      c.beginPath();
+      for (let k = 0; k < ends.length; k += 2) c.lineTo(ends[k], ends[k + 1]);
+      c.closePath();
+      c.stroke();
+    }
+  });
+  return { group, dispose: disposer(group) };
+};
+
 export const buildOil: Builder = (ts, tiles, q) => {
   const { group, m } = sheet(ts, tiles, q, 'oil', 0.024, { roughness: 0.12, metalness: 0.2, opacity: 0.94, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.16 }, (c, s, r) => {
     c.fillStyle = '#0b0908';

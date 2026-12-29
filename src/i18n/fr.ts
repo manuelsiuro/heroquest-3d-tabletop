@@ -4365,6 +4365,7 @@ const raw: Record<Key, string> = {
   'region.deep.wait': 'Le sentier est invisible de jour : vous attendez qu’il brille ({n} veille).|Le sentier est invisible de jour : vous attendez qu’il brille ({n} veilles).',
   'vale.trip.heat': 'Marche à midi : {n} repas de plus.',
   'vale.trip.slowed': 'Neige sur la glace : {n} veille de plus.|Neige sur la glace : {n} veilles de plus.',
+  'vale.camp.hungry': 'Pas assez de vivres pour la nuit : un mauvais présage pèsera sur la compagnie.',
   'vale.camp.cold': 'Une nuit dans ce froid coûte {n} repas.',
   // the ambushes on their open ground
   'quest.wild.shore.title': 'Embuscade sur les sables',
@@ -4422,7 +4423,7 @@ const raw: Record<Key, string> = {
   'quest.wild.hold.mire': 'Le sentier finit dans l’eau noire, et derrière vous aussi. Cette bosse de terre est tout ce qu’il y a de sec. Eux aussi la veulent.',
   'quest.wild.slay.mire': 'Une cabane sur pilotis, et la moitié du marais qui fait la queue devant. On vient de dire combien vous êtes à celui qui est assis dedans.',
   'quest.wild.rescue.mire': 'Une roue, une oreille de mule, et un charretier enlisé jusqu’à la ceinture. Ils attendent de voir jusqu’où il s’enfoncera avant de parler.',
-  'quest.wild.toll.mire': 'Un radeau, une corde, et un coffre cloué au radeau. La traversée est gratuite, disent-ils. C’est de les en empêcher qui coûte.',
+  'quest.wild.toll.mire': 'Un radeau, une corde, et un coffre cloué au radeau. La traversée est gratuite, disent-ils. C’est leur dire non qui coûte.',
 
   // each land's own (last: a key written twice does not compile)
   ...coast,

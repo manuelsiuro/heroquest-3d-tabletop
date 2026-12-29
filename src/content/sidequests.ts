@@ -5,6 +5,7 @@
 import { ELITE_TRAITS } from '../engine/types';
 import type { ConsumableId, EliteTrait, MonsterType, QuestDef, SidequestKind } from '../engine/types';
 import type { DelveSize } from './delve/spec';
+import type { FolkId } from './world/folk';
 import { parseWorldId, questName } from './world/ids';
 import { regionOfQuest } from './world/regions';
 
@@ -76,7 +77,7 @@ export const captiveKey = (q: Pick<QuestDef, 'sidequests'> & { id?: string }): s
 };
 
 /** The figure a quest's companion wears: a delve floor's (one with side quests) is a rescue's captive, a written quest's the companion, or somebody of its own. */
-export const companionFigure = (q: Pick<QuestDef, 'sidequests' | 'companion'>): 'captive' | 'companion' | 'rootsinger' => q.companion?.figure ?? (q.sidequests?.length ? 'captive' : 'companion');
+export const companionFigure = (q: Pick<QuestDef, 'sidequests' | 'companion'>): FolkId | 'captive' | 'lad' | 'companion' => q.companion?.figure ?? (q.sidequests?.length ? 'captive' : 'companion');
 
 /** Named champions (texts `champion.<id>`). */
 export const CHAMPIONS = ['varnok', 'silt_mother', 'cinderjaw', 'hask', 'gorrum', 'pale_tithe', 'sorrel', 'ulm'] as const;

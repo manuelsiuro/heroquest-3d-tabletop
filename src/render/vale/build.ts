@@ -102,12 +102,12 @@ function raiseSpans(land: Land, keep: (g: THREE.BufferGeometry) => void) {
   }
 }
 
-/** What is painted wears one material, which glows of itself once lamps are lit, where a piece's `shine` says so. */
+/** What is painted wears one material, which glows of itself once lamps are lit, where a piece's `shine` says so. What `folds` (caps of the night) is small and brown until then. */
 function brushMaterial(u: Skylight): THREE.MeshStandardMaterial {
   const m = paintedMaterial();
   m.onBeforeCompile = (s) => {
     s.uniforms.uGlow = u.uGlow;
-    s.vertexShader = `attribute float shine;\nvarying float vShine;\n${s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvShine = shine;')}`;
+    s.vertexShader = `uniform float uGlow;\nattribute float shine, folds;\nvarying float vShine;\n${s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvShine = shine;\nfloat shut = folds * (1.0 - smoothstep(0.45, 0.85, uGlow));\ntransformed *= 1.0 - shut * vec3(0.55, 0.45, 0.55);\nvColor.rgb = mix(vColor.rgb, vec3(0.115, 0.085, 0.05), shut * 0.85);')}`;
     s.fragmentShader = `uniform float uGlow;\nvarying float vShine;\n${s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vShine * (0.12 + uGlow);')}`;
   };
   return m;

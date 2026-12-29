@@ -79,6 +79,7 @@ const entries: Entry[] = [
   { name: 'odo', make: () => createCompanionRig({ seed: seed++, quality, reducedMotion }) },
   // a Deep Vaults rescue's captive: a figure of its own (blender/figures/captive.py), an old prisoner in rags and broken shackles
   { name: 'captive', make: () => createCaptiveRig({ seed: seed++, quality, reducedMotion }) },
+  { name: 'lad', make: () => createCompanionRig({ seed: seed++, quality, reducedMotion }, 'lad') },
   ...TRADER_IDS.map((id) => ({ name: id, make: () => createTraderRig(id, { seed: seed++, quality, reducedMotion }) })),
   ...FOLK_IDS.map((id) => ({ name: id, make: () => createFolkRig(id, { seed: seed++, quality, reducedMotion }) })),
   // the catalogue's creatures have their own page (dev/catalogue)

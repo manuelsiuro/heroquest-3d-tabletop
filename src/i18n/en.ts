@@ -4381,6 +4381,7 @@ export const en = {
   'region.deep.wait': 'The path cannot be seen by day: you wait {n} watch for it to shine.|The path cannot be seen by day: you wait {n} watches for it to shine.',
   'vale.trip.heat': 'Walking at noon: {n} meal more.|Walking at noon: {n} meals more.',
   'vale.trip.slowed': 'Snow on the ice: {n} watch more.|Snow on the ice: {n} watches more.',
+  'vale.camp.hungry': 'Not enough food for the night: an ill omen will settle on the company.',
   'vale.camp.cold': 'A night in this cold takes {n} meals.',
   // the ambushes on their open ground
   'quest.wild.shore.title': 'Ambush on the Sands',

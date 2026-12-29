@@ -12,7 +12,7 @@ import { MONSTERS, isCreature } from '../../content/monsters';
 import { previewAttack, previewMet, previewSpell, type SpellPreview } from '../../engine/combatPreview';
 import { attackTargets, boardOfState, canAct, folkOf, monsterVisible, steady, terrainOf, visibleOf } from '../../engine/queries';
 import { omens, omenTiles } from '../../engine/traits/omens';
-import type { GameState, MonsterState, PieceState, SpellId } from '../../engine/types';
+import type { GameState, MonsterState, PieceState, SpellId, Terrain } from '../../engine/types';
 import { hasKey, t } from '../../i18n';
 import { lootList } from '../chronicle';
 import { markText, signatureText, stepsText } from '../creatureText';
@@ -27,6 +27,9 @@ function tipFoe(s: GameState, i: number) {
   const m = s.monsters.find((mm) => mm.alive && mm.y * w + mm.x === i);
   return m && monsterVisible(s, visibleOf(s), m) ? m : null;
 }
+
+/** A ground's name, or the one it has on this quest (`terrain.<kind>.<quest>`): what cracks there may be ice. */
+const groundKey = (questId: string, kind: Terrain) => (hasKey(`terrain.${kind}.${questId}`) ? `terrain.${kind}.${questId}` : `terrain.${kind}`);
 
 /** A thing to use on tile `i` (a bridge on any of its tiles). */
 function tipPiece(s: GameState, i: number): PieceState | null {
@@ -300,8 +303,8 @@ export function GroundTip({
       )}
       {terrain && piece?.type !== 'bridge' && (
         <>
-          <span className={`f-title block text-[0.82rem] ${vent ? 'mt-1' : ''}`}>{t(`terrain.${terrain}`)}</span>
-          <span className="block">{t(`terrain.${terrain}.desc`)}</span>
+          <span className={`f-title block text-[0.82rem] ${vent ? 'mt-1' : ''}`}>{t(groundKey(s.questId, terrain))}</span>
+          <span className="block">{t(`${groundKey(s.questId, terrain)}.desc`)}</span>
         </>
       )}
       {tip.why && <span className="mt-1 block text-[#ffd9a0]">{tip.why}</span>}

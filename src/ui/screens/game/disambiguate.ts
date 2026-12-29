@@ -8,7 +8,7 @@ import {
   type InteractKind,
 } from '../../../engine/queries';
 import { DX, DY, type Action, type DoorState, type GameState, type HeroState } from '../../../engine/types';
-import { t } from '../../../i18n';
+import { messageKey, t } from '../../../i18n';
 
 export interface DisambigOption {
   id: string;
@@ -35,14 +35,14 @@ function doorTile(d: DoorState, h: HeroState, w: number): { x: number; y: number
   return { x, y, tile: y * w + x };
 }
 
-function interactLabel(kind: InteractKind, id: string): string {
+function interactLabel(kind: InteractKind, id: string, questId: string): string {
   switch (kind) {
     case 'fallen':
       return t('hud.helpUp', { hero: t(`hero.${id}.name`) });
     case 'chest':
       return t('hud.obj.chest');
     case 'altar':
-      return t('hud.obj.altar');
+      return t(messageKey('hud.obj.altar', questId));
     case 'shrine':
       return t('hud.obj.shrine');
     case 'brazier':
@@ -80,7 +80,7 @@ export function interactChoices(s: GameState, h: HeroState): DisambigOption[] {
     const ty = (tile - tx) / w;
     out.push({
       id: tgt.id,
-      label: interactLabel(tgt.kind, tgt.id),
+      label: interactLabel(tgt.kind, tgt.id, s.questId),
       dir: compassDir(h.x, h.y, tx, ty),
       tile,
       action: { a: 'interact', id: tgt.id },

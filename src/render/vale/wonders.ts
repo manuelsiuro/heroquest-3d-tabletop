@@ -1,8 +1,9 @@
 // What some lands have in their air (a recipe's `raise`): the turning beams of lighthouses, northern
-// lights, a second sun and the bands of its light. Each is one draw, moved by its shader, laid over the picture as light.
+// lights, a second sun and the pale shadows it throws. Each is one draw, moved by its shader, laid over the picture.
 
 import * as THREE from 'three';
 import { OUTPUT_GLSL, VNOISE_GLSL } from '../glsl';
+import { UNIT } from './land';
 import type { Wonder, WonderStage } from './recipe';
 import { afloat } from './stage';
 
@@ -20,12 +21,11 @@ export interface Beam {
 const add = (o: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }) =>
   new THREE.ShaderMaterial({ ...o, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
 
-/** Two cones of light from every lamp that burns, turning. */
+/** Two shafts of light from every lamp that burns, turning. */
 export function raiseBeams({ scene, land, light: u, own }: WonderStage, beams: readonly Beam[]): Wonder {
   const g = own(new THREE.InstancedBufferGeometry());
-  // a long flat fan along +X, and the same upright, so that it has a body from above
-  const fan = (up: boolean) => [0, 0, 0, 1, up ? 0.075 : 0, up ? 0 : 0.11, 1, up ? -0.075 : 0, up ? 0 : -0.11];
-  g.setAttribute('position', new THREE.Float32BufferAttribute([...fan(false), ...fan(true)], 3));
+  // how far along the shaft, and which side of it: its shader turns each to the eye, so that it is as round from above as from aside
+  g.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, -1, 0, 1, 1, 0, 0, 1, 0], 3));
   g.instanceCount = beams.length * 2;
   const spot = new Float32Array(beams.length * 8);
   const tint = new Float32Array(beams.length * 8);
@@ -46,23 +46,32 @@ export function raiseBeams({ scene, land, light: u, own }: WonderStage, beams: r
     vertexShader: /* glsl */ `
 uniform float uTime;
 attribute vec4 spot, tint; // tint: its colour, and how far it reaches (0: dark)
-varying vec3 vTint;
-varying vec2 vAlong;
+varying vec3 vTint, vAt;
+varying float vFar, vAcross, vWide;
 void main() {
   float a = spot.w + uTime * 0.5;
-  vec3 p = position * tint.w;
-  p.y -= position.x * tint.w * 0.06;
-  vAlong = vec2(position.x, (abs(position.z) + abs(position.y)) * 9.0);
+  vec3 way = normalize(vec3(cos(a), -0.05, sin(a)));
+  vec3 at = spot.xyz + way * position.x * tint.w;
+  vec3 side = normalize(cross(way, cameraPosition - at) + vec3(0.0, 1e-4, 0.0));
+  // (as wide at the lamp as the lamp)
+  vWide = 0.035 + position.x * tint.w * 0.15;
+  vAt = at + side * position.y * vWide;
   vTint = tint.rgb;
-  vec3 at = spot.xyz + vec3(p.x * cos(a) - p.z * sin(a), p.y, p.x * sin(a) + p.z * cos(a));
-  gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
+  vFar = position.x;
+  vAcross = position.y * vWide;
+  gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0);
 }`,
     fragmentShader: /* glsl */ `
-uniform float uGlow, uMist;
-varying vec3 vTint;
-varying vec2 vAlong;
+uniform float uGlow, uMist, uTime;
+varying vec3 vTint, vAt;
+varying float vFar, vAcross, vWide;
+${VNOISE_GLSL}
 void main() {
-  float a = pow(1.0 - vAlong.x, 1.6) * (0.34 * uGlow + 0.35 * uMist);
+  float x = abs(vAcross) / vWide;
+  // brightest down its middle, gone well before its edge and its end; the damp in the air drifts through it
+  float body = exp(-x * x * 5.5) * smoothstep(1.0, 0.6, x);
+  float air = 0.72 + 0.56 * vnoise(vAt.xz * 2.6 + vec2(uTime * 0.12, 0.0));
+  float a = body * pow(1.0 - vFar, 2.2) * air * (0.2 * uGlow + 0.2 * uMist);
   gl_FragColor = vec4(vTint * a, 1.0);
   #include <colorspace_fragment>
 }`,
@@ -185,4 +194,67 @@ ${OUTPUT_GLSL}
   it.renderOrder = 7;
   scene.add(it);
   return { stage: (facts) => void (power.value = strength(facts)) };
+}
+
+/** Something that stands in the light of a second sun: where (tiles), how tall and how wide (world units). */
+export interface Standing {
+  x: number;
+  y: number;
+  tall: number;
+  wide: number;
+}
+/** The other shadows, pale and always away from that sun, whatever the hour. */
+export function raisePaleShadows({ scene, land, own }: WonderStage, sun: { x: number; y: number; up: number }, things: readonly Standing[], strength: (facts: readonly string[]) => number): Wonder {
+  const power = { value: 1 };
+  const it = own(new THREE.InstancedMesh(
+    // from a foot at its middle out along +X
+    own(new THREE.PlaneGeometry(1, 1, 4, 1).rotateX(-Math.PI / 2).translate(0.5, 0, 0)),
+    own(new THREE.ShaderMaterial({
+      uniforms: { uPower: power },
+      vertexShader: /* glsl */ `
+varying vec2 vP;
+void main() {
+  vP = vec2(position.x, position.z * 2.0);
+  gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.0);
+}`,
+      fragmentShader: /* glsl */ `
+uniform float uPower;
+varying vec2 vP;
+void main() {
+  // sharp at the foot, soft and faint at its end
+  float soft = 0.08 + vP.x * 0.55;
+  float a = smoothstep(1.0, 1.0 - soft, abs(vP.y)) * (1.0 - vP.x * 0.75) * smoothstep(1.0, 0.75, vP.x) * uPower * 0.42;
+  gl_FragColor = vec4(0.10, 0.075, 0.20, a);
+}`,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    })),
+    things.length,
+  ));
+  const tmp = new THREE.Object3D();
+  things.forEach(({ x, y, tall, wide }, i) => {
+    const [foot, lamp] = [afloat(land, x, y, 0.012), afloat(land, sun.x, sun.y, sun.up)];
+    const away = Math.hypot(foot.x - lamp.x, foot.z - lamp.z);
+    const long = Math.min(1.5, (tall * away) / Math.max(0.3, lamp.y - foot.y - tall));
+    const turn = Math.atan2(-(foot.z - lamp.z), foot.x - lamp.x);
+    tmp.position.copy(foot);
+    // (it lies on the ground, that rises and falls)
+    const end = afloat(land, x + (Math.cos(turn) * long) / UNIT, y - (Math.sin(turn) * long) / UNIT, 0.012);
+    tmp.rotation.set(0, turn, Math.atan2(end.y - foot.y, long), 'YZX');
+    tmp.scale.set(long, 1, wide);
+    tmp.updateMatrix();
+    it.setMatrixAt(i, tmp.matrix);
+  });
+  it.frustumCulled = false;
+  it.renderOrder = 1;
+  scene.add(it);
+  return {
+    stage(facts) {
+      power.value = strength(facts);
+      it.visible = power.value > 0;
+    },
+  };
 }

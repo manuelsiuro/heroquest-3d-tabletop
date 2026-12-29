@@ -86,9 +86,9 @@ export interface LandRecipe {
   relief(x: number, y: number): number;
   /** 0 in the lowland … 1 among the heights: rock, and where the ground is broken. */
   mountain(x: number, y: number): number;
-  /** The two numbers the ground's skin goes by (`vNature`); rockiness and nothing, when left out. */
+  /** The two numbers the ground's skin goes by (`vNature`): the first is rockiness (only rock is faceted), the second the land's own. `mountain` and nothing, when left out. */
   nature?(x: number, y: number): Pt;
-  /** Its ground lies in smooth drifts with sharp crests that run aslant (sand, snow); only its rock is faceted (`nature`, the first). */
+  /** Its ground has crests that run aslant (dunes, drifts, downs): each square of the grid is cut along them. */
   crests?: true;
   streams?: readonly Stream[];
   pools?: readonly Pool[];

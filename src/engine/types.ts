@@ -555,7 +555,8 @@ export interface QuestDef {
   /** Terrain rectangles (w, h default 1). */
   terrain?: TerrainDef[];
   /** `figure`: who they are to look at, when it is somebody else than the usual captive. */
-  companion?: { x: number; y: number; figure?: 'rootsinger' };
+  /** `figure`: whose they wear, if not the usual one (content/sidequests.ts). */
+  companion?: { x: number; y: number; figure?: FolkId | 'captive' | 'lad' };
   objective: Objective;
   wanderer: MonsterType;
   triggers?: TriggerDef[];

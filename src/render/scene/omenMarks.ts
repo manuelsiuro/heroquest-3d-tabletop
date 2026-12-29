@@ -180,7 +180,7 @@ export class OmenMarks {
       const f = new THREE.Mesh(this.geo, new THREE.MeshBasicMaterial({ map: color === HAVEN ? havenTex() : hatchTex(), color, transparent: true, depthWrite: false, toneMapped: false }));
       f.position.copy(this.at(i)).setY(0.045);
       // over embers and burning light, not under them
-      f.renderOrder = 2;
+      f.renderOrder = 3;
       f.userData.noAO = true;
       this.root.add(f);
       return f;

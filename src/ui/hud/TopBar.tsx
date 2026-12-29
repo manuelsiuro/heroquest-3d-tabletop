@@ -4,7 +4,7 @@ import { newFinds } from '../../engine/finds/carry';
 import { questOf } from '../../engine/queries';
 import type { GameState } from '../../engine/types';
 import { updateSettings, useSettings } from '../../game/settings';
-import { keyLabel, t, useLang } from '../../i18n';
+import { keyLabel, messageKey, t, useLang } from '../../i18n';
 import type { CameraView } from '../../render/scene/world';
 import { useCssVarHeight } from '../components/hooks';
 import { exitDistance, objectiveProgress, objectiveUrgent } from '../objective';
@@ -24,7 +24,7 @@ function CollapseStrip({ state: s }: { state: GameState }) {
         <span className="inline-block h-2 w-2 shrink-0 animate-pulse rotate-45 bg-[#ff5a2a] shadow-[0_0_8px_#ff3a10]" aria-hidden="true" />
         {/* the two parts wrap as wholes: on a 360 px phone in French the exit may take a second line */}
         <span className="flex min-w-0 flex-wrap items-baseline justify-center gap-x-2.5">
-          <span className="whitespace-nowrap">{t('hud.collapse')}</span>
+          <span className="whitespace-nowrap">{t(messageKey('hud.collapse', s.questId))}</span>
           {steps != null && (
             <span className="font-[family-name:var(--font-book)] text-[0.82rem] font-normal tracking-normal whitespace-nowrap text-[#ffb894] normal-case">{t('hud.collapse.exit', { n: steps })}</span>
           )}

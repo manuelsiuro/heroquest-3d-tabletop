@@ -4,7 +4,7 @@ import { questById } from '../content/quests';
 import { exitSteps } from '../engine/collapse';
 import { boardOfState, onBoard, sealProgress } from '../engine/queries';
 import type { GameState, MonsterState } from '../engine/types';
-import { t } from '../i18n';
+import { messageKey, t } from '../i18n';
 import { cap, captiveName, monsterName, tr } from './text';
 
 /** "The Stone Seneschal · Body 5/8" */
@@ -15,7 +15,8 @@ export function objectiveProgress(s: GameState): string | null {
   const o = q.objective;
   if (o.kind === 'seal') {
     const { sealed, total } = sealProgress(s);
-    return t('objective.sealed', { n: sealed, total });
+    // (a land's three are no altars: lanterns, mirrors...)
+    return t(messageKey('objective.sealed', q.id), { n: sealed, total });
   }
   if (o.kind === 'retrieve') {
     const h = s.heroes.find((hh) => hh.relic === o.relic);
@@ -25,7 +26,7 @@ export function objectiveProgress(s: GameState): string | null {
   }
   // a warden to slay, then a run for the exit as the place falls
   if (o.kind === 'slayEscape') {
-    if (s.collapse) return t('objective.escapeNow', { n: s.heroes.filter(onBoard).length });
+    if (s.collapse) return t(messageKey('objective.escapeNow', q.id), { n: s.heroes.filter(onBoard).length });
     const m = s.monsters.find((mm) => mm.id === o.target || mm.name === o.target);
     if (!m) return null;
     if (m.aware && m.alive) return foeBodyLine(m);

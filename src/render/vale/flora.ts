@@ -131,7 +131,8 @@ export function caps(seed: number, color: string, under: string, shine: number):
     parts.push(tint(new THREE.CylinderGeometry(h * 0.07, h * 0.12, h, 3, 1, true).translate(x, h / 2, z), '#a8a48c', '#5c5a46', { shine: shine * 0.12 }));
     parts.push(tint(new THREE.SphereGeometry(h * 0.36, 6, 2, 0, TAU, 0, Math.PI / 2).scale(1, 0.85, 1).translate(x, h * 0.9, z), color, under, { shine, seed: seed + i, uneven: 0.2 }));
   }
-  return mergePlain(parts);
+  const all = mergePlain(parts);
+  return all.setAttribute('folds', new THREE.BufferAttribute(new Float32Array(all.attributes.position.count).fill(1), 1));
 }
 
 /** Weed as tall as a man, standing in the water. */

@@ -79,6 +79,8 @@ export interface BiomeDef {
   railings?: number;
   /** Embers there are light that burns, thrown by mirrors: no coals, no grate. */
   burning?: true;
+  /** What crunches underfoot there is thin ice, not bones. */
+  thinIce?: true;
   /** Under the open sky, by day and night: no walls stand between open ground and the land round it. */
   open?: OpenAir;
 }

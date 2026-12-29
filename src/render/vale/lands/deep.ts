@@ -63,12 +63,21 @@ function reliefAt(x: number, y: number): number {
 }
 const cliffy = (x: number, y: number) => Math.max(smoothstep(2.4, 0.4, Math.abs(above(x, y))), smoothstep(2, 0.8, toLine(GORGE, x, y)));
 
+/** The water by day, and the places where the night's ways begin and end. */
+const DAY = 0.036;
+const ENDS = tracks.filter((t) => t.open).flatMap((t) => [P[t.a as keyof typeof P], P[t.b as keyof typeof P]]);
 /** Where the caps grow that light the night's ways. */
 const nightRoads = (land: Land) => [...land.roads].filter(([t]) => t.open).map(([, line]) => line);
 
 // ---------------------------------------------------------------- what it is painted with
 
 function paintOver(g: CanvasRenderingContext2D, land: Land, r: () => number) {
+  // the night's ways: moss, and stones to step on
+  for (const line of nightRoads(land)) {
+    stroke(g, line, 1.15, 'rgba(96,142,58,0.75)');
+    stroke(g, line, 0.6, 'rgba(142,184,84,0.6)');
+    line.forEach(([x, y], i) => i % 2 && stroke(g, [[x - 0.12, y + (r() - 0.5) * 0.3], [x + 0.14, y + (r() - 0.5) * 0.3]], 0.26, 'rgba(178,184,150,0.85)'));
+  }
   // the sawyers' roads are laid with planks; roots lie over the others
   for (const [track, line] of land.roads) {
     if (track.open || track.land !== 'greendeep') continue;
@@ -279,10 +288,15 @@ export const DEEP_LAND: LandRecipe = {
     { line: sample([[64.6, 7], [66.4, 12], [68.4, 16], [68.6, 20.6]], 44), wide: 0.45, deep: '#2f7f78', shallow: '#a8dcc8', flow: 0.9 },
   ],
   pools: [{ x: P.glowpool.x + 0.2, y: P.glowpool.y - 2.2, r: 1.5, ragged: 0.2, deep: '#48d8d0', shallow: '#d8fff0' }],
-  sea: { levels: [0, 0, 0, 0], deep: '#0b3534', shallow: '#2c6a5c', clear: 0.12, surf: 0, weed: 0.3 },
+  // (by day it stands a hand higher, over the ways that the caps mark by night)
+  sea: { levels: [DAY, DAY, 0, 0], deep: '#0b3534', shallow: '#2c6a5c', clear: 0.12, surf: 0, weed: 0.3 },
   clefts: [{ line: GORGE, from: 0.5, to: 1.9, deep: 0.62 }],
-  // the night's ways lie a hand above the water: moss on old stones
-  sculpt: (_x, _y, h, { timed }) => (h > 0.02 || timed > 1.6 ? h : Math.max(h, mix(0.02, -0.15, smoothstep(0.45, 1.6, timed)))),
+  // the night's ways are moss on old stones: a winding bed, just over the water when it is low, drowned from morning to noon
+  sculpt: (x, y, h, { timed }) => {
+    if (timed > 1.7) return h;
+    const ends = Math.min(...ENDS.map((p) => Math.hypot(p.x - x, p.y - y)));
+    return mix(h, 0.012 + (vnoise(x * 0.9, y * 0.9, 21) - 0.5) * 0.008, smoothstep(1.65, 0.5, timed) * smoothstep(1.3, 2.8, ends) * smoothstep(0.6, 0.35, h));
+  },
 
   tones: {
     base: '#43602f',

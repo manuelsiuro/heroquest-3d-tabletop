@@ -209,16 +209,42 @@ function ropeTails(frame: THREE.Object3D, curve: BridgeCurve): THREE.Mesh[] {
   return tails;
 }
 
+/** The way a bridge goes over its chasm: along the board's x or its y. */
+export type Crossing = 'x' | 'y';
+
 /**
- * A rope-and-plank bridge over a straight line of chasm tiles (grid frame), anchored to two
- * posts on the rim beyond each end. The deck sags slightly below the floor at mid-span.
+ * A rope-and-plank bridge over chasm tiles (grid frame): one span for each row of them across
+ * (`crossing`; unless told, a line of tiles is crossed along its length), all cut together.
  */
-export function createBridge(tiles: Tile[], quality: Quality = 'medium'): BridgeProp {
+export function createBridge(tiles: Tile[], quality: Quality = 'medium', crossing?: Crossing): BridgeProp {
+  const alongX = (crossing ?? (tiles.every(([, y]) => y === tiles[0][1]) ? 'x' : 'y')) === 'x';
+  const rows = new Map<number, Tile[]>();
+  for (const t of tiles) {
+    const row = alongX ? t[1] : t[0];
+    rows.set(row, [...(rows.get(row) ?? []), t]);
+  }
+  const spans = [...rows.values()].map((row) => createSpan(row, alongX, quality));
+  if (spans.length === 1) return spans[0];
+  const root = new THREE.Group();
+  root.name = 'rope_bridge';
+  for (const s of spans) root.add(s.root);
+  return {
+    root,
+    get intact() {
+      return spans.every((s) => s.intact);
+    },
+    reset: () => spans.forEach((s) => s.reset()),
+    cut: async () => void (await Promise.all(spans.map((s) => s.cut()))),
+    update: (dt, t) => spans.forEach((s) => s.update(dt, t)),
+    dispose: () => spans.forEach((s) => s.dispose()),
+  };
+}
+
+/** One span over a straight line of tiles, anchored to two posts on the rim beyond each end. The deck sags slightly below the floor at mid-span. */
+function createSpan(tiles: Tile[], alongX: boolean, quality: Quality): BridgeProp {
   const sorted = [...tiles].sort((a, c) => a[0] - c[0] || a[1] - c[1]);
-  const first = sorted[0] ?? [0, 0];
-  const last = sorted[sorted.length - 1] ?? first;
-  const alongX = sorted.length < 2 || first[1] === last[1];
-  const n = Math.max(1, sorted.length);
+  const first = sorted[0];
+  const n = sorted.length;
   const curve = bridgeCurve(n);
   const L = curve.length;
   const b = base('rope_bridge');

@@ -194,7 +194,7 @@ const WHITESTAG: QuestDef = {
     { type: 'ice', x: 11, y: 12 },
   ],
   pieces: [{ type: 'beast_pen', x: 19, y: 11 }],
-  companion: { x: 19, y: 1 },
+  companion: { x: 19, y: 1, figure: 'lad' },
   objective: { kind: 'rescue' },
   wanderer: 'dusk_jackal',
   reward: 50,

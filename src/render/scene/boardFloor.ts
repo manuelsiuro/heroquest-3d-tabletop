@@ -57,7 +57,9 @@ export function layPaving(plan: BoardPlan, slots: FloorSlots) {
   const { b, fog, quality, biome, texSize, group, owned, dummy, tint } = plan;
   const r = rng(plan.seed + plan.salt);
   const seg = quality === 'low' ? 1 : 2;
-  const tileGeo = new RoundedBoxGeometry(0.985, 0.14, 0.985, seg, 0.025);
+  // (open ground has no joints: a gap there shows the dark beneath as broken black lines)
+  const side = plan.open ? 1 : 0.985;
+  const tileGeo = new RoundedBoxGeometry(side, 0.14, side, seg, 0.025);
   tileGeo.translate(0, -0.07, 0);
   {
     // the paving is laid by position, so patterns can run from tile to tile

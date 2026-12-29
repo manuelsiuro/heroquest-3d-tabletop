@@ -13,8 +13,8 @@ import { onRoads } from '../life';
 import { stroke } from '../paint';
 import type { LandRecipe, WonderStage } from '../recipe';
 import { tint, type Scenery } from '../scenery';
-import { fromAbove, type Plant } from '../woods';
-import { raiseSun } from '../wonders';
+import { fromAbove, type Plant, type Spot } from '../woods';
+import { raisePaleShadows, raiseSun, type Standing } from '../wonders';
 import { along, islet, near, placeAt, round, scatter, SHARE, standing, toLine } from './common';
 import * as M from './dunesModels';
 
@@ -153,11 +153,32 @@ function paintUnder(g: CanvasRenderingContext2D, _land: Land, r: () => number) {
 
 // ---------------------------------------------------------------- what stands there
 
+/** Whatever stands in the light of the second sun, for its pale shadow (a land is furnished before its wonders are raised). */
+const PALE = new WeakMap<Land, Standing[]>();
+/** Every palm. */
+function palmsOf(land: Land, builtUp: (x: number, y: number) => boolean): Spot[] {
+  const free = (x: number, y: number) => land.road(x, y) > 0.8 && land.place(x, y) > 1.4 && land.river(x, y) > 0.35 && !builtUp(x, y);
+  // palms only where water is
+  const palms = [[P.sunfold, 26, 3.2, 9], [P.lanternhalt, 6, 5, 8], [P.mirage, 9, 1.6, 4.2], [P.figgrove, 7, 3, 5], [P.windcatch, 7, 2.6, 5], [P.dialcourt, 12, 3, 12]] as const;
+  const r = rng(52);
+  return palms.flatMap(([p, n, from, to]) => {
+    const out: Spot[] = [];
+    for (let tries = 0; tries < 400 && out.length < n; tries++) {
+      const [a, d] = [r() * 6.283, mix(from, to, r())];
+      const [x, y] = [p.x + Math.cos(a) * d, p.y + Math.sin(a) * d * 0.8];
+      if (free(x, y) && canyon(x, y) > 6) out.push({ x, y, s: SMALL * (0.75 + r() * 0.4), turn: r() * 6.283, tone: 0.85 + r() * 0.3 });
+    }
+    return out;
+  });
+}
+
 function furnish(on: Scenery): (x: number, y: number) => boolean {
   const { land, put, fire, glow } = on;
   const { take, builtUp } = standing();
   const at = (p: string) => placeAt(on, take, P[p]);
   const free = (x: number, y: number) => !builtUp(x, y) && canyon(x, y) > 6.5;
+  /** What the second sun shines on. */
+  const pale: Standing[] = [];
 
   // ---- Sunfold: flat clay houses round a sunk square
   const sun = at('sunfold');
@@ -217,6 +238,7 @@ function furnish(on: Scenery): (x: number, y: number) => boolean {
       put(M.mirrorVeiled, x, y, { turn, scale: 1.05, seed: nth, when: third ? '-won:mirrorfield +noon:veiled' : '+noon:veiled' });
       if (third) put(M.mirrorDown, x, y, { turn, scale: 1.05, when: '+won:mirrorfield' });
       take(x, y, 0.8);
+      pale.push({ x, y, tall: 0.3, wide: 0.17 });
     }
   const tomb = at('stilltomb');
   tomb(M.domedTomb, 0, -2.1, { scale: 1.1, r: 3.4 });
@@ -236,6 +258,7 @@ function furnish(on: Scenery): (x: number, y: number) => boolean {
   round(land, { x: DIAL.x + 1, y: DIAL.y }, 34, [1, 10], { seed: 31, room: 1.95, road: 1.25, squash: 0.68, fit: (x, y) => dial(x, y) > 0.16 && Math.hypot(x - P.dialcourt.x, y - P.dialcourt.y) > 3.4 }).forEach(({ x, y }, i) => {
     put(M.whiteHouse, x, y, { seed: i, scale: 0.78, turn: (i % 4) * 1.5708 });
     take(x, y, 1.3);
+    pale.push({ x, y, tall: 0.2 + (i % 4) * 0.06, wide: 0.27 });
   });
   const throne = at('noonthrone');
   throne(M.glassTower, 0, -2.2, { scale: 1.2, r: 3 });
@@ -271,6 +294,9 @@ function furnish(on: Scenery): (x: number, y: number) => boolean {
       if (land.road(x, y) > 0.6 && canyon(x, y) > 4) put(M.greenTuft, x, y, { seed: i, scale: 0.7 + r() * 0.5, when: '+noon:turned' });
     }
   });
+  pale.push({ x: P.stilltomb.x, y: P.stilltomb.y - 2.1, tall: 0.42, wide: 0.4 }, { x: P.dialcourt.x, y: P.dialcourt.y, tall: 0.2, wide: 0.1 });
+  for (const { x, y, s } of palmsOf(land, builtUp)) if (x > 88) pale.push({ x, y, tall: s * 3, wide: 0.12 });
+  PALE.set(land, pale);
   return builtUp;
 }
 
@@ -278,19 +304,8 @@ function furnish(on: Scenery): (x: number, y: number) => boolean {
 
 function grow(land: Land, quality: Quality, builtUp: (x: number, y: number) => boolean): Plant[] {
   const many = SHARE[quality];
+  const groves = palmsOf(land, builtUp);
   const free = (x: number, y: number) => land.road(x, y) > 0.8 && land.place(x, y) > 1.4 && land.river(x, y) > 0.35 && !builtUp(x, y);
-  // palms only where water is
-  const palms = [[P.sunfold, 26, 3.2, 9], [P.lanternhalt, 6, 5, 8], [P.mirage, 9, 1.6, 4.2], [P.figgrove, 7, 3, 5], [P.windcatch, 7, 2.6, 5], [P.dialcourt, 12, 3, 12]] as const;
-  const r = rng(52);
-  const groves = palms.flatMap(([p, n, from, to]) => {
-    const out = [];
-    for (let tries = 0; tries < 400 && out.length < n; tries++) {
-      const [a, d] = [r() * 6.283, mix(from, to, r())];
-      const [x, y] = [p.x + Math.cos(a) * d, p.y + Math.sin(a) * d * 0.8];
-      if (free(x, y) && canyon(x, y) > 6) out.push({ x, y, s: SMALL * (0.75 + r() * 0.4), turn: r() * 6.283, tone: 0.85 + r() * 0.3 });
-    }
-    return out;
-  });
   const figs = Array.from({ length: 13 }, (_, i) => ({ x: P.figgrove.x + Math.cos(i * 2.4) * (1.8 + i * 0.21), y: P.figgrove.y + Math.sin(i * 2.4) * (1.6 + i * 0.16), s: SMALL * (0.85 + (i % 3) * 0.12), turn: i, tone: 0.95 })).filter(({ x, y }) => land.road(x, y) > 0.7 && land.river(x, y) > 0.5);
   const dry = scatter(land, 61, Math.round(2600 * many), (x, y) => (free(x, y) && salt(x, y) < 0.1 && dial(x, y) < 0 ? (0.12 + smoothstep(0.55, 0.75, vnoise(x * 0.18, y * 0.18, 60)) * 0.5) * (1 - east(x) * 0.6) : 0), [0.45, 0.85]);
   const bleached = scatter(land, 62, Math.round(6500 * many), (x, y) => (free(x, y) && salt(x, y) < 0.1 && dial(x, y) < 0 ? smoothstep(0.5, 0.7, vnoise(x * 0.14, y * 0.14, 63)) * 0.55 * (1 - east(x) * 0.6) + near(P.sunfold, x, y, 11) * 0.4 + near(P.figgrove, x, y, 7) * 0.8 : 0), [0.45, 0.85]);
@@ -399,7 +414,11 @@ ${WELLS.map((w) => `          green = max(green, smoothstep(1.25, 0.2, distance(
   seams: [44, 84],
   furnish,
   grow,
-  raise: (on: WonderStage) => raiseSun(on, { x: P.noonthrone.x, y: P.noonthrone.y - 2.2, up: 2.12 }, second),
+  raise: (on: WonderStage) => {
+    const sun = { x: P.noonthrone.x, y: P.noonthrone.y - 2.2, up: 2.12 };
+    const both = [raiseSun(on, sun, second), raisePaleShadows(on, sun, PALE.get(on.land) ?? [], second)];
+    return { stage: (facts) => both.forEach((w) => w.stage?.(facts)) };
+  },
   life: {
     flocks: [
       { over: 'bonemarket', dx: 0, dy: -2, n: 7, wide: 1, high: 1.5, size: 0.11, color: '#3a2a24' },

@@ -11,7 +11,7 @@ import { ownModel } from '../../content/scenery';
 import { createScenery } from '../models/scenery';
 import { createBarrel, type BarrelProp } from '../models/barrel';
 import { createBonePile, type BonePileProp } from '../models/bonePile';
-import { createBridge, type BridgeProp } from '../models/bridge';
+import { createBridge, type BridgeProp, type Crossing } from '../models/bridge';
 import { createChandelier, type ChandelierProp } from '../models/chandelier';
 import { createLever, type LeverProp } from '../models/lever';
 import { createRitualCircle, type RitualCircleProp } from '../models/ritualCircle';
@@ -63,7 +63,7 @@ function fastForward(p: SetPiece, sec: number) {
 
 interface PieceKind {
   /** Builds the prop as the state has it (`spent`: blown, fallen or cut already; `tiles`: when it spans more than its own). */
-  build(p: PieceState, q: Quality, tile: number, boardW: number): { prop: SetPiece; spent: boolean; tiles?: number[] };
+  build(p: PieceState, q: Quality, tile: number, boardW: number, crossing: (tiles: number[]) => Crossing): { prop: SetPiece; spent: boolean; tiles?: number[] };
   /** Turns its face into the room, takes a scattered turn, or is laid out from the board's origin (a bridge). */
   place: 'room' | 'scatter' | 'origin';
   /** Its light is in the pool from the start (a chandelier's candles; a barrel lights only while it blows). */
@@ -112,10 +112,10 @@ const PIECES: { [T in PieceType]: PieceKind } = {
   statue: { place: 'room', build: (_p, q) => ({ prop: createStatue(q), spent: false }) },
   bridge: {
     place: 'origin',
-    build: (p, q, tile, w) => {
+    build: (p, q, tile, w, crossing) => {
       const tiles = p.tiles?.length ? p.tiles.slice() : [tile];
       const grid: Tile[] = tiles.map((i) => [i % w, Math.floor(i / w)]);
-      const br = createBridge(grid, q);
+      const br = createBridge(grid, q, crossing(tiles));
       if (p.gone) {
         void br.cut();
         fastForward(br, 1.9);
@@ -147,6 +147,8 @@ export class PieceLayer {
     private b: Board,
     private quality: Quality,
     private host: PieceHost,
+    /** Whether a tile is a pit, bridged or not, as the quest began. */
+    private chasm: (i: number) => boolean,
   ) {
     this.root.name = 'pieces';
   }
@@ -173,7 +175,7 @@ export class PieceLayer {
   private build(p: PieceState): Entry {
     const tile = this.tile(p.x, p.y);
     const kind = PIECES[p.type];
-    const { prop, spent, tiles = [tile] } = kind.build(p, this.quality, tile, this.b.w);
+    const { prop, spent, tiles = [tile] } = kind.build(p, this.quality, tile, this.b.w, this.crossing);
     if (kind.place === 'origin') prop.root.position.copy(this.at(0, 0));
     else {
       prop.root.position.copy(this.at(p.x, p.y));
@@ -191,6 +193,25 @@ export class PieceLayer {
     prop.root.visible = tiles.some((i) => this.host.explored(i));
     return e;
   }
+
+  /** The way over a bridge's tiles: from firm ground to firm ground, else (both ways or neither) along the longer side. */
+  private crossing = (tiles: number[]): Crossing => {
+    const { w, h, region } = this.b;
+    const own = new Set(tiles);
+    const [xs, ys] = [tiles.map((i) => i % w), tiles.map((i) => Math.floor(i / w))];
+    const span = (l: number[]) => Math.max(...l) - Math.min(...l);
+    /** How many of the tiles beyond its ends along (dx, dy) are ground to stand on. */
+    const firm = (dx: number, dy: number) =>
+      tiles.filter((_, k) => {
+        const [x, y] = [xs[k] + dx, ys[k] + dy];
+        const i = y * w + x;
+        return x >= 0 && y >= 0 && x < w && y < h && !own.has(i) && region[i] >= 0 && !this.chasm(i);
+      }).length;
+    // both ends of a row must stand on something: the worse end speaks for the way
+    const x = Math.min(firm(1, 0), firm(-1, 0)) / (span(ys) + 1);
+    const y = Math.min(firm(0, 1), firm(0, -1)) / (span(xs) + 1);
+    return (x === y ? span(xs) >= span(ys) : x > y) ? 'x' : 'y';
+  };
 
   /** The piece `id` if it is a `type` (and, with `fresh`, not spent yet). */
   private entryOf(id: string, type: PieceType, fresh = false): Entry | null {

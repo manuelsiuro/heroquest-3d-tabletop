@@ -101,14 +101,20 @@ function seaMaterial(land: Land, look: SeaLook, u: Skylight, bed: THREE.Texture,
       vec2 at = vAt.xz * 5.0;
       float under = uSea - texture2D(uBed, onSheet(vAt.xz)).r;
       float w1 = vnoise(at * 0.9 + uTime * vec2(0.12, 0.2));
-      float w2 = vnoise(at * vec2(2.2, 3.0) - uTime * vec2(0.23, 0.14) + 7.0);
-      float w3 = vnoise(at * 7.0 + uTime * vec2(-0.5, 0.35));
+      // (the finer wave lies aslant, or the noise's squares show; from far off, where it is finer than the pixels, it is still)
+      float near_ = smoothstep(0.55, 0.15, length(fwidth(at)) * 4.0);
+      float w3 = mix(0.5, vnoise(mat2(5.6, -4.2, 3.4, 6.6) * at + uTime * vec2(-0.5, 0.35)), near_);
       float long_ = vnoise(at * vec2(0.16, 0.3) + uTime * 0.05);
-      gCrest = smoothstep(0.52, 0.95, w1 * 0.35 + w2 * 0.35 + w3 * 0.3);
+      // the light lies on it in long soft ripples across the wind (round noise would lie in clots)
+      vec2 wind_ = mat2(0.88, -0.47, 0.47, 0.88) * at;
+      float bend = vnoise(wind_ * 0.7) * 1.8;
+      float ripple = vnoise(wind_ * vec2(0.8, 3.1) + vec2(uTime * 0.1, bend + uTime * 0.3));
+      gCrest = smoothstep(0.42, 1.0, ripple * 0.6 + w1 * 0.25 + w3 * 0.15);
       // sand and weed show through where it is shallow; far out it is darker and lighter in wide bands
       float deepness = smoothstep(0.0, uLook.x * 2.4, under + (w1 - 0.5) * 0.05);
       diffuseColor.rgb = mix(uShallow, uDeep, deepness) * (0.88 + 0.26 * long_);
-      diffuseColor.a = mix(0.18, 0.97, smoothstep(-0.01, uLook.x, under));
+      // (a hand's depth hides half the sand: a way under water looks it)
+      diffuseColor.a = mix(0.16, 0.97, smoothstep(-0.004, uLook.x * 0.62, under));
       // the surf: lines of foam that run in and break
       float broken = smoothstep(0.3, 0.62, vnoise(at * 1.3 + 3.0) * 0.6 + vnoise(at * mat2(3.2, 2.1, -2.1, 3.2) + uTime * 0.1) * 0.4);
       float run = under * 16.0 + uTime * 0.32 + (vnoise(at * 0.35) - 0.5) * 1.6;
@@ -121,8 +127,13 @@ function seaMaterial(land: Land, look: SeaLook, u: Skylight, bed: THREE.Texture,
       float lap = 0.075 + 0.035 * sin(uTime * 0.8 + vnoise(at * 0.4) * 9.0);
       float torn = vnoise(at * mat2(2.6, 1.5, -1.5, 2.6)) * 0.6 + vnoise(at * mat2(5.0, -3.3, 3.3, 5.0) + uTime * 0.15) * 0.4;
       gFoam = max(gFoam, (0.35 + 0.65 * uLook.y) * smoothstep(lap + 0.06, lap - 0.03, ashore) * smoothstep(0.32, 0.55, torn));
-      // white horses far out
-      gFoam = max(gFoam, uLook.y * 0.55 * smoothstep(0.74, 0.86, w2 * 0.6 + w3 * 0.4) * smoothstep(0.5, 0.75, long_));
+      // over a flat the swell runs on as rollers, one after the other
+      vec2 roll = vec2(dot(at, vec2(0.34, 0.94)), dot(at, vec2(0.94, -0.34)));
+      float crest_ = fract(roll.x * 0.42 + vnoise(roll * vec2(0.3, 0.5)) * 1.7 - uTime * 0.11);
+      gFoam = max(gFoam, uLook.y * 0.85 * smoothstep(0.80, 0.93, crest_) * smoothstep(1.0, 0.95, crest_) * smoothstep(0.38, 0.62, vnoise(roll * vec2(0.9, 0.7) + 5.0)) * smoothstep(0.12, 0.05, fall) * smoothstep(0.012, 0.028, under) * smoothstep(0.11, 0.07, under));
+      // white horses far out: short curved streaks across the wind
+      float horse = vnoise(wind_ * vec2(0.9, 3.6) + vec2(uTime * 0.05, bend + uTime * 0.5)) * 0.85 + vnoise(wind_ * vec2(2.2, 7.0) + 4.0) * 0.15;
+      gFoam = max(gFoam, uLook.y * 0.36 * smoothstep(0.7, 0.9, horse) * smoothstep(0.48, 0.72, long_) * smoothstep(0.12, 0.3, under) * mix(0.35, 1.0, near_));
       // weed on water that stands
       float mat_ = vnoise(at * 0.42 + 11.0) * 0.6 + vnoise(at * 1.7) * 0.3 + vnoise(at * 6.0) * 0.1;
       gWeed = uLook.z * smoothstep(0.56, 0.62, mat_ + 0.1 * smoothstep(0.2, 0.0, under)) * (1.0 - vSide);
@@ -150,7 +161,7 @@ function seaMaterial(land: Land, look: SeaLook, u: Skylight, bed: THREE.Texture,
       }
       diffuseColor.a = max(diffuseColor.a, gFoam);`],
       ['emissivemap_fragment', /* glsl */ `
-      totalEmissiveRadiance += uSkyCol * (0.05 + 0.08 * w1 + 0.14 * gCrest) * (1.0 - gWeed) + uSunCol * pow(gCrest, 2.0) * 0.32 * (1.0 - uRain);
+      totalEmissiveRadiance += uSkyCol * (0.05 + 0.08 * w1 + 0.10 * gCrest) * (1.0 - gWeed) + uSunCol * gCrest * gCrest * 0.14 * (1.0 - uRain);
       totalEmissiveRadiance += (uSkyCol + uSunCol) * gFoam * 0.36;
       if (uRain > 0.01 && vSide < 0.5) {
         vec2 cell = floor(at * 2.2);

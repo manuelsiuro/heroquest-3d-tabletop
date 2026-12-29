@@ -583,7 +583,7 @@ const HULK: QuestDef = {
     { type: 'barrel', x: 17, y: 4 },
     { type: 'grindstone', x: 3, y: 3 },
   ],
-  companion: { x: 7, y: 2 },
+  companion: { x: 7, y: 2, figure: 'captive' },
   objective: { kind: 'rescue' },
   wanderer: 'gutter_rat',
   triggers: [

@@ -7,7 +7,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Board } from '../../engine/board';
 import { ConsumableId, DX, DY, FolkDef, GameState, KeyColor, MonsterState, PropState, QuestDef, Terrain, TraderState, TrapType } from '../../engine/types';
 import { folkHere } from '../../engine/folk';
-import { boardOfState, brazierIndex, interactTargets, monsterVisible, questOf } from '../../engine/queries';
+import { boardOfState, brazierIndex, interactTargets, monsterVisible, questOf, terrainOf } from '../../engine/queries';
 import type { BoardWeather } from '../../content/world/weather';
 import { companionFigure } from '../../content/sidequests';
 import { createFx } from '../fx/fx';
@@ -322,7 +322,7 @@ export class World {
     this.terrain = new TerrainScene(b, this.fog, this.quality, biome, this.host, s.terrain);
     this.level.add(this.terrain.root);
     this.terrain.setVents(s.vents);
-    this.pieces = new PieceLayer(b, this.quality, this.host);
+    this.pieces = new PieceLayer(b, this.quality, this.host, (i) => ['chasm', 'bridge'].includes(terrainOf(s, i) ?? ''));
     this.level.add(this.pieces.root);
     this.keyMarks = new KeyMarks(b, this.quality, this.host.explored);
     this.level.add(this.keyMarks.root);

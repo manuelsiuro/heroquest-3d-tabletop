@@ -18,8 +18,7 @@ export const RIME_DECOR = {
     lost_pack: [[19, 13, 2], [9, 2, 1]],
     helmet_lost: [[10, 7, 1]],
     rusted_weapons: [[21, 6, 1]],
-    dead_leaves: [[3, 4], [20, 12], [15, 2, 1], [9, 12, 1]],
-    grass_tufts: [[8, 11, 1], [13, 4, 1], [8, 4, 1]],
+    small_crystals: [[8, 11, 1], [13, 4, 1], [8, 4, 1]],
   }),
   stillmill: lay({
     small_crystals: [[15, 4, 3], [19, 9]],
@@ -180,8 +179,7 @@ export const RIME_DECOR = {
     war_banner_stand: [[4, 17, 2], [13, 0]],
     anvil_block: [[18, 16, 3]],
     grindstone: [[27, 3, 1]],
-    grass_tufts: [[5, 15, 3], [2, 9, 3], [20, 10, 1], [16, 15, 2], [8, 10, 2]],
-    dead_leaves: [[17, 12, 2], [11, 6, 2], [8, 16, 2]],
+    small_crystals: [[5, 15, 3], [2, 9, 3], [20, 10, 1], [16, 15, 2], [8, 10, 2]],
     dropped_torch: [[1, 7, 3]],
   }),
   'rime.farcamp': lay({
@@ -207,7 +205,6 @@ export const RIME_DECOR = {
     celtic_cross: [[17, 17, 2], [0, 4, 3]],
     grave_lantern: [[1, 15, 2], [21, 6], [18, 3, 3]],
     stone_mourner: [[6, 11, 3]],
-    dead_leaves: [[16, 14], [21, 3, 3], [2, 5, 2], [3, 14, 3], [20, 15, 1], [12, 12], [9, 1, 1]],
     grass_tufts: [[1, 3], [15, 7, 3], [18, 12], [12, 16], [21, 5, 2], [4, 16, 3]],
     lost_pack: [[16, 13, 2]],
     flowers_grave: [[2, 6, 3], [18, 9]],

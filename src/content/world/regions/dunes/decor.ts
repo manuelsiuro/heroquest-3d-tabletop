@@ -165,7 +165,6 @@ export const DUNES_DECOR = {
     grass_tufts: [[21, 1], [10, 13], [15, 20, 2]],
     mosaic_serpent: [[9, 5, 1], [13, 10, 3], [21, 19]],
     mosaic_star: [[4, 5, 3], [23, 14, 1]],
-    runner_red: [[15, 3, 3]],
     rug_burnt: [[10, 5, 2], [17, 15]],
     sand_drift: [[7, 4, 3], [20, 18, 2], [2, 8, 2]],
     coins_spilled: [[6, 5, 3]],

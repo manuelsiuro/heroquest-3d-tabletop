@@ -24,7 +24,7 @@ const { places: P, tracks, sheet } = REGIONS.coast;
 /** The tide at each watch, in world units: out at morning and dusk, in at noon and by night. */
 const [EBB, FLOOD] = [-0.035, 0.03];
 /** The sands between the islands: under the flood, over the ebb. */
-const SANDS = 0.004;
+const SANDS = -0.014;
 
 /** The mainland, from its south-west corner round the bay of Saltmere, the wreckers' cove and the long cliffs to the cape. */
 const MAIN: Pt[] = [
@@ -239,7 +239,7 @@ function furnish(on: Scenery): (x: number, y: number) => boolean {
 
   // the posts over the sands, the floats along the boats' ways, walls on the downs
   for (const [track, line] of land.roads) {
-    if (track.open) along(line, track.path ? 2.6 : 1.9, 0.72, 1.6, (x, y, turn, i) => land.wet(x, y) > -0.02 && put(M.wayPost, x, y, { seed: i, turn }));
+    if (track.open) along(line, track.path ? 2.6 : 1.9, 0.72, 1.6, (x, y, turn, i) => land.wet(x, y) > -0.02 && put(M.wayPost, x, y, { seed: i, turn, scale: 1.3 }));
     else along(line, 2.4, 0, 2.6, (x, y, turn, i) => land.wet(x, y) > 0.06 && put(M.buoy, x, y, { seed: i, turn, swim: true, scale: 0.9 }));
   }
   const downs = scatter(land, 63, 260, (x, y) => (land.wet(x, y) < -0.14 && dunes(x, y) < 0.3 && cliffs(x, y) < 0.5 && land.road(x, y) > 2.4 && land.place(x, y) > 5 && land.river(x, y) > 1.8 ? 0.3 : 0), [1, 1]);
@@ -343,6 +343,7 @@ export const COAST_LAND: LandRecipe = {
     ...[[1.8, -0.2, 0.9], [0.2, 1.9, 0.7], [-2, 1.4, 0.8], [2.6, 2.2, 0.55]].map(([dx, dy, r]) => ({ x: P.clawpit.x + dx, y: P.clawpit.y + dy, r, ragged: 0.25, deep: '#1f6f78', shallow: '#7fc0ae' })),
     ...LEFT_POOLS.map((p) => ({ ...p, ragged: 0.7, deep: '#2f7f86', shallow: '#a8cdb4' })),
   ],
+  crests: true,
   sea: { levels: [EBB, FLOOD, EBB, FLOOD], deep: '#123f55', shallow: '#5fb0a6', clear: 0.12, surf: 1, weed: 0, whirl: WHIRL },
   // under the timed roads the sands stand between the two tides, and shallows spread round them
   sculpt: (x, y, h, { timed: d }) => {
