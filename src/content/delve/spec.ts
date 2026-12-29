@@ -17,6 +17,9 @@ export const DELVE_GEN = 7;
 
 export const DELVE_SIZE_IDS = ['long', 'vast', 'huge', 'stress', 'colossal', 'shapes'] as const;
 export type DelveSize = (typeof DELVE_SIZE_IDS)[number];
+/** The sizes and numbers of floors a company may choose (the other sizes are for the developer's tools). */
+export const COMPANY_SIZES: readonly DelveSize[] = ['long', 'vast', 'huge'];
+export const COMPANY_FLOORS: readonly number[] = [1, 2, 3];
 
 export interface DelveSpec {
   size: DelveSize;

@@ -1,19 +1,18 @@
 // Where the player is and with what: the screen up, the slot's campaign, and every way from one quest
 // or screen to another that also writes progress.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { delveId, isDelve, parseDelveId } from '../../content/delve/spec';
+import { delveId, parseDelveId } from '../../content/delve/spec';
 import { questById } from '../../content/quests';
 import type { PlaceId } from '../../content/world/places';
 import type { RegionId } from '../../content/world/region';
 import { devBridge } from '../../dev/bridge';
 import type { OrderId } from '../../content/orders';
-import { questBonds } from '../../engine/bonds';
+import { questGame } from '../../engine/camp/quest';
 import { campStep, type CampDo } from '../../engine/camp/step';
 import { newCampaign, type Campaign } from '../../engine/campaign';
 import { dailyOf } from '../../engine/daily';
-import { setOutOn, worldOf } from '../../engine/journey';
+import { setOutOn } from '../../engine/journey';
 import { noted } from '../../engine/logbook';
-import { huntOf } from '../../engine/orders';
 import { createGame } from '../../engine/state';
 import type { DelveMutator, GameState } from '../../engine/types';
 import type { Written } from '../../game/book';
@@ -108,7 +107,7 @@ export function useSession() {
   const newGame = (questId: string, mutators?: DelveMutator[]) => {
     const c = campaign ?? newCampaign();
     const quest = questById(questId);
-    const start = createGame(quest, c.party, questSeed(c, quest), { difficulty: c.difficulty, mutators, blessing: c.blessing, bonds: questBonds(c.bonds), hunt: huntOf(c, questId), ...(isDelve(questId) ? {} : { facts: worldOf(c).facts, cycle: c.cycle, oaths: c.oaths, lessons: c.lessons }), hour: worldOf(c).watch });
+    const start = questGame(c, questId, questSeed(c, quest), mutators);
     setScreen({ id: 'game', start, resume: null, key: Date.now() });
   };
 

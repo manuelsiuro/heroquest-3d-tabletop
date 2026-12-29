@@ -1,0 +1,90 @@
+// What a device and the host say to each other, one JSON message at a time.
+
+import { checkOrder } from './orders';
+import { maybe, oneOf, oneShape, text, whole, WRONG, yes } from './shape';
+import { COLOURS, type Colour, type News, type Order, type Player, type PlayerId, type Quest, type Room } from './types';
+
+/** Changes with the messages: a page of another version loads itself again. */
+export const PROTOCOL = 1;
+
+/** How a device takes part: the whole game on its own screen, the table's shared screen, or a player's hand of buttons beside one. */
+export const ROLES = ['classic', 'display', 'pad'] as const;
+export type Role = (typeof ROLES)[number];
+
+export const LONGEST_NAME = 16;
+
+export type ToHost =
+  /** The first word. `code`: the table's, from its picture code; `device`: what the host gave this device before. */
+  | { m: 'hello'; v: number; code: string; device?: string; role: Role }
+  /** Sits down: as somebody new, or as one of the table's players (`as`), with their number if they have one. */
+  | { m: 'enter'; name?: string; colour?: Colour; as?: PlayerId; pin?: string }
+  /** The leader lets somebody have a player of the table back, or not. */
+  | { m: 'admit'; knock: string; yes: boolean }
+  | { m: 'order'; id: string; order: Order }
+  /** This device has shown everything up to `rev`. */
+  | { m: 'seen'; rev: number }
+  | { m: 'ping'; at: number }
+  /** Another number for oneself, or none. */
+  | { m: 'pin'; pin?: string }
+  | { m: 'leave' };
+
+/** A player to come back as. */
+export interface Known extends Player {
+  here: boolean;
+  /** Asks for a number. */
+  pin: boolean;
+}
+
+/** The table as the devices see it. */
+export type Shown = Omit<Room, 'done' | 'quest'> & { quest: (Omit<Quest, 'undo'> & { undo?: PlayerId }) | null };
+
+export type ToDevice =
+  /** `device`: to be kept, and said in the next `hello`. */
+  | { m: 'welcome'; device: string; you: PlayerId | null; known: Known[]; room: Shown | null }
+  | { m: 'known'; known: Known[] }
+  /** What changed at the table, and what happened. */
+  | { m: 'turn'; patch: Partial<Shown>; news: News }
+  | { m: 'ok'; id: string }
+  /** An i18n key. */
+  | { m: 'refused'; id?: string; why: string }
+  /** Somebody asks the leader for a player back; `null`: no more. */
+  | { m: 'knock'; knock: string; as: PlayerId | null }
+  /** The leader has been asked. */
+  | { m: 'wait' }
+  | { m: 'pong'; at: number }
+  /** The link ends here: another version, a wrong code, too much said, or the host stops. */
+  | { m: 'bye'; why: 'version' | 'code' | 'flood' | 'closed' | 'full' };
+
+const check = oneShape<ToHost, 'm'>('m', {
+  hello: { v: whole(), code: text(16), device: maybe(text(64)), role: oneOf(ROLES) },
+  enter: { name: maybe(text(LONGEST_NAME)), colour: maybe(oneOf(COLOURS)), as: maybe(text()), pin: maybe(text(8)) },
+  admit: { knock: text(), yes },
+  order: { id: text(40), order: checkOrder },
+  seen: { rev: whole() },
+  ping: { at: whole() },
+  pin: { pin: maybe(text(8)) },
+  leave: {},
+});
+
+/** What a device said, or null when it is nothing the host knows. */
+export function readMessage(raw: string): ToHost | null {
+  try {
+    const m = check(JSON.parse(raw));
+    return m === WRONG ? null : m;
+  } catch {
+    return null;
+  }
+}
+
+/** The table without what only the host needs. */
+export function shown({ done: _, quest, ...room }: Room): Shown {
+  if (!quest) return { ...room, quest: null };
+  const { undo, ...rest } = quest;
+  return { ...room, quest: { ...rest, ...(undo ? { undo: undo.by } : {}) } };
+}
+
+/** The fields of the table that are not what they were (a room is never changed in place). */
+export function patchOf(was: Room, now: Room): Partial<Shown> {
+  const all = shown(now);
+  return Object.fromEntries(Object.entries(all).filter(([k]) => now[k as keyof Room] !== was[k as keyof Room]));
+}

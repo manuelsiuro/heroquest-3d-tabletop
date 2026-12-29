@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { questDepth } from '../../content/depth';
 import { MUTATOR_DEFS } from '../../content/difficulty';
 import { questById } from '../../content/quests';
-import { DELVE_SIZE_IDS, delveId, type DelveSize } from '../../content/delve/spec';
+import { COMPANY_FLOORS, COMPANY_SIZES, DELVE_SIZE_IDS, delveId, type DelveSize } from '../../content/delve/spec';
 import type { CampDo } from '../../engine/camp/step';
 import type { Campaign } from '../../engine/campaign';
 import { DELVE_MUTATORS, type DelveMutator, type HeroClass } from '../../engine/types';
@@ -18,8 +18,7 @@ import { SpellBookButton } from '../market/SpellBook';
 import { useMenuStage } from '../stage/menuStage';
 
 /** The sizes a player may choose (the stress maps and the shape gallery only on the developer's server). */
-const SIZES: DelveSize[] = DELVE_SIZE_IDS.filter((s) => (s !== 'stress' && s !== 'colossal' && s !== 'shapes') || import.meta.env.DEV);
-const FLOORS = [1, 2, 3];
+const SIZES = import.meta.env.DEV ? DELVE_SIZE_IDS : COMPANY_SIZES;
 const newSeed = () => String(1 + Math.floor(Math.random() * 999_999));
 /** The typed seed as a number: digits only, 1 to 999 999 999 (an empty box gives 1). */
 const seedOf = (text: string) => Math.max(1, Math.min(999_999_999, Number(text.replace(/\D/g, '')) || 1));
@@ -78,7 +77,7 @@ export function DelveScreen(props: { campaign: Campaign | null; act: CampDo; onB
                 <Choice<DelveSize> label={t('delve.size')} value={size} options={SIZES.map((s) => [s, t(`delve.size.${s}`)])} set={setSize} />
                 <p className="mt-1 text-[0.88rem] text-[#cdbb98] italic [@media(max-height:520px)]:hidden">{t(`delve.size.${size}.desc`)}</p>
               </div>
-              <Choice<number> label={t('delve.floors')} value={floors} options={FLOORS.map((n) => [n, String(n)])} set={setFloors} />
+              <Choice<number> label={t('delve.floors')} value={floors} options={COMPANY_FLOORS.map((n) => [n, String(n)])} set={setFloors} />
             </div>
             <div className="flex flex-col gap-1.5">
               <label className="f-kicker !text-[0.66rem]" htmlFor="delve-seed">

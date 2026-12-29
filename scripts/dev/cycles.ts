@@ -18,11 +18,14 @@ const MAY: Record<string, readonly string[]> = {
   'src/i18n': ['src/lib', 'src/content'],
   'src/scenario': ['src/lib', 'src/engine', 'src/content', 'src/i18n'],
   'src/game': ['src/lib', 'src/engine', 'src/content', 'src/i18n', 'src/scenario'],
+  // (the chronicle is written at the table: its lines and their words are plain data, without React)
+  'src/table': ['src/lib', 'src/engine', 'src/content', 'src/i18n', 'src/scenario', 'src/game', 'src/ui/chronicle.ts', 'src/ui/text.ts'],
   'src/render': ['src/lib', 'src/engine', 'src/content', 'src/i18n'],
   // (src/dev: the developer drawer, loaded in the dev server only)
-  'src/ui': ['src/lib', 'src/engine', 'src/content', 'src/i18n', 'src/scenario', 'src/game', 'src/render', 'src/dev'],
+  'src/ui': ['src/lib', 'src/engine', 'src/content', 'src/i18n', 'src/scenario', 'src/game', 'src/table', 'src/render', 'src/dev'],
   'src/dev': ['src/lib', 'src/engine', 'src/content', 'src/i18n', 'src/game', 'src/render', 'src/ui'],
-  bot: ['src/lib', 'src/engine', 'src/content'],
+  bot: ['src/lib', 'src/engine', 'src/content', 'src/table'],
+  server: ['src/lib', 'src/engine', 'src/content', 'src/scenario', 'src/game', 'src/table'],
   // (biomes.ts: a table of colours, without three.js)
   'editor/core': ['src/lib', 'src/engine', 'src/content', 'src/i18n', 'src/scenario', 'src/render/biomes.ts'],
   'editor/runtime': ['src/lib', 'src/engine', 'src/content', 'src/i18n', 'src/scenario', 'bot', 'editor/core'],
@@ -52,7 +55,7 @@ function deps(file: string, types = false): string[] {
   return out;
 }
 
-const all = ['src', 'editor', 'bot'].flatMap((d) => files(join(root, d)));
+const all = ['src', 'editor', 'bot', 'server'].flatMap((d) => files(join(root, d)));
 const graph = new Map(all.map((f) => [f, deps(f)]));
 
 // Tarjan's strongly connected components.

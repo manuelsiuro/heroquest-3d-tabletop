@@ -46,9 +46,9 @@ const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isF
 const isRecord = (v: unknown): v is QuestRecord => isRaw(v) && isCount(v.wins) && [v.rounds, v.falls].every((n) => n === undefined || isCount(n));
 const isDay = (v: unknown): v is DayRecord => isRaw(v) && isCount(v.best) && isCount(v.tries) && typeof v.won === 'boolean';
 
-/** The book as saved; what is missing, damaged or unknown to the game is left out. */
-export function loadBook(): Book {
-  const b = readJSON<Record<string, unknown>>(KEYS.book, {});
+/** A book as it was stored; what is missing, damaged or unknown to the game is left out. */
+export function mendBook(raw: unknown): Book {
+  const b = isRaw(raw) ? raw : {};
   const map = <T>(v: unknown, ok: (x: unknown) => x is T, key: (k: string) => boolean = () => true): Record<string, T> =>
     Object.fromEntries(Object.entries(isRaw(v) ? v : {}).filter((e): e is [string, T] => key(e[0]) && ok(e[1])));
   return {
@@ -61,6 +61,8 @@ export function loadBook(): Book {
     bosses: isCount(b.bosses) ? b.bosses : 0,
   };
 }
+export const EMPTY_BOOK: Book = mendBook({});
+export const loadBook = (): Book => mendBook(readJSON<unknown>(KEYS.book, {}));
 export const saveBook = (b: Book) => writeJSON(KEYS.book, b);
 
 /** Writes a deed earned outside a quest. */

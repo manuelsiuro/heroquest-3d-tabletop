@@ -1,0 +1,462 @@
+// The table in one function, as engine/reducer.ts is for a quest: `roomStep(room, who, order)` gives the
+// table after it and what happened, or why not. No clock, no luck and no network of its own: the host
+// (server/) gives the time and the seeds, keeps the result and tells everybody.
+
+import { DELVE_MUTATORS, type Action, type GameState, type HeroClass } from '../engine/types';
+import { COMPANY_FLOORS, COMPANY_SIZES, delveId, isDelve, parseDelveId } from '../content/delve/spec';
+import { questDepth } from '../content/depth';
+import { DIFFICULTY_DEFS, difficultyOf } from '../content/difficulty';
+import { questById } from '../content/quests';
+import { isWorld } from '../content/world/ids';
+import type { PlaceId } from '../content/world/places';
+import type { TraderId } from '../content/traders';
+import type { CampAction } from '../engine/camp/actions';
+import { companyAfter, questGame } from '../engine/camp/quest';
+import { campStep } from '../engine/camp/step';
+import { campDepth, newCampaign, unlockedQuests, type Campaign } from '../engine/campaign';
+import { cloneState } from '../engine/clone';
+import { lookedAt } from '../engine/finds/carry';
+import { questHere, returnBoard, setOutOn, villageSeed, worldOf } from '../engine/journey';
+import { noted } from '../engine/logbook';
+import { boardOfState } from '../engine/queries';
+import { beginAgain, mayBeginAgain } from '../engine/reckoning';
+import { step } from '../engine/reducer';
+import { newTally, tally } from '../engine/tally';
+import { travelGoesOn } from '../engine/travel';
+import { wayTo } from '../engine/vale';
+import { EMPTY_BOOK, writeQuest } from '../game/book';
+import { linesFor, newNarration } from '../ui/chronicle';
+import { questText, ref } from '../ui/text';
+import { came, cannotSeat, dropped, gone, headOf, playerOf, seat } from './seats';
+import type { ChatLine, HostOrder, News, Order, Player, PlayerId, Quest, Room, RoomResult, Turn } from './types';
+import { asks, mayDecide, propose, verdict } from './votes';
+
+export interface Clock {
+  now: number;
+  /** A new seed at each call. */
+  seed(): number;
+}
+
+/** What the table remembers of its words, its chronicle and each player's last orders. */
+const CHAT_LINES = 200;
+const LOG_LINES = 200;
+const ORDERS_KEPT = 12;
+
+export const newRoom = (id: string, name: string, first: Player): Room => ({
+  v: 1,
+  id,
+  name,
+  rev: 0,
+  players: [first],
+  seats: { sellsword: null, runesmith: null, ranger: null, arcanist: null },
+  lent: {},
+  leader: first.id,
+  here: [first.id],
+  left: {},
+  campaign: null,
+  quest: null,
+  over: null,
+  way: [],
+  vote: null,
+  chat: [],
+  book: EMPTY_BOOK,
+  done: {},
+});
+
+const REFUSED = (error: string): RoomResult => ({ turns: [], error });
+
+/** What happens from here on: each turn starts from the table the one before left. */
+class Telling {
+  turns: Turn[] = [];
+  constructor(public room: Room) {}
+  tell(news: News, change: Partial<Room> = {}) {
+    this.room = { ...this.room, ...change, rev: this.room.rev + 1 };
+    this.turns.push({ room: this.room, news });
+  }
+}
+
+/** An order of a player at the table. `id`: the order's own: sent again, nothing more happens. */
+export function roomStep(room: Room, by: PlayerId, order: Order, clock: Clock, id?: string): RoomResult {
+  if (!room.players.some((p) => p.id === by)) return REFUSED('lan.err.stranger');
+  if (id && room.done[by]?.includes(id)) return { turns: [] };
+  const t = new Telling(room);
+  const error = (ORDERS[order.o] as Rule<never>)(t, by, order as never, clock);
+  if (error) return REFUSED(error);
+  if (id) remember(t, by, id);
+  return { turns: t.turns };
+}
+
+/** What the host tells the table: who comes and goes, and that time passes. */
+export function hostStep(room: Room, order: HostOrder, clock: Clock): RoomResult {
+  const t = new Telling(room);
+  switch (order.h) {
+    case 'join': {
+      const { player } = order;
+      const known = room.players.some((p) => p.id === player.id);
+      t.tell({ n: 'join', id: player.id }, came({ ...room, players: known ? room.players.map((p) => (p.id === player.id ? player : p)) : [...room.players, player] }, player.id));
+      break;
+    }
+    case 'came':
+      if (!room.here.includes(order.id)) t.tell({ n: 'came', id: order.id }, came(room, order.id));
+      break;
+    case 'left':
+      if (!room.here.includes(order.id)) break;
+      t.tell({ n: 'left', id: order.id }, gone(room, order.id, clock.now));
+      // (the others may agree without them)
+      count(t, clock);
+      break;
+    case 'onward':
+      onward(t, clock);
+      break;
+    case 'tick':
+      count(t, clock);
+  }
+  return { turns: t.turns };
+}
+
+/** Written in the last turn, so that what an order did and the order itself are kept together. */
+function remember(t: Telling, by: PlayerId, id: string) {
+  const { done } = t.room;
+  const room = { ...t.room, done: { ...done, [by]: [...(done[by] ?? []), id].slice(-ORDERS_KEPT) } };
+  if (t.turns.length) t.turns[t.turns.length - 1].room = room;
+}
+
+type Rule<O extends Order['o']> = (t: Telling, by: PlayerId, order: Order & { o: O }, clock: Clock) => string | null;
+
+const ORDERS: { [O in Order['o']]: Rule<O> } = {
+  seat(t, by, { hero, to }, { now }) {
+    const why = cannotSeat(t.room, by, hero, to, now);
+    if (!why) t.tell({ n: 'seat' }, seat(t.room, by, hero, to));
+    return why;
+  },
+  lead(t, by, { to }) {
+    if (by !== headOf(t.room)) return 'lan.err.leader';
+    if (!t.room.players.some((p) => p.id === to)) return 'lan.err.nobody';
+    t.tell({ n: 'lead' }, { leader: to });
+    return null;
+  },
+  drop(t, by, { id }) {
+    if (by !== headOf(t.room)) return 'lan.err.leader';
+    if (!t.room.players.some((p) => p.id === id)) return 'lan.err.nobody';
+    if (t.room.here.includes(id)) return 'lan.err.here';
+    t.tell({ n: 'dropped' }, dropped(t.room, id));
+    return null;
+  },
+  begin(t, by, { region, difficulty, schools }, { now }) {
+    if (by !== headOf(t.room)) return 'lan.err.leader';
+    if (t.room.campaign) return 'lan.err.begun';
+    let campaign: Campaign = { ...newCampaign(undefined, difficulty, region), started: now };
+    // (schools a hero cannot have leave them those they come with)
+    for (const { cls } of campaign.party) if (schools?.[cls]) campaign = campStep(campaign, { t: 'schools', hero: cls, schools: schools[cls] }).campaign;
+    t.tell({ n: 'began' }, { campaign });
+    return null;
+  },
+  act: put,
+  look(t, by, { hero, ids }) {
+    const { quest } = t.room;
+    if (!quest) return 'lan.err.noQuest';
+    if (playerOf(t.room, hero) !== by) return 'lan.err.notYours';
+    const seen = (s: GameState) => {
+      const next = cloneState(s);
+      lookedAt(next.heroes.find((h) => h.id === hero)!, ids);
+      return next;
+    };
+    t.tell({ n: 'look' }, { quest: { ...quest, state: seen(quest.state), ...(quest.undo ? { undo: { ...quest.undo, state: seen(quest.undo.state) } } : {}) } });
+    return null;
+  },
+  undo(t, by) {
+    const { quest } = t.room;
+    if (quest?.undo?.by !== by) return 'lan.err.noUndo';
+    const { undo, ...rest } = quest;
+    t.tell({ n: 'undo' }, { quest: { ...rest, state: undo.state } });
+    return null;
+  },
+  halt(t) {
+    const { quest, way } = t.room;
+    if (!quest?.travel && !way.length) return null;
+    const still = quest && { ...quest };
+    delete still?.travel;
+    t.tell({ n: 'halt' }, { quest: still, way: [] });
+    return null;
+  },
+  abandon: put,
+  camp: put,
+  journey: put,
+  setOut: put,
+  again: put,
+  pick(t, by, { option }, clock) {
+    const { vote } = t.room;
+    if (!vote) return 'lan.err.noVote';
+    if (option !== null && !(option in vote.options)) return 'lan.err.noVote';
+    t.tell({ n: 'asked' }, { vote: { ...vote, picks: { ...vote.picks, [by]: option } } });
+    count(t, clock);
+    return null;
+  },
+  decide(t, by, { option }, clock) {
+    const { vote } = t.room;
+    if (!vote || (option !== null && !(option in vote.options))) return 'lan.err.noVote';
+    if (by !== headOf(t.room)) return 'lan.err.leader';
+    if (!mayDecide(t.room, clock.now)) return 'lan.err.wait';
+    choose(t, option, clock);
+    return null;
+  },
+  say(t, by, { text }, { now }) {
+    const words = text.trim();
+    if (!words) return 'lan.err.noWords';
+    say(t, { at: now, by, text: words });
+    return null;
+  },
+  phrase(t, by, { id }, { now }) {
+    say(t, { at: now, by, phrase: id });
+    return null;
+  },
+  mark(t, by, { at }) {
+    t.tell({ n: 'mark', by, at });
+    return null;
+  },
+};
+
+function say(t: Telling, line: Omit<ChatLine, 'id'>) {
+  const { chat } = t.room;
+  t.tell({ n: 'said' }, { chat: [...chat.slice(1 - CHAT_LINES), { ...line, id: (chat.at(-1)?.id ?? 0) + 1 }] });
+}
+
+// ---------------------------------------------------------------- who may do what
+
+/** Why `by` cannot have this done as things stand, or null (the rules of the game themselves are asked when it is done). */
+function cannot(r: Room, by: PlayerId, order: Order): string | null {
+  switch (order.o) {
+    case 'act':
+      return r.quest ? mayAct(r, by, order) : 'lan.err.noQuest';
+    case 'abandon':
+      return r.quest ? null : 'lan.err.noQuest';
+    case 'camp':
+      return mayCamp(r, by, order.a);
+    case 'journey':
+      return mayGo(r, order.to);
+    case 'setOut':
+      return maySetOut(r, order);
+    case 'again':
+      return !r.quest && r.campaign && mayBeginAgain(r.campaign) ? null : 'lan.err.notNow';
+    default:
+      return 'lan.err.notNow';
+  }
+}
+
+/** Whose hands an action on the board is in: the hero's own player. */
+function mayAct(r: Room, by: PlayerId, { hero, a }: Order & { o: 'act' }): string | null {
+  const { state } = r.quest!;
+  if ('hero' in a && a.hero !== hero) return 'lan.err.notYours';
+  // (the host turns to the hero who acts by itself)
+  if (a.a === 'select') return 'lan.err.notNow';
+  const who = a.a === 'pick' ? (state.offer?.hero ?? hero) : hero;
+  return playerOf(r, who) === by ? null : 'lan.err.notYours';
+}
+
+function mayCamp(r: Room, by: PlayerId, a: CampAction): string | null {
+  if (!r.campaign) return 'lan.err.notBegun';
+  // with a quest under way the party that counts is the one down there
+  if (r.quest && a.t !== 'read') return 'lan.err.away';
+  // (walks go by `journey`, and the peddler waits at the delves' stairs)
+  if (a.t === 'walk' || ('trader' in a && a.trader === 'peddler' && !stairs(r))) return 'lan.err.notNow';
+  return 'hero' in a && playerOf(r, a.hero) !== by ? 'lan.err.notYours' : null;
+}
+
+/** The company stands on a delve's stairs: a floor won, others below. */
+export function stairs(r: Room): { quest: string } | null {
+  const d = r.over?.won ? parseDelveId(r.over.state.questId) : null;
+  return d && d.floor < d.floors - 1 ? { quest: delveId({ ...d, floor: d.floor + 1 }) } : null;
+}
+
+function mayGo(r: Room, to: PlaceId): string | null {
+  if (!r.campaign) return 'lan.err.notBegun';
+  if (r.quest) return 'lan.err.away';
+  const w = worldOf(r.campaign);
+  if (waits(r.campaign) || w.ambush || w.meeting) return 'lan.err.waits';
+  return wayTo(w, to).length ? null : 'vale.noRoad';
+}
+
+/** Something the company met must be seen to first. */
+const waits = (c: Campaign) => Boolean(c.road || c.pendingTrinket);
+
+function maySetOut(r: Room, { quest, onMap, mutators }: Order & { o: 'setOut' }): string | null {
+  const c = r.campaign;
+  if (!c) return 'lan.err.notBegun';
+  if (r.quest) return 'lan.err.away';
+  if (waits(c)) return 'lan.err.waits';
+  if (mutators && (!isDelve(quest) || mutators.some((m) => !DELVE_MUTATORS.includes(m)))) return 'lan.err.notNow';
+  if (isDelve(quest)) {
+    const d = parseDelveId(quest);
+    const fresh = d && d.floor === 0 && COMPANY_SIZES.includes(d.size) && COMPANY_FLOORS.includes(d.floors);
+    return fresh || quest === stairs(r)?.quest ? null : 'lan.err.notNow';
+  }
+  const { ambush, meeting } = worldOf(c);
+  if (onMap && meeting) return 'lan.err.waits';
+  const open = onMap ? [questHere(c), returnBoard(c)].includes(quest) : false;
+  const chapter = unlockedQuests(c).includes(quest);
+  return (onMap ? open && (chapter || Boolean(ambush) || isWorld(quest)) : chapter) ? null : 'lan.err.notNow';
+}
+
+// ---------------------------------------------------------------- the company's word
+
+/** An order that may be carried out: at once, or once the company is for it. Alone, one's own word is enough. */
+function put(t: Telling, by: PlayerId, order: Order, clock: Clock): string | null {
+  const no = cannot(t.room, by, order);
+  if (no) return no;
+  const ask = asks(t.room, order);
+  if (!ask || t.room.here.length < 2) return perform(t, by, order, clock);
+  const { vote } = t.room;
+  if (vote && vote.ask !== ask) return 'lan.err.voting';
+  // what cannot be done is not put to anybody
+  const why = perform(new Telling(t.room), by, order, clock);
+  if (why) return why;
+  t.tell({ n: 'asked' }, { vote: propose(vote, ask, by, order, clock.now) });
+  count(t, clock);
+  return null;
+}
+
+/** Closes the question if the company has answered it. */
+function count(t: Telling, clock: Clock) {
+  if (!t.room.vote || !t.room.here.length) return;
+  const won = verdict(t.room, clock.now);
+  if (won !== undefined) choose(t, won, clock);
+}
+
+function choose(t: Telling, option: number | null, clock: Clock) {
+  const { ask, options } = t.room.vote!;
+  const { order = null, by = '' } = option === null ? {} : options[option];
+  const done = new Telling({ ...t.room, vote: null, rev: t.room.rev + 1 });
+  const failed = order && perform(done, by, order, clock);
+  t.tell({ n: 'chosen', ask, option: order, ...(failed ? { failed } : {}) }, { vote: null });
+  if (failed) return;
+  t.turns.push(...done.turns);
+  t.room = done.room;
+}
+
+// ---------------------------------------------------------------- doing it
+
+function perform(t: Telling, by: PlayerId, order: Order, clock: Clock): string | null {
+  // (things may have changed since the question was asked)
+  const no = cannot(t.room, by, order);
+  if (no) return no;
+  switch (order.o) {
+    case 'act':
+      return play(t, by, order.hero, order.a, clock);
+    case 'abandon':
+      t.tell({ n: 'abandoned' }, { quest: null });
+      return null;
+    case 'camp':
+      return camp(t, by, order.a);
+    case 'journey':
+      return walk(t, by, wayTo(worldOf(t.room.campaign!), order.to));
+    case 'setOut':
+      return setOut(t, order, clock);
+    case 'again': {
+      const next = beginAgain(t.room.campaign!, order.oaths, clock.now, order.region);
+      t.tell({ n: 'began' }, { campaign: noted(next), over: null, way: [] });
+      return null;
+    }
+    default:
+      return 'lan.err.notNow';
+  }
+}
+
+function setOut(t: Telling, { quest: id, onMap = false, mutators }: Order & { o: 'setOut' }, clock: Clock): string | null {
+  const campaign = noted(setOutOn(t.room.campaign!, id, onMap));
+  const def = questById(id);
+  // (a floor further down keeps the rules the delve began with)
+  const rules = mutators ?? (stairs(t.room)?.quest === id ? t.room.over!.state.mutators : undefined);
+  // (a village stays the same between two visits)
+  const state = questGame(campaign, id, def.peaceful ? villageSeed(campaign, id) : clock.seed(), rules);
+  const first = { id: clock.now * 1000, round: 1, tone: 'info' as const, text: ref('log.start', { quest: questText(id, 'title'), goal: questText(id, 'goal') }) };
+  t.tell({ n: 'setOut', quest: id }, { campaign, over: null, way: [], vote: null, quest: { state, log: [first], tally: newTally(), startGold: campaign.party.reduce((n, h) => n + h.gold, 0) } });
+  return null;
+}
+
+/** An action on the board: the hero who acts is turned to first. */
+function play(t: Telling, by: PlayerId, hero: HeroClass, a: Action, clock: Clock): string | null {
+  const { undo: _, travel: __, ...quest } = t.room.quest!;
+  let from = quest.state;
+  if (!('hero' in a) && a.a !== 'pick' && a.a !== 'depart' && from.active !== hero) {
+    const turned = step(from, { a: 'select', hero });
+    if (turned.error) return turned.error;
+    from = turned.state;
+  }
+  const { state, events, error } = step(from, a);
+  if (error) return error;
+  const own = structuredClone(quest.tally);
+  tally(own, events, state);
+  const mayUndo = DIFFICULTY_DEFS[difficultyOf(state.difficulty)].allowUndo && a.a === 'move' && events.length > 0 && events.every((e) => e.t === 'step');
+  const goal = a.a === 'travel' ? a.y * boardOfState(state).w + a.x : 0;
+  const next: Quest = {
+    ...quest,
+    state,
+    tally: own,
+    log: [...quest.log, ...chronicle(from.round, events, state)].slice(-LOG_LINES),
+    ...(mayUndo ? { undo: { by, state: from } } : {}),
+    ...(a.a === 'travel' && travelGoesOn(events, state, a.hero, goal) ? { travel: { hero: a.hero, x: a.x, y: a.y, by } } : {}),
+  };
+  t.tell({ n: 'quest', by, hero, a, events }, { quest: next });
+  if (state.phase === 'won' || state.phase === 'lost') end(t, next, clock);
+  return null;
+}
+
+/** The lines of a step, told as the game's screen tells them: one event after the other. */
+function chronicle(round: number, events: Parameters<typeof linesFor>[0], s: GameState) {
+  const nar = newNarration();
+  return events.flatMap((e) => {
+    if (e.t === 'phase' && e.phase === 'heroes') round = e.round;
+    return linesFor([e], s, round, nar);
+  });
+}
+
+/** The quest is over: the company goes home with what it has. */
+function end(t: Telling, { state, tally: own, startGold }: Quest, { now }: Clock) {
+  const before = t.room.campaign!;
+  const campaign = companyAfter(before, state);
+  // (a walk through a village is no quest to write about)
+  if (questById(state.questId).peaceful) return t.tell({ n: 'over' }, { campaign, quest: null, over: null, vote: null });
+  const gold = Math.max(0, state.heroes.reduce((n, h) => n + (h.alive ? h.gold : 0), 0) - startGold);
+  const { book, ...written } = writeQuest(t.room.book, state, own, campaign, { gold, now });
+  t.tell({ n: 'over' }, { campaign, book, quest: null, vote: null, over: { state, won: state.phase === 'won', gold, tally: own, before: before.party, written } });
+}
+
+function camp(t: Telling, by: PlayerId, asked: CampAction): string | null {
+  const was = t.room.campaign!;
+  const a: CampAction = asked.t === 'buy' ? { ...asked, depth: depthOf(t.room, asked.trader) } : asked.t === 'read' ? { t: 'read', ...(t.room.quest?.state.facts ? { facts: t.room.quest.state.facts } : {}) } : asked;
+  const { campaign, ok, gains } = campStep(was, a);
+  if (campaign === was) return 'lan.err.nothing';
+  t.tell({ n: 'camp', by, a, ok, gains }, { campaign: noted(campaign) });
+  // whoever stood on the road lets the company by
+  if (a.t === 'settle') walk(t, by, t.room.way);
+  return null;
+}
+
+/** How deep the traders are stocked: as the campaign has it, or the peddler as the floor below. */
+const depthOf = (r: Room, trader: TraderId): number => (trader === 'peddler' ? questDepth(questById(stairs(r)!.quest)) : campDepth(r.campaign!));
+
+/** From place to place on the map, until something stands in the way. */
+function walk(t: Telling, by: PlayerId, way: Room['way']): string | null {
+  for (const [i, to] of way.entries()) {
+    const { ambush, meeting } = worldOf(t.room.campaign!);
+    if (ambush || meeting) break;
+    const a = { t: 'walk', to } as const;
+    const { campaign, ok, gains } = campStep(t.room.campaign!, a);
+    if (campaign === t.room.campaign) return i ? null : 'vale.noRoad';
+    t.tell({ n: 'camp', by, a, ok, gains }, { campaign: noted(campaign), way: way.slice(i + 1) });
+  }
+  // (an ambush ends the journey: the company fights or goes back)
+  if (t.room.way.length && worldOf(t.room.campaign!).ambush) t.turns[t.turns.length - 1].room = t.room = { ...t.room, way: [] };
+  return null;
+}
+
+/** The next leg of the company's journey on the board. */
+function onward(t: Telling, clock: Clock) {
+  const travel = t.room.quest?.travel;
+  if (!travel) return;
+  const { by, hero, x, y } = travel;
+  const error = play(t, by, hero, { a: 'travel', hero, x, y }, clock);
+  if (!error) return;
+  const { travel: _, ...quest } = t.room.quest!;
+  t.tell({ n: 'halt' }, { quest });
+}

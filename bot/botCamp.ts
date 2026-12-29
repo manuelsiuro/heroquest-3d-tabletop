@@ -14,7 +14,9 @@ import { ORDERS, orderPrice, type OrderId } from '../src/content/orders';
 import { TRADER_IDS, type TraderId } from '../src/content/traders';
 import { WOUND_HEAL_COST } from '../src/content/difficulty';
 import { ROAD_OPTIONS } from '../src/content/road';
-import { bless, campDepth, canBless, cannotForge, campGive, campWear, choose, forgeUpgrade, healWound, transferGold, type Campaign } from '../src/engine/campaign';
+import type { CampAction } from '../src/engine/camp/actions';
+import { campStep } from '../src/engine/camp/step';
+import { campDepth, canBless, cannotForge, healWound, type Campaign } from '../src/engine/campaign';
 import { advised, nextChoice } from '../src/engine/growth';
 import { cannotChoose, chooseRoad } from '../src/engine/road';
 import { isRune, wearable } from '../src/engine/finds/carry';
@@ -22,7 +24,7 @@ import { linkSets } from '../src/engine/finds/sets';
 import { bestFor, wearGain, wearing, worth } from '../src/engine/finds/worth';
 import { forgeCost, forged, unequip, wearFree, type ForgeKind, type GearSlot } from '../src/engine/gear';
 import { bargainOf, campBuy, campSell, campStock, offerCost, sellable, sellPrice, type CampOffer } from '../src/engine/market';
-import { breakable, breakDown, cannotOrder, fillOrder, needsOf, openOrders, pouchOf } from '../src/engine/orders';
+import { breakable, cannotOrder, needsOf, openOrders, pouchOf } from '../src/engine/orders';
 import type { ConsumableId, Goods, HeroClass, PartyHero } from '../src/engine/types';
 
 /** The traders who stay at the camp. */
@@ -137,11 +139,18 @@ export const worthIt = (gain: number, cost: number, purse = 0): boolean => gain 
 const gold = (c: Campaign) => c.party.reduce((n, h) => n + h.gold, 0);
 const heroOf = (c: Campaign, cls: HeroClass) => c.party.find((h) => h.cls === cls)!;
 
+/** Does an action, and writes it down for whoever wants to do the same (a table of players: ./botTable.ts). */
+function go(c: Campaign, a: CampAction, { did }: CampLog): Campaign {
+  const { campaign } = campStep(c, a);
+  if (campaign !== c) did?.push(a);
+  return campaign;
+}
+
 /** The company pays together: hero `cls` is lent what is missing. */
-function lend(c: Campaign, cls: HeroClass, cost: number): Campaign {
+function lend(c: Campaign, cls: HeroClass, cost: number, log: CampLog): Campaign {
   for (const h of c.party) {
     const missing = cost - heroOf(c, cls).gold;
-    if (missing > 0 && h.cls !== cls) c = transferGold(c, h.cls, cls, missing);
+    if (missing > 0 && h.cls !== cls) c = go(c, { t: 'giveGold', hero: h.cls, to: cls, n: missing }, log);
   }
   return c;
 }
@@ -152,20 +161,22 @@ export interface CampLog {
   gear: number;
   finds: number;
   supplies: number;
+  /** What was done, one after the other (when asked for). */
+  did?: CampAction[];
 }
 export const noLog = (): CampLog => ({ sold: 0, gear: 0, finds: 0, supplies: 0 });
 
 /** Everybody wears what suits them best. */
-function dress(c: Campaign): Campaign {
+function dress(c: Campaign, log: CampLog): Campaign {
   for (let k = 0; k < MOST_CHANGES; k++) {
     const w = bestWear(c.party);
     if (!w) break;
-    c = campWear(campGive(c, w.from, w.to, w.find), w.to, w.find);
+    c = go(go(c, { t: 'give', hero: w.from, to: w.to, id: w.find }, log), { t: 'wear', hero: w.to, id: w.find }, log);
   }
   return c;
 }
 
-type Purchase = { cls: HeroClass; gain: number; cost: number; make: (c: Campaign) => Campaign; kind: 'gear' | 'finds' };
+type Purchase = { cls: HeroClass; gain: number; cost: number; make: CampAction; kind: 'gear' | 'finds' };
 
 /** Where the company trades: the camp's traders, or the peddler at a delve's stair; how deep they are stocked; whether there is a forge. */
 export interface Stop {
@@ -179,34 +190,34 @@ const hunted = (c: Campaign, traders: TraderId[]): OrderId[] =>
   openOrders(c).filter((id) => traders.includes(ORDERS[id].trader) && needsOf(id, pouchOf(c).held).every((x) => x.part === 'fitting' || x.have >= x.need));
 
 /** Finds of no use are broken down, the plainest first, as long as an order worth its gold lacks nothing but fittings. */
-function breakForOrders(c: Campaign, traders: TraderId[]): Campaign {
+function breakForOrders(c: Campaign, traders: TraderId[], log: CampLog): Campaign {
   for (;;) {
     const short = hunted(c, traders).some((id) => needsOf(id, pouchOf(c).held).some((x) => x.have < x.need) && orderPrice(id) <= gold(c) && worthIt(bestFor(c.party, id).gain, orderPrice(id), gold(c)));
     const spare = !short ? [] : c.party.flatMap((h) => useless(h, c.party).flatMap((g) => ('find' in g && breakable(h).includes(g.find) ? [{ cls: h.cls, id: g.find }] : [])));
     if (!spare.length) return c;
     const { cls, id } = spare.reduce((a, b) => (gradeOf(b.id) < gradeOf(a.id) ? b : a));
-    c = breakDown(c, cls, id);
+    c = go(c, { t: 'breakDown', hero: cls, id }, log);
   }
 }
 
 /** Everything on offer that makes a hero better. */
 function wares(c: Campaign, { traders, depth, forge }: Stop): Purchase[] {
   const out: Purchase[] = [];
-  const offers: CampOffer[] = traders.flatMap((t) => campStock(c, t, depth));
+  const offers = traders.flatMap((trader) => campStock(c, trader, depth).map((o) => ({ ...o, trader })));
   for (const h of c.party) {
     for (const o of offers) {
       const gain = offerGain(h, o.goods);
-      if (gain > 0) out.push({ cls: h.cls, gain, cost: offerCost(h, o), kind: 'find' in o.goods ? 'finds' : 'gear', make: (cc) => campBuy(cc, h.cls, o) });
+      if (gain > 0) out.push({ cls: h.cls, gain, cost: offerCost(h, o), kind: 'find' in o.goods ? 'finds' : 'gear', make: { t: 'buy', hero: h.cls, trader: o.trader, depth, key: o.key } });
     }
     for (const kind of !forge ? [] : (['weaponRune', 'armorRune', 'focus'] as ForgeKind[])) {
       if (cannotForge(c, { ...h, gold: 1e6 }, kind)) continue;
       const gain = worth(forged(h, kind)) - worth(h);
-      out.push({ cls: h.cls, gain, cost: forgeCost(h, kind), kind: 'gear', make: (cc) => forgeUpgrade(cc, h.cls, kind) });
+      out.push({ cls: h.cls, gain, cost: forgeCost(h, kind), kind: 'gear', make: { t: 'forge', hero: h.cls, kind } });
     }
   }
   for (const id of hunted(c, traders)) {
     const { cls, gain } = bestFor(c.party, id);
-    if (gain > 0 && !cannotOrder(c, id)) out.push({ cls, gain, cost: orderPrice(id), kind: 'finds', make: (cc) => fillOrder(cc, id, cls) });
+    if (gain > 0 && !cannotOrder(c, id)) out.push({ cls, gain, cost: orderPrice(id), kind: 'finds', make: { t: 'order', hero: cls, id } });
   }
   return out;
 }
@@ -218,12 +229,12 @@ const draughtsFor = ({ cycle, completed: { length: won } }: Campaign): number =>
 export function campTurn(c: Campaign, log: CampLog = noLog(), stop: Stop = { traders: CAMP, depth: campDepth(c), forge: true }): Campaign {
   const sell = () => {
     const before = gold(c);
-    c = dress(c);
-    if (stop.traders.includes('smith')) c = breakForOrders(c, stop.traders);
+    c = dress(c, log);
+    if (stop.traders.includes('smith')) c = breakForOrders(c, stop.traders, log);
     for (const h of c.party)
       for (const goods of useless(h, c.party)) {
         const best = stop.traders.reduce((a, t) => (sellPrice(h, t, goods) > sellPrice(h, a, goods) ? t : a));
-        c = campSell(c, h.cls, best, goods);
+        c = go(c, { t: 'sell', hero: h.cls, trader: best, goods }, log);
       }
     log.sold += gold(c) - before;
   };
@@ -234,25 +245,28 @@ export function campTurn(c: Campaign, log: CampLog = noLog(), stop: Stop = { tra
       .filter((p) => p.cost <= purse && worthIt(p.gain, p.cost, purse))
       .sort((a, b) => b.gain / Math.max(20, b.cost) - a.gain / Math.max(20, a.cost))[0];
     if (!best) break;
-    c = best.make(lend(c, best.cls, best.cost));
+    c = go(lend(c, best.cls, best.cost, log), best.make, log);
     log[best.kind] += purse - gold(c);
     sell();
   }
+  const stock = () => stop.traders.flatMap((trader) => campStock(c, trader, stop.depth).map((o) => ({ ...o, trader })));
+  const buy = (hero: HeroClass, { trader, price, key }: CampOffer & { trader: TraderId }) => {
+    c = go(lend(c, hero, price, log), { t: 'buy', hero, trader, depth: stop.depth, key }, log);
+    log.supplies += price;
+  };
   const drink = (item: ConsumableId, wanted: (h: PartyHero) => boolean) => {
     for (const { cls } of c.party) {
       // (looked for anew each time: under the Oath of the Cup a trader has one only)
-      const offers = stop.traders.flatMap((t) => campStock(c, t, stop.depth)).filter((o) => 'item' in o.goods && o.goods.item === item && !bargainOf(o));
+      const offers = stock().filter((o) => 'item' in o.goods && o.goods.item === item && !bargainOf(o));
       if (!offers.length || !wanted(heroOf(c, cls)) || gold(c) < offers[0].price) continue;
-      c = campBuy(lend(c, cls, offers[0].price), cls, offers[0]);
-      log.supplies += offers[0].price;
+      buy(cls, offers[0]);
     }
   };
   // the first victory's bargain, for whoever has the fewest
-  const cheap = stop.traders.flatMap((t) => campStock(c, t, stop.depth)).find((o) => bargainOf(o) > 0);
+  const cheap = stock().find((o) => bargainOf(o) > 0);
   if (cheap && gold(c) >= cheap.price) {
     const { cls } = c.party.reduce((a, h) => (h.draughts < a.draughts ? h : a));
-    c = campBuy(lend(c, cls, cheap.price), cls, cheap);
-    log.supplies += cheap.price;
+    buy(cls, cheap);
   }
   for (let k = 1; k <= draughtsFor(c); k++) drink('draught', (h) => h.draughts < k);
   // a vial for each caster, where they are sold
@@ -264,21 +278,21 @@ export function campTurn(c: Campaign, log: CampLog = noLog(), stop: Stop = { tra
 const BLESSING_PURSE = 500;
 
 /** Every choice the levels left waiting, made as advised. */
-export function makeChoices(c: Campaign, builds: Record<HeroClass, Build> = ADVICE): Campaign {
+export function makeChoices(c: Campaign, builds: Record<HeroClass, Build> = ADVICE, log: CampLog = noLog()): Campaign {
   for (const { cls } of c.party)
     for (let next = nextChoice(heroOf(c, cls)); next; next = nextChoice(heroOf(c, cls))) {
-      c = choose(c, cls, advised(heroOf(c, cls), builds[cls])!);
+      c = go(c, { t: 'choose', hero: cls, gain: advised(heroOf(c, cls), builds[cls])! }, log);
     }
   return c;
 }
 
 /** Between two quests: the road (the first thing the company can afford), the levels' choices, the market, and a blessing with gold to spare. `depth`: how deep the camp is stocked, for a campaign other than the game's. */
 export function betweenQuests(c: Campaign, log: CampLog = noLog(), depth = campDepth(c)): Campaign {
-  if (c.road) c = chooseRoad(c, ROAD_OPTIONS.find((o) => !cannotChoose(c, c.road!, o)) ?? null).campaign;
-  c = makeChoices(c);
-  for (const h of c.party) while (heroOf(c, h.cls).wounds && gold(c) >= WOUND_HEAL_COST) c = healWound(lend(c, h.cls, WOUND_HEAL_COST), h.cls);
+  if (c.road) c = go(c, { t: 'road', choice: ROAD_OPTIONS.find((o) => !cannotChoose(c, c.road!, o)) ?? null }, log);
+  c = makeChoices(c, ADVICE, log);
+  for (const h of c.party) while (heroOf(c, h.cls).wounds && gold(c) >= WOUND_HEAL_COST) c = go(lend(c, h.cls, WOUND_HEAL_COST, log), { t: 'heal', hero: h.cls }, log);
   c = campTurn(c, log, { traders: CAMP, depth, forge: true });
-  return !canBless(c, 'vigour') && gold(c) >= BLESSING_PURSE ? bless(c, 'vigour') : c;
+  return !canBless(c, 'vigour') && gold(c) >= BLESSING_PURSE ? go(c, { t: 'bless', id: 'vigour' }, log) : c;
 }
 
 /**
