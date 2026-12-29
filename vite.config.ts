@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import { catalogueFiles, offlineMb, serviceWorker } from './vite-sw.ts';
-import { devDashboard } from './scripts/dev/devServer.ts';
+import { devDashboard, LAN_PORT } from './scripts/dev/devServer.ts';
 
 const pub = fileURLToPath(new URL('./public', import.meta.url));
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
@@ -20,8 +20,8 @@ export default defineConfig(({ command }) => ({
     // only a build is cached by the service worker (src/lib/catalogueUrl.ts)
     __CATALOGUE_FILES__: JSON.stringify(command === 'build' ? catalogueFiles(pub) : {}),
   },
-  // (/?lan: the game of a table of several, with its host beside it: npm run lan)
-  server: { proxy: { '/table': { target: 'ws://localhost:5320', ws: true }, '/desk': 'http://localhost:5320' } },
+  // (/?lan: the game of a table of several, with the host that the dashboard's Table page starts)
+  server: { proxy: { '/table': { target: `ws://localhost:${LAN_PORT}`, ws: true }, '/desk': { target: `http://localhost:${LAN_PORT}` } } },
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 1500,

@@ -52,8 +52,10 @@ interface Remembered {
   code?: string;
   role?: Role;
 }
-const remembered = () => readJSON<Remembered>(KEYS.lan, {});
-const remember = (r: Remembered) => writeJSON(KEYS.lan, { ...remembered(), ...r });
+/** (the dashboard's Table page has several devices in one browser: `&dev=2`) */
+const KEY = import.meta.env.DEV ? `${KEYS.lan}${new URLSearchParams(location.search).get('dev') ?? ''}` : KEYS.lan;
+const remembered = () => readJSON<Remembered>(KEY, {});
+const remember = (r: Remembered) => writeJSON(KEY, { ...remembered(), ...r });
 
 /** What the address asks this device to be (`&as=display`), else what it was last time. */
 const roleOf = (): Role | null => {
@@ -177,6 +179,14 @@ function AtTable({ session, code, onDesk, onRole }: Ways & { session: LanSession
   useEffect(() => {
     if (!inQuest) audio.setScene(onMap ? landScene(land) : 'title');
   }, [inQuest, onMap, land]);
+
+  // (and its players sit down by themselves: `&name=Ana`)
+  const sits = import.meta.env.DEV && !you && !wall && line === 'open' && room ? room.id : null;
+  useEffect(() => {
+    const name = import.meta.env.DEV && sits && new URLSearchParams(location.search).get('name');
+    const old = name && link.known.find((p) => p.name === name);
+    if (name) session.link.say(old ? { m: 'enter', as: old.id } : { m: 'enter', name });
+  }, [sits]);
 
   // (a shared screen has a place at the table, and nobody in it)
   const seated = Boolean(room && (you || wall));

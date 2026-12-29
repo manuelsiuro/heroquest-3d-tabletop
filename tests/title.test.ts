@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { newCampaign } from '../src/engine/campaign';
 import { LANGS, setLang, t } from '../src/i18n';
+import { programsFor, programUrl } from '../src/lib/programs';
 
 // (the install button listens to the window as soon as it is imported)
 vi.stubGlobal('window', Object.assign(new EventTarget(), { matchMedia: () => ({ matches: false }), innerWidth: 1440, innerHeight: 810 }));
@@ -19,6 +20,20 @@ const menu = (campaign: ReturnType<typeof newCampaign> | null) =>
     })
   ).split('<button').slice(1);
 const of = (buttons: string[], label: string) => buttons.find((b) => b.includes(`>${label.replace(/'/g, '&#x27;')}<`));
+
+describe('the program that hosts a table', () => {
+  it('is fetched from the releases beside the site, and from nowhere else', () => {
+    expect(programUrl('mac-x64', { hostname: 'someone.github.io', pathname: '/their-game/' })).toBe('https://github.com/someone/their-game/releases/latest/download/ashen-vaults-mac-x64.zip');
+    for (const [hostname, pathname] of [['localhost', '/'], ['someone.github.io', '/'], ['someone.github.io.example.com', '/x/']]) expect(programUrl('mac-x64', { hostname, pathname })).toBeNull();
+  });
+
+  it('is offered for the computer the page is on', () => {
+    expect(programsFor('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/150', 0)).toEqual(['windows-x64']);
+    expect(programsFor('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605', 0)).toEqual(['mac-arm64', 'mac-x64']);
+    expect(programsFor('Mozilla/5.0 (X11; Linux x86_64) Firefox/150', 0)).toEqual(['linux-x64']);
+    for (const [agent, touches] of [['Mozilla/5.0 (Linux; Android 16) Chrome/150 Mobile', 5], ['Mozilla/5.0 (iPhone; CPU iPhone OS 26_0) Safari', 5], ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari', 5]] as const) expect(programsFor(agent, touches)).toEqual([]);
+  });
+});
 
 describe('Title menu', () => {
   afterAll(() => {

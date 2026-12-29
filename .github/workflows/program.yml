@@ -1,0 +1,57 @@
+# The program that hosts a table for players at home (scripts/program.ts): made and tried on the three
+# systems. Started by hand only (Actions > Program > Run workflow); with "release" ticked, it publishes them
+# as the release of package.json's version, where the website's "Play together" fetches them.
+name: Program
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Publish them as a release
+        type: boolean
+        default: false
+
+jobs:
+  make:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: macos-latest, systems: mac-arm64 mac-x64 }
+          - { on: windows-latest, systems: windows-x64 }
+          - { on: ubuntu-latest, systems: linux-x64 }
+    runs-on: ${{ matrix.on }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run program -- ${{ matrix.systems }} --zip
+      - run: npm run program:check
+      - uses: actions/upload-artifact@v5
+        with:
+          name: programs-${{ matrix.on }}
+          path: program/*.zip
+          # (they are packed already)
+          compression-level: 0
+          retention-days: 7
+
+  release:
+    needs: make
+    if: inputs.release && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v6
+        with:
+          path: programs
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          gh release create "v$version" programs/*.zip --target "$GITHUB_SHA" --title "Ashen Vaults $version" --notes "The program that hosts a table for 2 to 4 players on a home network. Take the folder out of the archive and start the program in it; its READ ME says how."

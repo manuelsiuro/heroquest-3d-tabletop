@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Table of several · Ashen Vaults dev</title>
+    <style>
+      body { overflow: auto; }
+      #room { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; padding: 14px 14px 14px 296px; }
+      .seat { display: flex; flex-direction: column; gap: 6px; }
+      .seat header { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+      .seat header b { flex: 1; }
+      .seat .view { overflow: hidden; border-radius: 10px; background: #0b0a09; }
+      .seat iframe { border: 0; transform-origin: 0 0; }
+    </style>
+  </head>
+  <body>
+    <div id="room"></div>
+    <script type="module" src="./table.ts"></script>
+  </body>
+</html>

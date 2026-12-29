@@ -30,6 +30,9 @@ npm run fuzz       # a random player: any legal action, game after game (-- road
 npm run rules:hash # fingerprint of the rules (the bot plays Harrow Vale's ten chapters; compare before and after)
 npm run build      # type-check + production build (with the offline service worker)
 npm run preview    # serve the production build at http://localhost:5292
+npm run lan        # host a table for 2 to 4 players at http://localhost:5320, from the last build (see Playing together)
+npm run program    # the same as a program to double-click, for this computer's system (-- windows-x64 …, --zip)
+npm run program:check # play a chapter around that program, kill it, start it twice, stop it
 npm run icons      # redraw the PNG icons from public/*.svg (needs rsvg-convert)
 npm run catalogue  # build the catalogue's missing models with Blender (see Catalogue)
 npm run models     # rebuild the figures with Blender, then pack them (see Figures)
@@ -61,13 +64,15 @@ npm run delve:wins # the bot's win rates on generated floors
 | `voice` | The voices' pipeline (see Voices): `voices.json` (each voice in words, and who speaks with which), `lines.ts` (which texts are read), `generate.py` and `speech.py` (speak them and check them), `pack.ts` (ships them). |
 | `public/voice` | The spoken lines (`<language>/<text key>.ogg`) and `manifest.json`, which names them. |
 | `src/ui` | React screens and HUD (see Interface); the chronicle stores translatable references, not strings. `app/` holds what `App.tsx` keeps for the whole session, `screens/game/` the game screen's hooks and pure helpers (play, orders, picking, target modes), `market/` the camp's stalls, `hud/keys.ts` the one key table, `contentText.ts` every rule text built from content numbers. |
+| `src/table` | A table of several players (see Playing together): pure rules, without network or clock. `types` (the room, orders, news), `room` (`roomStep`, `hostStep`), `seats`, `votes`, `plays` (which company the table is with), `orders` and `shape` (the checks on what a device sends), `protocol` (the messages, and their version), `mend` (reads a kept table), `link` (a device's line to the host), `feed` (steps still to be shown). |
+| `server` | The host: `host.ts` (HTTP, WebSocket, who sits where, the desk), `shelf` (tables on the disk), `people` (names, devices, numbers), `packs` (scenarios), `web` (serves the game), `alone` (one host for a folder of saves), `desktop` (opens the browser, keeps a Mac awake), `main.ts` (the program). |
 | `src/dev` | The developer drawer (see Developer tool). Dev server only: the production build drops it. |
 | `editor` | The level editor (see Level editor and `editor/README.md`). Not part of the build: what it shares with the game is in `src/scenario`. |
 | `bot` | The scripted players of the tests, the balance scripts and the editor's simulator: `bot.ts` plays a quest (`goals.ts` where to go, `actions.ts` what to do there, `doors.ts`, `sidequests.ts`), `botCamp.ts` trades and dresses between two, `fuzz.ts` takes any legal action and `fuzzRoad.ts` travels a land at random; `kits.json` what companies hold as a campaign goes on. |
 | `docs` | `story.md`: Harrow Vale's story, its facts that must not move, the voices, and the words of both languages to use for each thing. `worlds.md`: the four other lands, their stories, and why they are built as they are. `scenery.md`: the list of the scenery. |
 | `tests` | Vitest suites; in some, the bot plays Harrow Vale's chapters over many seeds. `regions/`: a suite for each other land; `editor/`: the level editor's. |
-| `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`), `items.ts` (the plain items' pictures), `catalogue.ts` (the catalogue's models), `dev/cycles.ts` (import cycles, and the layers: its table `MAY` says what each folder may import), `dev/rulesHash.ts` (rules fingerprint, and the generated floors' `delve-gen-*` lines), `dev/delve.ts`, `delveRun.ts`, `delveWins.ts`, `delveBench.ts`, `dailyWins.ts` (generated floors: maps, a run, the bot's win rates, timings, the coming days' vaults), `dev/valeRun.ts` and `dev/valeGold.ts` (the lands: the bot's win rates in side quests and ambushes, a company's gold), `campaignRun.ts` (a land's campaign with one kept company), `dev/fuzz.ts` (the random player), `dev/devServer.ts` (the dev dashboard's back end). |
-| `dev` | The dev dashboard (`/dev/` on `npm run dev`, see Dev dashboard): `index.ts` (the dashboard), one page per tool (`characters`, `voices`, `catalogue`, `scenery`, `props`, `setpieces`, `environments`, `vale` (the lands' maps), `fx`, `dice`, `title`, `portraits`, `spells`, `audio`, `music`, `checks`), `sceneHash.ts` (scene fingerprint), `uiSweep.ts` (layout check: `uiStory.ts` its looks at a company far into the story, `uiSteps.ts` how it walks, `uiAudit.ts` what it finds), `stage.ts` (the 3D stage the previews share) and `kit/` (the tool list, the look and controls, the checks). Not part of the build. |
+| `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`), `items.ts` (the plain items' pictures), `catalogue.ts` (the catalogue's models), `program.ts` and `programCheck.ts` (the program that hosts a table), `dev/cycles.ts` (import cycles, and the layers: its table `MAY` says what each folder may import), `dev/rulesHash.ts` (rules fingerprint, and the generated floors' `delve-gen-*` lines), `dev/delve.ts`, `delveRun.ts`, `delveWins.ts`, `delveBench.ts`, `dailyWins.ts` (generated floors: maps, a run, the bot's win rates, timings, the coming days' vaults), `dev/valeRun.ts` and `dev/valeGold.ts` (the lands: the bot's win rates in side quests and ambushes, a company's gold), `campaignRun.ts` (a land's campaign with one kept company), `dev/fuzz.ts` (the random player), `dev/devServer.ts` (the dev dashboard's back end). |
+| `dev` | The dev dashboard (`/dev/` on `npm run dev`, see Dev dashboard): `index.ts` (the dashboard), one page per tool (`characters`, `voices`, `catalogue`, `scenery`, `props`, `setpieces`, `environments`, `vale` (the lands' maps), `fx`, `dice`, `title`, `portraits`, `spells`, `audio`, `music`, `table` (a table of several), `checks`), `sceneHash.ts` (scene fingerprint), `uiSweep.ts` (layout check: `uiStory.ts` its looks at a company far into the story, `uiSteps.ts` how it walks, `uiAudit.ts` what it finds), `stage.ts` (the 3D stage the previews share) and `kit/` (the tool list, the look and controls, the checks). Not part of the build. |
 
 The folders are layers, and each imports only from those it may (types too); `npm run cycles` fails on
 any other import:
@@ -79,10 +84,12 @@ any other import:
 | `src/i18n` | `lib`, `content` |
 | `src/scenario` | the rules, `i18n` |
 | `src/game` | the rules, `i18n`, `scenario` |
+| `src/table` | the rules, `i18n`, `scenario`, `game` (and the chronicle's words, `ui/chronicle.ts` and `ui/text.ts`) |
 | `src/render` | the rules, `i18n` |
 | `src/ui` | all of `src` |
 | `src/dev` | all of `src` but `scenario` |
-| `bot` | the rules |
+| `bot` | the rules, `table` |
+| `server` | the rules, `scenario`, `game`, `table` |
 | `editor/core` | the rules, `i18n`, `scenario` (and `render/biomes.ts`, a table of colours) |
 | `editor/runtime` | the rules, `i18n`, `scenario`, `bot`, `editor/core` |
 
@@ -1084,6 +1091,44 @@ fit the floor). Bump `DELVE_GEN` whenever a floor's output changes: `npm run rul
 prints the generated floors' fingerprints (`delve-gen-*`, outside ALL) to show it, and the
 dashboard's Rules check asks for the bump.
 
+## Playing together (LAN)
+
+Two to four players at home, around one campaign. One computer runs the **host**, which serves the whole
+game and keeps the tables; the others open its address in a browser, on the same Wi-Fi. The website plays
+no part in it: a page from HTTPS may not reach a computer of the house. Its title only explains it and
+offers the program (`ui/screens/Together.tsx`, `lib/programs.ts`: the releases beside the site).
+
+- **Roles.** Each device chooses one (`&as=` in the address): `classic`, the whole game on its own screen;
+  `display`, a shared screen that nobody touches and whose pages turn by themselves (`useGoesOn`); `pad`, a
+  phone that is a controller, without three.js (a test guards it). A table may mix them. Phones wait until
+  the shared screen has shown a throw before they tell it (`seen`).
+- **The host decides everything.** A device sends an *order*; `roomStep` checks whose it is and plays it with the
+  game's own rules (`step`, `campStep`); the host writes the outcome to the disk, then tells every device. An
+  order sent again after a cut line is played once. A device that comes back gets the whole table in one message.
+- **The company.** The four heroes always play, shared out between the players, and only a hero's player acts,
+  buys or chooses for them. What concerns everybody is put to a vote (`votes.ts`); the leader breaks a tie.
+- **What can be played**: the five lands, the Deep Vaults, today's vault and custom scenarios (a table is `at` its
+  land's story or `at` a scenario, and can go from one to the other). Scenario files are added on the host's page.
+- **The host's page** (`ui/lan/Desk.tsx`) answers only to its own computer: tables, code, saves in and out, stop.
+- **Safety**: a table's word in the address, host and origin checks, sizes and rates limited, no file outside the
+  game. Nothing is sent to the internet.
+
+**Saves** are in the user's own folder (macOS `~/Library/Application Support/Ashen Vaults`, Windows
+`%APPDATA%\Ashen Vaults`, Linux `~/.local/share/ashen-vaults`; another with `--data=`): `players.json`,
+`tables/<id>/` (`table.json`, `quest.json` after every action, the last ten `backups/`), `scenarios/`, `open.json`
+(the table to open at the next start), `host.json` (the host that runs, so that a second start leads to it) and
+`host.log`. Each file is written beside its place, then put in it. When a message changes, bump `PROTOCOL`
+(`table/protocol.ts`): pages of another version are told to load again.
+
+**The program** (`scripts/program.ts`) is Node.js with the host inside (`node --build-sea`) and the built game in a
+folder beside it. Node.js is fetched from nodejs.org and checked against its published sums. Any system's can be
+made anywhere, but a Mac's needs a Mac to sign it. They are not signed by a known developer, so Mac and Windows
+ask the first time; the READ ME in the folder says what to press.
+
+To work on it: the dashboard's **Table of several** page, or `npm run lan` and `npx tsx scripts/dev/lanBots.ts`
+(bots that sit down beside you; `--lead --play=delve|daily|<scenario>` to play alone, with a shared screen to
+watch). `scripts/dev/lanRun.ts` plays whole campaigns through sockets and measures the host.
+
 ## Developer tool
 
 `npm run dev` adds a **DEV** tab on the right edge of every screen (the `` ` `` key, `²` on a
@@ -1146,6 +1191,9 @@ step through the tools, and links that keep a tool's settings (`#/fx?q=low&rm=1`
 
 - **The game** at 412×915, 915×412, 1280×800 or the whole pane (the frame has that real size,
   shown scaled down).
+- **Table of several**: a shared screen, phones and whole games, each in a frame of its own around one host, which the
+  dev server starts on port 5391 with its tables in `.devdata/lan`. Buttons bring bots, take a device away, and kill
+  the host or start it again.
 - **3D previews**: characters, props, set pieces, environments, effects, dice and the title
   scene, each with a control panel (quality, reduced motion, and its own buttons) and a line of
   figures (draw calls, triangles, frame rate). Errors in a tool show as a red count in the
@@ -1257,6 +1305,7 @@ step by step among it.
   - anything at all: `fuzz` (a short run of the random player and the random traveller);
   - walking and leaving: `walkEnds` (nobody ends where nobody can stand) and `exit` (in every campaign quest that brings something or someone out, a friend on the stairs blocks nobody);
   - the editor: `tests/editor` (map work and ready pieces, open-air places, conversations and texts, the campaign's tools, quick fixes, hostile files, storage, the bundled scenarios);
+  - playing together: `table` (seats, rights, votes, random orders from four players), `host` (real sockets, cut lines, a host that is killed, its saves) and `lan` (the devices' screens, the phone without 3D);
   - scenarios in the game: `customScenarios`, `scenarioCampaign` (company, camp, conditions, saves, import) and `scenarioTalks`;
   - the generator: `delveGen` and `roomShapes` (its floors pass `validateQuest`; past bugs stay fixed);
   - the animator: `animMirror` replays quests and floors and checks the animator's copy of the state against the rules after every step;
@@ -1282,4 +1331,8 @@ step by step among it.
 Commits in this repo are authored as `msiuro`.
 
 The title screen shows the version from `package.json`. To release, set it with
-`npm version <x.y.z> --no-git-tag-version`, commit and push; the repo uses no git tags.
+`npm version <x.y.z> --no-git-tag-version`, commit and push.
+
+The program that hosts a table is made by `.github/workflows/program.yml`, started by hand (Actions > Program): it
+builds and tries it on macOS, Windows and Linux. With *release* ticked, on `main`, it publishes the four archives as
+the release `v<x.y.z>`, which is where the website's *Play together* fetches them: a version whose LAN play changed needs one.

@@ -7,6 +7,8 @@
     "dev": "vite --port 5291 --strictPort --host",
     "build": "tsc --noEmit && vite build",
     "lan": "tsx server/main.ts",
+    "program": "tsx scripts/program.ts",
+    "program:check": "tsx scripts/programCheck.ts",
     "preview": "vite preview --port 5292 --strictPort --host",
     "test": "vitest run",
     "test:watch": "vitest",

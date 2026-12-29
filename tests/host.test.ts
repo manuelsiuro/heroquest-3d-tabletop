@@ -1,14 +1,16 @@
 // The host (server/) behind real sockets: who gets in, what this computer alone may ask, lines that are
 // cut, and a program that is killed in the middle of the game.
 import { type ChildProcess, spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { request } from 'node:http';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, request } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WebSocket as Raw } from 'ws';
 import { playStory, sitDown, together, type Wire } from '../bot/botTable';
 import { pick, unlike } from '../bot/fuzz';
+import { alone } from '../server/alone';
 import { startHost, type Host, type HostOptions } from '../server/host';
 import { Shelf } from '../server/shelf';
 import { chaptersOf } from '../src/content/world/regions';
@@ -347,6 +349,78 @@ describe('scenarios', () => {
     expect(await now.send({ o: 'abandon' })).toBeNull();
     expect(await now.send({ o: 'turn', to: 'tale' })).toBeNull();
     expect(await now.send({ o: 'chapter' })).toBeNull();
+  });
+});
+
+describe('the program', () => {
+  it('says that a port is taken, and stops there', async () => {
+    const { port } = await start();
+    await expect(startHost({ game: game(), data: join(dir, 'other'), port })).rejects.toMatchObject({ code: 'EADDRINUSE' });
+  });
+
+  it('is alone with its saves', async () => {
+    const file = join(data(), 'host.json');
+    const first = await alone(data());
+    expect(first.running).toBeUndefined();
+    // this very process again: its number was another program's before
+    first.at(1234);
+    expect((await alone(data(), 0)).running).toBeUndefined();
+    // a program that is there, and answers
+    const { port } = await start();
+    const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' });
+    const other = createServer((_, res) => res.end(JSON.stringify({ pid: child.pid })));
+    await new Promise<void>((ok) => other.listen(0, ok));
+    try {
+      const at = (other.address() as AddressInfo).port;
+      writeFileSync(file, JSON.stringify({ pid: child.pid, port: at }));
+      const second = await alone(data(), 0);
+      expect(second.running).toBe(at);
+      second.release();
+      expect(existsSync(file)).toBe(true);
+      // its number, but not its host
+      writeFileSync(file, JSON.stringify({ pid: child.pid, port }));
+      expect((await alone(data(), 0)).running).toBeUndefined();
+      // it was killed
+      writeFileSync(file, JSON.stringify({ pid: child.pid, port: at }));
+      child.kill('SIGKILL');
+      await new Promise((ok) => child.once('exit', ok));
+      const third = await alone(data());
+      expect(third.running).toBeUndefined();
+      third.release();
+      expect(existsSync(file)).toBe(false);
+      // cut while it was written
+      writeFileSync(file, '');
+      expect((await alone(data(), 1)).running).toBeUndefined();
+    } finally {
+      child.kill('SIGKILL');
+      other.close();
+    }
+  });
+
+  it('opens the last table again, and stops when it is asked to', async () => {
+    let quit = 0;
+    const again = async () => (host = await startHost({ game: game(), data: data(), port: 0, reopen: true, onQuit: () => void quit++ }));
+    await again();
+    expect((await asks('state')).body.open).toBeNull();
+    const { id } = (await asks('new', '')).body as unknown as { id: string };
+    await host!.close();
+    await again();
+    expect((await asks('state')).body.open).toBe(id);
+    await asks('close', '');
+    await host!.close();
+    await again();
+    expect((await asks('state')).body.open).toBeNull();
+    // a table that has gone since
+    await asks('open', '', id);
+    await host!.close();
+    rmSync(join(data(), 'tables', id), { recursive: true });
+    await again();
+    expect((await asks('state')).body.open).toBeNull();
+    expect((await asks('quit', '')).status).toBe(200);
+    await soon(() => quit === 1, 'asked to stop');
+    await host!.close();
+    await start();
+    expect((await asks('quit', '')).status).toBe(400);
   });
 });
 

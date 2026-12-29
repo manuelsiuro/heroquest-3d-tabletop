@@ -38,6 +38,15 @@ export const TOOLS: Tool[] = [
     viewport: 'phone',
   },
   {
+    id: 'table',
+    title: 'Table of several',
+    group: 'Game',
+    path: '/dev/table.html',
+    icon: 'game',
+    summary: 'Play over the home network in one window: a shared screen, phones and whole games around a host of their own, with bots, cut lines and a host that is killed.',
+    doc: true,
+  },
+  {
     id: 'characters',
     title: 'Characters',
     group: '3D previews',

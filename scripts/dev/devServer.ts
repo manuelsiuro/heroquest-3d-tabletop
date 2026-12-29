@@ -14,6 +14,8 @@
  *                                     current set holds the shots that differ, or all of them
  *                                     when there was no baseline)
  *   PUT /__dev/portrait/<hero>        a hero's face, into public/portraits/
+ *   POST /__dev/lan/start | kill      the host of the Table page, with tables of its own | gone at once
+ *   POST /__dev/lan/bots/<n>          so many bots beside whoever is at its table (0: they leave)
  */
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
@@ -37,6 +39,9 @@ const HEROES = new Set(['sellsword', 'runesmith', 'ranger', 'arcanist']);
 const PNG = /^[\w.-]+\.png$/;
 const DATA = '.devdata';
 const MAX_BODY = 32 * 1024 * 1024;
+
+/** Another than the players' own host (server/main.ts). */
+export const LAN_PORT = 5391;
 
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
@@ -80,6 +85,32 @@ export function devDashboard(): Plugin {
     });
   }
 
+  /** The host of the Table page, and its bots: they go with this server. */
+  let host: ChildProcess | null = null;
+  let bots: ChildProcess | null = null;
+  const tsx = (...args: string[]) => spawn(process.execPath, ['--import', 'tsx', ...args], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
+  const letGo = () => [host, bots].forEach((c) => c?.kill());
+  async function lan(what: string, n: number, res: ServerResponse) {
+    if (what === 'bots') {
+      bots?.kill();
+      bots = n ? tsx('scripts/dev/lanBots.ts', `--port=${LAN_PORT}`, `--bots=${Math.min(3, n)}`) : null;
+      return send(res, 204);
+    }
+    if (what === 'kill') {
+      host?.kill('SIGKILL');
+      return send(res, 204);
+    }
+    if (what !== 'start') return send(res, 404, 'not found');
+    if (!host || host.exitCode !== null || host.signalCode !== null) {
+      // (the pages come from this server: the host has none of its own)
+      const empty = data('lan', 'game');
+      await mkdir(empty, { recursive: true });
+      await writeFile(join(empty, 'index.html'), '');
+      host = tsx('server/main.ts', `--port=${LAN_PORT}`, `--data=${data('lan')}`, `--game=${empty}`);
+    }
+    send(res, 204);
+  }
+
   async function route(req: IncomingMessage, res: ServerResponse) {
     const url = new URL(req.url ?? '/', 'http://x');
     const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
@@ -102,6 +133,8 @@ export function devDashboard(): Plugin {
       await writeFile(join(root, 'public/portraits', `${parts[1]}.webp`), await body(req));
       return send(res, 204);
     }
+
+    if (parts[0] === 'lan' && m === 'POST') return lan(parts[1], Number(parts[2] ?? 0) || 0, res);
 
     if (parts[0] === 'fx') {
       if (m === 'POST' && parts[1] === 'clear') {
@@ -140,6 +173,9 @@ export function devDashboard(): Plugin {
       root = c.root;
     },
     configureServer(server) {
+      process.once('exit', letGo);
+      // (it also starts anew by itself, when its settings change)
+      server.httpServer?.once('close', letGo);
       server.middlewares.use('/__dev', (req, res) => {
         // this computer only, and only pages served here (a fetch from another site says cross-site)
         const site = req.headers['sec-fetch-site'];

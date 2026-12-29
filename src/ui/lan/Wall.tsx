@@ -20,7 +20,9 @@ export function useAddress(code: string): string | null {
   useEffect(() => {
     if (!/^(localhost|127\.|\[)/.test(location.hostname)) return setUrl(`${location.origin}/?join=${code}`);
     let on = true;
-    void deskState().then((s) => on && setUrl(s?.addresses.length ? `http://${s.addresses[0]}:${s.port}/?join=${code}` : null));
+    // (in development the pages come from the dev server, not from the host)
+    const query = import.meta.env.DEV ? `:${location.port}/?lan&join=${code}` : null;
+    void deskState().then((s) => on && setUrl(s?.addresses.length ? `http://${s.addresses[0]}${query ?? `:${s.port}/?join=${code}`}` : null));
     return () => {
       on = false;
     };

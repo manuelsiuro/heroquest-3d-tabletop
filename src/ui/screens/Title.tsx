@@ -15,6 +15,7 @@ import { Icon, type IconName } from '../forge/icons';
 import { LAND_LOOK, landName } from '../lands';
 import { occupied, slotWords } from '../slots';
 import { useMenuStage } from '../stage/menuStage';
+import { Together } from './Together';
 
 /** Up and down arrows move between the menu items, like a game menu. */
 function menuKeys(e: React.KeyboardEvent<HTMLElement>) {
@@ -122,6 +123,7 @@ export function Title(props: {
   useLang();
   const settings = useSettings();
   const [confirmDelSlot, setConfirmDelSlot] = useState<number | null>(null);
+  const [together, setTogether] = useState(false);
   const [installHelp, setInstallHelp] = useState<string | null>(null);
   const install = useInstall();
   // read again when the active slot or campaign changes
@@ -214,6 +216,7 @@ export function Title(props: {
           <div className="title-smalls">
             <Small icon="book" label={t('journal.title')} onClick={click(props.onJournal)} />
             <Small icon="scroll" label={t('menu.customScenarios')} onClick={click(props.onCustom)} />
+            <Small icon="hand" label={t('menu.together')} onClick={click(() => setTogether(true))} />
             <Small icon="candle" label={t('menu.help')} onClick={click(props.onHelp)} />
             <Small icon="cog" label={t('menu.settings')} onClick={click(props.onSettings)} />
             {install && <Small icon="install" label={t('menu.install')} onClick={click(onInstall)} />}
@@ -241,6 +244,7 @@ export function Title(props: {
           }}
         />
       )}
+      {together && <Together onClose={() => setTogether(false)} />}
       {installHelp && (
         <Modal title={t('menu.install')} onClose={() => setInstallHelp(null)}>
           <p>{installHelp}</p>

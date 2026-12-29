@@ -11,6 +11,8 @@ import { patchOf, PROTOCOL, readMessage, shown, type Known, type Role, type ToDe
 import { hostStep, MOST_PLAYERS, roomStep, type Clock } from '../src/table/room';
 import { headOf } from '../src/table/seats';
 import { COLOURS, type HostOrder, type PlayerId, type Room, type RoomResult } from '../src/table/types';
+import { isRaw } from '../src/game/saveCheck';
+import { readJson, writeWhole } from './files';
 import { Packs } from './packs';
 import { People } from './people';
 import { Shelf } from './shelf';
@@ -65,6 +67,10 @@ export interface HostOptions {
   /** Wound faster by tests. */
   limits?: Partial<typeof LIMITS>;
   tell?(line: string): void;
+  /** Opens the table that was open last. */
+  reopen?: boolean;
+  /** The players ask, on the host's page, to stop the program. */
+  onQuit?(): void;
 }
 
 export interface Host {
@@ -95,7 +101,7 @@ const houseAddresses = (): string[] =>
     // (a home's own networks before those of virtual machines and tunnels)
     .sort((a, b) => Number(b.startsWith('192.168.')) - Number(a.startsWith('192.168.')));
 
-export async function startHost({ game, data, port, limits, tell = () => {} }: HostOptions): Promise<Host> {
+export async function startHost({ game, data, port, limits, tell = () => {}, reopen, onQuit }: HostOptions): Promise<Host> {
   const most = { ...LIMITS, ...limits };
   const people = new People(data);
   const shelf = new Shelf(join(data, 'tables'));
@@ -340,7 +346,10 @@ export async function startHost({ game, data, port, limits, tell = () => {} }: H
 
   // -------------------------------------------------------------- the desk: what is asked on this computer only
 
+  /** Which table is open, for the next start. */
+  const last = join(data, 'open.json');
   function open(next: Room | null) {
+    safely(() => writeWhole(last, JSON.stringify({ table: next?.id ?? null })));
     for (const t of leaving.values()) clearTimeout(t);
     leaving.clear();
     knocks.clear();
@@ -361,7 +370,7 @@ export async function startHost({ game, data, port, limits, tell = () => {} }: H
 
   /** Each gives what to answer; a word alone is why not. */
   const DESK: Record<string, (id: string, body: string) => unknown> = {
-    state: () => ({ code: people.code, addresses: houseAddresses(), port: at(), open: room?.id ?? null, tables: shelf.list(), scenarios: packs.mine(), devices: [...devices].filter((d) => d.word).map((d) => ({ role: d.role, player: d.player })) }),
+    state: () => ({ code: people.code, addresses: houseAddresses(), port: at(), pid: process.pid, quits: Boolean(onQuit), open: room?.id ?? null, tables: shelf.list(), scenarios: packs.mine(), devices: [...devices].filter((d) => d.word).map((d) => ({ role: d.role, player: d.player })) }),
     new: (_, body) => {
       const made = shelf.create(body.trim().slice(0, 40), Date.now());
       open(made);
@@ -376,6 +385,12 @@ export async function startHost({ game, data, port, limits, tell = () => {} }: H
     },
     close: () => {
       open(null);
+      return {};
+    },
+    quit: () => {
+      if (!onQuit) return 'lan.err.notNow';
+      // (once this has been answered)
+      setTimeout(onQuit, 100);
       return {};
     },
     remove: (id) => {
@@ -452,6 +467,8 @@ export async function startHost({ game, data, port, limits, tell = () => {} }: H
     perMessageDeflate: { threshold: 1024 },
     verifyClient: ({ req }: { req: IncomingMessage }) => sameHouse(req) && devices.size < most.devices * 2,
   });
+  // (it says again what `http` says: a port that is taken is told below)
+  wss.on('error', () => {});
   wss.on('connection', (ws, req) => {
     const now = Date.now();
     const d: Device = { ws, from: req.socket.remoteAddress ?? '', word: null, role: 'pad', player: null, seen: 0, heard: now, left: most.burst, filled: now };
@@ -490,10 +507,18 @@ export async function startHost({ game, data, port, limits, tell = () => {} }: H
     if (leg) paced();
   }, 1000);
 
+  if (reopen) {
+    const was = readJson(last);
+    if (isRaw(was) && typeof was.table === 'string') room = safely(() => shelf.load(was.table as string));
+  }
+
   await new Promise<void>((done, fail) => {
-    http.once('error', fail);
+    http.once('error', (e) => {
+      clearInterval(beat);
+      fail(e);
+    });
     http.listen(port, () => {
-      http.off('error', fail);
+      http.removeAllListeners('error').on('error', (e) => tell(String(e)));
       done();
     });
   });

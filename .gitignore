@@ -1,5 +1,7 @@
 node_modules/
 dist/
+# the program that hosts a table (npm run program)
+program/
 coverage/
 # the dev dashboard's baselines and screenshots
 .devdata/

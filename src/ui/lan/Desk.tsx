@@ -31,6 +31,8 @@ export interface DeskState {
   code: string;
   addresses: string[];
   port: number;
+  /** The program can be stopped from here. */
+  quits: boolean;
   open: string | null;
   tables: Summary[];
   /** Those put here from files. */
@@ -62,11 +64,15 @@ export function Desk({ first, onPlay }: { first: DeskState; onPlay(code: string,
   const [why, setWhy] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [gone, setGone] = useState<Summary | null>(null);
+  const [quitting, setQuitting] = useState(false);
+  /** The program has been stopped from here, or does not answer. */
+  const [off, setOff] = useState<null | 'quit' | 'lost'>(null);
   const file = useRef<HTMLInputElement>(null);
   const packFile = useRef<HTMLInputElement>(null);
   const look = useCallback(async () => {
     const now = await deskState();
     if (now) setS(now);
+    setOff((was) => (was === 'quit' ? was : now ? null : 'lost'));
   }, []);
   useEffect(() => {
     const tick = setInterval(() => void look(), 2000);
@@ -86,6 +92,12 @@ export function Desk({ first, onPlay }: { first: DeskState; onPlay(code: string,
   };
   const open = s.tables.find((x) => x.id === s.open);
   const called = (x: Summary) => x.name || (x.players.length ? t('lan.desk.unnamed', { names: x.players.join(', ') }) : t('lan.desk.empty'));
+  if (off)
+    return (
+      <Page kicker={t('lan.kicker')} title={t('game.title')}>
+        <p role="status">{t(`lan.desk.off.${off}`)}</p>
+      </Page>
+    );
   const urls = s.addresses.map((a) => `http://${a}:${s.port}/?join=${s.code}`);
 
   return (
@@ -146,6 +158,7 @@ export function Desk({ first, onPlay }: { first: DeskState; onPlay(code: string,
                   <li>{t('lan.desk.help1')}</li>
                   <li>{t('lan.desk.help2')}</li>
                   <li>{t('lan.desk.help3')}</li>
+                  <li>{t('lan.desk.help4')}</li>
                 </ul>
               </details>
             </div>
@@ -244,7 +257,24 @@ export function Desk({ first, onPlay }: { first: DeskState; onPlay(code: string,
             }}
           />
         </section>
+        {s.quits && (
+          <button className="f-btn !min-h-11 self-start" onClick={() => setQuitting(true)}>
+            {t('lan.desk.quit')}
+          </button>
+        )}
       </Page>
+      {quitting && (
+        <Confirm
+          title={t('lan.desk.quit')}
+          text={t('lan.desk.quitConfirm')}
+          yes={t('lan.desk.quit')}
+          onNo={() => setQuitting(false)}
+          onYes={() => {
+            setQuitting(false);
+            void act('quit').then((done) => done && setOff('quit'));
+          }}
+        />
+      )}
       {gone && (
         <Confirm
           title={t('lan.desk.delete')}
