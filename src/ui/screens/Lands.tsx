@@ -1,6 +1,6 @@
 // A new campaign begins with its land: five pictures side by side (one over the other on a tall screen), the
 // chosen one open with its story and its travel rule; under them, the slot the new company is kept in.
-import { useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { REGION_IDS, type RegionId } from '../../content/world/region';
 import { REGIONS } from '../../content/world/regions';
 import { audio } from '../../game/audio';
@@ -34,6 +34,8 @@ export function LandsScreen({ active, chosen, onNext, onBack }: {
   const [asked, setAsked] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const over = slot !== null && occupied(slots[slot]);
+  // (the button that led here is gone, and the focus with it)
+  useEffect(() => list.current?.querySelector<HTMLElement>('[aria-checked=true]')?.focus(), []);
 
   const choose = (id: RegionId) => {
     if (id === land) return;
@@ -77,7 +79,6 @@ export function LandsScreen({ active, chosen, onNext, onBack }: {
               aria-label={`${landName(id)}: ${t(`region.${id}.kicker`)}`}
               aria-describedby={on ? 'land-told' : undefined}
               tabIndex={on ? 0 : -1}
-              data-autofocus={on || undefined}
               className={`land ${on ? 'is-on' : ''}`}
               style={{ '--tint': look.tint, '--picture': `url(${landPicture(id)})` } as CSSProperties}
               onClick={() => choose(id)}

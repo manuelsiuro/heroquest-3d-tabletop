@@ -1,4 +1,4 @@
-// The weather over Harrow Vale: one kind a day, told by the campaign's day alone, so the map and the
+// The weather over the lands: one kind a day, told by the campaign's day alone, so the map and the
 // boards played that day agree, and a saved game finds the same sky. For the eyes only, but for a land whose rules say otherwise (./region.ts `slow`).
 
 import { hashStr, rng } from '../../lib/math';

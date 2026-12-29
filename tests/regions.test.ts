@@ -294,13 +294,12 @@ describe.each(whole.map((r) => [r.id, r] as const))('%s, whole', (id, r) => {
     for (const m of met) expect(m in r.meetings, m).toBe(true);
   });
 
-  it('keeps Harrow Vale’s relics there', () => {
-    if (r.relics?.length) return;
-    for (const q of r.chapters)
+  it('holds no relic but its own', () => {
+    for (const q of [...r.chapters, ...r.quests.map((x) => questById(placeQuestId(x.id, Math.max(1, x.order))))])
       for (let seed = 1; seed <= 6; seed++) {
         const cast = castQuest(q, kitFor(q.order, seed), seed);
         const found = [...cast.chests.flatMap((x) => x.finds ?? []), ...(cast.prize ? [cast.prize] : []), ...cast.traders.flatMap((x) => x.stock.flatMap((o) => ('find' in o.goods ? [o.goods.find] : [])))];
-        expect(found.filter(isRelic), q.id).toEqual([]);
+        expect(found.filter((f) => isRelic(f) && !r.relics!.includes(f)), q.id).toEqual([]);
       }
   });
 

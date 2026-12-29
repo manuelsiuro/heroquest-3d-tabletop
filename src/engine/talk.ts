@@ -1,5 +1,5 @@
 // Talking with a villager who stands on the map: next to them, without an action. What is said is
-// data (content/world/talks.ts); an answer may add facts the vale remembers, pay the company or
+// data (content/world/talks.ts); an answer may add facts the land remembers, pay the company or
 // hand something over.
 
 import { RELIC_IDS } from '../content/finds/legends';
@@ -61,7 +61,7 @@ export function unheard(nodes: readonly TalkNode[], facts: readonly string[], he
 /** The same for a villager on this quest's board. */
 export const unheardFrom = (s: GameState, folk: FolkId): Unheard | null => unheard(talksOf(questOf(s), folk), talkFacts(s), speakers(s));
 
-/** Something the vale's people wait for: a quest or an errand promised to someone, or thanks due for one done. */
+/** Something a land's people wait for: a quest or an errand promised to someone, or thanks due for one done. */
 interface Owed {
   quest: string;
   folk: FolkId;
@@ -72,7 +72,7 @@ interface Owed {
   later?: true;
 }
 
-/** Who waits for each quest or errand of the vale, and what they say (and give) once it is done. */
+/** Who waits for each quest or errand of the lands, and what they say (and give) once it is done. */
 export const PLEDGES: ReadonlyArray<{ quest: string; folk: FolkId; thanks: TalkNode }> = FOLK_IDS.flatMap((folk) =>
   TALKS[folk].flatMap((thanks) => {
     const quest = thanks.when?.has?.find((f) => f.startsWith('won:') && thanks.when!.not?.includes(f.replace('won:', 'paid:')))?.slice('won:'.length);

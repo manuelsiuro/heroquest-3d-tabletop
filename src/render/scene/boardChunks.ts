@@ -9,7 +9,7 @@
 
 import * as THREE from 'three';
 import type { Board } from '../../engine/board';
-import type { Biome } from '../../engine/types';
+import type { BiomeDef } from '../biomes';
 import type { Quality } from '../types';
 import { boardWallMaterial, buildBoardMeshes, warmBoardMaterials, type BoardMeshes } from './board';
 import { aimCutaway, createCutawayUniforms, cutFactor } from './cutaway';
@@ -60,7 +60,7 @@ export class ChunkedBoard implements BoardMeshes {
     private fog: FogOfWar,
     quality: Quality,
     private seed: number,
-    private biome: Biome,
+    private biome: BiomeDef,
     private buildings: string,
     /** Carved columns on pillar tiles (a delve floor, see buildBoardMeshes). */
     private columns = false,
@@ -89,8 +89,8 @@ export class ChunkedBoard implements BoardMeshes {
   /** Builds chunk `ci` now (nothing if it is built). */
   build(ci: number) {
     if (this.chunks.has(ci)) return;
-    const { b, fog, quality, seed, biome: biomeId, buildings, columns, cutaway } = this;
-    const m = buildBoardMeshes({ b, fog, quality, seed, biomeId, buildings, columns, area: this.area(ci), cutaway });
+    const { b, fog, quality, seed, biome, buildings, columns, cutaway } = this;
+    const m = buildBoardMeshes({ b, fog, quality, seed, biome, buildings, columns, area: this.area(ci), cutaway });
     this.chunks.set(ci, m);
     m.setQuality(this.quality);
     if (this.hidden.length) m.setFloorHidden(this.hidden);

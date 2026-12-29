@@ -5,7 +5,7 @@
 // what is near), and the game's camera keys move the view. The readout counts what a frame
 // costs: draw calls, triangles, the frame's CPU time and the frame rate.
 import { panel, query, readout } from './kit/page';
-import { questById, QUESTS } from '../src/content/quests';
+import { CHAPTERS, questById, QUESTS } from '../src/content/quests';
 import type { BoardWeather } from '../src/content/world/weather';
 import { WORLD_QUESTS } from '../src/content/world/quests';
 import { isWorld, placeQuestId, WILD_KINDS, WILDS, wildId } from '../src/content/world/ids';
@@ -23,9 +23,10 @@ import { qualitySelect, startQuality } from './stage';
 
 let quality = startQuality('high');
 let view = (query.get('view') as CameraView | null) ?? 'iso';
-/** The written quests, then delve floors of each size, the room shape gallery (every shape in turn), and the two stress maps. */
+/** Every land's chapters (Harrow Vale's first: they keep their numbers), then delve floors of each size, the room shape gallery (every shape in turn), and the two stress maps. */
 const SCENES = [
   ...QUESTS.map((q) => q.id),
+  ...[...CHAPTERS.keys()].filter((id) => !QUESTS.some((q) => q.id === id)),
   // the lands: their places, and an ambush of each kind on each kind of country
   ...[...WORLD_QUESTS.values()].map((q) => placeQuestId(q.id, Math.max(1, q.order))),
   ...WILDS.flatMap((land) => WILD_KINDS.map((_, k) => wildId(land, 3, 5 + k))),
@@ -140,7 +141,7 @@ const workLight = new THREE.HemisphereLight('#fff1dc', '#3a3430', 0);
 
 const ui = panel('Environments');
 const scene = ui.section('Scene');
-const sceneName = (id: string, i: number) => `${i} · ${id}${i < QUESTS.length ? ` (${QUESTS[i].biome})` : ''}`;
+const sceneName = (id: string, i: number) => `${i} · ${id}${CHAPTERS.has(id) ? ` (${CHAPTERS.get(id)!.biome})` : ''}`;
 scene.select(
   'Quest',
   SCENES.map(sceneName),

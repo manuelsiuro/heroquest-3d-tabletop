@@ -9,7 +9,7 @@ export interface DifficultyDef {
   dreadEvery: number;
   /** Multiplier applied to monster elite spawn chance. */
   eliteMult: number;
-  /** The share of what the foes of the chapters and of the vale gain as a campaign goes on (HARDENED in ./elites.ts, ANSWERS in ./reckoning.ts). */
+  /** The share of what the foes of the chapters and of the lands' places gain as a campaign goes on (HARDENED in ./elites.ts, ANSWERS in ./reckoning.ts). */
   foeShare: number;
   /** Starting Ash Tide dread value on non-tutorial quests. */
   startDread: number;

@@ -15,7 +15,7 @@ import type { LandRecipe, WonderStage } from '../recipe';
 import type { Phase, Scenery } from '../scenery';
 import { fromAbove, type Plant } from '../woods';
 import { raiseAurora, raiseBeams } from '../wonders';
-import { along, apart, hidesNothing, inside, near, placeAt, round, scatter, standing, toLine } from './common';
+import { along, apart, hidesNothing, inside, near, placeAt, remembered, round, scatter, SHARE, standing, toLine } from './common';
 import * as M from './rimeModels';
 
 const { places: P, tracks, sheet } = REGIONS.rime;
@@ -51,8 +51,8 @@ const RIDGES: ReadonlyArray<{ line: Pt[]; wide: number; tall: number }> = [
 ];
 const TARN = { x: P.witchlights.x + 0.6, y: P.witchlights.y - 3.1 };
 
-const fjord = (x: number, y: number) => (y < 35 || x < 54 ? -9 : inside(FJORD, x, y) + (vnoise(x * 0.4, y * 0.4, 3) - 0.5) * 1.5);
-const glacier = (x: number, y: number) => (y > 26 ? -9 : inside(BRINK, x, y) + (vnoise(x * 0.45, y * 0.45, 5) - 0.5) * 1.3);
+const fjord = remembered((x, y) => (y < 35 || x < 54 ? -9 : inside(FJORD, x, y) + (vnoise(x * 0.4, y * 0.4, 3) - 0.5) * 1.5));
+const glacier = remembered((x, y) => (y > 26 ? -9 : inside(BRINK, x, y) + (vnoise(x * 0.45, y * 0.45, 5) - 0.5) * 1.3));
 /** Tiles to the open sea in the far east. */
 const open = (x: number, y: number) => 119 + (vnoise(y * 0.22, 1, 7) - 0.5) * 7 - x + (y < 46 ? (46 - y) * 0.7 : 0);
 const ICE = -0.02;
@@ -267,7 +267,7 @@ function furnish(on: Scenery): (x: number, y: number) => boolean {
 // ---------------------------------------------------------------- what grows there
 
 function grow(land: Land, quality: Quality, builtUp: (x: number, y: number) => boolean): Plant[] {
-  const many = { high: 1, medium: 0.6, low: 0.35 }[quality];
+  const many = SHARE[quality];
   const ground = (x: number, y: number) => fjord(x, y) < -1 && glacier(x, y) < -0.8 && toLine(RIVER, x, y) > 1.3 && toLine(GORGE, x, y) > 1.5;
   const free = (x: number, y: number) => ground(x, y) && land.road(x, y) > 0.9 && land.place(x, y) > 1.6 && !builtUp(x, y);
   /** 0..1: how thick the pines stand; the axe has been round Hearthhold. */

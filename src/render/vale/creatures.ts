@@ -150,7 +150,7 @@ export function camel(): THREE.BufferGeometry {
   return mergePlain(parts);
 }
 
-/** A reindeer: `harnessed` to a low sledge with its driver behind it, or grazing on its own. */
+/** A reindeer's pieces, `z` along: it grazes on its own, or draws a sledge. */
 function deer(z: number, coat = '#8f7a66', foot = '#5a4a3e', horn = '#d8ccb4'): THREE.BufferGeometry[] {
   const hide = (g: THREE.BufferGeometry) => paint(g.translate(0, 0, z), coat, foot, 5, 0.08);
   const parts = [

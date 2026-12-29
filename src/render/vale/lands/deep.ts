@@ -14,7 +14,7 @@ import { stroke } from '../paint';
 import type { LandRecipe } from '../recipe';
 import type { Scenery } from '../scenery';
 import { fromAbove, type Plant, type Spot } from '../woods';
-import { along, apart, hidesNothing, inside, islet, near, placeAt, round, scatter, standing, toLine } from './common';
+import { along, apart, hidesNothing, inside, islet, near, placeAt, round, scatter, SHARE, standing, toLine } from './common';
 import * as M from './deepModels';
 
 const { places: P, tracks, sheet } = REGIONS.deep;
@@ -200,7 +200,7 @@ const NINE = Array.from({ length: 9 }, (_, i) => ({ x: ISLE.x + Math.cos(i * 0.6
 // ---------------------------------------------------------------- what grows there
 
 function grow(land: Land, quality: Quality, builtUp: (x: number, y: number) => boolean): Plant[] {
-  const many = { high: 1, medium: 0.6, low: 0.35 }[quality];
+  const many = SHARE[quality];
   const dry = (x: number, y: number) => land.wet(x, y) < -0.015 && toLine(GORGE, x, y) > 1.6;
   const free = (x: number, y: number) => dry(x, y) && land.road(x, y) > 0.95 && land.place(x, y) > 1.8 && !builtUp(x, y);
   /** Fewer where the saws have been, none on the moths' meadow. */

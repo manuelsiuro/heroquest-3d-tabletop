@@ -10,6 +10,7 @@ import { clamp01, rng } from '../../lib/math';
 import { figureAsset, type FigureAsset } from './figureAssets';
 import { lungeAt, STRIKE_AT } from './motion';
 import { AURA_OPACITY, type Aura, bossAura, castingFlare, contactShadow, highlightRing, RisingAsh, SHADOW_OPACITY } from './rigParts';
+import { Seated, SIT_SECONDS } from './seated';
 import { patchRig, type RigUniforms, rigUniforms } from './rigShader';
 
 const DISSOLVE = 1.0;
@@ -47,6 +48,7 @@ class GltfRig implements Rig {
   /** Lying down, not dead: the death clip held at its end. */
   private down = false;
   private fall: THREE.AnimationAction | null = null;
+  private seated?: Seated;
   private highlight: 0 | 1 | 2 = 0;
   private ring: ReturnType<typeof highlightRing>;
   private flare: THREE.Sprite;
@@ -226,8 +228,16 @@ class GltfRig implements Rig {
     this.fall.play();
   }
 
+  sit(): number {
+    this.shot?.fadeOut(0.3);
+    this.shot = this.anim = null;
+    this.moving = this.onGuard = false;
+    this.seated ??= new Seated(this.model, this.bodyH);
+    return SIT_SECONDS;
+  }
+
   play(anim: RigAnim): number {
-    if (this.dead || (this.down && anim !== 'death')) return 0;
+    if (this.dead || this.seated || (this.down && anim !== 'death')) return 0;
     if (this.down) {
       // already on the ground: only the ash is left
       this.dead = true;
@@ -399,7 +409,9 @@ class GltfRig implements Rig {
       this.stanceW += ((this.onGuard && !this.anim && !this.moving && !this.down && !this.dead ? 1 : 0) - this.stanceW) * Math.min(1, dt * 8);
       this.stance.setEffectiveWeight(this.stanceW);
     }
+    this.seated?.lift();
     this.mixer.update(dt);
+    this.seated?.lay(dt);
   }
 
   /** Once the death clip has played, the figure turns to ash and is gone. */

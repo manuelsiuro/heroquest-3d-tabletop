@@ -24,11 +24,15 @@ export const huntOf = (c: Campaign, questId: string): number => trophiesLeft(pou
 
 // ---------------------------------------------------------------- orders
 
-/** The chapters that open orders: those won (as Harrow Vale's ten count them, whatever the land), in the Reckonings before this one too, and those a scenario's company brought. */
-const chaptersWon = (c: Campaign): number => (cycleOf(c) - 1) * MAX_LEVEL + stepOf(c) + (c.past ?? 0);
+/** The chapters that open orders: those won (as Harrow Vale's ten count them, whatever the land), in the Reckonings before this one too, and those a scenario's company brought; with so many `more` won. */
+const chaptersWon = (c: Campaign, more: number): number => (cycleOf(c) - 1) * MAX_LEVEL + stepOf(c, more) + (c.past ?? 0);
 
 /** Chapters still to win before an order is taken (0: it is). */
-export const ordersIn = (c: Campaign, id: OrderId): number => Math.max(0, ORDERS[id].chapters - chaptersWon(c));
+export function ordersIn(c: Campaign, id: OrderId): number {
+  let more = 0;
+  while (chaptersWon(c, more) < ORDERS[id].chapters) more++;
+  return more;
+}
 
 export interface PartNeed {
   part: PartId;

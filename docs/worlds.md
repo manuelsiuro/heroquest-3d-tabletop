@@ -1,117 +1,83 @@
-# The five lands: assessment and plan
+# The four other lands: design record
 
-Harrow Vale was the only open-air world. This file is the plan for four more, each a campaign of its own.
-
-## What the assessment found
-
-| Already data, ready for more | Wired to one world, to be opened up |
-| --- | --- |
-| places, roads, deeds, beds, works | `PLACES`, `TRACKS`, `VALE.start`, facts named in `ambushChance` (engine/vale.ts) |
-| talks, errands, meetings, echoes, logbook | `QUESTS` read as "the campaign's chapters" in some 40 places |
-| ambush boards made from an id | `parseWorldId` knows `vale.` only; three lands |
-| open-air boards (`OPEN_AIR` settings) | the last chapter is `'throne'`, the last choice the king's ledger |
-| the map's light, clouds, company, fires | `land.ts`, `things.ts`, `life.ts`: Harrow Vale's river, peaks and city |
+Harrow Vale has its own file (`story.md`). This one is for the four lands that came after it: their stories, whole and with the
+truth in them, their rules, and why things are as they are. How a land is built, and how to add one, is in the README (The five lands).
+The texts are the last word on names (`src/i18n/regions/<id>.<en|fr>.ts`).
 
 ## Decisions
 
-1. **A region is a campaign.** `Campaign.region` (none: `vale`, so every old save reads as before). A slot holds one
-   campaign in one land. *New campaign* asks which land; a company whose story is ended may set out again for any land
-   (the next Reckoning). Six slots instead of three.
-2. **Nothing changes in Harrow Vale**: same boards, same dice (`npm run rules:hash`), same map, same texts, same saves.
-3. **Ids are unique across all lands** (places, folk, quests, chapters, meetings, works), so merged tables
-   (`PLACES`, `TALKS`, ...) stay plain records, and the region is known from the place (`regionOf(place)`).
-   Facts stay `won:<quest>` etc. Ids of places and quests are `[a-z]+`.
-4. **Chapters** of a new land are open-air (or, where the story goes inside, vault) boards listed in the region's
-   `chapters`, with plain ids like Harrow Vale's (`ashgate`); side quests and villages are `<region>.<quest>` boards at the
-   company's level like `vale.wolves@3`. `chaptersOf(c)` replaces `QUESTS` wherever the campaign under way is meant.
-5. Every land has **one travel rule of its own**, shown before setting out like all costs (`RegionRules`, `Track.open`).
-6. Texts live in `src/i18n/regions/<region>.<en|fr>.ts`, merged into the catalogues.
-7. Each land: 8 chapters, 4 side quests, 2 villages, 3 or 4 minor places, 3 secret ones, 8 people, 10 or more
-   meetings, 3 works, 4 or more echoes, an opening of 3 pages, a last choice of 3 ways, an epilogue of 7 or more cards. EN and FR.
+1. **A land is a campaign.** A company belongs to one land and never leaves it, but for the next Reckoning, which may go to any. None written in a save
+   means Harrow Vale, so older saves read as before. Six slots, so that every land can have its company.
+2. **Harrow Vale does not change** for the others' sake: same boards, same dice (`npm run rules:hash`), same map and saves.
+3. **Ids are unique across the lands**, so all of them fit in plain tables and the land is known from the id. Chapters have
+   plain ids, side quests and villages `<land>.<quest>`.
+4. **One travel rule a land**, made of numbers and shown in the price of a road before setting out. It costs time or food, never a fight that was not announced.
+5. **The same measure for each**: 8 chapters (levels 0, 1, 2, 3, 4, 5, 7, 8), 4 side quests, 2 villages, 21 places of which 3 secret, 8 people, 14 to 16 meetings,
+   3 or 4 works, 3 relics, a last choice of three ways, none of them the right one.
+6. **The chapters' boards are what the story needs**: under the open sky, or in one of the settings under ground.
+7. **The difficulty** is Harrow Vale's: the test bot should win 90% and more of each chapter, 60 to 80% of the last, 85 to 100% of side quests and ambushes.
+8. **The other lands' relics are never drawn**: each lies in its own quest, so no land gives away another's.
+9. **The maps are recipes**, drawn by one set of modules, so that light, clouds and speed are the same work for all.
 
-## Files and owners
+## The Wrack Coast (`coast`): *The Bell Below*
 
-| What | Where |
-| --- | --- |
-| Contract | `src/content/world/region.ts` (types), `src/content/world/regions/<id>/ids.ts` (ids) |
-| A land's content | `src/content/world/regions/<id>/{places,quests,chapters,talks,meetings,echoes,log,ending,index}.ts` |
-| Its texts | `src/i18n/regions/<id>.en.ts`, `<id>.fr.ts` |
-| Its map | `src/render/vale/lands/<id>.ts` |
-| Its two kinds of ground | settings (`Biome`), `render/biomes.ts`, `render/scene/`, ambush ground and foes in `content/world/wild*.ts` |
+Pearl mornings and grey water, an old port under the sea, wrecks, seven lighthouses. Villages: Saltmere, Gullrest. Ground: `shore`, `skerries`.
+**The tide**: a causeway is dry in the morning and at dusk only; at another hour one waits. Skerries are reached by boat.
 
-## The Wrack Coast (`coast`) — *The Bell Below*
+The lights go out one by one, and a bell rings under the water. For three generations Saltmere lit false lamps and lived off the wrecks. Abel Thole, the
+harbourmaster, put the true lights out himself, so that the sea would cover the hulls before the king's assessor counted them. He
+held the false lamp the night the *Patience* was lost, and pulled one child out: Minnow, the captain's own. Captain Morrow Fairlead rings for every
+sailor whose name nobody has said. Nobody in Saltmere lies; they stop talking a little too soon.
 
-**Look.** A torn grey-green coast: land to the west and north, the open sea south and east with islands, sandbars, sea
-stacks, wrecks; pale sand, thrift and marram, white surf, lighthouses. Lands: `shore` (sand, dunes, tide pools, hulls) and
-`skerries` (black rock, surf, weed, planks). **Rule: the tide.** Causeways (`open: [0, 2]`) are bare at morning and dusk only;
-a company that comes at another hour waits for the ebb, and is told so.
+Chapters: Lampfall (`lampfall`), The Rope Works (`ropewalk`), The Wreckers' Cove (`wreckers`), The Drowned Service (`saltchapel`), The Customs House
+(`brinehall`), The Prison Hulk (`hulk`), The Way Between the Hulls (`kelpdeep`), The Patience (`fathom`).
+**Last choice** (`bell`): *told* (brought home, and the names read), *silenced* (filled with wax and sunk; the harbour stays, and its secret), *given* (to the drowned, and the harbour with it).
 
-**Story.** Saltmere's seven lights have gone out one by one, and each night the sea comes further up and gives back less.
-Everybody says the drowned are angry. They are: for three generations the town lit false lamps and lived off the wrecks.
-The harbourmaster put the true lights out himself, so that the water would cover the hulls before the king's assessor
-counted them. Captain Morrow Fairlead, whose fleet was the last and largest, rings the sunken bell for every sailor whose name
-nobody has said. The people do not lie to the company; they let it notice. **Last choice** (`bell`): *told* (the names are
-read out and the lights relit, and the town must live with it), *silenced* (the bell is broken, the secret kept), *given* (the
-town is left to the sea, and its people go inland).
+## The Amber Waste (`dunes`): *The Longest Noon*
 
-Chapters: `lampfall` the first dead lighthouse · `ropewalk` the burned rope works · `wreckers` the cove of false lamps ·
-`saltchapel` the chapel the tide rings · `brinehall` the drowned customs house · `hulk` a prison ship aground ·
-`kelpdeep` the sea floor bared at the lowest ebb · `fathom` Fairlead's flagship in the eye of the whirlpool.
+Gold and rust, red canyons, half buried giants, a second small white sun over the mirrors. Villages: Sunfold, Lanternhalt. Ground: `dunes`, `canyon`.
+**The heat**: a road set out on at noon costs a meal more; the nights are cool and safer than elsewhere.
 
-## The Amber Waste (`dunes`) — *The Longest Noon*
+Every day the noon lasts a little longer, the wells sink, and the water is sold by the cup, from a measure with a false bottom. Thirty years ago the glassmakers of
+Dial raised a field of mirrors for one more hour of harvest light. Evander Quarrel, Regent of Dial, never lowered them: his daughter Ione, eleven years
+old, died nine years ago, and in the borrowed light she still walks. Those who sell the water know it, and pay him in mirrors.
 
-**Look.** Gold and rust: long dunes, red canyon walls, salt flats, half buried colossi, green dots of oases, a second small
-white sun low over the eastern mirrors. Lands: `dunes` (sand, bones, broken columns) and `canyon` (red rock, ledges,
-dry riverbeds). **Rule: the heat.** A road walked at noon costs one more meal (water); the nights are cool and safer than
-anywhere else.
+Chapters: The Dry Well (`drywell`), The Bone Market (`bonemarket`), The Glass Kilns (`glasskiln`), The Sand Gate (`sandgate`), The Mirror Field
+(`mirrorfield`), The Still Tomb (`stilltomb`), The Court of the Dial (`dialcourt`), The Noon Throne (`noonthrone`).
+**Last choice** (`noon`): *broken* (night comes back, and she goes), *veiled* (half the mirrors: a dusk each day in which he may see her), *turned* (the
+light sent down the wells: water for everybody, and she stays down there where he cannot follow).
 
-**Story.** Every day in Sunfold the noon lasts a little longer. The wells sink, and the caravan houses sell water by the cup.
-Long ago the glassmakers of Dial raised a field of mirrors to give the city one more hour of harvest light. The Regent
-of Dial never lowered them: his daughter died at dusk, and in that borrowed light she still walks. The guild that sells
-the water has known for years, and pays him in mirrors. **Last choice** (`noon`): *broken* (night comes back, and she goes),
-*veiled* (half the mirrors: a dusk every day, in which he may see her), *turned* (the light sent down into the dead wells, where
-it raises water and leaves her there alone).
+## The White Marches (`rime`): *The Winter That Was Kept*
 
-Chapters: `drywell` · `bonemarket` · `glasskiln` · `sandgate` · `mirrorfield` · `stilltomb` · `dialcourt` · `noonthrone`.
+White, slate and blue: a frozen fjord, blue crevasses, black pines, northern lights. Villages: Hearthhold, Farcamp. Ground: `tundra`, `glacier`.
+**The cold**: a night in the open costs a meal more, and on days of snow each road over the ice takes a watch more. (It is the one place where the weather changes a rule.)
 
-## The White Marches (`rime`) — *The Winter That Was Kept*
+Eleven years of winter, and the songs say that the jarl stole the spring. In truth four hundred with the sweating sickness were laid on the ice, and Jarl Ysolt shut the thaw
+in a casket so that they, her children among them, should sleep. The gate is barred from the villagers' own side: they know who lies there. A physician's
+answer, that the sickness passes in a summer, was handed to her housecarl Maud Brack and never reached her. The white stag that leads hunters astray leads them away from the graves.
 
-**Look.** White, slate and blue: a frozen fjord, glaciers with blue crevasses, black pines, steaming springs, northern lights
-at night. Lands: `tundra` (snow, wind-bent pines, stones) and `glacier` (blue ice, crevasses, frozen things).
-**Rule: the cold.** Camping in the open costs one more meal (firewood and fat); on days of snow every road of the
-heights takes a watch more.
+Chapters: The Snow Gate (`snowgate`), The Still Mill (`stillmill`), One Night at the Pass (`wolfpass`), The Ice Nave (`icenave`), Those Who Sleep
+(`sleepers`), The Skywatch (`skywatch`), The Frozen Fleet (`frozenfleet`), The Winter Keep (`winterkeep`).
+**Last choice** (`winter`): *opened* (spring, and all four hundred wake at once, sick, with beds for some), *kept* (they sleep on, and the living look for
+another country), *shared* (a little every year, ten people to nurse; the last of them wakes in forty).
 
-**Story.** It has been winter in the Marches for eleven years. The hearths of Hearthhold are down to the furniture. The songs
-say the spring was stolen. It was locked away: under the ice lie the four hundred of the sweating plague, and the
-jarl Ysolt shut the thaw in a casket so that they, her own children among them, should sleep and not rot, nor bring it back. She
-has sat beside it since, unthawed, waiting for a cure nobody is looking for any more. The white stag that leads hunters
-astray is only leading them away from the graves. **Last choice** (`winter`): *opened* (spring, and the dead are buried), *kept* (the
-people go south and leave her the snow), *shared* (a short summer each year, and a watch kept over the ice).
+## The Greendeep (`deep`): *What the Trees Keep*
 
-Chapters: `snowgate` · `stillmill` · `wolfpass` · `icenave` · `sleepers` · `skywatch` · `frozenfleet` · `winterkeep`.
+Trees as large as towers, half in still water, stepped ruins under moss, fungi that glow at night. Villages: Rootfast, Highbough. Ground: `greendeep`, `mire`.
+**The glow**: a fungus path can be followed at dusk and by night only, and the nights are more dangerous than elsewhere.
 
-## The Greendeep (`deep`) — *What the Trees Keep*
+People have begun to forget: a word, a road, a daughter. Each great tree stands on a grave of an older people and keeps what those near it remember; each heartwood felled,
+eleven so far, takes somebody's memory along. Garrow Kerf, the sawyer, has had the days in his cutting book since the third. Marn Tully felled the tree over his
+wife Ellin on purpose, to forget her, and lost their boy Corrie too. Osmerelda, last gardener of the older people, planted herself so that nothing should be lost, and calls in what
+was cut. Liss Underbough is the childhood she put away.
 
-**Look.** A forest of trees as large as towers, half in still green water: roots like bridges, stepped ruins under moss,
-giant ferns, fungi that glow blue and amber at night, moths, falls of water. Lands: `greendeep` (roots, ferns, stepped stone) and
-`mire` (black water, lily pads, glowing fungi). **Rule: the glow.** The fungus paths (`open: [2, 3]`) can only be followed
-at dusk and by night, when they shine; at another hour one waits. Nights are more dangerous here than elsewhere.
-
-**Story.** In Rootfast people have begun to forget: a word, a road, a daughter. The sawyers cut heartwood, which sells well
-because whoever sleeps beside it dreams true. It should: the trees grow on the graves of an older people and keep what those
-buried there remembered, and the living who are near. Each heartwood tree that falls takes someone's memory along.
-Osmerelda, the last gardener of that people, planted herself so that nothing should be lost, and now she is calling in what
-was cut. **Last choice** (`grove`): *forgotten* (she is let go, and all she kept: the living are whole again, the old people
-gone for good), *grafted* (one of the villagers takes her place, willingly), *written* (the company carries what it can out in
-words; much is lost, on both sides).
-
-Chapters: `sawpit` · `drownedsteps` · `weepingwood` · `sporehall` · `idolway` · `seedvault` · `heartwood` · `rootthrone`.
+Chapters: The Saw Pits (`sawpit`), The Drowned Steps (`drownedsteps`), The Weeping Wood (`weepingwood`), The Spore Hall (`sporehall`), The Idol Way
+(`idolway`), The Seed Vault (`seedvault`), The Last Heartwood (`heartwood`), The Root Throne (`rootthrone`).
+**Last choice** (`grove`): *forgotten* (nobody loses anything more, nor gets anything back, and the old people are gone), *grafted* (Quince Medlar takes her place,
+and slowly loses what is his), *written* (all of it set down on paper, which takes years).
 
 ## Style
 
 The writing of Harrow Vale is the measure: short plain sentences, dry humour, people with a trade and something to hide;
 no chosen ones, no prophecies, no villain without a reason. The company learns the truth by noticing. All of it original: no name, place, plot or line
 from another game, book or film, and no real people's culture as costume. French is written, not translated word for word.
-
-Difficulty: chapter orders 0, 1, 2, 3, 4, 5, 7, 8. The test bot should win 90% and more of each chapter (the last: 60 to 80%), with a hero down
-now and then; side quests as in the vale (85 to 100%).

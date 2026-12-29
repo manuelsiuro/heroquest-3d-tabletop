@@ -3,7 +3,9 @@
 
 import { LAND_RELICS } from '../../../finds/legends';
 import type { RegionDef } from '../../region';
+import { decorated } from '../../decor';
 import { CHAPTERS } from './chapters';
+import { DUNES_DECOR } from './decor';
 import { ECHOES } from './echoes';
 import { ENDING } from './ending';
 import { DUNES_LANDS } from './ids';
@@ -34,8 +36,8 @@ export const DUNES: RegionDef = {
   tracks: TRACKS,
   beds: BEDS,
   works: WORKS,
-  chapters: CHAPTERS,
-  quests: QUESTS,
+  chapters: decorated(CHAPTERS, DUNES_DECOR),
+  quests: decorated(QUESTS, DUNES_DECOR),
   folkHome: {
     wellwarden: 'sunfold',
     glasswright: 'sunfold',

@@ -31,6 +31,7 @@ import { HeroCards } from '../hud/HeroCards';
 import { QuestIntro } from '../hud/QuestIntro';
 import { TopBar } from '../hud/TopBar';
 import { useShort } from '../stage/menuStage';
+import { openAir } from '../../content/world/openAir';
 import { questT } from '../text';
 import { ChoiceBar } from './game/ChoiceBar';
 import type { DisambigOption } from './game/disambiguate';
@@ -377,7 +378,7 @@ export function Game(props: {
 
       {banner && <Banner banner={banner} />}
       {bark && <Bubble bark={bark} world={world} />}
-      {eventCard && <EventCard card={eventCard} />}
+      {eventCard && <EventCard card={eventCard} open={openAir(quest.biome)} />}
       {/* (a finger's tip stays open: a question takes its place, for both do not fit on a phone) */}
       {groundTip && !busy && !(groundTip.touch && question) && (
         <GroundTip

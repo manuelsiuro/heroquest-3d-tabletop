@@ -10,7 +10,7 @@ import type { QuestDef } from '../../engine/types';
 import { daysToReturn, deedOpen, type Trip } from '../../engine/vale';
 import { t } from '../../i18n';
 import { Icon } from '../forge/icons';
-import { chapterName, questT } from '../text';
+import { chapterAnd, questT } from '../text';
 import { DEED_ICON, deedNote, Doing, type DoingProps } from './Doing';
 import { Errands, storyOver } from './Errands';
 import { TripCost } from './TripCost';
@@ -52,7 +52,7 @@ export function PlaceSheet({ campaign: c, sel, here, walking, short, quest, agai
             <span className="f-kicker mr-2 !text-[0.66rem] !text-[#ff9a4a]">{t('objective.label')}</span>
             {questT(quest.id, 'goal')}
             <span className="mt-1 flex flex-wrap items-center gap-x-4 text-[#e8c27a]">
-              <span>{place.story ? `${chapterName(quest.id)} · ${questT(quest.id, 'title')}` : again ? t('vale.again.desc', { n: quest.order }) : t('vale.level', { n: quest.order })}</span>
+              <span>{place.story ? chapterAnd(quest.id, questT(quest.id, 'title'), t(`place.${sel}.name`)) : again ? t('vale.again.desc', { n: quest.order }) : t('vale.level', { n: quest.order })}</span>
               {quest.reward > 0 && (
                 <span className="f-num flex items-center gap-1.5">
                   <Icon name="coin" size={13} />

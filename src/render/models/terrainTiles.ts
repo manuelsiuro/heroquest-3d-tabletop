@@ -522,6 +522,81 @@ const buildVent: Builder = (ts, tiles, q, light) => {
   return emberBed(group, tiles, q, light);
 };
 
+/**
+ * Light thrown from mirror to mirror: the ground fused and white-hot where it runs, a beam at the height of the
+ * mirrors' middle, and a faint curtain under it, so that one sees from any side where it burns.
+ */
+const buildLight: Builder = (ts, tiles, q, light) => {
+  const group = new THREE.Group();
+  const uTime = { value: 0 };
+  const MID = 0.92;
+  const beams: THREE.BufferGeometry[] = [];
+  const beds: THREE.BufferGeometry[] = [];
+  for (const [tx, ty] of tiles) {
+    beds.push(flatQuad(1).translate(tx, 0.012, ty));
+    // along the row it lies in; a tile of its own takes it falling from above
+    const [ew, ns] = [ts.has(tx - 1, ty) || ts.has(tx + 1, ty), ts.has(tx, ty - 1) || ts.has(tx, ty + 1)];
+    for (const [on, turn] of [[ew, 0], [ns, Math.PI / 2]] as const) {
+      if (!on) continue;
+      for (const s of [-1, 1]) beams.push(new THREE.PlaneGeometry(1, 0.34).rotateX(s * 0.8).rotateY(turn).translate(tx, MID, ty));
+      beams.push(new THREE.PlaneGeometry(1, MID).rotateY(turn).translate(tx, MID / 2, ty));
+    }
+    if (!ew && !ns) for (const turn of [0, Math.PI / 2]) beams.push(new THREE.PlaneGeometry(0.7, 3).rotateY(turn).translate(tx, 1.5, ty));
+  }
+  /** Bright along its middle (`uv.y`), or over the whole tile, with a shimmer that runs. */
+  const glow = (glsl: string, key: string, blending: THREE.Blending = THREE.AdditiveBlending) => {
+    const m = new THREE.MeshBasicMaterial({ color: '#ffd88a', transparent: true, depthWrite: false, blending, side: THREE.DoubleSide, toneMapped: false });
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = uTime;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vBeam;\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBeam = uv;\nvAt = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying vec2 vBeam;\nvarying vec3 vAt;').replace('#include <color_fragment>', `#include <color_fragment>\n${glsl}`);
+    };
+    m.customProgramCacheKey = () => key;
+    return m;
+  };
+  const add = (list: THREE.BufferGeometry[], m: THREE.Material, name: string) => {
+    if (!list.length) return;
+    const mesh = new THREE.Mesh(mergePlain(list), m);
+    mesh.name = name;
+    mesh.renderOrder = 2;
+    mesh.userData.noAO = true;
+    excludeFromOverride(mesh);
+    group.add(mesh);
+  };
+  // a round-bodied beam fades to its sides; the curtain, taller, only towards the ground
+  add(beams, glow(`float across = 1.0 - abs(vBeam.y * 2.0 - 1.0);
+float high = vAt.y / ${MID.toFixed(2)};
+float shine = abs(vAt.y - ${MID.toFixed(2)}) < 0.16 ? across * across * 0.6 : 0.16 * high * high * step(vAt.y, 1.0) + step(1.0, vAt.y) * 0.22;
+diffuseColor.a *= shine * (0.85 + 0.15 * sin((vAt.x + vAt.z) * 9.0 - uTime * 7.0));`, 'burning-beam'), 'embers:beam');
+  add(beds, glow(`vec2 p = vAt.xz;
+float cell = sin(p.x * 7.0 + sin(p.y * 5.0 + uTime * 0.7) * 1.4) * sin(p.y * 8.0 + sin(p.x * 6.0 - uTime * 0.5) * 1.3);
+// fused at the tile's edge, white-hot within: it must read as a place to keep off, on pale sand too
+vec2 in2 = smoothstep(0.5, 0.36, abs(vBeam - 0.5));
+float core = in2.x * in2.y;
+diffuseColor.rgb = mix(vec3(0.78, 0.2, 0.02), mix(vec3(1.0, 0.5, 0.08), vec3(1.0, 0.93, 0.62), smoothstep(-0.5, 0.7, cell)), core);
+diffuseColor.a *= mix(0.8, 0.88, core);`, 'burning-bed', THREE.NormalBlending), 'embers:bed');
+  const pool = makePool(group, 120, 'add');
+  const rate = new Rate();
+  if (light && tiles.length) {
+    light.color = 0xffd080;
+    light.position.set(tiles.reduce((n, [x]) => n + x, 0) / tiles.length, 1, tiles.reduce((n, [, y]) => n + y, 0) / tiles.length);
+    light.intensity = Math.min(2.4, 0.8 + tiles.length * 0.18);
+  }
+  return {
+    group,
+    update(dt, t) {
+      const rm = modelsReducedMotion();
+      uTime.value = rm ? t * 0.3 : t;
+      for (let n = rate.tick(dt, tiles.length * (rm ? 0.4 : 1.1) * (q === 'low' ? 0.5 : 1)); n > 0; n--) {
+        const [tx, ty] = tiles[Math.floor(Math.random() * tiles.length)];
+        fxEmber(pool, tx + rand(-0.4, 0.4), 0.06, ty + rand(-0.4, 0.4), 0.4, 0.8);
+      }
+      pool.update(dt);
+    },
+    dispose: disposer(group, [pool]),
+  };
+};
+
 /** The coals themselves: their glow, their sparks and their light. */
 function emberBed(group: THREE.Group, tiles: Tile[], q: Quality, light?: LightAnchor): Built {
   // coals: lumps with a per-vertex heat (hot in the gaps, low down) and a pulse phase per lump
@@ -764,8 +839,12 @@ const LAYERS: Record<TerrainKind, { build: Builder; light?: { color: number; fli
   oil: { build: buildOil },
 };
 
-/** One object for every tile of a terrain kind (grid frame, see the header); `vent`: embers lie open in the ground, under no grate. */
-export function createTerrainLayer(kind: TerrainKind, tiles: Tile[], quality: Quality = 'medium', vent = false): TerrainLayer {
+/** What embers are in a setting: coals under a grate, a vent open in the ground, light that burns where mirrors throw it. */
+export type EmberStyle = 'grate' | 'vent' | 'light';
+const EMBERS: Record<EmberStyle, Builder> = { grate: buildEmbers, vent: buildVent, light: buildLight };
+
+/** One object for every tile of a terrain kind (grid frame, see the header). */
+export function createTerrainLayer(kind: TerrainKind, tiles: Tile[], quality: Quality = 'medium', embers: EmberStyle = 'grate'): TerrainLayer {
   const root = new THREE.Group();
   root.name = `terrain:${kind}`;
   let q = quality;
@@ -775,7 +854,7 @@ export function createTerrainLayer(kind: TerrainKind, tiles: Tile[], quality: Qu
   const light: LightAnchor | undefined = def.light && { position: new THREE.Vector3(), intensity: 0, ...def.light };
   const build = () => {
     cur?.dispose();
-    cur = (vent && kind === 'embers' ? buildVent : def.build)(new TileSet(list), list, q, light);
+    cur = (kind === 'embers' ? EMBERS[embers] : def.build)(new TileSet(list), list, q, light);
     root.add(cur.group);
   };
   build();

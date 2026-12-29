@@ -11,7 +11,7 @@ import { CONSUMABLES, ITEMS } from '../content/items';
 import { BARGAIN, TRADE, tradable, tradeOf, tradeOfFind, TRADERS, type TraderId } from '../content/traders';
 import { TRINKET } from '../content/trinkets';
 import { hashStr, rng } from '../lib/math';
-import { type Campaign } from './campaign';
+import type { Campaign } from './campaign';
 import { regionIn } from '../content/world/regions';
 import { piled, receiveFind, takeOne } from './finds/carry';
 import { leanOf } from './finds/sets';

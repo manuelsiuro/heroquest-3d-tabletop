@@ -8,18 +8,19 @@ import { REGIONS, REGION_LIST } from '../src/content/world/regions';
 import { atChapter } from '../src/dev/lands';
 import { newCampaign } from '../src/engine/campaign';
 import { openingOf } from '../src/engine/ending';
-import type { Trip } from '../src/engine/vale';
+import { newWorld, type Trip } from '../src/engine/vale';
 import { AMBIENCES } from '../src/game/ambience/presets';
 import type { SaveSlotSummary } from '../src/game/saves';
 import { ensureLang, hasKey, LANGS, setLang, t } from '../src/i18n';
 import { SITES, sitesOf } from '../src/render/menuStages';
-import { landScene } from '../src/ui/lands';
+import { deedsDone, landScene } from '../src/ui/lands';
 import { freeSlot, landToTry, progressOf } from '../src/ui/slots';
 import { chapterName, chapterNo } from '../src/ui/text';
 import { TripCost } from '../src/ui/vale/TripCost';
 
 vi.stubGlobal('window', Object.assign(new EventTarget(), { matchMedia: () => ({ matches: false }), innerWidth: 1440, innerHeight: 810 }));
 vi.stubGlobal('addEventListener', () => {});
+vi.stubGlobal('document', Object.assign(new EventTarget(), { baseURI: 'https://play.test/vaults/', documentElement: {} }));
 const { Title } = await import('../src/ui/screens/Title');
 const { LandsScreen } = await import('../src/ui/screens/Lands');
 const { CampaignScreen } = await import('../src/ui/screens/Campaign');
@@ -50,6 +51,12 @@ describe('where a new company goes', () => {
     expect(landToTry(slots(null))).toBe('vale');
     expect(landToTry(slots(some))).toBe('coast');
     expect(landToTry(slots(...REGION_IDS.map((r) => newCampaign(undefined, undefined, r))))).toBe('vale');
+  });
+});
+
+describe('the map', () => {
+  it('is told of the deeds done at places, beside the facts', () => {
+    expect(deedsDone({ ...newWorld('coast'), deeds: { gibbet: 1 } })).toEqual(['done:cutdown']);
   });
 });
 
@@ -88,7 +95,8 @@ describe.each(LANGS)('in %s', (lang) => {
   it('the choice names all five', () => {
     const page = shown(createElement(LandsScreen, { active: 0, onNext: none, onBack: none }));
     expect(page.match(/role="radio"/g)).toHaveLength(REGION_IDS.length);
-    for (const id of REGION_IDS) expect(page).toContain(t(`region.${id}.name`));
+    // (a picture's whole address: it stands in a CSS variable, where a relative one is looked for beside the style sheet)
+    for (const id of REGION_IDS) for (const x of [t(`region.${id}.name`), `url(https://play.test/lands/${id}.webp)`]) expect(page).toContain(x);
   });
   it.each(OTHERS)('a company of %s reads nothing of Harrow Vale', (id) => {
     for (const n of [0, 3, 99]) {

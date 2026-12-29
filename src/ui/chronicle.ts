@@ -9,10 +9,11 @@ import { LEVEL_BODY, TALENT } from '../content/growth';
 import { TRINKET } from '../content/trinkets';
 import type { TrophyId } from '../content/trophies';
 import { foesAwake, monsterVisible, questOf, visibleOf } from '../engine/queries';
-import { BELT_ITEMS, type BeltItem, type Biome, type ConsumableId, type GameEvent, type GameState, type HeroClass, type ItemId, OPEN_AIR, type ValuableId } from '../engine/types';
+import { BELT_ITEMS, type BeltItem, type Biome, type ConsumableId, type GameEvent, type GameState, type HeroClass, type ItemId, type ValuableId } from '../engine/types';
 import { BELT_UI, EVENT_TOLD_BY_DESC, eventDescParams, eventIsGood, eventIsQuiet, gainKey, roomIsGood } from './contentText';
 import { TextRef, actorName, captiveName, folkName, heroName, monsterName, ref } from './text';
 import { goodsKey, gradedName } from './goodsText';
+import { openAir } from '../content/world/openAir';
 import { hasKey, messageKey, phaseKey } from '../i18n';
 import { TIDE_EFFECTS } from './tide';
 import { sidequestTitle } from './sidequests';
@@ -223,13 +224,13 @@ const LINES: { [T in Exclude<GameEvent['t'], Untold>]: (e: Extract<GameEvent, { 
     if (e.rising) push(effect ? ref('log.tideUp', { level, effect: effect.text }) : ref('log.tideUpPlain', { level }), 'danger');
     else push(ref('log.tideDown', { level }), 'magic');
   },
-  dungeon(e, { push, nar }) {
+  dungeon(e, { push, nar, open }) {
     nar.card = e.card;
     const card = e.card as EventCardId;
     push(
       EVENT_TOLD_BY_DESC.has(card)
-        ? ref('log.eventDesc', { card: ref(`event.${e.card}`), desc: ref(`event.${card}.desc`, eventDescParams(card)) })
-        : ref('log.event', { card: ref(`event.${e.card}`) }),
+        ? ref(open ? 'log.eventDesc.open' : 'log.eventDesc', { card: ref(`event.${e.card}`), desc: ref(`event.${card}.desc`, eventDescParams(card)) })
+        : ref(open ? 'log.event.open' : 'log.event', { card: ref(`event.${e.card}`) }),
       eventIsQuiet(card) ? 'info' : eventIsGood(card) ? 'treasure' : 'danger'
     );
   },
@@ -368,7 +369,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
     s,
     nar,
     biome,
-    open: (OPEN_AIR as readonly Biome[]).includes(biome),
+    open: openAir(biome),
     push: (text, tone = 'info') => out.push({ id: nextId++, round, text, tone }),
     mon: (id) => {
       const m = s.monsters.find((mm) => mm.id === id);

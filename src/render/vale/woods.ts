@@ -101,7 +101,8 @@ export function createWoods(scene: THREE.Scene, { sheet }: Land, painted: THREE.
   return {
     cull(hidden) {
       for (const k of kinds) {
-        k.key = '';
+        // (what no view says: a kind that is gone by now must be seen to be)
+        k.key = '?';
         for (const c of k.cells) {
           c.up = 0;
           for (const s of c.spots) {

@@ -4,7 +4,7 @@
 
 import type * as THREE from 'three';
 import { rng, vnoise } from '../../lib/math';
-import { Mason, type BuildingMat } from '../models/buildings';
+import { type Building, Mason, type BuildingMat } from '../models/buildings';
 import { blocks, face, type DeadKind } from '../models/deadHouses';
 import { ruin } from '../models/ruins';
 
@@ -15,6 +15,9 @@ export interface Raised {
   y: number;
   /** How many tiles further than a house they hide the view (what is very tall). */
   reach?: number;
+  /** Its foot is where it was built, not on the land there. */
+  flat?: true;
+  lights?: Building['lights'];
 }
 
 interface Ground {

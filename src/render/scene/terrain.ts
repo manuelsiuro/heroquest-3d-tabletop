@@ -8,11 +8,11 @@
 
 import * as THREE from 'three';
 import type { Board } from '../../engine/board';
-import { TERRAINS, type Biome, type Terrain } from '../../engine/types';
+import { TERRAINS, type Terrain } from '../../engine/types';
 import { createTerrainLayer, type TerrainKind, type TerrainLayer } from '../models/terrainTiles';
 import { createMineCart, createRails, createVentMark, type MineCartProp, type RailsProp, type VentProp } from '../models/terrainPieces';
 import type { BurstKind, Quality, SceneHost } from '../types';
-import { BIOME_DEFS } from '../biomes';
+import type { BiomeDef } from '../biomes';
 import { tileToWorld, tileYaw } from './tiles';
 import type { FogOfWar } from './fog';
 import { easeInQuad, smooth01 } from '../../lib/math';
@@ -111,7 +111,7 @@ export class TerrainScene {
     private b: Board,
     private fog: FogOfWar,
     private quality: Quality,
-    private biome: Biome,
+    private biome: BiomeDef,
     private host: TerrainHost,
     codes: ArrayLike<number>,
   ) {
@@ -140,7 +140,7 @@ export class TerrainScene {
       for (const m of list) {
         if (this.patched.has(m) || m.userData.shared) continue;
         this.patched.add(m);
-        if (mesh.name === 'water') (m as THREE.MeshStandardMaterial).color.setHex(BIOME_DEFS[this.biome].waterTint);
+        if (mesh.name === 'water') (m as THREE.MeshStandardMaterial).color.setHex(this.biome.waterTint);
         this.ofTheLand(mesh.name || mesh.userData.part, m as THREE.MeshStandardMaterial);
         if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial || (m as THREE.MeshBasicMaterial).isMeshBasicMaterial) this.fog.apply(m);
       }
@@ -149,7 +149,7 @@ export class TerrainScene {
 
   /** Rubble, a pit's walls, and the haze down a pit, take a land's own stone and air (biomes.ts OpenAir `ground`). */
   private ofTheLand(name: string | undefined, m: THREE.MeshStandardMaterial) {
-    const own = BIOME_DEFS[this.biome].open?.ground;
+    const own = this.biome.open?.ground;
     if (!own || !name) return;
     if (name === 'pitStone' || name.startsWith('stone')) m.color.set(own.stone).multiplyScalar(1.5);
     if (name.startsWith('rubble')) m.color.set(own.stone).multiplyScalar(name === 'rubble:small' ? 1.15 : 1.4);
@@ -161,7 +161,7 @@ export class TerrainScene {
       kind,
       tiles.map((i) => this.xy(i)),
       this.quality,
-      BIOME_DEFS[this.biome].open?.ground?.vent,
+      this.biome.burning ? 'light' : this.biome.open?.ground?.vent ? 'vent' : 'grate',
     );
     layer.root.position.copy(this.origin);
     this.root.add(layer.root);

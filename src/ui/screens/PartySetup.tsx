@@ -155,7 +155,7 @@ export function PartySetup({ region, onBack, onBegin }: { region: RegionId; onBa
       <div className="f-wash-r absolute inset-y-0 right-0 w-[48%]" />
       <div className="absolute top-0 left-0 px-6">
         <ScreenHeader kicker={landName(region)} title={t('party.title')} onBack={onBack} />
-        <p className="mt-2 max-w-md text-[0.98rem] text-[#cdbb98] [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:hidden">{t('party.intro')}</p>
+        <p className="mt-2 max-w-md text-[0.98rem] text-[#cdbb98] [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:hidden">{t(region === 'vale' ? 'party.intro' : 'party.intro.open')}</p>
       </div>
       <div className={`absolute bottom-0 left-0 ${short ? 'w-[38%] px-2' : 'w-[58%] px-6'}`} style={{ paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}>
         {tabs}

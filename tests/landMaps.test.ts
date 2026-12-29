@@ -3,12 +3,15 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { BoxGeometry, InstancedMesh, MeshBasicMaterial, OrthographicCamera, Scene, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { REGION_IDS, type RegionId } from '../src/content/world/region';
 import { REGIONS } from '../src/content/world/regions';
 import { surveyLand, UNIT, type Land } from '../src/render/vale/land';
 import { LANDS } from '../src/render/vale/lands';
+import { inside, toLine } from '../src/render/vale/lands/common';
 import { FOOT } from '../src/render/vale/table';
+import { createWoods } from '../src/render/vale/woods';
 
 const lands = new Map<RegionId, Land>(REGION_IDS.map((id) => [id, surveyLand(LANDS[id])]));
 const each = (check: (land: Land, id: RegionId) => void) => lands.forEach(check);
@@ -111,5 +114,38 @@ describe('what stands on every map', () => {
       // the dev page's switches name them all
       expect(facts.filter((f) => !/^(won|built|know):/.test(f) && !recipe.told.includes(f)), id).toEqual([]);
     });
+  });
+});
+
+describe('what every map is measured by', () => {
+  it('finds the nearest piece of a line of any length, wherever it was asked before', () => {
+    const line = Array.from({ length: 60 }, (_, i): [number, number] => [Math.cos(i * 0.4) * i * 0.3, Math.sin(i * 0.4) * i * 0.3]);
+    // (each piece as a line of its own)
+    const plain = (x: number, y: number) => Math.min(...line.slice(1).map((p, i) => toLine([line[i], p], x, y)));
+    for (let k = 0; k < 400; k++) {
+      const [x, y] = [((k * 7.31) % 44) - 22, ((k * 3.77) % 44) - 22];
+      expect(toLine(line, x, y)).toBeCloseTo(plain(x, y), 9);
+    }
+  });
+
+  it('knows in from out, and how far the edge is', () => {
+    const square: Array<[number, number]> = [[0, 0], [10, 0], [10, 10], [0, 10]];
+    expect([inside(square, 5, 5), inside(square, 1, 5), inside(square, 12, 5), inside(square, -3, -4)]).toEqual([5, 1, -2, -5]);
+  });
+});
+
+describe('what grows on a map', () => {
+  it('goes when the story takes it away, though the cloud lifts at the same time', () => {
+    const scene = new Scene();
+    const spots = [{ x: 60, y: 36, s: 1, turn: 0, tone: 1 }];
+    const woods = createWoods(scene, lands.get('rime')!, new MeshBasicMaterial(), [{ near: new BoxGeometry(), spots, when: '-winter:opened' }], 'low', false, () => new Vector3(), (x) => x);
+    const eye = new OrthographicCamera(-5, 5, 5, -5, -10, 10);
+    const drawn = (stands: boolean) => {
+      woods.cull(() => false);
+      woods.stage(() => stands);
+      woods.look(eye, eye);
+      return (scene.children[0] as InstancedMesh).count;
+    };
+    expect([drawn(true), drawn(false), drawn(true)]).toEqual([1, 0, 1]);
   });
 });

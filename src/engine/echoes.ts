@@ -86,5 +86,5 @@ export const deedsFelt = (s: GameState): Array<{ echo: Echo; met: boolean }> => 
 
 export const echoById = (id: string): Echo | undefined => byId.get(id);
 
-/** What a chapter won gives the vale to remember: the deeds it came upon, for the logbook. */
+/** What a chapter won gives the land to remember: the deeds it came upon, for the logbook. */
 export const echoesMet = (s: GameState): string[] => deedsFelt(s).flatMap(({ echo, met }) => (met ? [factOf(echo.id)] : []));

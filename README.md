@@ -1,14 +1,14 @@
 # Ashen Vaults
 
-A 3D tabletop dungeon crawl beneath fallen Varnhold (in French: *Les Caveaux de Cendre*).
-Four heroes, rune dice, twenty spells in four schools (a hero carries three of each school they know) and a ten-quest campaign whose rooms are
-held by other creatures in each game; 283 creatures to meet and 255 finds to win, wear and trade
-with the traders at the camp; and beside the campaign the Deep Vaults: generated floors with their
-own rooms, locks, treasure, side quests and levels for the heroes; and Harrow Vale, an open-air
-region to travel on a map, with two villages to talk in, quests, meetings and ambushes. The company gains levels
-and talents, grows close by the fire, has finds made to order and wakes relics; the story ends on a choice of the
-player's, and can be begun again, harder. It is read aloud,
-and a level editor makes whole campaigns of one's own, which the game imports and plays. In English and French. Nothing is downloaded from an asset
+A 3D tabletop dungeon crawl (in French: *Les Caveaux de Cendre*).
+Four heroes, rune dice, twenty spells in four schools (a hero carries three of each school they know) and five lands, each with
+a campaign of its own on a map to travel: Harrow Vale and fallen Varnhold (ten chapters), the Wrack Coast, the Amber Waste, the White
+Marches and the Greendeep (eight each), with their villages to talk in, side quests, meetings and ambushes. The rooms are
+held by other creatures in each game: 283 to meet, and 255 finds to win, wear and trade with the traders. Beside the campaigns
+lie the Deep Vaults: generated floors with their own rooms, locks, treasure, side quests and levels for the heroes. The company gains levels
+and talents, grows close by the fire, has finds made to order and wakes relics; every story ends on a choice of the
+player's, and can be begun again, harder, in the same land or another. Harrow Vale and what all the lands share are read aloud (the
+other lands' own texts are silent so far). A level editor makes whole campaigns of one's own, which the game imports and plays. In English and French. Nothing is downloaded from an asset
 store: the figures are built by Blender scripts kept in this repo, the music was generated with
 Stable Audio 3 from prompts kept in this repo (`music/`), the voices with Qwen3-TTS from descriptions in words
 (`voice/`), and the dungeon, its textures, the
@@ -26,8 +26,8 @@ npm test           # Vitest: engine, content, campaign, balance bot, i18n, stora
 npm run typecheck  # tsc over all the TypeScript: src, editor, bot, dev, tests, scripts and voice
 npm run deadcode   # knip: unused files, exports and dependencies (should list none; its hint about .css is normal)
 npm run cycles     # import cycles between modules, and what each folder may import (CI fails on any fault)
-npm run fuzz       # a random player: any legal action, game after game, and what must hold after each
-npm run rules:hash # fingerprint of the rules (the bot plays every quest; compare before and after)
+npm run fuzz       # a random player: any legal action, game after game (-- road: a random traveller over the lands' maps)
+npm run rules:hash # fingerprint of the rules (the bot plays Harrow Vale's ten chapters; compare before and after)
 npm run build      # type-check + production build (with the offline service worker)
 npm run preview    # serve the production build at http://localhost:5292
 npm run icons      # redraw the PNG icons from public/*.svg (needs rsvg-convert)
@@ -43,17 +43,18 @@ npm run delve:wins # the bot's win rates on generated floors
 | Folder | What it holds |
 | --- | --- |
 | `src/engine` | The rules: a pure, deterministic reducer `step(state, action) → {state, events}` (`reducer.ts` dispatches; `ctx.ts` is what every rule gets; `combat`, `effects` (spells and belt items), `world` (sight, terrain, steps, Ash Tide changes), `doors` (opening, keys, bashing, seals, secrets, searching), `loot`, `chests` (opening a chest of any kind), `spawn`, `party`, `outcome` (winning, losing, `holdingWin`), `tide` (Ash Tide and event cards), `collapse`, and the Deep Vaults' `growth` (XP and levels), `sidequest`, `foeWays` (the later monsters' ways), `guard` (heroes on guard) hold the rules; their layer order is in `ctx.ts`'s first comment), `clone.ts` (the state copy), `casting.ts` (what each game of a quest draws), `gear` (plain gear), `market` and `trade` (buying and selling, at the camp and on the map), `finds/` (finds worn, used, handed over) and `traits/` (the creatures' ways), `devOps.ts` (the dev drawer's cheats, through the same reducer), `queries.ts` and `stats.ts` (read-only questions the UI asks too), `reach.ts` (where a company can walk), `rounds.ts` (the turns), `interact.ts` (the things of a room), seeded RNG, board, line of sight, paths, monster AI, campaign and quest validation. No React, Three.js or DOM. |
-| `src/content` | Heroes, monsters (and their ways' numbers, `BEHAVIOUR`), spells, items, treasure cards, events, traps, terrain and the ten quests (`quests/<id>.ts`, ASCII maps), `depth` (how deep a quest plays), `traders`, `chests`, `finds/` and `bestiary/` (the rules of the 255 finds and 283 creatures), `catalogue/` (their names), `companies.json` (the companies a scenario sets out with); the Deep Vaults' numbers (`doors`, `growth`, `sidequests`) and their generator, `delve/` (`spec` sizes, ids, streams and the `DELVE` numbers, `generate`, `roomShapes`, `enemies`, `sidequests`, `loot`, `doors`, `grid` the helpers they share). Every rule number lives here, and the texts take their numbers from it. |
-| `src/scenario` | Scenarios, what the level editor writes and the game plays: `pack.ts` (the shape of a pack), `parseScenario` and `questSchema` (the checks on a file), `library` (the packs kept in the browser), `bundled` (the ten that come with the game), `chapterTexts`, `nextChapter`, `customScenarios` (registers a pack's quests and texts while it is played), `run` (its campaign: company, camp, facts). |
+| `src/content` | Heroes, monsters (and their ways' numbers, `BEHAVIOUR`), spells, items, treasure cards, events, traps, terrain and Harrow Vale's ten chapters (`quests/<id>.ts`, ASCII maps), `world/` (the five lands: `region.ts` says what one is, `regions/<id>/` holds each, and the files beside them gather all of them; see The five lands), `depth` (how deep a quest plays), `traders`, `chests`, `finds/` and `bestiary/` (the rules of the 255 finds and 283 creatures), `catalogue/` (their names), `companies.json` (the companies a scenario sets out with); the Deep Vaults' numbers (`doors`, `growth`, `sidequests`) and their generator, `delve/` (`spec` sizes, ids, streams and the `DELVE` numbers, `generate`, `roomShapes`, `enemies`, `sidequests`, `loot`, `doors`, `grid` the helpers they share). Every rule number lives here, and the texts take their numbers from it. |
+| `src/scenario` | Scenarios, what the level editor writes and the game plays: `pack.ts` (the shape of a pack), `parseScenario` and `questSchema` (the checks on a file), `library` (the packs kept in the browser), `bundled` (the fourteen that come with the game, the four other lands' in `bundledLands`), `chapterTexts`, `nextChapter`, `customScenarios` (registers a pack's quests and texts while it is played), `run` (its campaign: company, camp, facts). |
 | `src/lib` | `math.ts`: small pure helpers shared by every layer (clamp, easing, seeded random, hashes, value noise); `draw.ts`: weighted picks and shuffles from a seeded stream; `catalogueUrl.ts`: the addresses of the catalogue's files; `words.ts`: a search that forgets accents and capitals. |
-| `src/i18n` | `en.ts` defines every key; `fr.ts` must cover all of them (tested). `t()`, plurals, keyboard labels. |
+| `src/i18n` | `en.ts` defines every key; `fr.ts` must cover all of them (tested). The texts of the four other lands are in `regions/<id>.<en or fr>.ts`, merged into both. `t()`, plurals, keyboard labels. |
 | `src/game` | Storage (versioned, never throws: `storage.ts` reads and writes, `saves.ts` the slots, quests, daily vault and scenarios, `tabs.ts` two tabs at once, `transfer.ts` export and import), settings, audio (`audio.ts` plays the effects of `sounds.ts`, one fanfare at a time (`fanfares.ts`), `soundscape.ts` with `ambience/` the synth background, `music.ts` for the generated music loops, `voice.ts` for the texts read aloud). |
-| `src/render` | The 3D table: `scene/` (`world.ts` ties together `board` (`boardPlan`, then floor, walls, posts and pieces), `tiles`, `cutaway`, `lights`, `veil`, `camera`, `overlay`, `furnish` (furniture, doors, chests), `figures`, `pieces`, `terrain`, `hazards`, `loot`, environment textures (`environ*`), a setting's own things (`dressing/`), air, fog of war; on big boards `boardChunks` and `chunks` (the board built per chunk), `stream` (far things parked), `batch` (props instanced); the Deep Vaults' `delveDecor`, `keys`, `webs`), `biomes.ts` (the ten quest settings, the four open-air ones and the room themes), `models/` (figures: `figureAssets.ts` loads and frees them, `gltfRig.ts` plays them, with `rigParts` and `rigShader`; `kit*.ts` and `pieceKit.ts` are the shared parts, materials and cache; `furniture` (with `furnitureMore`), `props` (doors, chests, traps, altars, stairs, torches; `propShell` what both share), `decor` (with `decorMore`), the room pieces, a file each (`barrel`, `chandelier`, `lever`, `statue`, `bridge`, `bonePile`, `ritualCircle`), `furnishPieces` (shrine, portcullis), `terrainPieces` (mine cart, rails, vents), `terrainTiles` the things built from them (`setpieceKit` the textures the set pieces share); `eliteAura` (the elite figures' auras); the Deep Vaults' `doorworks`, `column`, `variants` (monster variants' looks), `captive`), `fx/` (particles and the effect tables), `anim/` (one handler per engine event, `animator.ts` plays them; `mirror.ts` what each event changes in the copy of the state they draw the fog from), `post.ts` (quality tiers), `tasks.ts` (timed per-frame jobs), `canvas.ts`, `geometry.ts`, `glsl.ts` (shared canvas, mesh and shader helpers), `dice3d.ts`, `title.ts` (the menus' backdrop, its parts in `title*.ts`: `titleKit` the shared pieces, `titleVista` the view over the city, made of `titleSky`, `titleCity` and `titleLedge`, `titleHall` the hall of the other menus, `titleFires`…; the menus' own stages in `menu*.ts`). |
+| `src/render` | The 3D table: `scene/` (`world.ts` ties together `board` (`boardPlan`, then floor, walls, posts and pieces), `tiles`, `cutaway`, `lights`, `veil`, `camera`, `overlay`, `furnish` (furniture, doors, chests), `figures`, `pieces`, `terrain`, `hazards`, `loot`, environment textures (`environ*`), a setting's own things (`dressing/`), air, fog of war; on big boards `boardChunks` and `chunks` (the board built per chunk), `stream` (far things parked), `batch` (props instanced); the Deep Vaults' `delveDecor`, `keys`, `webs`; an open-air board's land in `outdoors`, `landForms` and `landDress`, and the great scenes of single boards in `setPieces/`), `vale/` (the lands' maps, a recipe each in `vale/lands/`), `biomes.ts` (the ten settings under ground, the twelve open-air ones, eight of them in `lands.ts`, and the room themes), `models/` (figures: `figureAssets.ts` loads and frees them, `gltfRig.ts` plays them, with `rigParts` and `rigShader`; `kit*.ts` and `pieceKit.ts` are the shared parts, materials and cache; `furniture` (with `furnitureMore`), `props` (doors, chests, traps, altars, stairs, torches; `propShell` what both share), `decor` (with `decorMore`), the room pieces, a file each (`barrel`, `chandelier`, `lever`, `statue`, `bridge`, `bonePile`, `ritualCircle`), `furnishPieces` (shrine, portcullis), `terrainPieces` (mine cart, rails, vents), `terrainTiles` the things built from them (`setpieceKit` the textures the set pieces share); `eliteAura` (the elite figures' auras); the Deep Vaults' `doorworks`, `column`, `variants` (monster variants' looks), `captive`), `fx/` (particles and the effect tables), `anim/` (one handler per engine event, `animator.ts` plays them; `mirror.ts` what each event changes in the copy of the state they draw the fog from), `post.ts` (quality tiers), `tasks.ts` (timed per-frame jobs), `canvas.ts`, `geometry.ts`, `glsl.ts` (shared canvas, mesh and shader helpers), `dice3d.ts`, `title.ts` (the menus' backdrop, its parts in `title*.ts`: `titleKit` the shared pieces, `titleVista` the view over the city, made of `titleSky`, `titleCity` and `titleLedge`, `titleHall` the hall of the other menus, `titleFires`…; the menus' own stages in `menu*.ts`). |
 | `blender` | The figure pipeline: `lib/` (helpers), `figures/<id>.py` (one script per figure), `src/*.blend` (editable scenes), `previews/*.jpg`. See `blender/README.md`. |
 | `public/models` | The packed figures the game loads (`<id>.glb`). |
 | `public/bestiary`, `public/relics` | The catalogue's creatures, and its items with their pictures (see Catalogue). |
 | `public/scenery` | The modelled furniture, decor, doors and traps (see Scenery). |
-| `public/items`, `public/traders` | The plain items' pictures and the traders' portraits. |
+| `public/items`, `public/traders` | The plain items' pictures, and the portraits of the traders and villagers. |
+| `public/lands` | A picture of each land's map, for the choice of a land. |
 | `json` | The 526 prompts the catalogue is modelled from. |
 | `music` | The music pipeline: `prompts.json` (one prompt and the chosen seed per track), `generate.py` (runs them in ComfyUI), `loop.py` (makes a seamless loop), `analyze.py`. See `music/README.md`. |
 | `public/music` | The loops the game plays (`<setting>.ogg`) and `loops.json` (loop points, take, prompt). |
@@ -62,11 +63,11 @@ npm run delve:wins # the bot's win rates on generated floors
 | `src/ui` | React screens and HUD (see Interface); the chronicle stores translatable references, not strings. `app/` holds what `App.tsx` keeps for the whole session, `screens/game/` the game screen's hooks and pure helpers (play, orders, picking, target modes), `market/` the camp's stalls, `hud/keys.ts` the one key table, `contentText.ts` every rule text built from content numbers. |
 | `src/dev` | The developer drawer (see Developer tool). Dev server only: the production build drops it. |
 | `editor` | The level editor (see Level editor and `editor/README.md`). Not part of the build: what it shares with the game is in `src/scenario`. |
-| `bot` | The scripted players of the tests, the balance scripts and the editor's simulator: `bot.ts` plays a quest (`goals.ts` where to go, `actions.ts` what to do there, `doors.ts`, `sidequests.ts`), `botCamp.ts` trades and dresses between two, `fuzz.ts` takes any legal action; `kits.json` what companies hold as a campaign goes on. |
-| `docs` | `story.md`: the story, its facts that must not move, the voices, and the words of both languages to use for each thing. |
-| `tests` | Vitest suites; in some, the bot plays every quest over many seeds. |
-| `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`), `items.ts` (the plain items' pictures), `catalogue.ts` (the catalogue's models), `dev/cycles.ts` (import cycles, and the layers: its table `MAY` says what each folder may import), `dev/rulesHash.ts` (rules fingerprint, and the generated floors' `delve-gen-*` lines), `dev/delve.ts`, `delveRun.ts`, `delveWins.ts`, `delveBench.ts`, `dailyWins.ts` (generated floors: maps, a run, the bot's win rates, timings, the coming days' vaults), `dev/valeRun.ts` and `dev/valeGold.ts` (Harrow Vale: the bot's win rates, a company's gold), `campaignRun.ts` (the campaign with one kept company), `dev/fuzz.ts` (the random player), `dev/devServer.ts` (the dev dashboard's back end). |
-| `dev` | The dev dashboard (`/dev/` on `npm run dev`, see Dev dashboard): `index.ts` (the dashboard), one page per tool (`characters`, `voices`, `catalogue`, `scenery`, `props`, `setpieces`, `environments`, `vale` (the world map), `fx`, `dice`, `title`, `spells`, `audio`, `music`, `checks`), `sceneHash.ts` (scene fingerprint), `uiSweep.ts` (layout check: `uiStory.ts` its looks at a company far into the story, `uiSteps.ts` how it walks, `uiAudit.ts` what it finds), `stage.ts` (the 3D stage the previews share) and `kit/` (the tool list, the look and controls, the checks). Not part of the build. |
+| `bot` | The scripted players of the tests, the balance scripts and the editor's simulator: `bot.ts` plays a quest (`goals.ts` where to go, `actions.ts` what to do there, `doors.ts`, `sidequests.ts`), `botCamp.ts` trades and dresses between two, `fuzz.ts` takes any legal action and `fuzzRoad.ts` travels a land at random; `kits.json` what companies hold as a campaign goes on. |
+| `docs` | `story.md`: Harrow Vale's story, its facts that must not move, the voices, and the words of both languages to use for each thing. `worlds.md`: the four other lands, their stories, and why they are built as they are. `scenery.md`: the list of the scenery. |
+| `tests` | Vitest suites; in some, the bot plays Harrow Vale's chapters over many seeds. `regions/`: a suite for each other land; `editor/`: the level editor's. |
+| `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`), `items.ts` (the plain items' pictures), `catalogue.ts` (the catalogue's models), `dev/cycles.ts` (import cycles, and the layers: its table `MAY` says what each folder may import), `dev/rulesHash.ts` (rules fingerprint, and the generated floors' `delve-gen-*` lines), `dev/delve.ts`, `delveRun.ts`, `delveWins.ts`, `delveBench.ts`, `dailyWins.ts` (generated floors: maps, a run, the bot's win rates, timings, the coming days' vaults), `dev/valeRun.ts` and `dev/valeGold.ts` (the lands: the bot's win rates in side quests and ambushes, a company's gold), `campaignRun.ts` (a land's campaign with one kept company), `dev/fuzz.ts` (the random player), `dev/devServer.ts` (the dev dashboard's back end). |
+| `dev` | The dev dashboard (`/dev/` on `npm run dev`, see Dev dashboard): `index.ts` (the dashboard), one page per tool (`characters`, `voices`, `catalogue`, `scenery`, `props`, `setpieces`, `environments`, `vale` (the lands' maps), `fx`, `dice`, `title`, `spells`, `audio`, `music`, `checks`), `sceneHash.ts` (scene fingerprint), `uiSweep.ts` (layout check: `uiStory.ts` its looks at a company far into the story, `uiSteps.ts` how it walks, `uiAudit.ts` what it finds), `stage.ts` (the 3D stage the previews share) and `kit/` (the tool list, the look and controls, the checks). Not part of the build. |
 
 The folders are layers, and each imports only from those it may (types too); `npm run cycles` fails on
 any other import:
@@ -104,7 +105,7 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | A terrain | `TERRAINS` (`engine/types.ts`), `TERRAIN_RULES` (`content/terrain.ts`) | `TERRAIN_LOOKS` (`render/scene/terrain.ts`) and `LAYERS` (`render/models/terrainTiles.ts`), texts |
 | A room piece (barrel, lever…) | `PIECE_TYPES`, `content/pieces.ts`, its use in `INTERACT` (`engine/interact.ts`) and `interactTargets` (`engine/queries.ts`, which gives its kind and tiles) | `PIECES` (`render/scene/pieces.ts`), its button in `USE_OF` and `USE_ICON` (`ui/hud/heroButtons.ts`), `act.<kind>` texts |
 | Furniture or decor | the quest's `furniture` list | `FURNITURE` (`render/models/furniture.ts`), `DECOR` (`render/models/decor.ts`) |
-| A quest setting | `BIOMES` (`engine/types.ts`) | `BIOME_DEFS`, `ROOM_THEMES`, `BUILDINGS` (`render/biomes.ts`), `OUTSIDES` (`render/scene/dressing.ts`), `AIR` (`render/scene/air.ts`), a music loop |
+| A quest setting | `BIOMES`, and `OPEN_AIR` for one under the sky (`engine/types.ts`), its event cards (`content/events.ts`) | `BIOME_DEFS`, `ROOM_THEMES`, `BUILDINGS` (`render/biomes.ts`; an open one of the four other lands in `render/lands.ts`), `OUTSIDES` (`render/scene/dressing.ts`), `GLYPHS` (`render/menuMapSheet.ts`), `PRESETS` (`game/ambience/presets.ts`), a music loop, `BIOME_CATALOG` (`editor/core/catalog.ts`) |
 | A delve floor size or theme | `DELVE_SIZES` (`content/delve/spec.ts`), the biome, theme, furniture and monster tables in `content/delve/generate.ts`; `npx tsx scripts/dev/delve.ts <size> [floors] [seeds] --map` checks it, `scripts/dev/delveWins.ts` gives the bot's win rate | `delve.size.<id>` and `.desc` texts |
 | A delve room shape | `ROOM_SHAPES` (`engine/types.ts`), its mask, size and weights in `content/delve/roomShapes.ts` (tested in `tests/roomShapes.test.ts`) | its colour in the drawer (`dev/roomsSection.tsx`) |
 | Delve-only furniture or decor | `FurnitureType`, the theme rows of `FURNITURE_OF` (`content/delve/generate.ts`) | `models/furnitureMore.ts` or `models/decorMore.ts`, listed in `FURNITURE` or `DECOR`'s delve part, and `scene/delveDecor.ts` for decor by room theme |
@@ -114,17 +115,18 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | A depths monster or a variant | a `MONSTERS` row with `deep: true` (and `base` for a variant that wears another kind's figure), its rule in `engine/foeWays.ts` (and, if it moves someone, its landing in `eventful` there), its chances in `content/delve/upgrades.ts`; a champion kind in `championTypes` (`content/sidequests.ts`, never one that rises) | a figure, or a `VARIANT_LOOKS` row (`render/models/variants.ts`) for a variant; `monster.<id>.*` texts |
 | A side quest kind | `SIDEQUEST_KINDS` (`engine/types.ts`), its placing in `PLACE` (`content/delve/sidequests.ts`), its numbers, reward and XP in `content/sidequests.ts`, its rules in `engine/sidequest.ts` (and its tile in `sidequestSpot`), its checks in `checkSidequests` (`engine/validate.ts`), the bot's way to it in `sideGoal` and `tour` (`bot/goals.ts`) | `ui/sidequests.ts`, `render/anim/sidequest.ts`, `side.<kind>.*` texts |
 | Experience, a level or a talent | every number in `content/growth.ts` (`XP`, `XP_FOR_LEVEL`, `CAMPAIGN`, `TALENT_PATHS`, `TALENT`, `FOE_MATCH`); a new reason in `XpReason` (`engine/types.ts`) and a `gainXp` call where it happens | `talent.<id>.*` and `path.<id>.*` texts, `TALENT_ICON` (`ui/camp/Talents.tsx`), `ui/camp/LevelUp.tsx`, `ui/hud/Growth.tsx`; what the level-up screen suggests, and the bot takes, in `ADVICE` (`content/growth.ts`) |
-| A quest | `content/quests/<id>.ts`, listed in `QUESTS` (`content/quests/index.ts`). `habitats`: whose creatures its rooms draw each game; `fixed: true` on a monster keeps it. `prize`: a find, a rune or `'random'`. `traders`: who stands on the map, and where. `depth` only if its order does not give the right one (`content/depth.ts`). `npx tsx scripts/showquest.ts <id>` checks it | a spot on the war table (`SITES` in `render/menuStages.ts`, tested), `quest.<id>.*` texts, `result.<id>.spoken` (what the victory leads to, on the results screen) and, if its boss speaks, `foe.<id>.line`; its place in the story: `docs/story.md` |
-| A place in Harrow Vale | `PLACE_IDS`, `PLACES` (`story` for a chapter of the campaign), what it offers once won (`deed`, `again`), its roads in `TRACKS`, every number in `VALE` (`content/world/places.ts`); its quest in `content/world/quests.ts`, listed in `WORLD_QUESTS` | its small model on the map (`placeThings` in `render/vale/things.ts`), `place.<id>.*` and `quest.vale.<id>.*` texts |
-| A card or a line of the epilogue | `EPILOGUE` (`content/ending.ts`): its place and hour, whose face, and its lines with the facts they need (the first match is told; the last of a card's first list needs none) | `epilogue.<card>` and `epilogue.<card>.<line>` texts |
-| A kind of ambush, or a ground for one | `WILD_KINDS` (`content/world/ids.ts`: a new one changes what every seed asks), its entry in `STAGE` and its numbers (`content/world/wild.ts`); a ground in `LAYOUTS` (`content/world/wildGround.ts`) | `quest.wild.<kind>.*` texts (`writtenText`, `ui/text.ts`) |
+| A chapter | Harrow Vale's: `content/quests/<id>.ts`, listed in `chapters` (`content/world/regions/vale/index.ts`); another land's: `chapters.ts` of its folder. `habitats`: whose creatures its rooms draw each game; `fixed: true` on a monster keeps it; `lair` on a named boss is where its second act begins (it goes to ground and comes up there; text `<name>.lair`). `prize`: a find, a rune or `'random'`. `traders`: who stands on the map, and where. `depth` only if its order does not give the right one (`content/depth.ts`). `npx tsx scripts/showquest.ts <id>` checks it | a spot on the war table (`SITES` in `render/menuStages.ts` for Harrow Vale, tested; the other lands' is the place on their map), `quest.<id>.*` texts, `result.<id>.spoken` (what the victory leads to, on the results screen) and, if its boss speaks, `foe.<id>.line`; its place in the story: `docs/story.md` |
+| A land | see A new land, step by step | |
+| A place in a land | its id in the land's `ids.ts`, `PLACES` (`story` for a chapter of the campaign), what it offers once won (`deed`, `again`) and its roads in `TRACKS` (`places.ts` of the land; the numbers of all the lands: `VALE` in `content/world/places.ts`); its quest in the land's `quests.ts` | its small model on the map (`furnish` in the land's recipe, `render/vale/lands/`), `place.<id>.*` and `quest.<land>.<id>.*` texts |
+| A card or a line of the epilogue | `EPILOGUE` (`content/ending.ts`; the other lands': `ending.ts` of theirs): its place and hour, whose face, and its lines with the facts they need (the first match is told; the last of a card's first list needs none) | `epilogue.<card>` and `epilogue.<card>.<line>` texts |
+| A kind of ambush, or a ground for one | `WILD_KINDS` (`content/world/ids.ts`: a new one changes what every seed asks), its entry in `STAGE` and its numbers (`content/world/wild.ts`); a ground in `LAYOUTS` (`content/world/wildGround.ts`); a board that changes needs `WILD_GEN` raised (`ids.ts`) | `quest.wild.<kind>.*` texts (`writtenText`, `ui/text.ts`) |
 | An objective | `Objective`, `OBJECTIVE_NEEDS_EXIT` (`engine/types.ts`), how it is won (`engine/outcome.ts`), who may leave by the exit (`mayLeave`, `engine/queries.ts`), its checks (`engine/validate.ts`), the bot's way (`mainGoal`, `bot/goals.ts`), the editor's `OBJECTIVES` (`questSchema.ts`) and `OBJECTIVE_CATALOG` (`catalog.ts`) | `objectiveProgress` (`ui/objective.ts`), `objective.<kind>` texts |
-| A villager, or something they say | `FOLK_IDS` (`content/world/folk.ts`), `TALKS` (`content/world/talks.ts`: lines, answers, the facts they need and give, and `hero` for an answer only one hero can give), or a quest's own `talks`, which stand in for them there (`talksOf`, `engine/talk.ts`), where they stand in the quest's `folk` (with `when`, only once those quests are won; in a scenario, any fact of the chapters before), their village in `FOLK_HOME`; an errand of words alone, its steps in `ERRANDS` | a figure (`blender/figures/villagers.py`, `LIGHT_FIGURES`; or one already met, `folkFigure`) and its portrait in `public/traders`, `folk.<id>.*` and `talk.<id>.*` texts (an answer given in many places: `talk.any.*`), `errand.<id>`; `tests/story.test.ts` plays the whole story |
-| Something done in the vale that is felt in a chapter, or a chapter's small puzzle | a row in `ECHOES` (`content/world/echoes.ts`; once shipped, only add to the end of its lists), and in `TALES` | `echo.<id>`, `tale.echo.<id>`; `tests/echoes.test.ts` checks every mix of them |
-| A line of the logbook | for a fact, a row in `TALES`; for something told that points to a place, one in `LEADS` (`content/world/log.ts`); a promise needs none | `tale.<fact>`, `lead.<id>`, and `todo.<fact>` for a step of `ERRANDS`; `tests/logbook.test.ts` fails for a fact with no line |
+| A villager, or something they say | the land's `ids.ts` and `TALKS` (`talks.ts` of the land, with the helpers of `content/world/talkKit.ts`: lines, answers, the facts they need and give, and `hero` for an answer only one hero can give), or a quest's own `talks`, which stand in for them there (`talksOf`, `engine/talk.ts`), where they stand in the quest's `folk` (with `when`, only once those quests are won; in a scenario, any fact of the chapters before), their village in `folkHome`; an errand of words alone, its steps in `ERRANDS` | a figure (`blender/figures/villagers.py` or `<land>_folk.py`, `LIGHT_FIGURES`; or one already met, `folkFigure`) and its portrait in `public/traders`, `folk.<id>.*` and `talk.<id>.*` texts (an answer given in many places: `talk.any.*`), `errand.<id>`; `tests/story.test.ts` plays Harrow Vale's whole story, `tests/regions/<land>.test.ts` the others' |
+| Something done in a land that is felt in a chapter, or a chapter's small puzzle | a row in `ECHOES` (`echoes.ts` of the land; once shipped, only add to the end of its lists), and in `TALES` | `echo.<id>`, `tale.echo.<id>`; `tests/echoes.test.ts` and the lands' suites check every mix of them |
+| A line of the logbook | for a fact, a row in `TALES`; for something told that points to a place, one in `LEADS` (both in the land's `log.ts`); a promise needs none | `tale.<fact>`, `lead.<id>`, and `todo.<fact>` for a step of `ERRANDS`; `tests/logbook.test.ts` fails for a fact with no line |
 | A talk by the campfire | `FIRESIDE` (`content/fireside.ts`): its lines, the facts some need, the player's choice; what brings two heroes closer and what a rank gives, in `BOND` (`content/bonds.ts`) | `fire.<pair>.<rank>.*` texts in both languages; `tests/bonds.test.ts` walks every way through every talk |
 | A scene on the road | `ROAD` (`content/road.ts`): two options, their price, odds and effects | its picture in `SCENES` (`ui/camp/RoadArt.tsx`), `road.<id>.*` texts |
-| A boss's great move | `MOVES`, and the boss's two acts in `BOSS_ACTS` (`content/bosses.ts`) | its name in both languages is in its `MOVES` row (read as `sig.<id>`); the boss's `<name>.phase` line; the level editor lists it by itself |
+| A boss's great move | `MOVES`, and the boss's two acts in `BOSS_ACTS` (`content/bosses.ts`); tiles of a new shape, a `Mark` (`content/bestiary/traits.ts`) and its row in `engine/traits/omens.ts` | an `omen.mark.<kind>` text for a new shape; its name in both languages is in its `MOVES` row (read as `sig.<id>`); the boss's `<name>.phase` line; the level editor lists it by itself |
 | An oath | `OATH_IDS`, `OATHS` (`content/reckoning.ts`), its effect where the rule lives | `oath.<id>` and `.desc` texts |
 | A blessing | `BLESSING_IDS`, `BLESSING`, `BLESSING_N` (`content/blessings.ts`), its effect where the rule lives | `blessing.<id>` and `.desc` texts |
 | A deed | `DEEDS` (`content/deeds.ts`): a test on what the quest and the book hold | `DEED_ICON` (`ui/camp/deedIcons.ts`), `deed.<id>` and `.desc` texts |
@@ -133,7 +135,7 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | A trophy | `TROPHY_IDS`, `trophyOf` (`content/trophies.ts`): which foes leave it | its picture (`TROPHIES` in `blender/items.py`, `npm run items -- trophies`), `trophy.<id>*` texts |
 | An order | `ORDERS` (`content/orders.ts`): a worn find, its trader, the chapter that opens it and its trophies; a better grade opens later (tested) | nothing: it reads the find's own texts |
 | A find | `FINDS` (`content/finds/finds.ts`): worn, used, gem or rune; no two alike (tested). What powers there are: `content/finds/powers.ts` | its row in `content/catalogue` and its recipe (see Catalogue); its rule text is made from its numbers. Its tier is the grade the player sees (`content/finds/grades.ts`) |
-| A relic | `RELICS` (`content/finds/legends.ts`): its quest, who tells of it, its deed, what it wakes | the find in a chest or as the prize of that quest; `legend.`, `tale.woke.`, `lead.relic.`, `talk.<teller>.relic.` texts; a new kind of deed: `DEED_KINDS`, `engine/finds/deeds.ts`, `relic.deed.*` |
+| A relic | `RELICS` (`content/finds/legends.ts`), in its land's list: its quest, who tells of it, its deed, what it wakes | the find in a chest or as the prize of that quest; `legend.`, `tale.woke.`, `lead.relic.`, `talk.<teller>.relic.` texts; a new kind of deed: `DEED_KINDS`, `engine/finds/deeds.ts`, `relic.deed.*` |
 | A set | `SETS` (`content/finds/sets.ts`): two or three finds, each in one set only; `shared`: worn between the company | `set.<id>.name` |
 | A catalogue creature | its numbers and traits in `content/bestiary/creatures.ts`, and one home in `habitats.ts`: a habitat, `NAMED` or `LORDS` | its row in `content/catalogue` and its recipe (see Catalogue) |
 | An engine event's animation | the event in `engine/types.ts` | a handler in `render/anim/*.ts` (gathered by `render/animator.ts`); what it changes in the animator's copy of the state (fog, sightings) in `MIRROR` (`render/anim/mirror.ts`, `null` for nothing; `tests/animMirror.test.ts` checks it against the rules), applied by `cx.mirror(e)` where the change shows |
@@ -188,12 +190,12 @@ each of them has its picture.
 
 ## Catalogue
 
-The 255 finds and 283 creatures of the campaign and the Deep Vaults. `json/` holds 526
+The 255 finds and 283 creatures of the lands and the Deep Vaults, in 526 models. `json/` holds 526
 prompts, whose list of names comes from Dungeon Crawl Stone Soup 0.35 (crawl.develz.org); the
 models, and the names players will see, are original.
 
-- `src/content/catalogue/` has one row per model (id, family, tier, EN and FR names) and the size
-  limits. `dev/catalogueSource.ts` says which prompt each one answers: it stays out of the build.
+- `src/content/catalogue/` has one row per find and creature (id, family, tier, EN and FR names) and the size
+  limits. The twelve relics of the four other lands have no model of their own: `as` names the find they look like. `dev/catalogueSource.ts` says which prompt each one answers: it stays out of the build.
 - `blender/recipes/` has one short recipe per model, made from the builders in `blender/families/`.
 - `npm run catalogue` builds the entries that have no model yet, `npm run catalogue -- <id>` some
   of them, `-- --all` every one. An item takes a few seconds, a creature one to two minutes; three
@@ -208,17 +210,19 @@ models, and the names players will see, are original.
 
 Modelled things to furnish the dungeon with: 380 models, and 8 grounds drawn in code. `docs/scenery.md` lists them all
 (name, size, where it belongs, description); the table is `src/content/scenery/`, the files are in `public/scenery/`.
-The ten campaign quests and the Deep Vaults have them, and the level editor can place them.
+Every campaign and the Deep Vaults have them, and the level editor can place them.
 
 - **Looks.** `src/content/delve/looks.ts` dresses a floor once it is laid out: furniture, doors and traps get a look, rooms get a few
   more pieces, and the floor, the walls and the ceiling some decor. A look never changes a rule. A piece seen on the floor is
   drawn again far less often, and a floor uses 50 different models at most, 68 on a large one (about 2 MB of graphics memory each).
-- **The ten quests' looks** are content, in `src/content/quests/looks.ts` (laid over each quest by `dressing.ts`): change them by hand,
+- **The other lands' boards** have theirs in `decor.ts` of each land: things for the eye alone, laid into the quests when the tables are made
+  (`content/world/decor.ts`).
+- **Harrow Vale's ten chapters** have looks as content too, in `src/content/quests/looks.ts` (laid over each quest by `dressing.ts`): change them by hand,
   or draw a quest again with `npx tsx scripts/dev/dressQuests.ts <quest>=<draw>`. The script keeps clear what the vale's
-  echoes (`content/world/echoes.ts`) may put on the board.
+  echoes (`regions/vale/echoes.ts`) may put on the board.
 - **A written quest whose board changes** needs `QUEST_GEN` raised (`src/content/quests/index.ts`): a quest under way on the old
   board is dropped, its campaign is kept. `npx tsx scripts/winrates.ts` says what the change did to the balance.
-- **Traps, tools and grounds with rules** (10, 14 and 8) are written into the ten quests' files; on generated floors `src/content/delve/hazards.ts` places them. Their rules are in
+- **Traps, tools and grounds with rules** (10, 14 and 8) are written into the quests' files; on generated floors `src/content/delve/hazards.ts` places them. Their rules are in
   `src/engine/trapWays.ts` and `tools.ts`; their numbers and texts are on the game's Help page.
 - Only the models a floor needs are loaded; a model that does not come leaves the plain look in its place.
 
@@ -276,15 +280,22 @@ between the title, company, campaign, camp and results screens. It has two place
   (`titleLedge`);
 - the hall (`titleHall.ts`), built the first time it is needed: the four heroes on plinths for the
   company and the camp's traders (the chosen hero steps into the light; they cheer a victory), and
-  a candlelit war table with a map of the descent for the campaign.
+  a candlelit war table for the campaign, with a map of the descent under Varnhold, or of the other land.
 
 Between the two the picture fades through dark; inside the hall the camera glides from stage to
 stage. Screens ask for a stage through `src/ui/stage/menuStage.ts`; on phones held upright the
 scene sits above the panels.
 
 The title menu (`ui/screens/Title.tsx`, the `title-*` classes of `forge.css`) has one main button:
-begin, the campaign, or the quest under way. Without a campaign, Harrow Vale, the Deep Vaults and
+begin, the campaign, or the quest under way. Over it stand the saved companies, up to six (`SaveSlots`), each with its land and how
+far it is; the map entry and the line under the title go by the land of the chosen one. Without a campaign the map, the Deep Vaults and
 Today's vault are greyed with a lock; a press points at the button that begins one.
+
+A new campaign begins with its land (`ui/screens/Lands.tsx`): five pictures, the chosen one open with its story and its travel
+rule, and under them the slot the company is kept in. It goes to a free one by itself (`freeSlot`, `ui/slots.ts`), and over another
+company only if the player says so. Then come the company (`PartySetup.tsx`) and the opening's pages; Harrow Vale's
+campaign starts at the camp, the others on their map. The emblem, colour and picture of each land are in `ui/lands.ts`; a text that says something else
+outside Harrow Vale has a second key ending in `.away` (`landKey`, `i18n/index.ts`).
 
 In a quest, the HUD pieces publish their measured heights as CSS variables so the others can
 stay clear of them: `--topbar-h` (the top bar, whose title and objective may take two lines),
@@ -386,7 +397,8 @@ against what they wear there (`wornChange`, `engine/finds/compare.ts`), and who 
 `engine/finds/worth.ts`, the bot's own measure). A find just gained is marked new until it is looked at (`HeroFinds.fresh`).
 
 Twenty-four finds are **relics**, twelve of Harrow Vale's and three of each other land's (`LAND_RELICS`): a deed done while wearing one wakes a second power (`countDeeds`, after each step). The count
-(`HeroFinds.deeds`) goes with the find from hand to hand, and a company never draws a second one. **Sets** of two or three
+(`HeroFinds.deeds`) goes with the find from hand to hand, and a company never draws a second one. No draw gives a relic of the
+four other lands (`NEVER_DRAWN`): each lies in its one quest. Nor do those lands' chests and stalls hold Harrow Vale's (`strangeFinds`). **Sets** of two or three
 give a bonus to who wears them; what companions wear of a shared set is noted in `HeroFinds.kin` (`linkSets`), and draws
 lean to the missing pieces of a set begun (`FIND_LOOT.set`). Both go through `activePowers` (`content/finds/sum.ts`), so the
 dice, the comparison and the bot all count them.
@@ -399,7 +411,7 @@ monster on a dark tile is seen only from next to it. The Ash Tide (`src/content/
 rises every round and with searches and traps; kindling a brazier, sealing an altar, a shrine
 or lantern oil push it back. Each level makes monsters faster, then brings wanderers, then
 stronger blows. From round 3 a dungeon event card is drawn each round (`src/content/events.ts`:
-shared cards plus two per setting), and the first step into a room may bring an ambush, an
+shared cards plus two for each setting under ground), and the first step into a room may bring an ambush, an
 omen, a shrine or a hidden purse. The rules are in `src/engine/tide.ts`; the 3D side is
 `scene/terrain.ts` (terrain layers from `models/terrainTiles.ts`), `scene/mood.ts` (fog,
 light and ash follow the tide) and the set pieces: `models/terrainPieces.ts` (the mine cart,
@@ -408,7 +420,7 @@ a file for each room piece (`models/barrel.ts`…), previewed in the dev dashboa
 
 ## Places beyond the dungeon
 
-Four quests leave the halls behind. The Bellfield is a churchyard under the night sky, with
+Four chapters of Harrow Vale's campaign leave the halls behind. The Bellfield is a churchyard under the night sky, with
 low broken walls and ghouls waiting in open graves. The Rope Galleries cross deep chasms on
 rope bridges and narrow ledges. In the Sunken Quarter the water rises every few rounds (a
 repeating quest trigger with `flood`). In the Falling Hall, slaying the warden starts the
@@ -451,7 +463,8 @@ choice of trinket is `ui/hud/TrinketOffer.tsx`.
   Deep Vaults' lords. No blow carries a boss past `phase2At`. A move with a `mark` is announced at the end of the boss's turn
   (`engine/traits/omens.ts`: who and which tiles, how many wounds break it, when it falls) and hatched on the board
   (`render/scene/omenMarks.ts`); one without comes at once. A few marks follow the heroes instead of standing on tiles (`follows`:
-  who stands apart, who stands together), and `still` strikes whoever moved. A hold never costs a boss its turn (`engine/hold.ts`, the one door for
+  who stands apart, who stands together), and `still` strikes whoever moved. The masters of the four other lands have moves of their own, with shapes
+  such as rings going out from the boss (`waves`), eight straight lines (`star`) or the side it does not look away from (`side`). A hold never costs a boss its turn (`engine/hold.ts`, the one door for
   every hold): it takes the announced move, or its walk, and then nothing holds it for `BOSS.steadyRounds` rounds. A new move
   needs a name (in its row) and a different answer from the others; a named boss, its `<name>.phase` line. A boss with a `lair`
   on its placement goes to ground at `phase2At` and comes up there (`<name>.lair` line).
@@ -479,7 +492,7 @@ time, and up to a limit by quest, by delve and on the road (`TROPHY`). The smith
 fittings. One order can be the company's goal, whose progress is told wherever a trophy counts.
 
 Before anything is won the camp shows only the way in, the settings and Help (`untried`, `ui/camp/untried.ts`): the
-stalls, spells, fire, vale and logbook come with the first victory, and the road's scenes with the second.
+stalls, spells, fire, map and logbook come with the first victory, and the road's scenes with the second.
 
 They restock after each quest won, deeper as the campaign goes on (`campDepth`). After the first victory the apothecary has
 one bargain within reach of a first purse (`BARGAIN`, `content/traders.ts`). A trader on a quest's
@@ -498,7 +511,7 @@ The first quest's chests and a relic's chest never surprise. The same seed gives
 ## The company between two quests
 
 - **Levels** (`CAMPAIGN`, `content/growth.ts`; `companyLevel`, `risen`, `choose` in `engine/campaign.ts`): one for
-  each chapter won for the first time and one for two of the vale's quests, from 1 to 10. Each asks every hero for
+  each chapter won for the first time and one for two of the land's side quests, from 1 to 10. Each asks every hero for
   one choice (`nextChoice`), kept for good in `PartyHero.rises` and `talents`: +1 Body, Mind or movement (each up to
   a cap), or a talent at levels 3, 5, 7 and 9. One screen asks the four at once (`ui/camp/LevelUp.tsx`), with the numbers
   before and after and a suggestion (`advised`, `engine/growth.ts`); a choice put off waits at the camp, up to `CAMPAIGN.waits`
@@ -511,15 +524,16 @@ The first quest's chests and a relic's chest never surprise. The same seed gives
   seed, so loading a save again changes nothing.
 - **Bonds** (`content/bonds.ts`, `engine/bonds.ts`): each pair of heroes earns points in a quest won for a friend
   raised, one tended, and foes felled side by side, each once a quest. A rank opens a talk by the fire
-  (`content/fireside.ts`, `engine/fireside.ts`, `ui/camp/Campfire.tsx`), at the camp or on the vale's map, and the
+  (`content/fireside.ts`, `engine/fireside.ts`, `ui/camp/Campfire.tsx`), at the camp or on the land's map, and the
   last two give a small perk. A quest keeps the ranks it began with (`GameState.bonds`); without them it counts nothing.
 - **Blessings** (`content/blessings.ts`): one at a time rests on the company until its next victory.
 
 ## Sound
 
-The music is dark medieval folk: one loop per setting (the title screen, the ten quest
-settings, Harrow Vale's map and its four open-air settings) and a percussion loop for combat, generated with Stable Audio 3 in ComfyUI Desktop
-(`music/README.md` has the prompts, and how to make or replace a track). `src/game/music.ts`
+The music is dark medieval folk: 29 loops, one for the title screen, for each land's map (`vale`, `coastmap`, `dunesmap`, `rimemap`,
+`deepmap`) and for each of the 22 settings, and a percussion loop for combat, generated with Stable Audio 3 in ComfyUI Desktop
+(`music/README.md` has the prompts, and how to make or replace a track). The twelve of the four newer lands are provisional takes:
+nobody has chosen them by ear yet (`/dev/music.html` plays them beside the others). `src/game/music.ts`
 plays them: it cross-fades between settings, loops only the seamless inner part of each file,
 and brings the war drums in when foes are in sight and out slowly after the fight. A loop is
 kept on the device once it has played, or all of them with the offline download in Settings.
@@ -543,6 +557,9 @@ trigger tells (`msg.*`), a victory. The words are always on screen; the voice on
 `src/game/voice.ts` plays one line at a time, with the music lowered under it, and stops when the text
 goes, the screen changes or the page is hidden. `useVoice(key)` reads the text a component shows.
 
+- **Made so far**: 821 lines in each language, Harrow Vale's and what every land shares (the heroes, the talks by the fire, the
+  road). The people, places and quests of the four other lands have their voices cast in `voice/voices.json`, but no recording yet: their texts are
+  silent, some 1,500 lines a language. `npx tsx voice/lines.ts --count` counts all there is to say.
 - `public/voice/manifest.json` lists the lines that exist, each with a hash of the text it was made
   from: **a text that is edited falls silent** until its line is made again. A missing file does nothing.
   With an empty manifest there are no voices, and Settings does not show their volume.
@@ -572,56 +589,86 @@ npx tsx voice/pack.ts                                # the good ones into public
 
 After an edit to a text, run the last lines again: only what changed is made. `generate.py` lists the
 lines that still fail; they are not shipped.
-All the lines, in both languages, are about 3 h 59 of speech and 59 MB. None is fetched before it is
+The lines made so far, in both languages, are about 3 h 59 of speech and 59 MB. None is fetched before it is
 played. A word the model reads wrongly whatever the seed is respelt for it in `SPELT` (`voice/speech.py`).
 
-## Harrow Vale (the open air)
+## The five lands (the open air)
 
-The title menu's and the camp's **Harrow Vale** (locked on the title until there is a
-campaign) opens a region the campaign's company travels on a 3D map (`render/vale`, below; `ui/screens/Vale.tsx` the screen).
-What the company knows of it is `Campaign.world` (`engine/vale.ts`): the place, the day and its
+| Land (`id`) | Campaign | Its two kinds of open ground | Its travel rule |
+| --- | --- | --- | --- |
+| Harrow Vale (`vale`) | The Debt of Varnhold, 10 chapters | `forest`, `peaks`, and the city's `streets` | none of its own: roads are more dangerous at night |
+| The Wrack Coast (`coast`) | The Bell Below, 8 | `shore`, `skerries` | the tide: a causeway is dry in the morning and at dusk only |
+| The Amber Waste (`dunes`) | The Longest Noon, 8 | `dunes`, `canyon` | the heat: a road set out on at noon costs a meal more, and the nights are the safer |
+| The White Marches (`rime`) | The Winter That Was Kept, 8 | `tundra`, `glacier` | the cold: a night in the open costs a meal more, and on days of snow each road over the ice a watch more |
+| The Greendeep (`deep`) | What the Trees Keep, 8 | `greendeep`, `mire` | the glow: a fungus path can be followed at dusk and by night only |
+
+A campaign is played in one land, and leaves it only with the next Reckoning (`Campaign.region`; none is Harrow Vale, as in old saves). Harrow Vale has 24 places, each
+other land 21: two villages, eight chapters, four side quests, four places by the way and three secret ones, with eight people to talk to. `docs/worlds.md` has
+their stories. The company travels its land on a 3D map (`render/vale`, below; `ui/screens/Vale.tsx` the screen), from the title menu and the camp.
+What it knows of the land is `Campaign.world` (`engine/vale.ts`): the place, the day and its
 four watches, meals, what each place's deed gave, and *facts*: short strings the talks and quests
 add (`take:wolves`, `won:wolves`, `paid:wolves`) and everything else reads. `engine/journey.ts` is
 what the company does there: walk, camp, sleep, eat, do what a place offers, and what it had better do
 next (`nextErrand`: its chapter, or a promise that is nearer; the screen's pointer).
 
+**What a land is** (`RegionDef`, `content/world/region.ts`) is data, one folder a land, `content/world/regions/<id>/`:
+
+| File | What it holds |
+| --- | --- |
+| `ids.ts` | the ids of its places, chapters, people, grounds and meetings; it imports nothing |
+| `index.ts` | the land itself: its sheet, where one starts, its `rules`, and all that the other files hold |
+| `places.ts` | `PLACES`, `TRACKS`, `BEDS`, `WORKS` |
+| `chapters.ts`, `quests.ts` | the boards of its campaign; its villages and side quests |
+| `talks.ts`, `meetings.ts` | what its people say, with `ERRANDS`; whom one meets on its roads |
+| `echoes.ts`, `log.ts` | what is felt later in a chapter; the logbook's lines |
+| `ending.ts` | the last choice and the epilogue's cards |
+| `decor.ts` | things for the eye on its boards |
+
+Harrow Vale came first: its chapters are `content/quests/`, its ending `content/ending.ts`, and its texts are in `en.ts` and `fr.ts`. The files beside
+`regions/` (`places.ts`, `talks.ts`…) are the types and one table of all the lands. So **ids are unique across the lands** (tested): a place says which land it is of
+(`regionOf`), and so does a quest (`regionOfQuest`). `chaptersOf(campaign)` is the campaign's chapters; `QUESTS` is Harrow Vale's alone, `CHAPTERS` every land's.
+
+**Its travel rule** is numbers, not code: `RegionRules` (`nightRisk`, `noonMeals`, `campMeals`, `slow`, and `risks`, the facts
+that make roads safer or not) and `open` on a road, the watches at which one can set out on it. At another hour the company waits for the next of them.
+`legOf` (`engine/vale.ts`) reads them all, and the screen tells each part of the price (`ui/vale/TripCost.tsx`).
+
 **What a place offers** is data in `PLACES`. A `deed` is done every so many days or once, takes watches
 and sometimes gold, and `gives` food, gold, a belt item, a find, a blessing, a rune, a fact, or knowledge
 of who waits on the roads (`scout`). Where there is a quest or a chapter, it waits until that is won. A
-place with `again` fills with new foes some days after each victory: `vale.<quest>@<level>+`, a board
+place with `again` fills with new foes some days after each victory: `<land>.<quest>@<level>+`, a board
 some levels above the company, with a find for a prize. The luck is the company's own and the place's, so loading a save again
 changes nothing. Work that brings gold or goods again and again is paid once between two victories. A `village` has a board to walk through, a bed (`BEDS`: the inn sleeps off an ill omen,
-Lastlight's tents are cheaper and do not), a price for meals, and the camp's traders: on the map
-there is no other place to buy. A village also has `WORKS`: a palisade, the inn's new roof, houses at
-Lastlight, the stone of names. Each is paid for once and stands on the map for good (fact `built:<id>`);
-they are what late gold is for. `npx tsx scripts/dev/valeGold.ts` plays the campaign and the vale (`--region=<land>`:
-another land) with one kept party and prints what it holds, earns and spends at each step, and when it can pay for each work.
+the other village's is cheaper and does not), a price for meals, and the camp's traders: on the map
+there is no other place to buy. A village also has `WORKS`: in Harrow Vale a palisade, the inn's new roof, houses at
+Lastlight, the stone of names; three or four in every land. Each is paid for once and stands on the map for good (fact `built:<id>`);
+they are what late gold is for. `npx tsx scripts/dev/valeGold.ts` plays the campaign and Harrow Vale's quests (`--region=<land>`:
+another land's) with one kept party and prints what it holds, earns and spends at each step, and when it can pay for each work.
 *Company* opens everywhere: talents, spells, finds and gold to share.
 
 **What a road costs** (`tripOf`) is shown before setting out: watches, meals, and the chance of an
-ambush. It is higher at night, lower on the first day, along roads whose every place is won, with a
-beacon lit; a company that scouted the roads knows for certain. Food that will not last is told too.
+ambush. It is higher at night (lower in the Amber Waste), lower on the first day, along roads whose every place is won, and with what the
+company did for the land (`risks`: a beacon lit, a lifeboat built); a company that scouted the roads knows for certain. Food that will not last is told too.
 
-**Whom one meets.** A road without an ambush may bring somebody (`MEET`, `MEETINGS` in
-`content/world/meetings.ts`): when and where they stand, two things to do about them, what each costs, its
+**Whom one meets.** A road without an ambush may bring somebody (`MEETINGS`, `meetings.ts` of the land; the odds, `MEET`,
+in `content/world/meetings.ts`): when and where they stand, two things to do about them, what each costs, its
 odds and what it brings. `engine/meeting.ts` settles it; the luck is the campaign's own. A `mark` leaves a
 `road:<mark>` fact, and some come back because of it (`when`); each is met once. `held`: they are not to be
 walked away from. Those of `SERIES` come back `MEET.days` later, each time with something else, so that a
-long campaign never runs out. The villagers have heard of every mark (`heardOf` in `talks.ts`). One with an `at` waits at that place on the first visit. The screen is `ui/vale/Meeting.tsx`, over the map.
+long campaign never runs out. The villagers have heard of the marks (`heardOf` in `talkKit.ts`). One with an `at` waits at that place on the first visit. The screen is `ui/vale/Meeting.tsx`, over the map.
 
-**Secret places** (`secret`: the eel weir, the hermit's rock, the dragon's bones) lie at the end of
-footpaths (`path` in `TRACKS`). They are on the map once somebody has told of them (`know:<place>`), or
-once the Crown is won.
+**Secret places** (`secret`: in Harrow Vale the eel weir, the hermit's rock, the wyrm's bones) lie at the end of
+footpaths (`path` in `TRACKS`). They are on the map once somebody has told of them (`know:<place>`), or, in a land with a
+`lookout`, once that is won (Harrow Vale's Crown).
 
 The screen is `ui/screens/Vale.tsx` with its parts in `ui/vale/`. `names.ts` finds room for the names: those
 that matter most in full, the next as a small sign, none under a panel. The arrow keys go from place to place,
 Enter does the first thing offered, Escape goes back to the company. The camp's *Travel there* opens the
-map on the chapter's ruin.
+map on the chapter's place.
 
-Its boards are ordinary quests under the open sky (the `village`, `forest`, `peaks` and `streets` settings,
+The lands' boards are ordinary quests, most of them under the open sky (twelve settings: `village`, and the kinds of ground in the table above;
 `OPEN_AIR` in `engine/types.ts`), with ids that say all of it (`content/world/ids.ts`):
-`vale.<quest>@<level>` for a place's own, `wild.<land>@<level>.<seed>` for an ambush, made from its
-id like a delve floor. A `peaceful` board (the village) has no turns to fear and is left with `depart`.
+a chapter has a plain one (`lampfall`), `<land>.<quest>@<level>` is for a place's own, `wild.<ground>@<level>.<seed>` for an ambush, made from its
+id like a delve floor. A `peaceful` board (a village) has no turns to fear and is left with `depart`.
 
 An ambush is a short, hard fight, not a quest. Its seed says what it asks (`wildKind`, `ids.ts`):
 
@@ -633,71 +680,99 @@ An ambush is a short, hard fight, not a quest. Its seed says what it asks (`wild
 | `rescue` | free a carter and lead him to the far end | the best pay |
 | `toll` | carry the toll chest to the far end | always a find in it |
 
-The ground is `content/world/wildGround.ts`, three layouts a land: a ford, a clearing or a thicket;
-two ledges over a drop, a cleft with a rope bridge, or scree with one narrow saddle; crossroads, a
-square or a blocked street, among houses with lanes behind them. Everything else is `wild.ts`: who
-lies in wait (`RAIDERS`), how many (`FOES`), the attack dice they get on top of the level's (`EDGE`),
+The ground is `content/world/wildGround.ts`, three layouts for each of the eleven kinds (`LAYOUTS`): a ford, a clearing or a thicket in the
+forest; tide pools, a wreck or the surf on the shore; a slot, vents or a dry river in the canyon… Everything else is `wild.ts`: who
+lies in wait (`RAIDERS`: habitats, and for the four other lands `COUNTRIES`, `content/bestiary/habitats.ts`), how many (`FOES`), the attack dice they get on top of the level's (`EDGE`),
 and what it pays. Most foes are `awake`: they come at once. The numbers are tuned so that the test bot wins
-85 to 100% at nearly every level and usually sees a hero or two go down; `npx tsx scripts/dev/valeRun.ts [seeds]
-[level…] [--only=<part of an id or kind>]` measures it by land, kind and level, and the vale's quests with it.
+85 to 100% at nearly every level and usually sees a hero or two go down; `npx tsx scripts/dev/valeRun.ts [seeds] [land]
+[level…] [--only=<part of an id or kind>]` measures it by ground, kind and level, and the side quests with it (no land: all five).
 
-The map (`render/vale/`): `land.ts` is the lie of the land, its roads and the city's lanes and squares,
-and its painted ground; `ground.ts` the skins of land and water (rock and snow by slope and height, foam
-and shimmer); `things.ts` what stands where (a place's own scene, Varnhold's houses in rows along its
-streets; `when` names the facts it waits for or goes with), `landmarks.ts` the models only this map has, and
-`build.ts` raises it, with woods and reeds, one mesh a material made again when a fact changes something; `puffs.ts` a tuft of cotton wool, `clouds.ts` the
-bank over the unknown, mist and smoke made of it; `fires.ts` flames and the glow of lamps and windows;
-`life.ts` birds, carts on the safe roads, sheep; `falling.ts` leaves, snow, rain; `hours.ts` the light of
+**The map** (`render/vale/`) knows no land by name: it draws a **recipe** (`LandRecipe`, `recipe.ts`), one a land in `lands/<id>.ts`, with the models only that
+land has beside it (`<id>Models.ts`; Harrow Vale's in `valeLand`, `valeThings`, `valePlants` and `landmarks.ts`). Places and roads come from the land's own data. A recipe gives
+
+- the lie of the land, as functions of a point of the sheet: `floor` (level ground, where roads run), `relief` (the same with its rocks), `mountain`; `crests` for ground in
+  smooth drifts with sharp crests (sand, snow); `streams`, `pools`, `clefts`, a `sea` with a height for each watch; `sculpt` has the last word;
+- its roads: `via` leads one by points of its own, `spans` hangs a bridge (`rope`, `stone` or `root`) from brink to brink, `bridge` says what carries a road
+  wherever it would go through water (nothing: people take a boat);
+- its colours: `tones`, `roads`, `paintUnder` and `paintOver`, `skin` (GLSL for the ground), `mood` (two numbers the facts give it: a thaw, a sun put out);
+- what stands, grows, lives and falls there: `furnish`, `grow`, `raise` (a wonder with a shader: beams of light, northern lights, a second sun), `life`, `falling`;
+- its light: `hours` and `skies`, the `wool` of its clouds, `sight` and `beacon` (what else the company sees, and when);
+- `told`: the facts its looks go by, besides quests won, works built and places told of. The World map page makes its buttons from it.
+
+What stands there may wait for a fact or go with one (`when`, a `Phase` in `scenery.ts`: `+won:wolves`, `-won:wolves`; `done:<deed>` for a deed done at a place).
+
+`land.ts` surveys a recipe: heights, roads, waters and bridges on a grid; `ground.ts` the skins of land and water; `sea.ts` the sea; `paint.ts` the painted ground, `table.ts` its carved sheet;
+`build.ts` raises what stands, one mesh a material, made again when a fact changes something; `woods.ts` and `flora.ts` what grows; `puffs.ts` a tuft of cotton wool, `clouds.ts` the
+bank over the unknown, mist and smoke made of it; `fires.ts` flames and the glow of lamps and windows; `wonders.ts` what `raise` may use;
+`life.ts` and `creatures.ts` birds, travellers, animals; `falling.ts` leaves, snow, sand, spores; `hours.ts` and `sun.ts` the light of
 each watch and weather, as uniforms they all share. `valeMap.ts` ties them to the view, the company and
 the frame loop. Nearly all that moves is moved by its shader; shadows are drawn again only when the view, the light or
-the company change, so whatever lives there has a soft patch under it instead. A normal view is some 50 draw
+the company change, so whatever lives there has a soft patch under it instead. In Harrow Vale a normal view is some 50 draw
 calls and 0.15 to 0.3 M triangles on high (0.5 M while it moves and the shadows are drawn again); trees under thick cloud are left out.
-With the Crown's beacon lit the cloud lifts off the whole vale. `woods.ts` keeps that cheap: only the squares of
+`woods.ts` keeps that cheap: only the squares of
 the sheet in view are drawn, plainer shapes stand for trees further off and cast all their shadows; the land is
-cut in eight and the city's houses are meshes of their own. While nothing but water and smoke moves the map draws
-fewer pictures a second (`CALM`), and none under a dialog.
+cut in eight and a recipe's `seams` part what stands on it. While nothing but water and smoke moves the map draws
+fewer pictures a second (`CALM`), and none under a dialog. `tests/landMaps.test.ts` checks every recipe: dry places, dry-shod roads, bridges
+that reach their banks, looks that go by facts the story can give.
 
-The weather (`content/world/weather.ts`) goes by the day alone and changes no rule: `weatherOf(day)` for the
-map, `weatherOn(day, land)` for a board (rain is snow in the peaks), given to the `World` as its `weather`
+**The weather** (`content/world/weather.ts`) goes by the day alone, and changes no rule but the Marches' (`slow`): `weatherOf(day)` for the
+map, `weatherOn(day, ground)` for a board (`MET`: rain is snow in the peaks and the Marches, blown sand in the waste, a warm drizzle in the Greendeep), given to the `World` as its `weather`
 option (`underWeather` in `biomes.ts`). See any: `/dev/environments.html?quest=wild.streets@4.77&hour=2&weather=rain`.
+
+**An open-air board** stands in its setting's land (`open` in its `BiomeDef`): the shape round it (`scene/landForms.ts`, `outdoors.ts`), what stands and
+grows there (`landDress.ts`, `models/landHouses.ts`, `landPlants.ts`), a light for each watch. Some boards of the four other lands have a great scene of their own, for the eye only (`scene/setPieces/`: a ship in a whirlpool, a field of mirrors).
 
 The `streets` setting is the dead city: `scene/deadStreets.ts` turns the rock's edge into broken house fronts
 (`models/deadHouses.ts`, the same houses as the map's) with burnt rooms behind, and more ruins beyond the board.
 
-East of the vale lies Varnhold, with a ruin over each of the campaign's ten chapters (a place's `story`).
-A chapter won, wherever it was played, is a `won:<chapter>` fact (`recall`) that opens the next ruin, and
-changes its own (`when` in `things.ts`; its models are `render/models/ruins.ts`). A chapter begun on the
+A chapter starts at a place of the map (its `story`); in Harrow Vale those are the ruins of Varnhold, east of the vale.
+A chapter won, wherever it was played, is a `won:<chapter>` fact (`recall`) that opens the next place, and
+changes its own on the map. A chapter begun on the
 map comes back to it (`World.chapter`, `setOutOn`, `fromMap`); from the camp's war table it is the same quest
 and counts the same.
 
-The people of both villages follow the story (`content/world/talks.ts`). Lastlight begins with Hanne
+The people of the villages follow the story (`talks.ts` of the land). In Harrow Vale, Lastlight begins with Hanne
 alone at her fire; the others come out of the city as chapters are won (`when` on the quest's `folk`,
-read by `folkHere` in `engine/folk.ts`: in the vale it may only name `won:` facts, which cannot change while
+read by `folkHere` in `engine/folk.ts`: in the lands it may only name `won:` facts, which cannot change while
 the company stands there; a scenario's may name any fact not given on the same board). A villager's `news` is said once, an `errand` or a `favour` is something they
-ask for, and `ERRANDS` gives the steps of those that need only words. Four choices are remembered by
+ask for, and `ERRANDS` gives the steps of those that need only words. Four choices of Harrow Vale's are remembered by
 others: the shrine's stone (`stone:`), what Wendle is told (`wendle:`), Pell's book (`book:`) and what
-the reeve learns of her brother (`aldith:`).
+the reeve learns of her brother (`aldith:`). Each other land has its own, told at the top of its `talks.ts`.
 
-**The chapters answer to it too** (`content/world/echoes.ts`): a fact, the chapter it reaches, and what is
+**The chapters answer to it too** (`echoes.ts` of the land): a fact, the chapter it reaches, and what is
 otherwise on that chapter's board (a corner lit, a gate open, a chest left, a trader come, a trigger that
 brings others or nobody). `createGame` settles which are felt (`GameState.echoes`, kept in the save;
 `questOf` is the quest with them) and `engine/echoes.ts` tells of each once, as it is seen or as its trigger
-fires. A company that never went to the vale has the board as written. Rows without a `when` are the small
-puzzles of two chapters, on every board. The dev drawer's Campaign section sets a past.
+fires. A company that did nothing there has the board as written. Rows without a `when` are the small
+puzzles of a few chapters, on every board. The dev drawer's Campaign section sets a past in Harrow Vale.
+
+### A new land, step by step
+
+1. Its id in `REGION_IDS`, its texts `region.<id>.*` (name, campaign, story, travel rule) in both languages, its look in `LAND_LOOK` (`ui/lands.ts`) and its picture `public/lands/<id>.webp`.
+   From here the compiler asks for the tables that need a row.
+2. Its folder in `content/world/regions/`: `ids.ts` first, then `places.ts` with roads that lead everywhere, and the other files of the table above; the land itself listed in `REGIONS`
+   (`regions/index.ts`), its ids in the shared files (`ids.ts`, `places.ts`, `folk.ts`, `meetings.ts` in `content/world/`). A copy of the smallest land is a good start.
+3. Its texts, `src/i18n/regions/<id>.en.ts` and `.fr.ts`, merged in `en.ts` and `fr.ts`.
+4. Its kinds of ground: new settings (the row A quest setting above), their `RAIDERS` (`wild.ts`), three `LAYOUTS` (`wildGround.ts`) and weather (`MET`, `weather.ts`).
+5. Its map: a recipe in `render/vale/lands/`, listed in `LANDS`; look at it on the World map page, at every hour and with every button.
+6. Its people's figures (`blender/figures/<land>_folk.py`), voices (`voice/voices.json`) and music (`<id>map` and a loop for each ground); a text without a recording is silent.
+7. What it may add: relics (`LAND_RELICS`), a boss's moves (`content/bosses.ts`), looks for its boards (`decor.ts`, `setPieces/`).
+8. `tests/regions.test.ts` holds for every land (ids, roads, boards, every line of talk, texts, the end, relics) and `tests/landMaps.test.ts` for every map; what only this
+   land does goes in `tests/regions/<id>.test.ts`. Then the bot: `npm run fuzz -- road 200 1 600 <id>` travels it, `winrates.ts`, `valeRun.ts` and `campaignRun.ts` (Content checks) measure its fights.
 
 ## The end, and the next Reckoning
 
-Once the throne is won, the campaign asks one last thing: what becomes of the king's ledger
-(`ledger:burned`, `read` or `kept`, `engine/ending.ts`), once for a campaign, with a deed for each way.
-The villagers have their `word` about it. Then the epilogue, nine cards told over the vale's own map:
-`EPILOGUE` (`content/ending.ts`) says which line each card takes for which facts, and has one for a
-company that never went there. The closing page gives the campaign's figures (foes and falls from the
-company's book, for all campaigns together). The camp shows it all again, and offers the last choice to campaigns won before it existed. A new campaign opens on three pages (`OPENING`).
+Once its last chapter is won, the campaign asks one last thing, in three ways (`ending` of the land, `engine/ending.ts`): in Harrow Vale what becomes of the king's ledger
+(`ledger:burned`, `read` or `kept`, with a deed for each), and elsewhere of the bell, the noon, the winter or the grove. It is asked once for a campaign.
+The villagers have their `word` about it. Then the epilogue, eight to eleven cards told over the land's own map:
+`cards` (`EPILOGUE` in `content/ending.ts` for Harrow Vale) says which line each card takes for which facts, and has one for a
+company that did nothing about it. The closing page gives the campaign's figures (foes and falls from the
+company's book, for all campaigns together). The camp shows it all again, and offers the last choice to campaigns won before it existed. A new campaign opens on three pages (`opening`).
 
 ### Beginning again, harder
 
 The next Reckoning (`content/reckoning.ts` has every number, `engine/reckoning.ts` the
-way there): once the last choice is made, the closing page and the camp offer the company the first chapter again.
+way there): once the last choice is made, the closing page and the camp offer the company the first chapter again, in the same land or another (`ui/reckoning/LandChoice.tsx`).
 What goes along and what starts afresh is classed field by field (`CAMPAIGN_FATE`, `HERO_FATE`): a new field of
 `Campaign` or `PartyHero` does not compile before it has its line there. The story it ended is kept
 (`Campaign.stories`), its epilogue to be read again. `castQuest` answers `Campaign.cycle` with `ANSWERS`: harder
@@ -712,7 +787,7 @@ oath reaches the Deep Vaults.
 What one company did, promised and was told of, over the camp, the map or a quest (the quill, or J).
 
 - `engine/logbook.ts` reads all of it from what the campaign remembers, by the rows of
-  `content/world/log.ts`, so a campaign from before it has its past too. In a quest the facts said there count already.
+  its land's `log.ts`, so a campaign from before it has its past too. In a quest the facts said there count already.
 - Only the day of each line and how far the player has read are saved (`Campaign.log`).
 - `ui/log/` shows it. It is not the collection (`ui/screens/Journal.tsx`, below), which is for all companies.
 
@@ -973,17 +1048,17 @@ deaths and the levels reached.
 
 ## Content checks
 
-`npx tsx scripts/showquest.ts [questId|all]` prints a quest map with its pieces, terrain (`~` water,
+`npx tsx scripts/showquest.ts [what] [past]` prints a quest map with its pieces, terrain (`~` water,
 `:` rubble, `_` chasm, `░` dark), room pieces, keys, traders, portcullises, triggers, habitats,
-objective, reward and validation result.
-`npx tsx scripts/winrates.ts [seeds] [questId|all] [none|good|other] [--bonds]` reports bot win rates, rounds and
-deaths per quest; the third word, for either script, is what the company did in the vale before (`PASTS`);
+objective, reward and validation result: every chapter (`all`), a land's boards (`dunes`), or one board (`lampfall`, `coast.sealskin@5+`, `wild.shore@3.7`, a delve floor).
+`npx tsx scripts/winrates.ts [seeds] [land|chapter|all] [none|good|other] [--bonds]` reports bot win rates, rounds and
+deaths per chapter (Harrow Vale's if none is named). The past, for either script, is what the company did in Harrow Vale before (`PASTS`; `showquest` also takes facts with commas between them);
 `--bonds`: with every bond at its last rank.
-`tests/balance.test.ts` has the bot win every quest often enough (90% of the time or more; the final one
-56 to 78%, neither harder nor easier) and checks that difficulty rises across the ten. The heroes' kits (`kitFor` in
+`tests/balance.test.ts` has the bot win Harrow Vale's chapters often enough (90% of the time or more; the final one
+56 to 78%, neither harder nor easier) and checks that difficulty rises across the ten. The other lands aim at the same, and are measured by the scripts alone. The heroes' kits (`kitFor` in
 `bot/bot.ts`) are what companies hold in played campaigns: `npx tsx scripts/campaignRun.ts
-[campaigns] [--jobs=8] [--kits]` plays the whole campaign with one kept company, finds and trade included,
-prints a table per quest, and with `--kits` writes `bot/kits.json` and `src/content/companies.json` anew (do so after changing
+[campaigns] [--region=coast] [--jobs=8] [--kits]` plays a whole campaign (Harrow Vale's by default) with one kept company, finds and trade included,
+prints a table per quest, and with `--kits` (Harrow Vale only) writes `bot/kits.json` and `src/content/companies.json` anew (do so after changing
 rewards, prices or foes). `--cycles=3` has each company play three Reckonings (aim: 85 to 95% of the chapters at the
 first try, 45 to 65% of the finale), `--oaths=lamp,cup` under oaths, `--plain` by a player who
 makes little of what they have (`plainCamp`, `bot/botCamp.ts`), `--difficulty=story`. The ordinary foes harden with the quest's order (`HARDENED`,
@@ -996,8 +1071,8 @@ In a dev build the game screen exposes `window.__world`, `window.__state()` and 
 ## Saves
 
 All storage goes through `src/game/storage.ts`, which never throws (what is kept: `saves.ts`). Progress is
-saved in three slots, a campaign and a quest under way in each; the book, today's vault and the scenarios'
-progress are shared by all three (*Reset progress* erases the scenarios' for every slot). When a saved shape changes, bump
+saved in six slots (`SAVE_SLOTS`), a campaign in one land and a quest under way in each; the book, today's vault and the scenarios'
+progress are shared by all six (*Reset progress* erases the scenarios' for every slot). When a saved shape changes, bump
 `SAVE_VERSION`: progress saved by another version is dropped at the start (`dropOldSaves`), settings
 stay. A quest under way stores its whole state, so it comes back with the foes, finds and stock it
 drew. Settings only store the fields the player changed, so the rest (reduced motion, language)
@@ -1054,8 +1129,9 @@ French keyboard, opens it too). The live site has none of it: `src/dev/` is load
 - **Side quests**: the floor's side quests with their state; Look, Go (the hero to it), Complete
   and Fail; outside a quest, a new delve floor (long, vast or huge) carrying the kinds asked for.
 - **Campaign** (outside a quest): party gold, trophies in the pouch, the rank of every bond, belt items, gear and
-  trinkets, the company's level (1 to 16), what it did in the vale (`PASTS`), unlock every quest, end the story, go on
-  to the next Reckoning, start any of the ten with a seed, a new campaign.
+  trinkets, the company's level (1 to 16), what it did in Harrow Vale (`PASTS`), unlock every quest, end the story, go on
+  to the next Reckoning, go to the camp, the map or the last choice, stand before any chapter or start it with a seed, take this company to
+  another land's map, a new campaign in any land.
 
 The first cheat turns the session into a **sandbox**: the tab reads *DEV · NOT SAVED*, and the
 campaign and quest are no longer written (`setSandbox` in `storage.ts`; settings still save).
@@ -1076,17 +1152,18 @@ step through the tools, and links that keep a tool's settings (`#/fx?q=low&rm=1`
   figures (draw calls, triangles, frame rate). Errors in a tool show as a red count in the
   dashboard's bar. Each still opens alone (`/dev/fx.html`), and keeps its console handle
   (`fxDebug`, `spDebug`…), listed on the overview.
-- **World map** (`/dev/#/vale`): all of Harrow Vale and Varnhold at once, on the game's own map without its
+- **World map** (`/dev/#/vale`): one of the five lands whole (*Land*, or `?region=coast`), on the game's own map without its
   clouds. Every place has a pin (the chapters by number); a click tells what it holds, what opens it, its roads
   and their ambush risk, and the way there from where the company stands, with a link to its board. The
-  controls set the chapters and quests won, what was built, the hour, the weather and the language; *Clouds, as the
+  controls set the chapters and quests won, what was built, what the land's looks go by (`told`), the hour, the weather and the language; *Clouds, as the
   company sees it* gives back what a company knows at that point.
 - **The Deep Vaults in the previews**: the props page's front rows hold the delve furniture and
   decor (its front wall the delve wall decor) and the treasure (each chest kind, the valuables, the
   delve belt items); set pieces show the locked, stuck, rune-sealed and illusory doors, the keys,
   rune stone, sconce and secret-door signs with buttons for each state; characters list the weaver,
   wraith and hulk and every variant (`?only=weaver,wraith,hulk`) and the rescue's captive
-  (`?only=captive`); environments list the delve
+  (`?only=captive`), and the villagers of one land alone; environments list every land's chapters, the villages and side quests of all
+  the lands, an ambush of each kind on each ground, and the delve
   floors and the shape gallery with its *Room shape* menu and *Next column* (looks past the next
   carved column, so it fades).
 - **Audio**: the soundscape, the music loops and the voices pages.
@@ -1114,12 +1191,12 @@ also listens on the network for phones, and those requests are refused.
 ## Level editor
 
 `npm run dev`, then `http://localhost:5291/editor/` (dev server only). It draws maps, places
-everything a quest can hold, shows them in the game's own 3D, previews what a seed draws, checks with
+everything a quest can hold (28 ready pieces, 12 ready places, those of every land among them), shows them in the game's own 3D, previews what a seed draws, checks with
 the game's `validateQuest`, lets the bot or you play them, and imports and exports. Its campaign board
 orders the chapters, says when each is played (what the company won or answered), has the bot play the
 whole of it with one company, and checks it before it is shared; its story workspace writes the
-villagers' conversations and every text in both languages. The ten bundled
-scenarios and any playable one saved in the editor are on the title screen under Custom scenarios,
+villagers' conversations and every text in both languages. The fourteen bundled
+scenarios (one for each of the four other lands) and any playable one saved in the editor are on the title screen under Custom scenarios,
 apart from the campaign's save. A scenario of several chapters is played as a campaign with a company of
 its own (`src/scenario/run.ts` on top of `finishQuest`; the next chapter: `src/scenario/nextChapter.ts`;
 the screens: `src/ui/screens/ScenarioPlay.tsx` and `src/ui/scenario/`), saved for each pack under
@@ -1170,13 +1247,15 @@ step by step among it.
   - the rules: `engine`, `combat`, `foes`, `skills`, `downed`, `difficulty`, `rules-regressions` (each case a bug once reproduced), and one suite per part (`loot`, `tide`, `trinketsElitesPieces`, `places`, `chests`, `finds`, `bestiary`…);
   - what an item card says of a find (grade, comparison, who gains more, new marks): `findCards`;
   - what each game draws and the traders: `casting`, `habitats`, `trade`, `market`, `keptGoods`;
-  - the balance: the bot plays every quest over many seeds (`balance`), the Deep Vaults' floors and their side quests too (`delve`; the side quests' own rules in `sidequests`);
+  - the balance: the bot plays Harrow Vale's chapters over many seeds (`balance`), the Deep Vaults' floors and their side quests too (`delve`; the side quests' own rules in `sidequests`);
   - the company between quests: `campaignLevels` (levels, talents, choices taken back), `bonds` (and every talk by the fire), `orders` (trophies, the pouch, finds broken down), `relics` (and the sets);
   - fights: `bosses` (two acts, announced moves, holds), `guard` (and the die of two heroes on one foe), `mana`;
-  - what the story remembers: `echoes` (the vale's choices in the chapters) and `logbook` (nothing that can happen goes unwritten);
+  - what the story remembers: `echoes` (Harrow Vale's choices in its chapters) and `logbook` (nothing that can happen goes unwritten);
   - the end of the campaign: `ending` (every combination of facts gives a whole epilogue, no line is out of reach) and `reckoning` (beginning again: what is kept, the foes' answer, every oath);
   - old saves: `oldSaves` (campaigns really written by 0.19.0 open and are kept whole; a quest under way plays to its end, or is dropped if its board has changed);
-  - Harrow Vale and its people: `vale`, `travel`, `ambush`, `meetings`, and `story` (every line can be reached, every promise kept, every choice remembered);
+  - Harrow Vale and its people: `vale`, `travel`, `ambush` (every land's), `meetings`, and `story` (every line can be reached, every promise kept, every choice remembered);
+  - the five lands: `regions` (what holds for each), `regions/<land>` (its own story and choices), `lands` (the settings), `landMaps` (the maps), `landsUi` (the choice of a land, the slots);
+  - anything at all: `fuzz` (a short run of the random player and the random traveller);
   - walking and leaving: `walkEnds` (nobody ends where nobody can stand) and `exit` (in every campaign quest that brings something or someone out, a friend on the stairs blocks nobody);
   - the editor: `tests/editor` (map work and ready pieces, open-air places, conversations and texts, the campaign's tools, quick fixes, hostile files, storage, the bundled scenarios);
   - scenarios in the game: `customScenarios`, `scenarioCampaign` (company, camp, conditions, saves, import) and `scenarioTalks`;
@@ -1188,7 +1267,7 @@ step by step among it.
   Two fingerprints prove a clean-up changed nothing: `npm run rules:hash` (the rules, and the generated floors) and
   the scene fingerprint (`/dev/sceneHash.html`, every quest's world, the title scene and the menus' hall); the dashboard's Checks page runs both.
 - Not covered by tests: how the sound and the music actually sound, how the figures look (read
-  `blender/previews/`), and playing quests 1–8 by hand (the bot wins them).
+  `blender/previews/`), and playing the chapters by hand (the bot wins them).
 - The music is Ogg Opus, checked in Chrome. Browsers that cannot decode it (some Safari and iOS
   versions) fall back to the synth background at full level; check on an iPhone before relying
   on it there.

@@ -28,6 +28,7 @@ import { ROOM_THEMES, type BiomeDef, type RoomTheme } from '../biomes';
 import { isDelve } from '../../content/delve/spec';
 import { DELVE_FLOOR_DECOR, DELVE_WALL_DECOR } from './delveDecor';
 import type { BoardMeshes } from './board';
+import { decorSize } from './outside';
 import { doorCutaway, doorCutawayDepth, TALL, tallFade } from './cutaway';
 import { type Area, terrainTiles, tileToWorld } from './tiles';
 import type { FogOfWar } from './fog';
@@ -251,6 +252,17 @@ export class Furnishings {
     if (!prop) return;
     const tile = y * this.b.w + x;
     prop.root.position.copy(this.world(x, y));
+    if (place === 'solid') {
+      // on the land between the paths (outside.ts plotsOf keeps its tiles flat): seen from the floor beside it
+      const [w, h] = decorSize(this.q.decor![i]);
+      prop.root.position.copy(this.world(x + (w - 1) / 2, y + (h - 1) / 2));
+      prop.root.rotation.y = (-rot * Math.PI) / 2;
+      this.applyTallFade(prop.root);
+      const from = this.floorBy(x, y, w, h);
+      this.place(prop, from);
+      if (prop.light) this.lights.add(prop.light, from[0], prop.root);
+      return;
+    }
     if (place === 'wall') {
       // on the face of its wall, if that stands whole (a piece is made with the wall's face at its origin)
       const spot = spots.find((o) => o.tile === tile && Math.abs(o.pos.x - prop.root.position.x - DX[rot] * 0.5) < 0.3 && Math.abs(o.pos.z - prop.root.position.z - DY[rot] * 0.5) < 0.3);
@@ -262,6 +274,17 @@ export class Furnishings {
     this.place(prop, [tile]);
     if (place === 'wall') this.wallHung.push(prop.root);
     if (prop.light) this.lights.add(prop.light, tile, prop.root);
+  }
+
+  /** The floor from which something on the rock at (x, y) is seen: what lies nearest, up to three tiles off (none: its own tile). */
+  private floorBy(x: number, y: number, w: number, h: number): number[] {
+    const { b } = this;
+    for (let far = 1; far <= 3; far++) {
+      const tiles: number[] = [];
+      for (let ty = Math.max(0, y - far); ty < Math.min(b.h, y + h + far); ty++) for (let tx = Math.max(0, x - far); tx < Math.min(b.w, x + w + far); tx++) if (b.region[ty * b.w + tx] >= 0) tiles.push(ty * b.w + tx);
+      if (tiles.length) return tiles;
+    }
+    return [y * b.w + x];
   }
 
   /** Furniture that can hide a figure fades where it would (cutaway.ts, tallFade). */

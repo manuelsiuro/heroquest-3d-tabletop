@@ -11,7 +11,7 @@ import { UNIT, type Land, type Pt } from './land';
 import { createGoose, ferry, GOOSE } from './creatures';
 import { afloat } from './stage';
 
-/** The company are large pieces on a small world (its houses are 0.17: plants.ts). */
+/** The company are large pieces on a small world (its houses: SMALL, build.ts). */
 const PIECE = 0.44;
 /** Tiles a second. */
 const PACE = 7;

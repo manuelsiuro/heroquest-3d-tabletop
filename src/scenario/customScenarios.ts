@@ -13,7 +13,7 @@ import { validateQuest } from '../engine/validate';
 import { FOLK_IDS } from '../content/world/folk';
 import { isGameQuest, registerCustomQuest, unregisterCustomQuest } from '../content/quests';
 
-/** A quest that bears the id of one of the game (a changed copy of it), or of a place of the vale, whose words it would have, plays under another. */
+/** A quest that bears the id of one of the game (a changed copy of it), or of a place of a land, whose words it would have, plays under another. */
 const playedId = (questId: string): string => (isGameQuest(questId) || isGameKey(`quest.${questId}.title`) ? `custom.${questId}` : questId);
 
 /** Why a chapter cannot be played: the engine finds fault with it, or it shares its id with one before. */
@@ -117,7 +117,7 @@ export function activateCustomScenario(pack: ScenarioPack, chapter = 0): string 
       if (!played && !key.startsWith('quest.')) continue;
       // a scenario names what is its own, or a boss, a relic, a trigger or a villager of the game; never the interface's words, nor a creature's
       if (isGameKey(key) && !NAMES.test(key)) continue;
-      // (a villager's words still to be written: better a silence than the vale's)
+      // (a villager's words still to be written: better a silence than the land's)
       const en = val.en || val.fr || (SAID.test(key) ? '…' : '');
       // (a title or briefing never written: its key would be shown)
       if (en || key.startsWith(`quest.${id}.`)) {

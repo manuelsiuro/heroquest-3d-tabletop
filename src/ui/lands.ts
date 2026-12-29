@@ -11,7 +11,7 @@ import type { IconName } from './forge/icons';
 export const LAND_LOOK: Record<RegionId, { icon: IconName; tint: string; /** Its travel rule's sign. */ rule: IconName }> = {
   vale: { icon: 'landVale', tint: '#ff9a4a', rule: 'eye' },
   coast: { icon: 'landCoast', tint: '#6fc3d6', rule: 'hourglass' },
-  dunes: { icon: 'landDunes', tint: '#f2b84b', rule: 'flame' },
+  dunes: { icon: 'landDunes', tint: '#f2b84b', rule: 'landDunes' },
   rime: { icon: 'landRime', tint: '#b9dcf5', rule: 'landRime' },
   deep: { icon: 'landDeep', tint: '#8fce7c', rule: 'candle' },
 };
@@ -26,8 +26,8 @@ export const storyKicker = (id: RegionId): string => (id === 'vale' ? t('menu.ca
 export const coolNights = (id: RegionId): boolean => REGIONS[id].rules.nightRisk < 0;
 export const nightKey = (key: 'vale.riskWhy' | 'vale.hint.2', id: RegionId): string => (coolNights(id) ? `${key}.cool` : key);
 
-/** Its picture (public/lands): its own map, from the air. */
-export const landPicture = (id: RegionId): string => `${import.meta.env.BASE_URL}lands/${id}.webp`;
+/** Its picture (public/lands): its own map, from the air. (Its whole address: in a CSS variable a relative one is looked for beside the style sheet.) */
+export const landPicture = (id: RegionId): string => new URL(`${import.meta.env.BASE_URL}lands/${id}.webp`, document.baseURI).href;
 
 /** What its map is told of the company: its facts, and `done:<deed>` for each deed done at a place (the cage at the gibbet stands empty). */
 export const deedsDone = (w: World): string[] => (Object.keys(w.deeds) as PlaceId[]).flatMap((p) => (PLACES[p].deed ? [`done:${PLACES[p].deed.id}`] : []));

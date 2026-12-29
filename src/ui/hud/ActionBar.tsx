@@ -1,4 +1,5 @@
 import { cap, monsterName, tr } from '../text';
+import { inVaults } from '../../content/world/openAir';
 import { memo, useRef, useState, type CSSProperties } from 'react';
 import { previewSpell } from '../../engine/combatPreview';
 import { activeHero, beltCount } from '../../engine/queries';
@@ -47,6 +48,7 @@ export const ActionBar = memo(function ActionBar(props: {
   const tools = useRef<HTMLDivElement>(null);
   const s = props.state;
   const heroesTurn = s.phase === 'heroes';
+  const foesTurn = inVaults(s.questId) ? 'hud.enemyTurn' : 'hud.enemyTurn.open';
   const h = heroesTurn ? activeHero(s) : null;
   const live = Boolean(h && h.alive && !h.escaped && !props.busy);
 
@@ -133,11 +135,11 @@ export const ActionBar = memo(function ActionBar(props: {
         role="toolbar"
         aria-label={t('hud.yourTurn')}
       >
-        {!heroesTurn && <p className="f-title col-span-full px-6 py-3 text-center text-[#ffcf8a]">{s.phase === 'enemies' ? t('hud.enemyTurn') : ''}</p>}
+        {!heroesTurn && <p className="f-title col-span-full px-6 py-3 text-center text-[#ffcf8a]">{s.phase === 'enemies' ? t(foesTurn) : ''}</p>}
         {/* over the greyed row rather than in its place: the bar keeps its size, and nothing jumps */}
         {props.foes && heroesTurn && (
           <p className="f-title anim-fade pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[radial-gradient(ellipse_at_center,rgba(10,7,5,0.9),rgba(10,7,5,0.55))] px-4 text-center text-[1.05rem] text-[#ffb08a]">
-            {t('hud.enemyTurn')}
+            {t(foesTurn)}
           </p>
         )}
         {shown.map((b) => {

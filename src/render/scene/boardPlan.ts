@@ -2,12 +2,12 @@
 // one chunk of it) and what each is; board.ts hands it to the parts (floor, walls, posts).
 import * as THREE from 'three';
 import type { Board } from '../../engine/board';
-import type { Biome } from '../../engine/types';
-import { BIOME_DEFS, type BiomeDef, type FloorKind, floorKindOf, type RoomTheme } from '../biomes';
+import { type BiomeDef, type FloorKind, floorKindOf, type RoomTheme } from '../biomes';
 import type { Quality } from '../types';
 import { createCutawayUniforms, type CutawayUniforms } from './cutaway';
 import type { FogOfWar } from './fog';
 import type { OpenGround } from './outside';
+import type { SetPiece } from './setPieces';
 import type { Area } from './tiles';
 
 /** What the world asks a board of. */
@@ -16,7 +16,6 @@ export interface BoardSpec {
   fog: FogOfWar;
   quality: Quality;
   seed: number;
-  biomeId: Biome;
   /** The letters of the rooms that are buildings in an open-air setting (see BUILDINGS). */
   buildings: string;
   /** Pillar tiles (see columnRoom) stand as carved columns, not wall blocks (delve floors only: a written quest's board stays as it was). */
@@ -30,12 +29,15 @@ export interface BoardSpec {
   area?: Area;
   /** The cutaway the board's chunks share (one of its own by default). */
   cutaway?: CutawayUniforms;
+  /** The setting as this board has it (setPieces.ts settingWith). */
+  biome: BiomeDef;
+  /** What only this board has. */
+  piece?: SetPiece;
   /** What an open-air map holds beyond its tiles (outside.ts); no walls edge its open ground. */
   open?: OpenGround;
 }
 
 export interface BoardPlan extends BoardSpec {
-  biome: BiomeDef;
   cutaway: CutawayUniforms;
   /** What this build adds to the board's seed (0: the whole board). */
   salt: number;
@@ -63,10 +65,9 @@ export interface BoardPlan extends BoardSpec {
 }
 
 export function planBoard(spec: BoardSpec): BoardPlan {
-  const { b, quality, biomeId, buildings, area, columns, open } = spec;
+  const { b, quality, biome, buildings, area, columns, open } = spec;
   const group = new THREE.Group();
   group.name = area ? `board@${area.x0},${area.y0}` : 'board';
-  const biome = BIOME_DEFS[biomeId];
   const bounds = area ?? { x0: 0, y0: 0, x1: b.w, y1: b.h };
   const tiles: number[] = [];
   for (let y = bounds.y0; y < bounds.y1; y++) for (let x = bounds.x0; x < bounds.x1; x++) tiles.push(y * b.w + x);
@@ -81,7 +82,6 @@ export function planBoard(spec: BoardSpec): BoardPlan {
   const building = (i: number) => regionOf(i) > 0 && buildings.includes(b.letters[regionOf(i)]);
   return {
     ...spec,
-    biome,
     cutaway: spec.cutaway ?? createCutawayUniforms(),
     salt: chunkSalt(b, area),
     texSize: texSizeOf(quality),
@@ -91,7 +91,7 @@ export function planBoard(spec: BoardSpec): BoardPlan {
     regionOf,
     themeAt,
     building,
-    floorAt: (i) => (open?.trail.has(i) && biome.open ? biome.open.trail : floorKindOf(themeAt(i), biomeId, building(i))),
+    floorAt: (i) => (open?.trail.has(i) && biome.open ? biome.open.trail : floorKindOf(themeAt(i), biome, building(i))),
     isColumn: (x, y) => columns && x >= 0 && y >= 0 && x < b.w && y < b.h && columnRoom(b, y * b.w + x) > 0,
     group,
     owned: [],

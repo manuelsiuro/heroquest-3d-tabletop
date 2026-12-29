@@ -29,6 +29,7 @@ import { FogOfWar } from './fog';
 import { disposeVeil } from './veil';
 import { OpenSky } from './sky';
 import { openGround } from './outside';
+import { setPieceOf, settingOf } from './setPieces';
 import { BEYOND } from './landForms';
 import type { TintId } from '../fx/tints';
 import { FindModels } from './findModels';
@@ -293,7 +294,7 @@ export class World {
     this.figs.rigQuality = this.quality;
     this.loot.setBoard(b.w, this.quality, this.opts.reducedMotion);
     // the quest's setting: its stone, its light, its air (the mood owns the fog, sky and key light), at its hour
-    const biome = underWeather(atHour(BIOME_DEFS[this.q.biome], s.hour), this.opts.weather);
+    const biome = underWeather(atHour(settingOf(this.q), s.hour), this.opts.weather);
     this.biome = biome;
     this.lights.setBiome(biome, biome.lamp);
     this.figs.stage = stageLight(biome);
@@ -307,10 +308,10 @@ export class World {
     // a delve floor's pillars stand as carved columns (a written quest's board stays as it was)
     const columns = isDelve(this.q.id);
     const buildings = BUILDINGS[this.q.id] ?? '';
-    this.chunked = isBig(b) ? new ChunkedBoard(b, this.fog, this.quality, seed, this.q.biome, buildings, columns) : null;
+    this.chunked = isBig(b) ? new ChunkedBoard(b, this.fog, this.quality, seed, biome, buildings, columns) : null;
     this.boardMeshes =
       this.chunked ??
-      buildBoardMeshes({ b, fog: this.fog, quality: this.quality, seed, biomeId: this.q.biome, buildings, columns, open: biome.open ? openGround(this.q, biome.glow) : undefined });
+      buildBoardMeshes({ b, fog: this.fog, quality: this.quality, seed, biome, buildings, columns, piece: setPieceOf(this.q.id), open: biome.open ? openGround(this.q, biome.glow) : undefined });
     this.level.add(this.boardMeshes.group);
     this.boardMeshes.setExplored((i) => this.reveal || this.fog.explored(i));
     this.addAir();
@@ -318,7 +319,7 @@ export class World {
     this.mood.set(s.dread, true);
     setDecorQuality(this.quality);
     setModelsReducedMotion(this.opts.reducedMotion);
-    this.terrain = new TerrainScene(b, this.fog, this.quality, this.q.biome, this.host, s.terrain);
+    this.terrain = new TerrainScene(b, this.fog, this.quality, biome, this.host, s.terrain);
     this.level.add(this.terrain.root);
     this.terrain.setVents(s.vents);
     this.pieces = new PieceLayer(b, this.quality, this.host);
@@ -346,7 +347,7 @@ export class World {
     if (biome.open) {
       // past its land, more of the same (round a dungeon, the veil)
       // (deeper down where the land goes under water: that has a floor of its own, and reaches as far)
-      const under = biome.open.land.water ? 1.4 : 0;
+      const under = biome.open.land.water || biome.open.land.form === 'sunk' ? 1.4 : 0;
       this.addGround(2 * BEYOND - 1, -0.3 - under, 0x080708);
       this.addGround(120, -0.32 - under, biome.open.land.low);
     }
@@ -561,6 +562,9 @@ export class World {
   }
   setDown(key: FigureKey, down: boolean) {
     this.figs.setDown(key, down);
+  }
+  sit(key: FigureKey): number {
+    return this.figs.sit(key);
   }
   face(key: FigureKey, x: number, y: number) {
     this.figs.face(key, x, y);

@@ -77,6 +77,8 @@ export interface BiomeDef {
   pillars?: boolean;
   /** 0..1: share of low wall runs topped with iron railings. */
   railings?: number;
+  /** Embers there are light that burns, thrown by mirrors: no coals, no grate. */
+  burning?: true;
   /** Under the open sky, by day and night: no walls stand between open ground and the land round it. */
   open?: OpenAir;
 }
@@ -583,18 +585,22 @@ export const ROOM_THEMES: Record<RoomTheme, RoomThemeDef> = {
  */
 export const BUILDINGS: Readonly<Record<string, string>> = { bellfield: 'BD' };
 
+/** A setting by its name, or as one board has it (scene/setPieces.ts). */
+const defOf = (setting: Biome | BiomeDef): BiomeDef => (typeof setting === 'string' ? BIOME_DEFS[setting] : setting);
+
 /** The wall style a room shows on its own side of a wall (`building`: see BUILDINGS). */
-export function wallStyleOf(theme: RoomTheme, biome: Biome, building = false): WallStyle {
-  const def = BIOME_DEFS[biome];
+export function wallStyleOf(theme: RoomTheme, setting: Biome | BiomeDef, building = false): WallStyle {
+  const def = defOf(setting);
   return (building ? undefined : def.wallOf?.[theme]) ?? ROOM_THEMES[theme].wall ?? def.wall;
 }
 
 /** The paving a room shows (`building`: see BUILDINGS). */
-export function floorKindOf(theme: RoomTheme, biome: Biome, building = false): FloorKind {
-  return (building ? undefined : BIOME_DEFS[biome].floorOf?.[theme]) ?? theme;
+export function floorKindOf(theme: RoomTheme, setting: Biome | BiomeDef, building = false): FloorKind {
+  return (building ? undefined : defOf(setting).floorOf?.[theme]) ?? theme;
 }
 
 /** How tall a room's walls stand, as a share of a dungeon wall. */
-export function wallScaleOf(biome: Biome, building = false): number {
-  return building ? Math.max(1, BIOME_DEFS[biome].wallScale ?? 1) : (BIOME_DEFS[biome].wallScale ?? 1);
+export function wallScaleOf(setting: Biome | BiomeDef, building = false): number {
+  const { wallScale = 1 } = defOf(setting);
+  return building ? Math.max(1, wallScale) : wallScale;
 }

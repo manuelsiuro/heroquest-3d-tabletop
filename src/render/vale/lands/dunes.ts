@@ -8,14 +8,14 @@ import type { Quality } from '../../types';
 import { SMALL } from '../build';
 import { camel } from '../creatures';
 import { bothShapes, marram, palm, recoloured, thornbush } from '../flora';
-import { mix, sample, type Land, type Pt } from '../land';
+import { mix, sample, UNIT, type Land, type Pt } from '../land';
 import { onRoads } from '../life';
 import { stroke } from '../paint';
 import type { LandRecipe, WonderStage } from '../recipe';
 import { tint, type Scenery } from '../scenery';
 import { fromAbove, type Plant } from '../woods';
 import { raiseSun } from '../wonders';
-import { along, islet, near, placeAt, round, scatter, standing, toLine } from './common';
+import { along, islet, near, placeAt, round, scatter, SHARE, standing, toLine } from './common';
 import * as M from './dunesModels';
 
 const { places: P, tracks, sheet } = REGIONS.dunes;
@@ -95,7 +95,7 @@ const rock = (x: number, y: number) => Math.max(smoothstep(8.5, 5.2, canyon(x, y
 
 const WELLS = [P.sunfold, P.lanternhalt, P.drywell, P.cistern, P.figgrove, P.dialcourt, P.windcatch, { x: P.noonthrone.x - 3.4, y: P.noonthrone.y + 2.2 }];
 const [HW, HH] = [sheet.w / 2, sheet.h / 2];
-const at3 = (p: { x: number; y: number }) => `vec2(${((p.x - HW) * 0.2).toFixed(3)}, ${((p.y - HH) * 0.2).toFixed(3)})`;
+const at3 = (p: { x: number; y: number }) => `vec2(${((p.x - HW) * UNIT).toFixed(3)}, ${((p.y - HH) * UNIT).toFixed(3)})`;
 
 /** The well that dried up: the ground is dug out for it. */
 const PIT = { x: P.drywell.x, y: P.drywell.y - 3, scale: 1.15 };
@@ -277,7 +277,7 @@ function furnish(on: Scenery): (x: number, y: number) => boolean {
 // ---------------------------------------------------------------- what grows there
 
 function grow(land: Land, quality: Quality, builtUp: (x: number, y: number) => boolean): Plant[] {
-  const many = { high: 1, medium: 0.6, low: 0.35 }[quality];
+  const many = SHARE[quality];
   const free = (x: number, y: number) => land.road(x, y) > 0.8 && land.place(x, y) > 1.4 && land.river(x, y) > 0.35 && !builtUp(x, y);
   // palms only where water is
   const palms = [[P.sunfold, 26, 3.2, 9], [P.lanternhalt, 6, 5, 8], [P.mirage, 9, 1.6, 4.2], [P.figgrove, 7, 3, 5], [P.windcatch, 7, 2.6, 5], [P.dialcourt, 12, 3, 12]] as const;
@@ -297,10 +297,10 @@ function grow(land: Land, quality: Quality, builtUp: (x: number, y: number) => b
   const stones = scatter(land, 64, 6500, (x, y) => (free(x, y) && dial(x, y) < 0 ? (smoothstep(8, 5, canyon(x, y)) * 0.2 + (rock(x, y) > 0.5 ? 0.08 : 0.004)) * (1 - salt(x, y)) : 0), [0.06, 0.24], [0.75, 0.4]);
   const lush = scatter(land, 65, Math.round(9000 * many), (x, y) => (land.road(x, y) > 0.5 && !builtUp(x, y) ? near(P.mirage, x, y, 4.2) * 0.9 + near(P.figgrove, x, y, 4.5) * 0.8 : 0), [0.5, 0.9]);
   const stone = () => fromAbove(tint(M.redRock(9), '#b4623a', '#7a3a22'), -0.2);
-  const [ripe, plainFig]: Array<[number, number, number]> = [[0.8, 0.95, 0.75], [0.8, 0.95, 0.75]];
+  const fig: [number, number, number] = [0.8, 0.95, 0.75];
   return [
     { ...bothShapes(palm(4), palm(4, true)), spots: groves },
-    { ...bothShapes(recoloured('oak', ripe), recoloured('oak', plainFig, true)), spots: figs },
+    { ...bothShapes(recoloured('oak', fig), recoloured('oak', fig, true)), spots: figs },
     { near: thornbush(3), spots: dry },
     { near: marram(8, '#e0c88a', '#a8854c'), spots: quality === 'low' ? [] : bleached, small: true },
     { near: tuft(9, '#a8c060', '#5f7a34').scale(0.7, 0.8, 0.7), spots: quality === 'low' ? [] : lush, small: true },

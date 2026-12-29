@@ -2,7 +2,9 @@
 
 import { LAND_RELICS } from '../../../finds/legends';
 import type { RegionDef } from '../../region';
+import { decorated } from '../../decor';
 import { CHAPTERS } from './chapters';
+import { RIME_DECOR } from './decor';
 import { ECHOES } from './echoes';
 import { CARDS } from './ending';
 import { RIME_LANDS } from './ids';
@@ -34,8 +36,8 @@ export const RIME: RegionDef = {
   tracks: TRACKS,
   beds: BEDS,
   works: WORKS,
-  chapters: CHAPTERS,
-  quests: QUESTS,
+  chapters: decorated(CHAPTERS, RIME_DECOR),
+  quests: decorated(QUESTS, RIME_DECOR),
   folkHome: {
     hearthkeeper: 'hearthhold',
     trapper: 'hearthhold',

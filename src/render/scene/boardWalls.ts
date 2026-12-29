@@ -85,7 +85,7 @@ export function buildWalls(plan: BoardPlan, pieces: BoardPieces): BoardWalls {
           doorEnds.add(pointKey(cx - ax, cz - az));
           doorEnds.add(pointKey(cx + ax, cz + az));
           const key = pointKey(cx, cz);
-          const height = WALL_HEIGHT * wallScaleOf(plan.biomeId, plan.building(i));
+          const height = WALL_HEIGHT * wallScaleOf(plan.biome, plan.building(i));
           if (own && !biome.raw && height >= WALL_HEIGHT * 0.8 && !headers.has(key)) {
             headers.add(key);
             doorHeader(pieces, { cx, cz, alongX, height });
@@ -129,7 +129,7 @@ export function buildWalls(plan: BoardPlan, pieces: BoardPieces): BoardWalls {
 
 /** The height of the wall between tile `i` and floor tile `n` (-1: none) by its taller side: a building's wall in an open yard stands full height. */
 function fullHeight(plan: BoardPlan, i: number, n: number) {
-  return WALL_HEIGHT * Math.max(wallScaleOf(plan.biomeId, plan.building(i)), n >= 0 ? wallScaleOf(plan.biomeId, plan.building(n)) : 0);
+  return WALL_HEIGHT * Math.max(wallScaleOf(plan.biome, plan.building(i)), n >= 0 ? wallScaleOf(plan.biome, plan.building(n)) : 0);
 }
 
 const isLow = (height: number) => height < WALL_HEIGHT * 0.8;
@@ -154,7 +154,7 @@ const torchSpot = ({ b }: BoardPlan, { cx, cz, height }: Section, tile: number, 
 
 /** The wall between tile `i` and floor tile `n` (-1: none): one slab, or two back to back where their styles differ. `side`: +1 or -1, the way from `i` across the wall. */
 function faces(plan: BoardPlan, pieces: BoardPieces, wall: Section, i: number, n: number, side: number) {
-  const styleOf = (t: number) => wallStyleOf(plan.themeAt(t), plan.biomeId, plan.building(t));
+  const styleOf = (t: number) => wallStyleOf(plan.themeAt(t), plan.biome, plan.building(t));
   const mine = styleOf(i);
   const theirs = n >= 0 ? styleOf(n) : mine;
   const raw = Boolean(plan.biome.raw);

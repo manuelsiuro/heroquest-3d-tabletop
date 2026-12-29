@@ -5,8 +5,6 @@ import { PLACES } from '../../../content/world/places';
 import { smoothstep, vnoise } from '../../../lib/math';
 import { bump, ridges, sample, type Land, type Pt } from '../land';
 
-export const SHEET = { w: 136, h: 72 };
-
 /** The lesser streets of Varnhold, off the roads that cross it: nobody travels them, but its houses stood along them. */
 export const LANES: readonly Pt[][] = ([
   [[99.6, 39.6], [105.6, 37.4], [112, 38.6], [118, 37.2], [124, 38.6]],

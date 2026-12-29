@@ -1,4 +1,4 @@
-// Who stands on a board of the vale, as the company's facts have it: some only come once a quest is won.
+// Who stands on a village's board, as the company's facts have it: some only come once a quest is won.
 
 import type { Condition } from '../content/world/folk';
 import type { FolkDef, QuestDef } from './types';

@@ -569,6 +569,20 @@
     flex-direction: column;
     gap: 0.6rem;
   }
+  /* three companies or more, on a laptop's screen: the name of the game makes room for their rows */
+  @media (min-width: 900px) and (min-height: 521px) and (max-height: 950px) {
+    .title-stack:has(.title-slot-grid > :nth-child(3)) {
+      gap: 0.8rem;
+      .title-logo {
+        font-size: 2.7rem;
+        line-height: 1;
+      }
+      .title-head > p:last-child,
+      .title-head > .f-rule {
+        display: none;
+      }
+    }
+  }
   /* the one thing to press */
   .title-go {
     flex-direction: column;
@@ -867,6 +881,13 @@
     background: 50% 30% / cover #0b0908;
     animation: fade-in 0.6s both;
     pointer-events: none;
+  }
+  /* a phone on its side: the sheet takes the right half, so the company in the middle of the picture moves to the left one */
+  @media (max-height: 520px) and (min-aspect-ratio: 9/10) {
+    .land-sky {
+      background-position: 100% 34%;
+      background-size: 146%;
+    }
   }
   /* five pictures, the chosen one open: side by side, or one over the other on a tall screen */
   .lands {

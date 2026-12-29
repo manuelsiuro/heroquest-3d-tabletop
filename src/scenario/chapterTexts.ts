@@ -38,7 +38,7 @@ export function talkKeys(quest: ScenarioChapter['quest']): { said: string[]; ans
 
 /**
  * Every text the chapter brings, by its key, for a quest registered as `id`. A villager's words that
- * are still to be written are there too, blank: else the vale's own might stand in for them.
+ * are still to be written are there too, blank: else the game's own might stand in for them.
  */
 export function chapterTexts({ quest, i18n }: ScenarioChapter, id = quest.id): Array<[key: string, text: LocaleText]> {
   const under = (prefix: string, rec: Record<string, LocaleText> = {}) => Object.entries(rec).map(([k, v]): [string, LocaleText] => [`${prefix}${k}`, v]);

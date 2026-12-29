@@ -22,7 +22,7 @@ export const STAT_CAP_IN_ALL: Partial<Record<GrowthStat, number>> = { mind: 5, m
 
 /**
  * The campaign's levels, kept for good: one for each chapter won for the first time and one for two
- * of the vale's quests (engine/campaign.ts companyLevel), up to MAX_LEVEL. Each asks for one choice.
+ * of its land's side quests (engine/campaign.ts companyLevel), up to MAX_LEVEL. Each asks for one choice.
  * The levels past it are for those who set out again (content/reckoning.ts RECKONING.levels): the last one
  * raises the last stat its cap allows.
  */

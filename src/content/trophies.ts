@@ -24,7 +24,7 @@ export const TROPHY = {
   /** The most trophies one quest gives; and all the floors of a descent into the Deep Vaults together. */
   quest: 12,
   delve: 6,
-  /** Those the vale's roads and places fought for again give between two first victories. */
+  /** Those the lands' roads and places fought for again give between two first victories. */
   road: 2,
   /** Fittings a find is broken down into, by its grade (1 to 5). */
   fittings: [0, 1, 1, 2, 3, 4],

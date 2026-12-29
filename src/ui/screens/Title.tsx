@@ -173,7 +173,7 @@ export function Title(props: {
           {/* a long name (the French one) is set smaller: on two lines, the whole menu stays in view */}
           <h1 className={`title-logo f-logo ${t('game.title').length > 14 ? 'is-long' : ''}`}>{t('game.title')}</h1>
           <div className="f-rule mt-4 mb-3" aria-hidden="true" />
-          <p className="text-base text-[#d6c6a6] italic sm:text-lg">{t(landKey('game.tagline', land))}</p>
+          <p className="text-base text-[#d6c6a6] italic [text-shadow:0_1px_3px_#000,0_0_12px_#000] sm:text-lg">{t(landKey('game.tagline', land))}</p>
         </div>
 
         {/* a first visit has nothing to choose from: the slots come with the first campaign */}

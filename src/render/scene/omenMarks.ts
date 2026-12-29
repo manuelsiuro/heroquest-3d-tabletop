@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { moveKey } from '../../content/bosses';
 import { monsterVisible, steady, visibleOf } from '../../engine/queries';
-import { omens, omenTiles } from '../../engine/traits/omens';
+import { omenHavens, omens, omenTiles } from '../../engine/traits/omens';
 import type { GameState } from '../../engine/types';
 import { t } from '../../i18n';
 import { ownTex } from '../models/kitCache';
@@ -16,6 +16,8 @@ export interface OmenSign {
   id: string;
   /** The tiles the move falls on. */
   tiles: number[];
+  /** The tiles a hero is safe on, for a move that falls on whoever left them. */
+  havens: number[];
   /** It falls at the end of this round. */
   now: boolean;
   /** The move's name and the Body to take before it breaks. */
@@ -30,16 +32,18 @@ export function omenSigns(s: GameState): OmenSign[] {
   const plotting: OmenSign[] = omens(s).map((m) => ({
     id: m.id,
     tiles: omenTiles(s, m).filter((i) => s.explored[i] === 1),
+    havens: omenHavens(m).filter((i) => s.explored[i] === 1),
     now: m.omen!.due <= s.round,
     move: { name: t(moveKey(m)!), left: m.omen!.left },
     steady: steady(s, m),
   }));
-  const braced = s.monsters.filter((m) => m.alive && !m.omen && steady(s, m) && monsterVisible(s, vis, m)).map((m) => ({ id: m.id, tiles: [], now: false, steady: true }));
+  const braced = s.monsters.filter((m) => m.alive && !m.omen && steady(s, m) && monsterVisible(s, vis, m)).map((m) => ({ id: m.id, tiles: [], havens: [], now: false, steady: true }));
   return [...plotting, ...braced];
 }
 
 const NOW = new THREE.Color('#ff3b52');
 const LATER = new THREE.Color('#ffa63b');
+const HAVEN = new THREE.Color('#9fe8d0');
 const RESIST = '#a9e4ff';
 
 /** Slanted bars in a broken frame (white on clear). */
@@ -52,18 +56,46 @@ const hatchTex = () =>
     c.fill();
     c.save();
     c.clip();
-    c.strokeStyle = 'rgba(255,255,255,0.8)';
-    c.lineWidth = 9;
-    for (let k = -s; k < s; k += 26) {
-      c.beginPath();
-      c.moveTo(k, s);
-      c.lineTo(k + s, 0);
-      c.stroke();
-    }
+    // a dark bar under each bright one: it must read on ice, on sand and on white marble
+    for (const [w, color] of [[15, 'rgba(0,0,0,0.42)'], [9, 'rgba(255,255,255,0.8)']] as const)
+      for (let k = -s; k < s; k += 26) {
+        c.strokeStyle = color;
+        c.lineWidth = w;
+        c.beginPath();
+        c.moveTo(k, s);
+        c.lineTo(k + s, 0);
+        c.stroke();
+      }
     c.restore();
     c.strokeStyle = '#fff';
     c.lineWidth = 8;
     c.strokeRect(m, m, s - 2 * m, s - 2 * m);
+  });
+
+/** Four quiet corners and a dot, nothing across them: stay here (white on clear). */
+const havenTex = () =>
+  ownTex('omen:haven', 128, (c, s) => {
+    const [m, arm] = [13, 30];
+    c.fillStyle = 'rgba(255,255,255,0.16)';
+    c.beginPath();
+    c.roundRect(m, m, s - 2 * m, s - 2 * m, 16);
+    c.fill();
+    c.lineCap = c.lineJoin = 'round';
+    // a dark edge first: it must read on ice and on white marble
+    for (const [w, color] of [[15, 'rgba(0,0,0,0.55)'], [8, '#fff']] as const) {
+      c.lineWidth = w;
+      c.strokeStyle = c.fillStyle = color;
+      for (const [x, y, dx, dy] of [[m, m, 1, 1], [s - m, m, -1, 1], [m, s - m, 1, -1], [s - m, s - m, -1, -1]]) {
+        c.beginPath();
+        c.moveTo(x + dx * arm, y);
+        c.lineTo(x, y);
+        c.lineTo(x, y + dy * arm);
+        c.stroke();
+      }
+      c.beginPath();
+      c.arc(s / 2, s / 2, w / 2 + 3, 0, Math.PI * 2);
+      c.fill();
+    }
   });
 
 const W = 512;
@@ -141,12 +173,14 @@ export class OmenMarks {
       f.material.dispose();
     }
     // (a tile two moves mark shows the sooner one)
-    const tiles = new Map<number, boolean>();
-    for (const sign of signs) for (const i of sign.tiles) tiles.set(i, tiles.get(i) || sign.now);
-    this.floors = [...tiles].map(([i, now]) => {
-      const f = new THREE.Mesh(this.geo, new THREE.MeshBasicMaterial({ map: hatchTex(), color: now ? NOW : LATER, transparent: true, depthWrite: false, toneMapped: false }));
+    const tiles = new Map<number, THREE.Color>();
+    for (const sign of signs) for (const i of sign.tiles) if (tiles.get(i) !== NOW) tiles.set(i, sign.now ? NOW : LATER);
+    for (const sign of signs) for (const i of sign.havens) if (!tiles.has(i)) tiles.set(i, HAVEN);
+    this.floors = [...tiles].map(([i, color]) => {
+      const f = new THREE.Mesh(this.geo, new THREE.MeshBasicMaterial({ map: color === HAVEN ? havenTex() : hatchTex(), color, transparent: true, depthWrite: false, toneMapped: false }));
       f.position.copy(this.at(i)).setY(0.045);
-      f.renderOrder = 1;
+      // over embers and burning light, not under them
+      f.renderOrder = 2;
       f.userData.noAO = true;
       this.root.add(f);
       return f;
@@ -190,7 +224,8 @@ export class OmenMarks {
 
   update(time: number, reduced: boolean) {
     const beat = reduced ? 0.8 : 0.72 + 0.2 * Math.sin(time * 3.4);
-    for (const f of this.floors) f.material.opacity = beat;
+    // (what is safe does not pulse)
+    for (const f of this.floors) f.material.opacity = f.material.map === havenTex() ? 0.8 : beat;
     for (const [id, { sprite }] of this.labels) {
       const f = this.figure(id);
       sprite.visible = Boolean(f?.shown && f.rig.root.visible);

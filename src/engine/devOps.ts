@@ -373,7 +373,7 @@ export const setTerrain = (x: number, y: number, terrain: Terrain | null) => (ct
 
 // ---------------------------------------------------------------- campaign
 
-/** The company did this in the vale, and none of the other things the chapters answer to (content/world/echoes.ts). */
+/** The company did this in its land, and none of the other things the chapters answer to (content/world/echoes.ts). */
 export function campaignPast(c: Campaign, facts: readonly string[]): Campaign {
   const w = worldOf(c);
   const felt = new Set(Object.values(PASTS).flat());

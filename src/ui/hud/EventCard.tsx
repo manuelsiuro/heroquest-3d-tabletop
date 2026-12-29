@@ -11,12 +11,12 @@ export type EventCardState = { id: number } & ({ kind: 'event'; card: EventCardI
 
 const ROOM_ICON: Record<RoomKind, IconName> = { ambush: 'skull', omen: 'flame', shrine: 'candle', cache: 'coin', reliquary: 'crown' };
 
-export function EventCard({ card }: { card: EventCardState }) {
+export function EventCard({ card, open }: { card: EventCardState; /** Open ground: no dungeon. */ open: boolean }) {
   useLang();
   const echo = card.kind === 'echo' ? echoById(card.echoes[0]) : undefined;
   const good = card.kind === 'event' ? eventIsGood(card.card) : card.kind === 'echo' || roomIsGood(card.room);
   const icon: IconName = card.kind === 'room' ? ROOM_ICON[card.room] : card.kind === 'echo' ? (echo?.when ? 'hand' : 'speech') : good ? 'candle' : 'skull';
-  const kicker = card.kind === 'event' ? t('hud.event') : card.kind === 'echo' ? t(echo?.when ? 'hud.echo' : 'hud.clue') : t('hud.roomKicker', { hero: t(`hero.${card.hero}.name`) });
+  const kicker = card.kind === 'event' ? t(open ? 'hud.event.open' : 'hud.event') : card.kind === 'echo' ? t(echo?.when ? 'hud.echo' : 'hud.clue') : t('hud.roomKicker', { hero: t(`hero.${card.hero}.name`) });
   const glow = good ? 'rgba(255,190,90,0.9)' : 'rgba(255,70,30,0.9)';
   // phones: under the hero row (74px tall), where the tutorial tip goes (no events in the tutorial)
   return (

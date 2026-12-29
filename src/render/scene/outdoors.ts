@@ -9,17 +9,20 @@ import { rng } from '../../lib/math';
 import type { OpenAir, SmallPlant } from '../biomes';
 import { mergePlain } from '../geometry';
 import { radialTexture } from '../materials';
-import { asOneStone, building, BUILDING_MATS, type BuildingMat, isTinted } from '../models/buildings';
+import { asOneStone, type Building, building, BUILDING_MATS, type BuildingMat, isTinted } from '../models/buildings';
 import { LAND_PLANTS, type LandPlant } from '../models/landPlants';
 import { boulder, fern, paintedMaterial, shiningMaterial, TREES, tuft, type TreeKind } from '../models/nature';
-import { columnFade, settle, stripForMerge, tagCenter } from './cutaway';
+import type { BoardPlan } from './boardPlan';
+import { columnFade, type CutawayUniforms, settle, stripForMerge, tagCenter } from './cutaway';
 import { deadStreets, type Raised } from './deadStreets';
 import { earthMaterial, rockMaterial, sandMaterial } from './environ';
 import type { FogOfWar } from './fog';
 import { Kit } from './instances';
 import { dressLand } from './landDress';
 import { BEYOND, type Heights, landGeometry, landHeights, layered, openWaterMaterial, waterGeometry } from './landForms';
-import type { OpenGround, OutsideCtx, OutsideDressing } from './outside';
+import { type OpenGround, type OutsideCtx, type OutsideDressing, plotsOf } from './outside';
+import { raiseSetPiece, type SetPiece } from './setPieces';
+import type { Quality } from '../types';
 
 interface Plant {
   x: number;
@@ -117,23 +120,69 @@ function raiseBuildings(b: Board, open: OpenGround, houses: boolean, about: read
       built.get(mat)!.push(g);
     }
   };
-  for (const s of about) raise(s.parts, s.x - hw, s.y - hh, houses ? Math.max(0, heightAt(s.x, s.y) - 0.08) : heightAt(s.x, s.y) - 0.05, s.reach);
+  /** A lamp or a fire of something standing at (cx, cz). */
+  const light = (l: Building['lights'][number], cx: number, cz: number, tile: number) => {
+    const lit = l.fire ? 1 : open.glow;
+    // the tile it lights up is the one the heroes see it from
+    const seen = [cx + l.x + hw, cz + l.z + hh].map(Math.floor);
+    const on = isFloor(seen[0], seen[1]) ? seen[1] * b.w + seen[0] : tile;
+    if (lit > 0.1) lights.push({ anchor: { position: new THREE.Vector3(cx + l.x, l.y, cz + l.z), color: l.color, intensity: l.intensity * lit, flicker: l.fire ? 0.5 : 0.08 }, tile: on });
+  };
+  for (const s of about) {
+    const ground = s.flat ? 0 : houses ? Math.max(0, heightAt(s.x, s.y) - 0.08) : heightAt(s.x, s.y) - 0.05;
+    raise(s.parts, s.x - hw, s.y - hh, ground, s.reach);
+    const tile = Math.min(b.h - 1, Math.max(0, Math.floor(s.y))) * b.w + Math.min(b.w - 1, Math.max(0, Math.floor(s.x)));
+    for (const l of s.lights ?? []) light(l, s.x - hw, s.y - hh, tile);
+  }
   open.scenery.forEach((s, n) => {
     const [cx, cz] = [s.x + (s.w ?? 1) / 2 - hw, s.y + (s.h ?? 1) / 2 - hh];
     const tile = s.y * b.w + s.x;
     const made = building(s, seed + n * 17);
     raise(made.parts, cx, cz);
-    for (const l of made.lights) {
-      const lit = l.fire ? 1 : open.glow;
-      // the tile it lights up is the one the heroes see it from
-      const seen = [cx + l.x + hw, cz + l.z + hh].map(Math.floor);
-      const on = isFloor(seen[0], seen[1]) ? seen[1] * b.w + seen[0] : tile;
-      if (lit > 0.1) lights.push({ anchor: { position: new THREE.Vector3(cx + l.x, l.y, cz + l.z), color: l.color, intensity: l.intensity * lit, flicker: l.fire ? 0.5 : 0.08 }, tile: on });
-    }
+    for (const l of made.lights) light(l, cx, cz, tile);
     for (const [x, y, z] of made.smoke) smoke.push({ at: new THREE.Vector3(cx + x, y, cz + z), tile });
   });
   return { built, lights, smoke };
 }
+
+/** Draws what was built, a mesh or two to a material; each piece fades whole when it hides the view. */
+function drawBuilt(k: Kit, built: ReadonlyMap<BuildingMat, THREE.BufferGeometry[]>, cut: CutawayUniforms, quality: Quality, glow: number, houses = false) {
+  for (const [mat, list] of built) {
+    const colored = isTinted(mat) || (houses && mat === 'stone');
+    const g = k.geo(mergePlainTagged(list, colored));
+    const skinOf = () => {
+      // (a copy would lose the shader that makes caps shine)
+      if (mat === 'shine') return shiningMaterial(1.2 * glow);
+      const m = BUILDING_MATS[mat]().clone();
+      m.vertexColors = Boolean(colored);
+      // plaster left to the weather for years
+      if (houses && mat === 'daub') m.color.multiplyScalar(0.7);
+      if (mat === 'window') m.emissiveIntensity *= glow;
+      if (mat === 'gleam') m.emissiveIntensity *= 0.15 + 0.85 * glow;
+      return m;
+    };
+    for (const pass of ['solid', 'ghost'] as const) {
+      const mesh = new THREE.Mesh(g, k.wear(columnFade(skinOf(), cut, pass, true)));
+      mesh.name = `built:${mat}:${pass}`;
+      mesh.castShadow = pass === 'solid' && quality !== 'low';
+      mesh.receiveShadow = true;
+      mesh.userData.noAO = true;
+      k.group.add(mesh);
+    }
+  }
+}
+
+/** A set piece on a board under a roof, or in a ruin: it stands on the bare floor's level. */
+export function standSetPiece(piece: SetPiece, { b, quality, seed, fog, cutaway }: BoardPlan): OutsideDressing {
+  const k = new Kit(fog, quality !== 'low');
+  k.group.name = 'setpiece';
+  const { built, lights } = raiseBuildings(b, NO_LAND, false, raiseSetPiece(piece, b, quality, seed), () => 0, seed);
+  drawBuilt(k, built, cutaway, quality, NO_LAND.glow);
+  const stir = piece.live?.(k, b, quality);
+  return { group: k.group, lights, update: (time) => stir?.(time), dispose: () => k.dispose() };
+}
+/** No land, and lamps lit as at night. */
+const NO_LAND: OpenGround = { scenery: [], stands: [], trail: new Set(), broken: new Set(), glow: 1 };
 
 /** Smoke over the chimneys and kilns, once their tile is explored. Returns its movement. */
 function raiseSmoke(k: Kit, smoke: readonly Smoke[], fog: FogOfWar): (time: number) => void {
@@ -183,10 +232,7 @@ export function landOutside(ctx: OutsideCtx): OutsideDressing {
   const r = rng(seed + 907);
   const wind = { value: 0 };
   const [hw, hh] = [b.w / 2, b.h / 2];
-  const plot = new Uint8Array(b.w * b.h);
-  for (const s of open.scenery)
-    for (let y = s.y; y < s.y + (s.h ?? 1); y++)
-      for (let x = s.x; x < s.x + (s.w ?? 1); x++) plot[y * b.w + x] = 1;
+  const plot = plotsOf(b, open, ctx.piece);
   const heightAt = landHeights(b, plot, land, seed);
   const res = quality === 'high' ? 4 : quality === 'medium' ? 3 : 2;
   const geo = k.geo(landGeometry(b, land, res, heightAt));
@@ -259,30 +305,10 @@ export function landOutside(ctx: OutsideCtx): OutsideDressing {
     : dress
       ? dressLand(dress, { w: b.w, h: b.h, isFloor, isPlot, heightAt, water: land.water?.level }, BEYOND - 1, share, seed)
       : [];
+  if (ctx.piece) about.push(...raiseSetPiece(ctx.piece, b, quality, seed));
   const { built, lights, smoke } = raiseBuildings(b, open, Boolean(houses), about, heightAt, seed);
-  for (const [mat, list] of built) {
-    const colored = isTinted(mat) || (houses && mat === 'stone');
-    const g = k.geo(mergePlainTagged(list, colored));
-    const skinOf = () => {
-      // (a copy would lose the shader that makes caps shine)
-      if (mat === 'shine') return shiningMaterial(1.2 * open.glow);
-      const m = BUILDING_MATS[mat]().clone();
-      m.vertexColors = Boolean(colored);
-      // plaster left to the weather for years
-      if (houses && mat === 'daub') m.color.multiplyScalar(0.7);
-      if (mat === 'window') m.emissiveIntensity *= open.glow;
-      if (mat === 'gleam') m.emissiveIntensity *= 0.15 + 0.85 * open.glow;
-      return m;
-    };
-    for (const pass of ['solid', 'ghost'] as const) {
-      const mesh = new THREE.Mesh(g, k.wear(columnFade(skinOf(), cut, pass, true)));
-      mesh.name = `built:${mat}:${pass}`;
-      mesh.castShadow = pass === 'solid' && quality !== 'low';
-      mesh.receiveShadow = true;
-      mesh.userData.noAO = true;
-      k.group.add(mesh);
-    }
-  }
+  drawBuilt(k, built, cut, quality, open.glow, Boolean(houses));
+  const stir = ctx.piece?.live?.(k, b, quality);
 
   const drift = quality === 'low' ? null : raiseSmoke(k, smoke, fog);
 
@@ -292,6 +318,7 @@ export function landOutside(ctx: OutsideCtx): OutsideDressing {
     update(time) {
       wind.value = time;
       drift?.(time);
+      stir?.(time);
     },
     dispose: () => k.dispose(),
   };

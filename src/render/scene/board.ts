@@ -5,8 +5,7 @@
 
 import * as THREE from 'three';
 import type { Board } from '../../engine/board';
-import type { Biome } from '../../engine/types';
-import { BIOME_DEFS, floorKindOf, type RoomTheme, wallStyleOf } from '../biomes';
+import { type BiomeDef, floorKindOf, type RoomTheme, wallStyleOf } from '../biomes';
 import type { Quality } from '../types';
 import { FloorSlots, layMarks, layPaving, layWater } from './boardFloor';
 import { BoardPieces } from './boardPieces';
@@ -16,6 +15,7 @@ import { type BoardWalls, buildWalls } from './boardWalls';
 import { aimCutaway, cutFactor, type CutawayUniforms } from './cutaway';
 import { OUTSIDES } from './dressing';
 import { floorSet, wallSet } from './environ';
+import { standSetPiece } from './outdoors';
 import type { OutsideDressing } from './outside';
 
 export interface BoardMeshes {
@@ -43,34 +43,33 @@ export interface BoardMeshes {
 }
 
 /** The look of the wall a room shows at tile i (also what a secret door in it looks like). */
-export function boardWallMaterial(b: Board, quality: Quality, biomeId: Biome, buildings: string) {
-  const biome = BIOME_DEFS[biomeId];
+export function boardWallMaterial(b: Board, quality: Quality, biome: BiomeDef, buildings: string) {
   const texSize = texSizeOf(quality);
   const building = (i: number) => b.region[i] > 0 && buildings.includes(b.letters[b.region[i]]);
-  return (i: number): THREE.Material => wallSet(wallStyleOf(b.themes[b.region[i]] as RoomTheme, biomeId, building(i)), biome.stone, texSize);
+  return (i: number): THREE.Material => wallSet(wallStyleOf(b.themes[b.region[i]] as RoomTheme, biome, building(i)), biome.stone, texSize);
 }
 
 /**
  * Draws now the floor and wall textures every room of a big board will use (one canvas set per
  * floor kind and wall style), so a chunk does not draw one in the middle of play.
  */
-export function warmBoardMaterials(b: Board, quality: Quality, biomeId: Biome, buildings: string) {
+export function warmBoardMaterials(b: Board, quality: Quality, biome: BiomeDef, buildings: string) {
   const texSize = texSizeOf(quality);
-  const wallAt = boardWallMaterial(b, quality, biomeId, buildings);
+  const wallAt = boardWallMaterial(b, quality, biome, buildings);
   const seen = new Set<number>();
   for (let i = 0; i < b.w * b.h; i++) {
     const r = b.region[i];
     if (r < 0 || seen.has(r)) continue;
     seen.add(r);
     const building = r > 0 && buildings.includes(b.letters[r]);
-    floorSet(floorKindOf(b.themes[r] as RoomTheme, biomeId, building), texSize);
+    floorSet(floorKindOf(b.themes[r] as RoomTheme, biome, building), texSize);
     wallAt(i);
   }
 }
 
 export function buildBoardMeshes(spec: BoardSpec): BoardMeshes {
   const plan = planBoard(spec);
-  const { b, fog, quality, biome, biomeId, buildings, open, group, owned, cutaway } = plan;
+  const { b, fog, quality, biome, buildings, open, group, owned, cutaway } = plan;
 
   // every part draws from its own random stream, so what one tier leaves out never changes how
   // the rest is laid
@@ -97,10 +96,15 @@ export function buildBoardMeshes(spec: BoardSpec): BoardMeshes {
       tint: plan.tint,
       area: plan.area,
       cut: cutaway,
-      open: open ?? { scenery: [], trail: new Set(), broken: new Set(), glow: 0 },
+      open: open ?? { scenery: [], trail: new Set(), broken: new Set(), glow: 0, stands: [] },
+      piece: plan.piece,
     });
     if (dressing) group.add(dressing.group);
   }
+
+  // (on open land it is one with what people built there: outdoors.ts)
+  const scene = plan.piece && !biome.open ? standSetPiece(plan.piece, plan) : null;
+  if (scene) group.add(scene.group);
 
   const pieces = new BoardPieces();
   const walls = buildWalls(plan, pieces);
@@ -120,14 +124,15 @@ export function buildBoardMeshes(spec: BoardSpec): BoardMeshes {
   return {
     group,
     torchSpots: walls.torchSpots,
-    lights: dressing?.lights ?? [],
+    lights: [...(dressing?.lights ?? []), ...(scene?.lights ?? [])],
     cutaway,
-    wallMaterialAt: boardWallMaterial(b, quality, biomeId, buildings),
+    wallMaterialAt: boardWallMaterial(b, quality, biome, buildings),
     updateCutaway: (camera, target, enabled) => aimCutaway(cutaway, camera, target, enabled),
     cutAt: (x, z) => cutFactor(cutaway, x, z),
     update(time) {
       if (water?.normalMap) water.normalMap.offset.set(time * 0.012, time * 0.02);
       dressing?.update(time);
+      scene?.update(time);
     },
     setQuality(q) {
       low = q === 'low';
@@ -145,6 +150,7 @@ export function buildBoardMeshes(spec: BoardSpec): BoardMeshes {
       owned.forEach((o) => o.dispose());
       water?.normalMap?.dispose();
       dressing?.dispose();
+      scene?.dispose();
     },
   };
 }

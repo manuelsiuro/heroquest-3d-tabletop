@@ -187,6 +187,8 @@ export function buildAll({ scene, land, quality, light: u, wool, clouds, own }: 
       if (!stone.has(key)) stone.set(key, { it: mesh(new THREE.BufferGeometry(), mats.get(m)!, m !== 'window' && m !== 'fire'), parts: [] });
       stone.get(key)!.parts.push({ g: own(mergePlain(list)), when });
     }
+  // (each is made again many times over: only the last is there to be freed)
+  own({ dispose: () => stone.forEach(({ it }) => it.geometry.dispose()) });
   const wonder = land.recipe.raise?.({ scene, land, quality, light: u, wool, mesh, own });
   const smoke = createSmoke(scene, plumes, wool, u, own);
   const burn = createFires(scene, fires, halos, u, own);
@@ -213,7 +215,7 @@ export function buildAll({ scene, land, quality, light: u, wool, clouds, own }: 
         const g = standing.length ? mergeGeometries(standing) : null;
         s.it.geometry.dispose();
         s.it.visible = Boolean(g);
-        if (g) s.it.geometry = own(g);
+        if (g) s.it.geometry = g;
       }
       smoke((i) => stands(plumes[i].when));
       burn((i) => stands(fires[i].when), (i) => stands(halos[i].when));

@@ -21,7 +21,6 @@ const HOURS: LandRecipe['hours'] = [
   { key: '#a9c2ff', keyI: 1.9, sky: '#6f8ccc', ground: '#2c3348', hemi: 1.35, from: [3.5, 8, 3], room: '#07090f', glow: 1, awake: 0 },
 ];
 
-
 function paintFields(g: CanvasRenderingContext2D) {
   for (const f of FIELDS) {
     g.save();
@@ -36,7 +35,6 @@ function paintFields(g: CanvasRenderingContext2D) {
     g.restore();
   }
 }
-
 
 /** The city's streets and squares: a dark gutter, worn paving, its stones. */
 function paintStreets(g: CanvasRenderingContext2D, land: Land, r: () => number) {
@@ -70,7 +68,6 @@ function paintStreets(g: CanvasRenderingContext2D, land: Land, r: () => number) 
     for (let ring = 0.4; ring < q.r; ring += 0.19)
       for (let a = 0; a < 6.28; a += 0.2 / ring) if (r() < 0.7) stone(q.x + Math.cos(a) * ring, q.y + Math.sin(a) * ring, a + 1.57);
 }
-
 
 /** The clearest meadow near the village, where its flock grazes. */
 function findMeadow(land: Land): Pt {

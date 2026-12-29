@@ -97,7 +97,7 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
     for (let more = answerAt(answer.more, q.order) + (q.tutorial ? 1 : 0); more > 0; more--) reinforce(q, monsters, more, r);
     hardenAgain(monsters, answer, q.order, r, sharpness(again));
   } else if (written && q.habitats?.length) hardenQuest(monsters.filter((m) => !isStoryFoe(m)), q.order, r, monsters.filter((m) => m.boss), sharpness(again));
-  // a place of the vale is played at any time: all its foes answer how far the company has come
+  // a place of a land is played at any time: all its foes answer how far the company has come
   else if (q.world) hardenQuest(monsters.filter((m) => !m.boss), q.order, r, monsters.filter((m) => m.boss), sharpness(again) * (HARDENED.vale[q.order] ?? 1));
   if (!written) {
     const borne = findsBorne(party);

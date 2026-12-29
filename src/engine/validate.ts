@@ -11,7 +11,7 @@ import { ITEMS } from '../content/items';
 import { doorIndex, progressReach, questGround, touches, type Ground, type Progress } from './reach';
 import { BIOMES, CHEST_KINDS, ChestDef, DX, DY, KEY_COLORS, KeyColor, OBJECTIVE_NEEDS_EXIT, QuestDef, ROOM_SHAPES, SIDEQUEST_KINDS, TERRAINS, VALUABLES } from './types';
 
-/** The facts only a quest gives: what may bring a villager onto a board of the vale (a word said there may not, their figure would not be loaded). */
+/** The facts only a quest gives: what may bring a villager onto a village's board (a word said there may not, their figure would not be loaded). */
 const FOUGHT = new Set(Object.values(PLACES).flatMap((p) => (p.quest ?? p.story ? [`won:${p.quest ?? p.story}`] : [])));
 
 /** The facts the people of a scenario's board give by its own words for them (they have no others there). */

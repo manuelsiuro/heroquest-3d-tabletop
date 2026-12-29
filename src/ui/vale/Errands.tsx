@@ -10,7 +10,7 @@ import type { Errand } from '../../engine/journey';
 import { landKey, t } from '../../i18n';
 import { Icon, type IconName } from '../forge/icons';
 import { TraderPortrait } from '../market/Trader';
-import { chapterName, questT } from '../text';
+import { chapterAnd, questT } from '../text';
 
 export const ERRAND_LOOK: Record<Errand['kind'], { icon: IconName; tint: string }> = {
   story: { icon: 'flame', tint: 'text-[#ff9a4a]' },
@@ -21,7 +21,7 @@ export const ERRAND_LOOK: Record<Errand['kind'], { icon: IconName; tint: string 
 /** Whom it is for, and where. */
 export function errandWords(e: Errand): string {
   const place = t(`place.${e.at}.name`);
-  if (e.kind === 'story') return `${chapterName(e.quest)} · ${place}`;
+  if (e.kind === 'story') return chapterAnd(e.quest, place, questT(e.quest, 'title'));
   const folk = t(`folk.${e.folk}.name`);
   if (e.later) return t(landKey('vale.promise.later', regionOf(e.at).id), { folk });
   return e.kind === 'thanks' ? t('vale.promise.pay', { folk, place }) : `${t('vale.promise.open', { folk })} · ${place}`;

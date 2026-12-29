@@ -5,6 +5,7 @@ import type { GameEvent, GameState } from '../../engine/types';
 import { boardOfState, heroById, monsterById, questOf, terrainOf } from '../../engine/queries';
 import { BUILDINGS, floorKindOf, ROOM_THEMES, type RoomTheme } from '../biomes';
 import { type AnimCtx, captiveT, type Handlers, keyOf, TEXT } from './context';
+import { settingOf } from '../scene/setPieces';
 import { greatFind } from './finds';
 import { doorOf, newShrine, propOf, trapOf, chestOf } from './mirror';
 
@@ -17,10 +18,10 @@ export function stepSoundFor(s: GameState, x: number, y: number, monster: boolea
   const reg = b.region[idx];
   const theme = (reg >= 0 ? b.themes[reg] : 'corridor') as RoomTheme;
   const building = reg > 0 && (BUILDINGS[q.id] ?? '').includes(b.letters[reg]);
-  const floor = floorKindOf(theme, q.biome, building);
+  const floor = floorKindOf(theme, settingOf(q), building);
   let surface: '' | '_water' | '_rubble' | '_gravel' | '_wood' = '';
   if (code === 'water' || ROOM_THEMES[theme]?.water) surface = '_water';
-  else if (code === 'bridge' || floor === 'library') surface = '_wood';
+  else if (code === 'bridge' || floor === 'library' || floor === 'planking') surface = '_wood';
   else if (code === 'rubble' || floor === 'cave' || floor === 'ruined') surface = '_rubble';
   else if (floor === 'gravel' || floor === 'grass') surface = '_gravel';
   return (monster ? 'stepMonster' : 'step') + surface;

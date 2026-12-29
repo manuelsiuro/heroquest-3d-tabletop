@@ -158,12 +158,15 @@ export function CampaignScreen(props: {
         className={`absolute top-0 bottom-0 left-0 flex flex-col pl-6 ${short ? 'w-[min(20.625rem,33%)] gap-1' : 'w-[min(20.625rem,28%)] gap-4'}`}
         style={{ paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}
       >
-        <ScreenHeader kicker={companyTitle(cycleOf(c)) ?? storyKicker(land)} title={storyName(land)} onBack={props.onBack} />
+        {/* (the name may stand out over the table: it is wider than the list) */}
+        <div className={short ? '' : 'w-max max-w-[46vw]'}>
+          <ScreenHeader kicker={companyTitle(cycleOf(c)) ?? storyKicker(land)} title={storyName(land)} onBack={props.onBack} />
+        </div>
         <div className="scroll-y min-h-0 flex-1"><QuestList chapters={chapters} label={storyName(land)} list={listRef} sel={sel} mark={mark} short={short} onPick={choose} /></div>
       </div>
       {short && carried && <div className="absolute left-[35%] flex gap-2" style={{ bottom: 'calc(var(--safe-bottom) + 10px)' }}>{carried}</div>}
       {!short && (
-        <div className="absolute right-0 bottom-0 left-0 flex justify-center px-6" style={{ paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}>
+        <div className="absolute right-0 bottom-0 left-0 flex justify-center px-2" style={{ paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}>
           <div className="mr-[min(440px,36%)] ml-[min(330px,28%)] flex flex-col items-center gap-3">
             {waits && waiting}
             {company}

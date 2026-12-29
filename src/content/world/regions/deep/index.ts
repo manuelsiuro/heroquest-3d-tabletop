@@ -2,7 +2,9 @@
 
 import { LAND_RELICS } from '../../../finds/legends';
 import type { RegionDef } from '../../region';
+import { decorated } from '../../decor';
 import { CHAPTERS } from './chapters';
+import { DEEP_DECOR } from './decor';
 import { ECHOES } from './echoes';
 import { ENDING } from './ending';
 import { FOLK_HOME } from './folk';
@@ -32,8 +34,8 @@ export const DEEP: RegionDef = {
   tracks: TRACKS,
   beds: BEDS,
   works: WORKS,
-  chapters: CHAPTERS,
-  quests: QUESTS,
+  chapters: decorated(CHAPTERS, DEEP_DECOR),
+  quests: decorated(QUESTS, DEEP_DECOR),
   folkHome: FOLK_HOME,
   talks: TALKS,
   errands: ERRANDS,

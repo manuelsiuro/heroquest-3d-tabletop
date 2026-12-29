@@ -1,5 +1,6 @@
 // The turn's flow: phase banners, victory and defeat, messages.
 
+import { inVaults } from '../../content/world/openAir';
 import { messageKey, t } from '../../i18n';
 import type { Handlers } from './context';
 import { ritualProgress } from '../scene/pieces';
@@ -24,7 +25,7 @@ export const flow = {
       world.setActive(null, false);
       if (cx.travelling) return;
       hooks.sound('enemyTurn');
-      await hooks.banner(t('hud.enemyTurn'), 'danger');
+      await hooks.banner(t(inVaults(next.questId) ? 'hud.enemyTurn' : 'hud.enemyTurn.open'), 'danger');
     } else {
       for (const h of next.heroes) {
         world.setWard(`hero:${h.id}`, false);

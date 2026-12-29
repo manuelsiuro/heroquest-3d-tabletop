@@ -1,4 +1,4 @@
-// What comes of a meeting on the vale's roads (content/world/meetings.ts). Its luck is the campaign's
+// What comes of a meeting on a land's roads (content/world/meetings.ts). Its luck is the campaign's
 // own, so loading a save again changes nothing. Who is met, and when: vale.ts `walkRoad`.
 
 import { VALE, type PlaceId } from '../content/world/places';

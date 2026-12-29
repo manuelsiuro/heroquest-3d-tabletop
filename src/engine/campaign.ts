@@ -83,8 +83,8 @@ export interface LogDates {
 /** Its next chapter; none: all are won. */
 export const nextChapter = (c: Campaign): QuestDef | undefined => chaptersOf(c).find((q) => !c.completed.includes(q.id));
 
-/** How far its chapters have brought it, as a quest's order: the next one's, or MAX_LEVEL and more past the last. (Harrow Vale's ten: as many as are won. A land of eight leaps an order here and there.) */
-export const stepOf = (c: Campaign): number => chaptersOf(c)[c.completed.length]?.order ?? Math.max(c.completed.length, MAX_LEVEL);
+/** How far its chapters have brought it, or will with so many `more` won, as a quest's order: the next one's, or MAX_LEVEL and more past the last. (Harrow Vale's ten: as many as are won. A land of eight leaps an order here and there.) */
+export const stepOf = (c: Campaign, more = 0): number => chaptersOf(c)[c.completed.length + more]?.order ?? Math.max(c.completed.length + more, MAX_LEVEL);
 
 export function newCampaign(schools?: Partial<Record<HeroClass, School[]>>, difficulty: Difficulty = 'standard', region: RegionId = 'vale'): Campaign {
   const party = freshParty();

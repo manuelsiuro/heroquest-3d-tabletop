@@ -15,7 +15,7 @@ export interface Pouch {
   goal?: OrderId;
   /** Trophies the last descent into the Deep Vaults gave, all its floors together. */
   delve?: { run: string; n: number };
-  /** Those the vale's roads and places fought for again gave since the last first victory. */
+  /** Those the lands' roads and places fought for again gave since the last first victory. */
   road?: number;
 }
 export const emptyPouch = (): Pouch => ({ held: {}, filled: [] });
@@ -41,7 +41,7 @@ export function lessTrophies(parts: Parts, n: number): Parts {
 
 /** A descent's floors count together. */
 const runOf = (questId: string): string => delveRun(parseDelveId(questId)!);
-/** An ambush, or a place of the vale fought for again. */
+/** An ambush, or a place of a land fought for again. */
 const onRoad = (questId: string): boolean => {
   const id = parseWorldId(questId);
   return Boolean(id?.wild || id?.again);

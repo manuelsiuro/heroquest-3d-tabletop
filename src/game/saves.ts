@@ -27,7 +27,7 @@ export interface QuestSave {
   delveGen?: number;
   /** The same for an ambush (content/world/ids.ts WILD_GEN). */
   wildGen?: number;
-  /** The same for one of the ten written quests (content/quests QUEST_GEN), whose boards an update may change. */
+  /** The same for a chapter of a land's campaign (content/quests QUEST_GEN), whose boards an update may change. */
   questGen?: number;
   /** A scenario's chapter: the fingerprint of its quest, which its author may have changed since. */
   print?: string;

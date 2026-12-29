@@ -286,7 +286,6 @@ export const floe: Model = (m) => {
   const g = new THREE.CylinderGeometry(1, 1.06, 0.2, 7).scale(1 + m.r() * 0.6, 1, 0.8 + m.r() * 0.4);
   m.tint(g.rotateY(m.r() * 6), '#f4fafe', '#8fc4e4');
 };
-export const icicleRock: Model = (m) => m.lump('#bfe4f8', 0.5, 0.7, 0.45, 0, 0.2, 0, '#5a9cd0', 0.7, 0);
 /** A front door, far from any house, leaning on what there is. */
 export const lostDoor: Model = (m) => {
   m.block(['#9a4438', '#3f6f8f', '#4a7a4c'][m.seed % 3], 0.85, 1.6, 0.1, 0, 0.75, 0, [-0.3, 0, 0]);

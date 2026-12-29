@@ -13,7 +13,7 @@ import { VALE_FOLK } from './regions/vale/ids';
 export const FOLK_IDS = [...VALE_FOLK, ...COAST_FOLK, ...DUNES_FOLK, ...RIME_FOLK, ...DEEP_FOLK] as const;
 export type FolkId = (typeof FOLK_IDS)[number];
 
-/** What the vale must remember, and must not, for something to be so (see ./talks.ts on facts). */
+/** What the land must remember, and must not, for something to be so (see ./talks.ts on facts). */
 export interface Condition {
   has?: string[];
   not?: string[];

@@ -1,40 +1,83 @@
 // What the lands' recipes share: shapes of ground, where plants and houses find room, what goes along a road.
 
 import { rng, smoothstep, vnoise } from '../../../lib/math';
+import type { Quality } from '../../types';
 import type { Land, Pt } from '../land';
-import { mix } from '../land';
+import { mix, UNIT } from '../land';
 import type { Scenery } from '../scenery';
 import type { Spot } from '../woods';
 
-/** Tiles to the edge of a closed shape: above 0 inside it. */
-export function inside(shape: readonly Pt[], x: number, y: number): number {
-  let d = Infinity;
-  let within = false;
-  for (let i = 0, j = shape.length - 1; i < shape.length; j = i++) {
-    const [[ax, ay], [bx, by]] = [shape[j], shape[i]];
-    const [ex, ey, wx, wy] = [bx - ax, by - ay, x - ax, y - ay];
-    const t = Math.min(1, Math.max(0, (wx * ex + wy * ey) / (ex * ex + ey * ey)));
-    d = Math.min(d, Math.hypot(wx - ex * t, wy - ey * t));
-    if (ay > y !== by > y && x < (ex * (y - ay)) / ey + ax) within = !within;
-  }
-  return within ? d : -d;
+/** So many pieces of a line are asked together, or passed over together. */
+const RUN = 12;
+interface Course {
+  /** Its points again, x and y in turn. */
+  at: Float64Array;
+  /** What each run of its pieces spans: west, north, east, south. */
+  boxes: Float64Array;
+  /** The run that was nearest last time. A land's fields are read point by point: it is mostly so again. */
+  last: number;
+}
+const courses = new WeakMap<readonly Pt[], Course>();
+function courseOf(line: readonly Pt[]): Course {
+  const known = courses.get(line);
+  if (known) return known;
+  const runs = Array.from({ length: Math.ceil((line.length - 1) / RUN) }, (_, r) => line.slice(r * RUN, (r + 1) * RUN + 1));
+  const span = (run: readonly Pt[]) => [0, 1].map((k) => Math.min(...run.map((p) => p[k]))).concat([0, 1].map((k) => Math.max(...run.map((p) => p[k]))));
+  const course = { at: Float64Array.from(line.flat()), boxes: Float64Array.from(runs.flatMap(span)), last: 0 };
+  courses.set(line, course);
+  return course;
 }
 
-/** Tiles from a point to the nearest piece of a line of few points. */
+/** Tiles from a point to the nearest piece of a line. (Lands ask this a million times over: runs that lie further off than what was found are not looked at.) */
 export function toLine(line: readonly Pt[], x: number, y: number): number {
+  const course = courseOf(line);
+  const { at, boxes } = course;
+  const runs = boxes.length / 4;
+  const first = course.last;
   let d = Infinity;
-  for (let i = 1; i < line.length; i++) {
-    const [[ax, ay], [bx, by]] = [line[i - 1], line[i]];
-    const [ex, ey] = [bx - ax, by - ay];
-    const t = Math.min(1, Math.max(0, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1)));
-    d = Math.min(d, Math.hypot(ax + ex * t - x, ay + ey * t - y));
+  for (let n = 0; n < runs; n++) {
+    // (last time's before the others)
+    const r = n === 0 ? first : n <= first ? n - 1 : n;
+    const [far, down] = [Math.max(0, boxes[r * 4] - x, x - boxes[r * 4 + 2]), Math.max(0, boxes[r * 4 + 1] - y, y - boxes[r * 4 + 3])];
+    if (far * far + down * down >= d) continue;
+    for (let i = r * RUN * 2, end = Math.min(at.length - 2, i + RUN * 2); i < end; i += 2) {
+      const [ex, ey, wx, wy] = [at[i + 2] - at[i], at[i + 3] - at[i + 1], x - at[i], y - at[i + 1]];
+      const t = Math.min(1, Math.max(0, (wx * ex + wy * ey) / (ex * ex + ey * ey || 1)));
+      const [qx, qy] = [wx - ex * t, wy - ey * t];
+      if (qx * qx + qy * qy < d) [d, course.last] = [qx * qx + qy * qy, r];
+    }
   }
-  return d;
+  return Math.sqrt(d);
+}
+
+const rims = new WeakMap<readonly Pt[], Pt[]>();
+/** Tiles to the edge of a closed shape: above 0 inside it. */
+export function inside(shape: readonly Pt[], x: number, y: number): number {
+  let rim = rims.get(shape);
+  if (!rim) rims.set(shape, (rim = [...shape, shape[0]]));
+  let within = false;
+  for (let i = 1; i < rim.length; i++) {
+    const [[ax, ay], [bx, by]] = [rim[i - 1], rim[i]];
+    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) within = !within;
+  }
+  return within ? toLine(rim, x, y) : -toLine(rim, x, y);
+}
+
+/** The same field, that knows what it said last: a land's colours and heights ask several things about one point, which come back to it. */
+export function remembered(field: (x: number, y: number) => number): (x: number, y: number) => number {
+  let [px, py, said] = [NaN, NaN, 0];
+  return (x, y) => {
+    if (x !== px || y !== py) [px, py, said] = [x, y, field(x, y)];
+    return said;
+  };
 }
 
 /** 1 in the middle of an ellipse, 0 on its rim, below that outside; its rim a little ragged. */
 export const islet = (x: number, y: number, c: { x: number; y: number }, rx: number, ry: number, rough = 0.35) =>
   1 - Math.hypot((x - c.x) / rx, (y - c.y) / ry) + (vnoise(x * 0.45, y * 0.45, 17) - 0.5) * rough;
+
+/** The share of small plants a machine is asked to draw. */
+export const SHARE: Record<Quality, number> = { high: 1, medium: 0.6, low: 0.35 };
 
 /** Tries `tries` spots over the sheet and keeps those a share of chance lets stand. */
 export function scatter(land: Land, seed: number, tries: number, share: (x: number, y: number) => number, size: [number, number], tone: [number, number] = [0.85, 0.3]): Spot[] {
@@ -54,10 +97,10 @@ export function apart(spots: readonly Spot[], room: number): Spot[] {
   return out;
 }
 
-/** 0..1: whether something this tall (world units) could stand here and hide neither a road nor a place behind it. */
+/** Whether something this tall (world units) could stand here and hide neither a road nor a place behind it. */
 export function hidesNothing(land: Land, x: number, y: number, tall: number, wide: number): boolean {
   // (the view looks down at some 53°: a height hides three quarters as much of the ground behind it, north)
-  const reach = (tall * 0.76) / 0.2;
+  const reach = (tall * 0.76) / UNIT;
   for (let d = 0; d <= reach + wide; d += 1) if (land.road(x, y - d) < wide || land.place(x, y - d) < wide + 0.8) return false;
   return land.road(x, y) > wide * 0.8;
 }

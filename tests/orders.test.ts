@@ -8,6 +8,7 @@ import { setOf } from '../src/content/finds/sets';
 import { MONSTERS } from '../src/content/monsters';
 import { ORDER_IDS, ORDERS, orderPrice, ordersOf } from '../src/content/orders';
 import { QUESTS } from '../src/content/quests';
+import { REGIONS } from '../src/content/world/regions';
 import { TRADERS } from '../src/content/traders';
 import { fittingsOf, leavesAlways, PART_IDS, TROPHY, TROPHY_IDS, trophyOf, type Parts } from '../src/content/trophies';
 import { companyGold, finishQuest, newCampaign, type Campaign } from '../src/engine/campaign';
@@ -177,6 +178,9 @@ describe('orders', () => {
   it('say why one cannot be made', () => {
     expect(cannotOrder(chapter(0, { held: FULL }, 900), 'tidefork')).toBe('order.later');
     expect(ordersIn(chapter(4), 'dawnwing_blade')).toBe(2);
+    // (the other lands' eight chapters leap an order: what is told is how many are still to be won)
+    const coast = (n: number): Campaign => ({ ...newCampaign(undefined, 'standard', 'coast'), completed: REGIONS.coast.chapters.slice(0, n).map((q) => q.id) });
+    expect([0, 5, 6, 7].map((n) => ordersIn(coast(n), 'threefold_doom'))).toEqual([7, 2, 1, 0]);
     expect(cannotOrder(chapter(1, {}, 900), 'tidefork')).toBe('order.missing');
     expect(cannotOrder(chapter(1, { held: FULL }, 0), 'tidefork')).toBe('shop.tooPoor');
     expect(cannotOrder(chapter(1, { held: FULL, filled: ['tidefork'] }, 900), 'tidefork')).toBe('order.made');

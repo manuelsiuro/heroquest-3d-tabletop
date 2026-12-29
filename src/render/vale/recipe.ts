@@ -8,13 +8,12 @@ import type { RegionId } from '../../content/world/region';
 import type { Weather } from '../../content/world/weather';
 import type { Quality } from '../types';
 import type { FallingKind } from './falling';
-import type { Hour, Sky } from './hours';
+import type { Hour, Sky, Skylight } from './hours';
 import type { Land, Pt } from './land';
 import type { LivingThings } from './life';
 import type { Scenery } from './scenery';
 import type { SeaLook } from './sea';
 import type { AddMesh, Own } from './stage';
-import type { Skylight } from './hours';
 import type { Plant } from './woods';
 
 /** A stream: it runs down along its line, a little under the ground it was carved from. */

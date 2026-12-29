@@ -273,6 +273,17 @@ export class FigureLayer {
     return f.rig.play(a);
   }
 
+  /** It gives up and sits down where it is: its aura and its chant go out, the figure stays. Seconds it takes. */
+  sit(key: FigureKey): number {
+    const f = this.figures.get(key);
+    if (!f?.rig.sit) return 0;
+    f.aura?.setStrength(0);
+    f.chant = false;
+    f.flare = 0;
+    f.rig.setHighlight(0);
+    return f.rig.sit();
+  }
+
   /** When the blow of that animation lands, as a share of its length. */
   beat(key: FigureKey, a: RigAnim): number {
     return this.figures.get(key)?.rig.beat?.(a) ?? STRIKE_AT;

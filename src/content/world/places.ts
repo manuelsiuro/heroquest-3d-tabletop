@@ -78,7 +78,7 @@ export const WORKS: readonly WorkDef[] = REGION_LIST.flatMap((r) => r.works);
  */
 export const BEDS: Readonly<Record<string, Bed>> = everywhere((r) => r.beds);
 
-/** The place a quest is met at: the vale's own, or a chapter of the campaign. */
+/** The place a quest is met at: a side quest of a land, or a chapter of its campaign. */
 export const placeOf = (quest: string): PlaceId | undefined => PLACE_IDS.find((p) => (PLACES[p].story ?? PLACES[p].quest) === quest);
 
 export interface Track {

@@ -473,7 +473,6 @@ const STARGAZER: QuestDef = {
     { type: 'mana_crystal', x: 22, y: 9 },
   ],
   decor: [
-    { look: 'star_chart', x: 5, y: 8 },
     { look: 'coins_spilled', x: 19, y: 2 },
     { look: 'broken_glass', x: 18, y: 4 },
   ],

@@ -29,7 +29,7 @@ export function Doing(props: DoingProps & { main?: boolean; button?: Ref<HTMLBut
       <Icon name={props.icon} size={18} className="shrink-0" />
       <span className="min-w-0 flex-1">
         <span className="block text-[0.95rem] leading-tight">{props.label}</span>
-        {props.note && <span className={`block font-[family-name:var(--font-book)] text-[0.82rem] leading-snug font-normal tracking-normal normal-case opacity-85 ${props.disabled ? '' : '[@media(max-height:520px)]:hidden'}`}>{props.note}</span>}
+        {props.note && <span className={`block font-[family-name:var(--font-book)] text-[0.82rem] leading-snug font-normal tracking-normal normal-case opacity-85 [@media(max-height:520px)]:text-[0.74rem] [@media(max-height:520px)]:leading-tight`}>{props.note}</span>}
       </span>
       {Boolean(props.cost) && (
         <span className="f-num flex shrink-0 items-center gap-1 text-[0.86rem]">

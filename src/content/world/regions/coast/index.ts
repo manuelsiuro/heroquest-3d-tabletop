@@ -6,7 +6,9 @@
 
 import { LAND_RELICS } from '../../../finds/legends';
 import type { RegionDef } from '../../region';
+import { decorated } from '../../decor';
 import { COAST_CHAPTERS } from './chapters';
+import { COAST_DECOR } from './decor';
 import { ECHOES } from './echoes';
 import { ENDING } from './ending';
 import { type COAST_FOLK, COAST_LANDS } from './ids';
@@ -47,8 +49,8 @@ export const COAST: RegionDef = {
   tracks: TRACKS,
   beds: BEDS,
   works: WORKS,
-  chapters: COAST_CHAPTERS,
-  quests: COAST_QUESTS,
+  chapters: decorated(COAST_CHAPTERS, COAST_DECOR),
+  quests: decorated(COAST_QUESTS, COAST_DECOR),
   folkHome: FOLK_HOME,
   talks: TALKS,
   errands: ERRANDS,

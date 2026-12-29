@@ -18,6 +18,9 @@ const WEAPON_SHOT: Partial<Record<WeaponId, 'arrow' | 'bolt'>> = { crossbow: 'bo
 /** What a ranged monster shoots, by kind (ash darts unless listed). */
 const MONSTER_SHOT: Partial<Record<MonsterType, 'arrow' | 'bolt' | 'ash' | 'hex'>> = { bone_archer: 'arrow', goblin_hexer: 'hex' };
 
+/** Foes who, beaten, sit down instead of falling (by their id in the quest): their own tale says so. */
+const YIELDS: ReadonlySet<string> = new Set(['ysolt']);
+
 const SIDE = (a: Actor): 'hero' | 'foe' => (a.kind === 'monster' ? 'foe' : 'hero');
 
 /** What a ranged attacker shoots. */
@@ -219,6 +222,15 @@ export const combat = {
       killStreak(e.by, e.streak);
       hooks.sound('bones');
       await world.collapseToBones(key, mid, bn.x, bn.y);
+      refreshVision();
+      return;
+    }
+    if (mid && YIELDS.has(mid) && world.has(key)) {
+      // no cry, no ash: a long breath, and they sit down
+      killStreak(e.by, e.streak);
+      cx.mirror(e);
+      hooks.sound('stir');
+      await world.wait(world.sit(key) * (o.fast ? 0.7 : 1));
       refreshVision();
       return;
     }

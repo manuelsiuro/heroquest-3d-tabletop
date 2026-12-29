@@ -44,7 +44,7 @@ export const HARDENED = {
   maxAtk: 8,
   /** Bosses answer the company's talents too: Body more, by quest order. */
   boss: [0, 0, 1, 2, 3, 3, 4, 5, 6, 8],
-  /** The vale's foes gain so many times as much: its fights are short and alone in their day, and the last levels' companies win them at a walk. */
+  /** The foes of the lands' places gain so many times as much: their fights are short and alone in their day, and the last levels' companies win them at a walk. */
   vale: [1, 1, 1, 1, 1, 1, 1, 1.1, 1.2, 1.5],
 };
 

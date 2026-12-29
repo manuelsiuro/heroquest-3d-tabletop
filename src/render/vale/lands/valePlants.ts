@@ -1,15 +1,17 @@
 // What grows and lies on Harrow Vale's map: where its trees, bushes, rocks and reeds stand (../woods.ts draws them).
 
 import { PLACES } from '../../../content/world/places';
+import { REGIONS } from '../../../content/world/regions';
 import { rng, smoothstep, vnoise } from '../../../lib/math';
 import { boulder, PLAIN_TREES, TREES, tuft, type TreeKind } from '../../models/nature';
 import type { Quality } from '../../types';
 import { SMALL } from '../build';
 import type { Land } from '../land';
 import { fromAbove, type Plant, type Spot } from '../woods';
-import { cityAt, inField, SHEET, woodAt } from './valeLand';
+import { cityAt, inField, woodAt } from './valeLand';
 import { wildYard } from './valeThings';
 
+const SHEET = REGIONS.vale.sheet;
 const TREE_STEP: Record<Quality, number> = { high: 1, medium: 1.3, low: 1.75 };
 
 /** `builtUp`: where the dead city's houses stand. */

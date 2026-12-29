@@ -190,7 +190,7 @@ function questError(q: Raw, strays: Stray[]): string | null {
   const size = { w: optional(whole(1, MAP_MAX)), h: optional(whole(1, MAP_MAX)) };
   const spawn = fields({ ...at, type: monsterKind, body: optional(whole(1)), atk: optional(whole(0)) } satisfies Shape<TriggerDef['spawn'][number]>);
 
-  // `world` is left out on purpose: only the game's own places are part of the vale
+  // `world` is left out on purpose: only the game's own places are part of a land
   const shape: Shape<Omit<QuestDef, 'world'>> = {
     map: () => null,
     id: name,

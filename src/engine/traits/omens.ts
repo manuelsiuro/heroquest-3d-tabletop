@@ -68,7 +68,7 @@ const sameSide = (m: At, to: At, x: number, y: number): boolean =>
 /** The marks that go with the heroes: they name no tiles that harm. (`still` keeps those the heroes may stay on.) */
 type Following = 'lone' | 'apart' | 'together' | 'still' | 'all';
 const FOLLOWING: Record<Following, true> = { lone: true, apart: true, together: true, still: true, all: true };
-export const follows = (kind: MarkKind): kind is Following => kind in FOLLOWING;
+const follows = (kind: MarkKind): kind is Following => kind in FOLLOWING;
 
 /** Whether a mark takes in the tile (x, y), which foe m sees within the move's range (`aimed`: the heroes it is aimed at). */
 const IN_MARK: Record<Exclude<MarkKind, 'under' | Following>, (s: GameState, b: Board, m: At, aimed: At[], x: number, y: number, n: number) => boolean> = {

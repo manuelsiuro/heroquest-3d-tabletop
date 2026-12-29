@@ -77,7 +77,7 @@ export function useValeMap(
     seen.observe(document.body, { childList: true, subtree: true });
     look();
     return () => seen.disconnect();
-  }, [quality]);
+  }, [region, quality]);
 
   /** What the names of the places must keep clear of. */
   const measure = (): { free: Box; over: Box[] } => {

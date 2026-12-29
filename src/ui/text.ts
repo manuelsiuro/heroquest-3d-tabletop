@@ -33,6 +33,9 @@ export const chapterName = (id: string): string => {
   return n ? t('campaign.chapter', { n }) : t('campaign.prologue');
 };
 
+/** A chapter by its number and one more name, its title or its place: only the number beside the same name (`shown`). */
+export const chapterAnd = (id: string, name: string, shown: string): string => (name.toLowerCase() === shown.toLowerCase() ? chapterName(id) : `${chapterName(id)} · ${name}`);
+
 /** What a Reckoning is called (content/reckoning.ts), and what the company that is in it is. */
 export const reckoningName = (cycle: number): string => (cycle <= RECKONING.hardest ? t(`reckoning.name.${cycle}`) : t('reckoning.name.more', { n: cycle }));
 export const companyTitle = (cycle: number): string | null => (cycle > 1 ? t(`reckoning.title.${Math.min(cycle, RECKONING.hardest)}`) : null);

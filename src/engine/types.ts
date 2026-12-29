@@ -352,7 +352,7 @@ export interface DoorDef {
   illusory?: boolean;
   /** A faint sign of a secret door a careful eye can spot: a draught, or cracks in the wall. */
   hint?: 'draught' | 'cracks';
-  // ---- what the company did in the vale (content/world/echoes.ts)
+  // ---- what the company did in its land (content/world/echoes.ts)
   /** Stands open from the start; a secret one, known from the start. */
   open?: true;
   known?: true;
@@ -582,13 +582,13 @@ export interface QuestDef {
   /** A delve floor's rune: in a chest, or won with the floor. */
   rune?: FindId;
   traders?: TraderDef[];
-  /** A place of the vale (content/world): it is won apart from the campaign's chapters, and its foes harden with its order. */
+  /** A place of one of the lands (content/world): it is won apart from the campaign's chapters, and its foes harden with its order. */
   world?: true;
   /** No foes, tide nor events: a village. Any hero leaving by the exit takes the company along. */
   peaceful?: true;
   /** People to talk to (content/world/talks.ts). */
   folk?: FolkDef[];
-  /** A scenario's own conversations, in place of the vale's (content/world/talks.ts), by who says them. */
+  /** A scenario's own conversations, in place of the lands' own (content/world/talks.ts), by who says them. */
   talks?: Partial<Record<FolkId, TalkNode[]>>;
   /** What stands on its rock tiles, for the eye only: houses, stones, tents (render/scene/outdoors.ts). */
   scenery?: SceneryDef[];
@@ -1038,7 +1038,7 @@ export interface GameState {
   /** The find won with the quest, if any. */
   prize: FindId | null;
   traders: TraderState[];
-  /** What the company has said, promised and done in the vale (not in the Deep Vaults), and what it came upon because of it. */
+  /** What the company has said, promised and done in its land (not in the Deep Vaults), and what it came upon because of it. */
   facts?: string[];
   /** What of that is felt on this board, and its puzzles (ids of content/world/echoes.ts): settled as the game begins. */
   echoes?: string[];
@@ -1183,7 +1183,7 @@ export type GameEvent =
   | { t: 'empty'; hero: HeroClass }
   | { t: 'spawn'; id: string; type: MonsterType; cause: SpawnCause; elite?: EliteTrait }
   | { t: 'message'; key: string }
-  /** The company comes upon something it did in the vale, or a puzzle's clue (content/world/echoes.ts), as it is seen or felt. */
+  /** The company comes upon something it did in its land, or a puzzle's clue (content/world/echoes.ts), as it is seen or felt. */
   | { t: 'echo'; id: string }
   | { t: 'free'; hero: HeroClass }
   | { t: 'seal'; hero: HeroClass; id: string; sealed: number; total: number }

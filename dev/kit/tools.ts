@@ -134,7 +134,7 @@ export const TOOLS: Tool[] = [
     path: '/dev/spells.html',
     doc: true,
     icon: 'book',
-    summary: 'All 12 spells with generated artwork options in 3 cohesive styles, live forged-iron Spellbook preview, and choice export.',
+    summary: 'All 20 spells with generated artwork options in 3 cohesive styles, live forged-iron Spellbook preview, and choice export.',
     handles: ['__spells'],
   },
   {

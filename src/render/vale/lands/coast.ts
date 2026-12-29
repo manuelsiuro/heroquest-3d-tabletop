@@ -1,6 +1,7 @@
 // The Wrack Coast (../recipe.ts): torn cliffs and pale sands round a sea that comes and goes. Twice a
 // day the sandbars lie bare between the islands; at the other hours shallow water covers them.
 
+import type { PlaceId } from '../../../content/world/places';
 import { REGIONS } from '../../../content/world/regions';
 import { smoothstep, vnoise } from '../../../lib/math';
 import { boulder, tuft } from '../../models/nature';
@@ -16,7 +17,7 @@ import type { Scenery } from '../scenery';
 import { fromAbove, type Plant } from '../woods';
 import { raiseBeams, type Beam } from '../wonders';
 import * as M from './coastModels';
-import { along, inside, islet, near, placeAt, round, scatter, standing, toLine } from './common';
+import { along, inside, islet, near, placeAt, remembered, round, scatter, SHARE, standing, toLine } from './common';
 
 const { places: P, tracks, sheet } = REGIONS.coast;
 
@@ -38,7 +39,7 @@ const CREEK = sample([[-3, 11.6], [3, 14.4], [8, 19.4], [12.6, 24.6], [18, 28], 
 /** Tide pools the last high water left on the flats. */
 const LEFT_POOLS = [{ x: 14.6, y: 63.4, r: 1.5 }, { x: 6, y: 58.6, r: 1.15 }, { x: 25.6, y: 68, r: 0.95 }, { x: 10.4, y: 53.6, r: 0.75 }];
 /** Tiles to the shore: above 0 on the mainland. */
-const inland = (x: number, y: number) => inside(MAIN, x, y) + (vnoise(x * 0.42, y * 0.42, 3) - 0.5) * 1.7;
+const inland = remembered((x, y) => inside(MAIN, x, y) + (vnoise(x * 0.42, y * 0.42, 3) - 0.5) * 1.7);
 /** 0..1: where the land ends in cliffs, but for the beaches under them. */
 const cliffs = (x: number, y: number) => smoothstep(59, 66, x + (vnoise(x * 0.2, y * 0.2, 6) - 0.5) * 6) * smoothstep(31, 25, y) * (1 - near(P.whalefall, x, y, 4.6, 0.55)) * (1 - near(P.wreckers, x, y + 0.6, 3.6, 0.5));
 /** 0..1: the dunes of the south-west. */
@@ -155,8 +156,10 @@ function furnish(on: Scenery): (x: number, y: number) => boolean {
     put(M.drownedHouse, x, y, { turn, seed: i, when: '+bell:given' });
     take(x, y, 1.6);
   });
-  for (const [dx, dy, turn] of [[4.6, 6.2, -0.4], [7.2, 5.2, -0.15], [9.8, 4.9, 0.1]]) saltmere(M.drownedHouse, dx, dy, { turn, seed: Math.round(dx), when: '-bell:told', up: 0.02 });
-  for (const [dx, dy, turn] of [[4.6, 6.2, -0.4], [7.2, 5.2, -0.15], [9.8, 4.9, 0.1]]) saltmere(M.harbourHouse, dx, dy, { turn, seed: Math.round(dx) + 1, when: '+bell:told', up: 0.05 });
+  for (const [dx, dy, turn] of [[4.6, 6.2, -0.4], [7.2, 5.2, -0.15], [9.8, 4.9, 0.1]]) {
+    saltmere(M.drownedHouse, dx, dy, { turn, seed: Math.round(dx), when: '-bell:told', up: 0.02 });
+    saltmere(M.harbourHouse, dx, dy, { turn, seed: Math.round(dx) + 1, when: '+bell:told', up: 0.05 });
+  }
   for (const [dx, dy, turn] of [[2, 5.1, -0.5], [4.2, 4.1, -0.25], [6.5, 3.7, -0.05]]) saltmere(M.quay, dx, dy, { turn, up: 0.02 });
   for (const [dx, dy, turn, nth] of [[5.6, 9.4, 0.5, 1], [10.4, 8.3, -0.2, 2], [1.7, 10.3, 0.9, 3]]) saltmere(M.moored, dx, dy, { turn, seed: nth, swim: true, r: 0 });
   for (const [dx, dy, turn, nth] of [[3.4, 7.6, 0.3, 0], [7.8, 7.4, 1.2, 1], [12.6, 6.1, 0.2, 2], [2.4, 7.9, 1.4, 3]]) saltmere(M.boat, dx, dy, { turn, seed: nth, swim: true, r: 0 });
@@ -263,7 +266,7 @@ function furnish(on: Scenery): (x: number, y: number) => boolean {
 // ---------------------------------------------------------------- what grows there
 
 function grow(land: Land, quality: Quality, builtUp: (x: number, y: number) => boolean): Plant[] {
-  const many = { high: 1, medium: 0.6, low: 0.35 }[quality];
+  const many = SHARE[quality];
   const free = (x: number, y: number) => land.road(x, y) > 0.75 && land.place(x, y) > 1.6 && land.river(x, y) > 0.7 && !builtUp(x, y);
   const dry = (x: number, y: number) => land.wet(x, y) < -0.035;
   const grass = scatter(land, 11, Math.round(17000 * many), (x, y) => (dry(x, y) && free(x, y) ? dunes(x, y) * smoothstep(0.3, 0.6, vnoise(x * 0.35, y * 0.35, 40)) * 0.75 + 0.03 : 0), [0.55, 1]);
@@ -390,9 +393,9 @@ export const COAST_LAND: LandRecipe = {
   grow,
   raise: (on: WonderStage) => raiseBeams(on, BEAMS),
   life: {
-    flocks: [
+    flocks: ([
       ['saltmere', 6, 6, 9, 1.2, 0.9], ['teeth', 1, -2, 14, 0.75, 1.15], ['gullrest', -3, -3, 8, 1.1, 0.9], ['smugglers', 5, 3, 9, 1, 1.35], ['wreckers', 4, 4, 5, 0.8, 0.8], ['kelpdeep', 0, 0, 7, 0.9, 0.7], ['foglight', -5, 4, 8, 1, 1.5], ['ferrystage', 6, 4, 5, 0.9, 0.7], ['clawpit', 6, -3, 5, 0.9, 0.7],
-    ].map(([over, dx, dy, n, wide, high], i) => ({ over, dx, dy, n, wide, high, size: 0.085, color: i % 3 === 1 ? '#e6e6e2' : '#f7f7f2' }) as LandRecipe['life']['flocks'][number]),
+    ] as Array<[PlaceId, number, number, number, number, number]>).map(([over, dx, dy, n, wide, high], i) => ({ over, dx, dy, n, wide, high, size: 0.085, color: i % 3 === 1 ? '#e6e6e2' : '#f7f7f2' })),
     travellers: [
       { model: cart, size: 0.125, shade: [1.5, 4.2], speed: 1.1, halt: 0.14, aside: 0.16, who: (land) => onRoads(land, 0.1, [{ a: 'gibbet', b: 'wreckers', when: 'won:wreckers' }], (t) => !onSands(t) && t.land === 'shore') },
       { model: sailboat, size: 0.17, shade: [1.6, 3.6], speed: 0.8, halt: 0, aside: 0, who: () => COURSES.map((line) => ({ line, seen: [] })) },
