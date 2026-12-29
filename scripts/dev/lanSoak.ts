@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } 
 import { connect, createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { unlike } from '../../bot/fuzz';
 import { playDay, playDelve, playStory, playTale, sitDown, together, type Wire } from '../../bot/botTable';
 import { REGION_IDS } from '../../src/content/world/region';
 import { dayOf } from '../../src/engine/daily';
@@ -99,7 +100,7 @@ let learnt = '';
 let table = '';
 const took: number[] = [];
 let killAt = Date.now() + kill * 60_000;
-const kept = (r: Room) => JSON.stringify([r.quest?.state, r.quest?.tally, r.campaign, r.run, r.book, r.seats]);
+const kept = (r: Room) => JSON.parse(JSON.stringify({ quest: r.quest && { state: r.quest.state, tally: r.quest.tally, log: r.quest.log }, campaign: r.campaign, run: r.run, book: r.book, seats: r.seats, stairs: stairs(r), at: r.at, way: r.way })) as unknown;
 
 const wire: Wire = {
   room() {
@@ -117,8 +118,9 @@ const wire: Wire = {
       count.killed++;
       await up();
       await until(() => everybody(table), 'everybody back after the host');
-      if (kept(newest()) !== was) throw new Error(`the host came back with another table at turn ${newest().rev}`);
       killAt = Date.now() + kill * 60_000;
+      const other = unlike(was, kept(newest()));
+      if (other) throw new Error(`the host came back with another table at turn ${newest().rev}: ${other.slice(0, 500)}`);
     }
     const from = performance.now();
     const why = await links.find((l) => l.state.you === by)!.send(order);
@@ -184,7 +186,7 @@ for (let n = 0; !over(); n++) {
           break;
         }
         count.again++;
-        console.log(`  again, ${what}: ${why.slice(0, 200)}`);
+        console.log(`  again, ${what}: ${why.slice(0, 200)} (killed ${count.killed}, over: ${newest().over?.state.questId ?? 'nothing'}, rev ${newest().rev})`);
         if (newest().quest && what !== 'begin' && !what.includes(' of ')) await together(wire, wire.room().here[0], { o: 'abandon' });
         if (newest().at === 'tale') await together(wire, wire.room().here[0], { o: 'turn', to: 'land' });
       }
