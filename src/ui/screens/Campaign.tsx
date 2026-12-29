@@ -3,6 +3,7 @@ import type { OrderId } from '../../content/orders';
 import { cycleOf } from '../../content/reckoning';
 import type { PlaceId } from '../../content/world/places';
 import { regionIn } from '../../content/world/regions';
+import type { CampDo } from '../../engine/camp/step';
 import { Campaign, unlockedQuests } from '../../engine/campaign';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
@@ -39,7 +40,7 @@ export function CampaignScreen(props: {
   /** Setting out again, harder, once all is ended; and the ending of the nth story before this one. */
   onAgain(): void;
   onStory(n: number): void;
-  onCampaign(c: Campaign): void;
+  act: CampDo;
   /** Opens the levels' choices, while any waits. */
   onLevels?(): void;
   log: LogOpener;
@@ -88,8 +89,8 @@ export function CampaignScreen(props: {
           {t('campaign.market')}
         </button>
       )}
-      {sideways && !fresh && <SpellBookButton icon campaign={c} onChange={props.onCampaign} />}
-      {sideways && !fresh && <CampfireButton icon campaign={c} onChange={props.onCampaign} />}
+      {sideways && !fresh && <SpellBookButton icon campaign={c} act={props.act} />}
+      {sideways && !fresh && <CampfireButton icon campaign={c} act={props.act} />}
       {!fresh && (
         <>
           <button className={`f-btn ${sideways ? 'f-btn-icon' : 'max-sm:w-[2.875rem] max-sm:!px-0'}`} onClick={() => props.onVale()} aria-label={landName(land)} title={landName(land)}>
@@ -115,7 +116,7 @@ export function CampaignScreen(props: {
       <PouchChip campaign={c} onOrders={props.onMarket} />
     </>
   );
-  const again = cycleOf(c) > 1 && <ReckoningButton campaign={c} onCampaign={props.onCampaign} onStory={props.onStory} />;
+  const again = cycleOf(c) > 1 && <ReckoningButton campaign={c} act={props.act} onStory={props.onStory} />;
   const waits = Boolean(props.onLevels || again || (carried && !tall && !short));
   const waiting = (
     <div className="pointer-events-auto flex flex-wrap justify-center gap-2">
@@ -125,8 +126,8 @@ export function CampaignScreen(props: {
     </div>
   );
 
-  const company = <CampCompany campaign={c} tall={tall} onMarket={() => props.onMarket()} onCampaign={props.onCampaign} />;
-  const detail = <QuestSheet key={sel} campaign={c} quest={q} mark={mark(sel)} sideways={sideways} onStart={props.onStart} onVale={props.onVale} onCampaign={props.onCampaign} onEnding={props.onEnding} onAgain={props.onAgain} />;
+  const company = <CampCompany campaign={c} tall={tall} onMarket={() => props.onMarket()} act={props.act} />;
+  const detail = <QuestSheet key={sel} campaign={c} quest={q} mark={mark(sel)} sideways={sideways} onStart={props.onStart} onVale={props.onVale} act={props.act} onEnding={props.onEnding} onAgain={props.onAgain} />;
 
   if (tall)
     return (

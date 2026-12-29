@@ -1,13 +1,22 @@
 // What there is to do at a place of the vale, the thing to do first at the head.
 import type { FindId } from '../../content/finds/finds';
 import { PLACES, VALE, type PlaceId } from '../../content/world/places';
+import type { CampAction } from '../../engine/camp/actions';
+import type { CampResult } from '../../engine/camp/step';
 import { companyGold, type Campaign } from '../../engine/campaign';
-import { bedOf, build, buyFood, campMeals, canBuyFood, cannotDo, canSleep, deedDone, makeCamp, sleepAtInn, workHere, worldOf } from '../../engine/journey';
+import { bedOf, campMeals, canBuyFood, cannotDo, canSleep, workHere, worldOf } from '../../engine/journey';
 import { deedOpen, deedReady, type Trip } from '../../engine/vale';
 import { voice } from '../../game/voice';
 import { t } from '../../i18n';
 import { DEED_ICON, deedNote, deedWords, type DoingProps } from './Doing';
 import { newsIn } from './guide';
+
+/** What is said of something done. */
+export interface Told {
+  words: string;
+  sound?: string;
+  find?: FindId;
+}
 
 export function doingsAt(
   c: Campaign,
@@ -29,10 +38,10 @@ export function doingsAt(
     setOut(): void;
     play(questId: string): void;
     trade(): void;
-    /** The campaign moves on, with a word and a sound for it. */
-    change(next: Campaign, words: string, sound?: string, find?: FindId): void;
-    /** The same, after a night's sleep. */
-    sleep(next: Campaign, words: string): void;
+    /** The company does something, and it is told, with a sound. */
+    change<A extends CampAction>(a: A, tell: (r: CampResult<A['t']>) => Told): void;
+    /** The same, for a night's sleep. */
+    sleep(a: CampAction, words: string): void;
   }
 ): DoingProps[] {
   const { here, walking, trip, again, board, onward } = o;
@@ -41,14 +50,13 @@ export function doingsAt(
   const { deed, village } = PLACES[sel];
   const doings: DoingProps[] = [];
 
-  const doDeed = () => {
-    const done = deedDone(c);
-    if (!done) return;
-    const g = done.gains[0];
-    act.change(done.campaign, deedWords(w.at, done.gains), g.t === 'gold' ? 'gold' : 'select', g.t === 'find' ? g.id : undefined);
-  };
+  const doDeed = () =>
+    act.change({ t: 'deed' }, ({ gains }) => {
+      const [g] = gains;
+      return { words: deedWords(w.at, gains), sound: g.t === 'gold' ? 'gold' : 'select', find: g.t === 'find' ? g.id : undefined };
+    });
   const haveBuilt = (id: string) => {
-    act.change(build(c), t(`vale.built.${id}`), 'gold');
+    act.change({ t: 'build' }, () => ({ words: t(`vale.built.${id}`), sound: 'gold' }));
     voice.say(`vale.built.${id}`);
   };
 
@@ -61,8 +69,8 @@ export function doingsAt(
       doings.push(
         { icon: 'speech', label: t('vale.visit', { place: t(`place.${sel}.name`) }), onClick: () => act.play(board!) },
         { icon: 'coin', label: t('vale.traders'), note: t('vale.traders.desc'), onClick: act.trade },
-        { icon: 'bag', label: t('vale.buyFood'), note: meal === 'vale.foodFull' ? t(meal) : undefined, cost: village.meal, disabled: meal !== null, onClick: () => act.change(buyFood(c), t('vale.food', { n: w.food + 1, max: VALE.maxFood }), 'buy') },
-        { icon: 'candle', label: t(`vale.${roof}`), note: t(`vale.${roof}.desc`), cost: bed.cost, disabled: canSleep(c) !== null, onClick: () => act.sleep(sleepAtInn(c), t(`vale.done.${roof}`)) },
+        { icon: 'bag', label: t('vale.buyFood'), note: meal === 'vale.foodFull' ? t(meal) : undefined, cost: village.meal, disabled: meal !== null, onClick: () => act.change({ t: 'meal' }, () => ({ words: t('vale.food', { n: w.food + 1, max: VALE.maxFood }), sound: 'buy' })) },
+        { icon: 'candle', label: t(`vale.${roof}`), note: t(`vale.${roof}.desc`), cost: bed.cost, disabled: canSleep(c) !== null, onClick: () => act.sleep({ t: 'sleep' }, t(`vale.done.${roof}`)) },
       );
       const work = workHere(c);
       if (work) doings.push({ icon: 'shield', label: t(`vale.work.${work.id}`), note: t(`vale.work.${work.id}.desc`), cost: work.cost, disabled: gold < work.cost, onClick: () => haveBuilt(work.id) });
@@ -76,7 +84,7 @@ export function doingsAt(
       else doings.splice(board ? 1 : 0, 0, it);
     }
     if (!village) {
-      const rest = { icon: 'flame' as const, label: t('vale.rest'), note: w.food < campMeals(c) ? t('vale.camp.hungry') : campMeals(c) > 1 ? t('vale.camp.cold', { n: campMeals(c) }) : t('vale.rest.desc'), onClick: () => act.sleep(makeCamp(c), t('vale.done.rest')) };
+      const rest = { icon: 'flame' as const, label: t('vale.rest'), note: w.food < campMeals(c) ? t('vale.camp.hungry') : campMeals(c) > 1 ? t('vale.camp.cold', { n: campMeals(c) }) : t('vale.rest.desc'), onClick: () => act.sleep({ t: 'rest' }, t('vale.done.rest')) };
       if (doings[0]?.disabled) doings.unshift(rest);
       else doings.push(rest);
     }

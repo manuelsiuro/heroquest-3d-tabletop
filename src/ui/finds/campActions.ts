@@ -1,17 +1,18 @@
 // What can be done with finds between quests (at the camp, on the results screen), and its sound.
-import { campGive, campLook, campShed, campWear, type Campaign } from '../../engine/campaign';
+import type { CampAction } from '../../engine/camp/actions';
+import type { CampDo } from '../../engine/camp/step';
 import { audio } from '../../game/audio';
 import type { FindActions } from '../hud/Finds';
 
-export function campActions(campaign: Campaign, onChange: (c: Campaign) => void): FindActions {
-  const change = (next: Campaign) => {
+export function campActions(act: CampDo): FindActions {
+  const change = (a: CampAction) => {
     audio.play('click');
-    onChange(next);
+    act(a);
   };
   return {
-    wear: (hero, id) => change(campWear(campaign, hero, id)),
-    shed: (hero, slot) => change(campShed(campaign, hero, slot)),
-    give: (hero, to, id) => change(campGive(campaign, hero, to, id)),
-    look: (hero, ids) => onChange(campLook(campaign, hero, ids)),
+    wear: (hero, id) => change({ t: 'wear', hero, id }),
+    shed: (hero, slot) => change({ t: 'shed', hero, slot }),
+    give: (hero, to, id) => change({ t: 'give', hero, to, id }),
+    look: (hero, ids) => void act({ t: 'look', hero, ids }),
   };
 }

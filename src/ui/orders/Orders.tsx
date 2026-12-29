@@ -2,8 +2,9 @@
 // what is still missing, and the mark of the one the company works towards.
 import { ordersOf, orderPrice, type OrderId } from '../../content/orders';
 import type { TraderId } from '../../content/traders';
+import type { CampDo } from '../../engine/camp/step';
 import type { Campaign } from '../../engine/campaign';
-import { cannotOrder, fillOrder, ordersIn, pouchOf, setGoal } from '../../engine/orders';
+import { cannotOrder, ordersIn, pouchOf } from '../../engine/orders';
 import type { HeroClass } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { t } from '../../i18n';
@@ -12,7 +13,7 @@ import { Icon } from '../forge/icons';
 import { FindArt } from '../forge/itemArt';
 import { Needs, PartCounts } from './parts';
 
-function Order({ id, campaign, who, onChange }: { id: OrderId; campaign: Campaign; who: HeroClass; onChange(c: Campaign): void }) {
+function Order({ id, campaign, who, act }: { id: OrderId; campaign: Campaign; who: HeroClass; act: CampDo }) {
   const { held, goal, filled } = pouchOf(campaign);
   const why = cannotOrder(campaign, id);
   const later = ordersIn(campaign, id);
@@ -46,13 +47,13 @@ function Order({ id, campaign, who, onChange }: { id: OrderId; campaign: Campaig
               aria-label={t('order.goalFor', { item })}
               onClick={() => {
                 audio.play('click');
-                onChange(setGoal(campaign, isGoal ? null : id));
+                act({ t: 'goal', id: isGoal ? null : id });
               }}
             >
               <Icon name={isGoal ? 'check' : 'search'} size={13} />
               {t(isGoal ? 'order.isGoal' : 'order.goal')}
             </button>
-            <button className={`f-btn !min-h-11 !px-3 !text-[0.82rem] ${why ? '' : 'f-btn-ember'}`} disabled={Boolean(why)} aria-label={t('order.makeFor', { item, gold: cost })} onClick={() => onChange(fillOrder(campaign, id, who))}>
+            <button className={`f-btn !min-h-11 !px-3 !text-[0.82rem] ${why ? '' : 'f-btn-ember'}`} disabled={Boolean(why)} aria-label={t('order.makeFor', { item, gold: cost })} onClick={() => act({ t: 'order', hero: who, id })}>
               {t('order.make')}
               <Icon name="coin" size={13} />
               <span className="f-num">{cost}</span>
@@ -64,7 +65,7 @@ function Order({ id, campaign, who, onChange }: { id: OrderId; campaign: Campaig
   );
 }
 
-export function Orders({ trader, campaign, who, onChange }: { trader: TraderId; campaign: Campaign; who: HeroClass; onChange(c: Campaign): void }) {
+export function Orders({ trader, campaign, who, act }: { trader: TraderId; campaign: Campaign; who: HeroClass; act: CampDo }) {
   const { held, filled, goal } = pouchOf(campaign);
   // the goal first, then those that can be made, those still to open, and those that were made
   const rank = (id: OrderId) => (filled.includes(id) ? 3 : id === goal ? 0 : ordersIn(campaign, id) ? 2 : 1);
@@ -75,7 +76,7 @@ export function Orders({ trader, campaign, who, onChange }: { trader: TraderId; 
       <PartCounts parts={held} all label={t('trophy.pouch')} />
       <ul className="flex flex-col gap-2">
         {ids.map((id) => (
-          <Order key={id} id={id} campaign={campaign} who={who} onChange={onChange} />
+          <Order key={id} id={id} campaign={campaign} who={who} act={act} />
         ))}
       </ul>
     </>

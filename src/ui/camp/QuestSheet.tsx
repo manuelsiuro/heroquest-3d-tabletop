@@ -1,5 +1,6 @@
 import { questPay } from '../../content/reckoning';
 import type { PlaceId } from '../../content/world/places';
+import type { CampDo } from '../../engine/camp/step';
 import type { Campaign } from '../../engine/campaign';
 import { ledgerWaits } from '../../engine/ending';
 import { placeOf } from '../../content/world/places';
@@ -13,7 +14,7 @@ import { CampDifficulty } from './DifficultyButton';
 import { QuestStatus } from './QuestPicker';
 
 /** The chosen chapter: its goal and reward, and how to set out. */
-export function QuestSheet({ campaign: c, quest: q, mark, sideways, onStart, onVale, onCampaign, onEnding, onAgain }: {
+export function QuestSheet({ campaign: c, quest: q, mark, sideways, onStart, onVale, act, onEnding, onAgain }: {
   campaign: Campaign;
   quest: QuestDef;
   mark: QuestMark;
@@ -21,7 +22,7 @@ export function QuestSheet({ campaign: c, quest: q, mark, sideways, onStart, onV
   sideways: boolean;
   onStart(id: string): void;
   onVale(to?: PlaceId): void;
-  onCampaign(c: Campaign): void;
+  act: CampDo;
   onEnding(): void;
   onAgain(): void;
 }) {
@@ -48,7 +49,7 @@ export function QuestSheet({ campaign: c, quest: q, mark, sideways, onStart, onV
         <p className="flex items-center gap-1.5 text-[0.92rem] text-[#e8c27a]">
           <Icon name="coin" size={14} /> <span className="f-num">{t('campaign.reward', { n: questPay(q.reward, c) })}</span>
         </p>
-        <CampDifficulty campaign={c} onCampaign={onCampaign} />
+        <CampDifficulty campaign={c} act={act} />
         {at && open && (
           <p className="flex items-center gap-1.5 text-[0.92rem] text-[#cdbb98]">
             <Icon name="boots" size={14} /> {t('campaign.where', { place: t(`place.${at}.name`) })}

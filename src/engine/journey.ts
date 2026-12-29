@@ -17,7 +17,7 @@ import { bring, type RoadGain } from './road';
 import { hash } from './rng';
 import { promises } from './talk';
 import type { HeroClass, PartyHero } from './types';
-import { daysToReturn, deedReady, newWorld, passTime, recall, tripOf, walkRoad, wayTo, wonAt, type World } from './vale';
+import { daysToReturn, deedReady, newWorld, nextDoor, passTime, recall, tripOf, walkRoad, wayTo, wonAt, type World } from './vale';
 
 export const worldOf = (c: Campaign): World => recall(c.world ?? newWorld(c.region), c.completed);
 
@@ -41,10 +41,10 @@ export const fed = (c: Campaign, { world, hungry }: { world: World; hungry: bool
 /** Foes or a stranger stand in the way: that comes first. */
 const halted = (w: World) => Boolean(w.ambush ?? w.meeting);
 
-/** Walks to the next place of its way (refused with somebody on the road). */
+/** Walks to the next place of its way (refused with somebody on the road, or where no road goes). */
 export function walkTo(c: Campaign, to: PlaceId): Campaign {
   const w = worldOf(c);
-  return halted(w) ? c : fed(c, walkRoad(w, to, c.started, Math.max(1, companyLevel(c))));
+  return halted(w) || !nextDoor(w, to) ? c : fed(c, walkRoad(w, to, c.started, Math.max(1, companyLevel(c))));
 }
 
 /** Slips away from an ambush: back where it came from, a watch later. */

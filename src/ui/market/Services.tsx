@@ -8,7 +8,9 @@ import { CAMPAIGN } from '../../content/growth';
 import { HEROES } from '../../content/heroes';
 import { SCHOOLS } from '../../content/spells';
 import type { TraderRule } from '../../content/traders';
-import { bless, canBless, canHealWound, cannotForge, canRetrain, choicesMade, forgeUpgrade, healWound, retrain, retrainCost, setHeroSchools, type Campaign } from '../../engine/campaign';
+import type { CampAction } from '../../engine/camp/actions';
+import type { CampDo } from '../../engine/camp/step';
+import { canBless, canHealWound, cannotForge, canRetrain, choicesMade, retrainCost, type Campaign } from '../../engine/campaign';
 import { forgeCost, forgedRunes, forgeTrophies, type ForgeKind } from '../../engine/gear';
 import { trophiesIn } from '../../engine/pouch';
 import type { HeroClass, School } from '../../engine/types';
@@ -48,7 +50,7 @@ function ServiceRow({ title, rule, cost, why, have = 'shop.owned', onBuy }: { ti
   );
 }
 
-function Schools({ campaign, who, onChange }: { campaign: Campaign; who: HeroClass; onChange(c: Campaign): void }) {
+function Schools({ campaign, who, act }: { campaign: Campaign; who: HeroClass; act: CampDo }) {
   const limit = HEROES[who].schools;
   const cur = campaign.party.find((x) => x.cls === who)!.schools;
   if (!limit) return null;
@@ -56,7 +58,7 @@ function Schools({ campaign, who, onChange }: { campaign: Campaign; who: HeroCla
   const pick = (sc: School) => {
     if (cur.includes(sc)) return;
     audio.play('click');
-    onChange(setHeroSchools(campaign, who, [...cur, sc].slice(-limit)));
+    act({ t: 'schools', hero: who, schools: [...cur, sc].slice(-limit) });
   };
   return (
     <li className="f-socket flex flex-col gap-2 px-3 py-2.5">
@@ -85,7 +87,7 @@ function Schools({ campaign, who, onChange }: { campaign: Campaign; who: HeroCla
 }
 
 /** A hero's choices taken back for gold, then made again at once. */
-function Retraining({ campaign, who, onChange }: { campaign: Campaign; who: HeroClass; onChange(c: Campaign): void }) {
+function Retraining({ campaign, who, act }: { campaign: Campaign; who: HeroClass; act: CampDo }) {
   const [step, setStep] = useState<'ask' | 'choose' | null>(null);
   const h = campaign.party.find((x) => x.cls === who)!;
   const words = { hero: t(`hero.${who}.name`), n: choicesMade(h), gold: retrainCost(h), each: CAMPAIGN.retrain };
@@ -104,11 +106,11 @@ function Retraining({ campaign, who, onChange }: { campaign: Campaign; who: Hero
               onYes={() => {
                 audio.play('buy');
                 setStep('choose');
-                onChange(retrain(campaign, who));
+                act({ t: 'retrain', hero: who });
               }}
             />
           ) : (
-            <LevelUp campaign={campaign} who={who} onChange={onChange} onLater={() => setStep(null)} onDone={() => setStep(null)} />
+            <LevelUp campaign={campaign} who={who} act={act} onLater={() => setStep(null)} onDone={() => setStep(null)} />
           ),
           document.body,
         )}
@@ -118,11 +120,11 @@ function Retraining({ campaign, who, onChange }: { campaign: Campaign; who: Hero
 
 const FORGE: Partial<Record<Service, ForgeKind[]>> = { forge: ['weaponRune', 'armorRune'], focus: ['focus'] };
 
-export function Services({ campaign, who, services, onChange }: { campaign: Campaign; who: HeroClass; services: readonly Service[]; onChange(c: Campaign): void }) {
+export function Services({ campaign, who, services, act }: { campaign: Campaign; who: HeroClass; services: readonly Service[]; act: CampDo }) {
   const h = campaign.party.find((x) => x.cls === who)!;
-  const pay = (sound: string, next: Campaign) => {
+  const pay = (sound: string, a: CampAction) => {
     audio.play(sound);
-    onChange(next);
+    act(a);
   };
   return (
     <ul className="flex flex-col gap-2">
@@ -138,13 +140,13 @@ export function Services({ campaign, who, services, onChange }: { campaign: Camp
               rule={trophies ? t('forge.master', { n: trophies, have: trophiesIn(campaign.pouch?.held ?? {}) }) : t(`shop.${kind}.desc`)}
               cost={forgeCost(h, kind)}
               why={why}
-              onBuy={() => pay('buy', forgeUpgrade(campaign, who, kind))}
+              onBuy={() => pay('buy', { t: 'forge', hero: who, kind })}
             />
           );
         })}
-      {services.includes('salvage') && <BreakDown key={who} campaign={campaign} who={who} onChange={onChange} />}
+      {services.includes('salvage') && <BreakDown key={who} campaign={campaign} who={who} act={act} />}
       {services.includes('heal') && (
-        <ServiceRow title={t('wound.heal')} rule={h.wounds ? t('wound.badge', { n: h.wounds }) : t('wound.heal.desc')} cost={WOUND_HEAL_COST} why={canHealWound(h)} onBuy={() => pay('heal', healWound(campaign, who))} />
+        <ServiceRow title={t('wound.heal')} rule={h.wounds ? t('wound.badge', { n: h.wounds }) : t('wound.heal.desc')} cost={WOUND_HEAL_COST} why={canHealWound(h)} onBuy={() => pay('heal', { t: 'heal', hero: who })} />
       )}
       {services.includes('blessing') && (
         <>
@@ -153,12 +155,12 @@ export function Services({ campaign, who, services, onChange }: { campaign: Camp
             <p className="text-[0.82rem] leading-snug text-[#cdbb98]">{t('blessing.intro')}</p>
           </li>
           {SOLD_BLESSINGS.map((id) => (
-            <ServiceRow key={id} title={t(`blessing.${id}`)} rule={blessingRule(id)} cost={BLESSING_COST} why={canBless(campaign, id)} have="blessing.have" onBuy={() => pay('ward', bless(campaign, id))} />
+            <ServiceRow key={id} title={t(`blessing.${id}`)} rule={blessingRule(id)} cost={BLESSING_COST} why={canBless(campaign, id)} have="blessing.have" onBuy={() => pay('ward', { t: 'bless', id })} />
           ))}
         </>
       )}
-      {services.includes('schools') && <Schools campaign={campaign} who={who} onChange={onChange} />}
-      {services.includes('retrain') && <Retraining key={who} campaign={campaign} who={who} onChange={onChange} />}
+      {services.includes('schools') && <Schools campaign={campaign} who={who} act={act} />}
+      {services.includes('retrain') && <Retraining key={who} campaign={campaign} who={who} act={act} />}
     </ul>
   );
 }

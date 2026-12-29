@@ -12,7 +12,7 @@ import type { Campaign } from '../../engine/campaign';
 import { ledgerWaits } from '../../engine/ending';
 import type { Errand } from '../../engine/journey';
 import { heldWith, pouchOf } from '../../engine/orders';
-import { allRead, logbookOf, type LeadLine, type Logbook as Book, type PromiseLine, type TaleLine } from '../../engine/logbook';
+import { logbookOf, unread, type LeadLine, type Logbook as Book, type PromiseLine, type TaleLine } from '../../engine/logbook';
 import type { GameState } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { landKey, t, useLang } from '../../i18n';
@@ -185,7 +185,7 @@ export function Logbook(props: {
   /** The logbook is open over that quest. */
   inside: boolean;
   /** Everything in it was read. */
-  onRead(c: Campaign): void;
+  onRead(): void;
   /** Shows a place on the land's map. */
   onPlace(p: PlaceId): void;
   /** To the last choice, while it waits. */
@@ -200,8 +200,7 @@ export function Logbook(props: {
   const [book] = useState(() => logbookOf(props.campaign, props.quest?.facts));
   const [tab, setTab] = useState<Tab>(() => TABS.find((id) => book[id].some((x) => x.fresh)) ?? 'tales');
   useEffect(() => {
-    const read = allRead(props.campaign, props.quest?.facts);
-    if (read !== props.campaign) props.onRead(read);
+    if (unread(props.campaign, props.quest?.facts)) props.onRead();
     // once, as it opens
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

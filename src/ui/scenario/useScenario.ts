@@ -1,7 +1,8 @@
 // A scenario as it is played: where the player is in it, how far its run has come (saved as it goes),
 // and every way from one of its parts to the next.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { questById } from '../../content/quests';
+import { campStep, type CampDo } from '../../engine/camp/step';
 import { veteranOf, newCampaign, type Campaign } from '../../engine/campaign';
 import { huntOf } from '../../engine/orders';
 import { createGame } from '../../engine/state';
@@ -22,10 +23,22 @@ type At =
   | { id: 'game'; chapter: number; start: GameState; resume: QuestSave | null; key: number; /** The company as it set out. */ before: ScenarioRun }
   | { id: 'results'; chapter: number; end: QuestEnd; before: ScenarioRun };
 
+/** A scenario on the table, and how far its company has come. */
+interface Play {
+  pack: ScenarioPack;
+  run: ScenarioRun;
+}
+
 /** `mine`: the player's campaign, whose company plays the single chapters. */
 export function useScenario(mine: Campaign | null) {
   const [at, setAt] = useState<At>({ id: 'list' });
-  const [play, setPlay] = useState<{ pack: ScenarioPack; run: ScenarioRun } | null>(null);
+  const [play, showPlay] = useState<Play | null>(null);
+  /** It as it is, before the screen is drawn again: several actions may come at once. */
+  const live = useRef(play);
+  const setPlay = (p: Play) => {
+    live.current = p;
+    showPlay(p);
+  };
   /** The levels' choices were put off, where there is no camp to come back to them. */
   const [later, setLater] = useState(false);
   /** Another tab went on with the chapter on this one's table. */
@@ -90,11 +103,16 @@ export function useScenario(mine: Campaign | null) {
     goOn(pack, run);
   };
 
-  const change = (campaign: Campaign) => {
-    if (!play) return;
-    const run = { ...play.run, campaign };
-    saveRun(run);
-    setPlay({ ...play, run });
+  /** What the company does between two chapters. */
+  const act: CampDo = (a) => {
+    const { pack, run: was } = live.current!;
+    const r = campStep(was.campaign, a);
+    if (r.campaign !== was.campaign) {
+      const run = { ...was, campaign: r.campaign };
+      saveRun(run);
+      setPlay({ pack, run });
+    }
+    return r;
   };
 
   useOtherTab((what) => {
@@ -117,7 +135,7 @@ export function useScenario(mine: Campaign | null) {
     if (play) resume(play.pack);
   };
 
-  return { at, setAt, play, setPlay, later, setLater, taken, listAt, toList, setOut, begin, playOne, goOn, resume, change, keepOurTable, takeTheirTable };
+  return { at, setAt, play, setPlay, later, setLater, taken, listAt, toList, setOut, begin, playOne, goOn, resume, act, keepOurTable, takeTheirTable };
 }
 
 /** A new game of a chapter, whose pack is active. */

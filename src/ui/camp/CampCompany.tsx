@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { CampDo } from '../../engine/camp/step';
 import type { Campaign } from '../../engine/campaign';
 import { heroDef, heroSpeed } from '../../engine/stats';
 import { choicesDue } from '../../engine/growth';
@@ -22,7 +23,7 @@ const Named = ({ label, children }: { label: string; children: ReactNode }) => (
 );
 
 /** The company under the war table: its wounds, trinkets and gold, the market and the spell book. */
-export function CampCompany({ campaign: c, tall, onMarket, onCampaign }: { campaign: Campaign; tall: boolean; onMarket(): void; onCampaign(c: Campaign): void }) {
+export function CampCompany({ campaign: c, tall, onMarket, act }: { campaign: Campaign; tall: boolean; onMarket(): void; act: CampDo }) {
   return (
     <div className={`pointer-events-auto flex items-end ${tall ? 'gap-1.5' : 'flex-wrap justify-center gap-x-2'}`}>
       <ul className={`flex ${tall ? 'gap-1' : 'gap-1.5'}`} aria-label={t('campaign.party')}>
@@ -74,17 +75,17 @@ export function CampCompany({ campaign: c, tall, onMarket, onCampaign }: { campa
           )}
           {tall ? (
             <Named label={t('spells.title')}>
-              <SpellBookButton icon campaign={c} onChange={onCampaign} />
+              <SpellBookButton icon campaign={c} act={act} />
             </Named>
           ) : (
-            <SpellBookButton className="mb-5" campaign={c} onChange={onCampaign} />
+            <SpellBookButton className="mb-5" campaign={c} act={act} />
           )}
           {tall ? (
             <Named label={t('fire.name')}>
-              <CampfireButton icon campaign={c} onChange={onCampaign} />
+              <CampfireButton icon campaign={c} act={act} />
             </Named>
           ) : (
-            <CampfireButton className="mb-5" campaign={c} onChange={onCampaign} />
+            <CampfireButton className="mb-5" campaign={c} act={act} />
           )}
         </>
       )}

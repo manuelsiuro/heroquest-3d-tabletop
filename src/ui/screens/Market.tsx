@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ORDERS, type OrderId } from '../../content/orders';
 import { TRADER_IDS, type TraderId } from '../../content/traders';
+import type { CampDo } from '../../engine/camp/step';
 import { campDepth, type Campaign } from '../../engine/campaign';
 import { bestFor } from '../../engine/finds/worth';
 import { bargainOf, campStock } from '../../engine/market';
@@ -21,7 +22,7 @@ const CAMP: TraderId[] = TRADER_IDS.filter((id) => id !== 'peddler');
  * `away`: the company is on a suspended quest with all it owns, so nothing can be traded or changed here.
  * `depth`: how deep the traders are stocked, if not as the campaign has it. `order`: opens on this order, at its trader, with the hero it suits best.
  */
-export function Market({ campaign, away, depth = campDepth(campaign), order, onChange, onDone }: { campaign: Campaign; away: boolean; depth?: number; order?: OrderId; onChange(c: Campaign): void; onDone(): void }) {
+export function Market({ campaign, away, depth = campDepth(campaign), order, act, onDone }: { campaign: Campaign; away: boolean; depth?: number; order?: OrderId; act: CampDo; onDone(): void }) {
   useLang();
   const [who, setWho] = useState<HeroClass>(() => (order ? bestFor(campaign.party, order).cls : 'sellsword'));
   const [trader, setTrader] = useState<TraderId>(() => (order ? ORDERS[order].trader : null) ?? CAMP.find((id) => campStock(campaign, id, depth).some((o) => bargainOf(o) > 0)) ?? 'smith');
@@ -30,10 +31,11 @@ export function Market({ campaign, away, depth = campDepth(campaign), order, onC
   const tall = useMenuStage('company', { hero: who, land: campaign.region, wide: [-0.22, 0], tall: [0, -0.3] });
   // a phone on its side: the trader on the left of the board, their goods on the right
   const short = useShort() && !tall;
-  const change = (c: Campaign) => {
+  const trade: CampDo = (a) => {
+    const r = act(a);
     // a hero who spent gold is pleased with it
-    if (c.party.find((x) => x.cls === who)!.gold < h.gold) menuStage.play(who, 'cheer');
-    onChange(c);
+    if (r.campaign.party.find((x) => x.cls === who)!.gold < h.gold) menuStage.play(who, 'cheer');
+    return r;
   };
 
   const heroes = <HeroTabs party={campaign.party} who={who} onPick={setWho} size={tall ? 48 : short ? 46 : 60} names={!short} />;
@@ -50,13 +52,13 @@ export function Market({ campaign, away, depth = campDepth(campaign), order, onC
         ) : (
           <>
             {!short && <HeroStats h={h} onPack={() => setPack(true)} />}
-            <CampStall campaign={campaign} who={who} trader={trader} depth={depth} scroll side={order && ORDERS[order].trader === trader ? 'orders' : undefined} onChange={change} />
+            <CampStall campaign={campaign} who={who} trader={trader} depth={depth} scroll side={order && ORDERS[order].trader === trader ? 'orders' : undefined} act={trade} />
           </>
         )}
       </div>
     </section>
   );
-  const bags = pack && <HeroPack campaign={campaign} who={who} onWho={setWho} onChange={onChange} onClose={() => setPack(false)} />;
+  const bags = pack && <HeroPack campaign={campaign} who={who} onWho={setWho} act={act} onClose={() => setPack(false)} />;
 
   if (tall)
     return (

@@ -7,9 +7,11 @@ import { questById } from '../../content/quests';
 import { MEETINGS } from '../../content/world/meetings';
 import { PLACES, type PlaceId } from '../../content/world/places';
 import { regionIn } from '../../content/world/regions';
+import type { CampAction } from '../../engine/camp/actions';
+import type { CampDo, CampResult } from '../../engine/camp/step';
 import type { Campaign } from '../../engine/campaign';
 import { talksWaiting } from '../../engine/fireside';
-import { boardId, explained, flee, questHere, returnBoard, worldOf } from '../../engine/journey';
+import { boardId, questHere, returnBoard, worldOf } from '../../engine/journey';
 import { logbookOf } from '../../engine/logbook';
 import type { GameState } from '../../engine/types';
 import { tripOf, wayTo, wonAt } from '../../engine/vale';
@@ -30,7 +32,7 @@ import { useShort } from '../stage/menuStage';
 import { pairName } from '../text';
 import { Company } from '../vale/Company';
 import { Ambush, Away, Hint } from '../vale/dialogs';
-import { doingsAt } from '../vale/doings';
+import { doingsAt, type Told } from '../vale/doings';
 import { ERRAND_LOOK } from '../vale/Errands';
 import { whyGo } from '../vale/guide';
 import { Meeting } from '../vale/Meeting';
@@ -51,7 +53,7 @@ export function ValeScreen(props: {
   /** The place to look at first (none: where the company stands); another object asks again. */
   look: { to?: PlaceId };
   log: LogOpener;
-  onCampaign(c: Campaign): void;
+  act: CampDo;
   onPlay(questId: string): void;
   onResume(): void;
   onDrop(): void;
@@ -82,7 +84,7 @@ export function ValeScreen(props: {
   const names = useRef<NamesHandle>(null);
   const top = useRef<HTMLDivElement>(null);
   const mainButton = useRef<HTMLButtonElement>(null);
-  const { walking, met, setOut, answer, meetingOver } = useJourney(c, map, { onCampaign: props.onCampaign, onHungry: () => setNote({ words: t('vale.hungry') }) });
+  const { walking, met, setOut, answer, meetingOver } = useJourney(c, map, { act: props.act, onHungry: () => setNote({ words: t('vale.hungry') }) });
   /** The company as the map shows it, and whom it has met. */
   const seen = met ? worldOf(met.before) : w;
   const meeting = walking ? undefined : seen.meeting;
@@ -123,16 +125,18 @@ export function ValeScreen(props: {
   }, [props.look]);
 
   // ---------------------------------------------------------------- doing things
-  const change = (next: Campaign, words: string, sound = 'select', find?: FindId) => {
+  const change = <A extends CampAction>(a: A, tell: (r: CampResult<A['t']>) => Told): Campaign => {
+    const r = props.act(a);
+    if (r.campaign === c) return c;
+    const { words, sound = 'select', find } = tell(r);
     audio.play(sound);
-    props.onCampaign(next);
-    const hungry = next.blessing === 'omen' && c.blessing !== 'omen';
+    const hungry = r.campaign.blessing === 'omen' && c.blessing !== 'omen';
     setNote({ words: hungry ? `${words} ${t('vale.hungry')}` : words, find });
+    return r.campaign;
   };
 
-  const sleep = (next: Campaign, words: string) => {
-    change(next, words);
-    const [id] = talksWaiting(next);
+  const sleep = (a: CampAction, words: string) => {
+    const [id] = talksWaiting(change(a, () => ({ words })));
     setAwake(id ? { id } : null);
   };
   const moveOn = () => {
@@ -279,15 +283,15 @@ export function ValeScreen(props: {
         )}
       </div>
 
-      {awake?.open && <FireTalk campaign={c} id={awake.id} onChange={props.onCampaign} onClose={() => setAwake(null)} />}
+      {awake?.open && <FireTalk campaign={c} id={awake.id} act={props.act} onClose={() => setAwake(null)} />}
       {company && (
         <Company
           campaign={c}
-          onChange={props.onCampaign}
+          act={props.act}
           onClose={() => setCompany(false)}
         />
       )}
-      {!w.told && !props.away && !w.ambush && !w.meeting && !met && !c.road && settings.coach && <Hint land={land} onClose={() => props.onCampaign(explained(c))} />}
+      {!w.told && !props.away && !w.ambush && !w.meeting && !met && !c.road && settings.coach && <Hint land={land} onClose={() => props.act({ t: 'told' })} />}
       {props.away ? (
         <Away quest={props.away} onBack={props.onBack} onResume={props.onResume} onDrop={props.onDrop} />
       ) : (
@@ -299,7 +303,7 @@ export function ValeScreen(props: {
             onFlee={() => {
               setSel(w.at);
               map.current?.focus(w.at);
-              change(flee(c), t(landKey('vale.done.fled', land)), 'click');
+              change({ t: 'flee' }, () => ({ words: t(landKey('vale.done.fled', land)), sound: 'click' }));
             }}
           />
         )

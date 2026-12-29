@@ -4,6 +4,7 @@ import { cycleOf, cyclePay, oathPay, questPay } from '../../content/reckoning';
 import { LESSONS } from '../../content/difficulty';
 import { questById } from '../../content/quests';
 import { parseDelveId } from '../../content/delve/spec';
+import type { CampDo } from '../../engine/camp/step';
 import { findsGained, pendingOffer, type Campaign } from '../../engine/campaign';
 import { wokenSince } from '../../engine/finds/deeds';
 import { deedsFelt } from '../../engine/echoes';
@@ -44,7 +45,7 @@ export function Results({
   onMarket,
   onPick,
   onDescend,
-  onCampaign,
+  act,
 }: {
   end: QuestEnd;
   campaign: Campaign;
@@ -69,7 +70,7 @@ export function Results({
   /** A delve floor won with more below: go down the stair. */
   onDescend?(): void;
   /** The company changes who wears and carries what it found (none: it keeps nothing of it). */
-  onCampaign?(c: Campaign): void;
+  act?: CampDo;
 }) {
   useLang();
   const offer = custom ? null : pendingOffer(end.state) ?? campaign.pendingTrinket ?? null;
@@ -177,7 +178,7 @@ export function Results({
             {end.won && !custom && <LevelGained before={before.party} after={campaign.party} />}
             {end.won && !custom && <OwnChoices campaign={campaign} />}
             {end.won && !custom && <RelicsWoken woken={wokenSince(before.party, end.state.heroes)} />}
-            {onCampaign && <FindsGained finds={finds} prize={prize} campaign={campaign} before={before.party} onCampaign={onCampaign} />}
+            {act && <FindsGained finds={finds} prize={prize} campaign={campaign} before={before.party} act={act} />}
             {end.won && !custom && <TrophiesGained end={end.state} campaign={campaign} />}
             {deeds.length > 0 && (
               <p className="flex items-center gap-1.5 text-[0.86rem] text-[#e8c27a] [text-shadow:0_2px_6px_#000]">

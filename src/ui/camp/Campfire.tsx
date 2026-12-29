@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BOND, BOND_RANKS } from '../../content/bonds';
 import type { FireId } from '../../content/fireside';
+import type { CampDo } from '../../engine/camp/step';
 import type { Campaign } from '../../engine/campaign';
 import { bondsOf, talksWaiting, type BondLine } from '../../engine/fireside';
 import { t, useLang } from '../../i18n';
@@ -66,7 +67,7 @@ function Pair({ b, onTalk }: { b: BondLine; onTalk(id: FireId): void }) {
   );
 }
 
-function Campfire({ campaign, onChange, onClose }: { campaign: Campaign; onChange(c: Campaign): void; onClose(): void }) {
+function Campfire({ campaign, act, onClose }: { campaign: Campaign; act: CampDo; onClose(): void }) {
   useLang();
   const short = useShort();
   const [talk, setTalk] = useState<FireId | null>(null);
@@ -82,13 +83,13 @@ function Campfire({ campaign, onChange, onClose }: { campaign: Campaign; onChang
         </ul>
         <BondRules />
       </Modal>
-      {talk && <FireTalk campaign={campaign} id={talk} onChange={onChange} onClose={() => setTalk(null)} />}
+      {talk && <FireTalk campaign={campaign} id={talk} act={act} onClose={() => setTalk(null)} />}
     </>
   );
 }
 
 /** Opens the fire's page, and says how many talks wait there. */
-export function CampfireButton({ campaign, onChange, icon, className = '' }: { campaign: Campaign; onChange(c: Campaign): void; icon?: boolean; className?: string }) {
+export function CampfireButton({ campaign, act, icon, className = '' }: { campaign: Campaign; act: CampDo; icon?: boolean; className?: string }) {
   const [open, setOpen] = useState(false);
   const n = talksWaiting(campaign).length;
   const label = n ? t('fire.waits', { n }) : t('fire.open');
@@ -99,7 +100,7 @@ export function CampfireButton({ campaign, onChange, icon, className = '' }: { c
         {!icon && t('fire.open')}
         <Waiting n={n} />
       </button>
-      {open && createPortal(<Campfire campaign={campaign} onChange={onChange} onClose={() => setOpen(false)} />, document.body)}
+      {open && createPortal(<Campfire campaign={campaign} act={act} onClose={() => setOpen(false)} />, document.body)}
     </>
   );
 }

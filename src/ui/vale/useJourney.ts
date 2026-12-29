@@ -4,15 +4,15 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { RoadChoice } from '../../content/road';
 import { MEETINGS } from '../../content/world/meetings';
 import type { PlaceId } from '../../content/world/places';
+import { campStep, type CampDo } from '../../engine/camp/step';
 import type { Campaign } from '../../engine/campaign';
-import { walkTo, worldOf } from '../../engine/journey';
-import { settle } from '../../engine/meeting';
+import { worldOf } from '../../engine/journey';
 import { audio } from '../../game/audio';
 import type { ValeMap } from '../../render/vale/valeMap';
 import { gainSound } from '../camp/Road';
 import type { Outcome } from './Meeting';
 
-export function useJourney(c: Campaign, map: RefObject<ValeMap | null>, o: { onCampaign(c: Campaign): void; /** The food ran out on the way. */ onHungry(): void }) {
+export function useJourney(c: Campaign, map: RefObject<ValeMap | null>, o: { act: CampDo; /** The food ran out on the way. */ onHungry(): void }) {
   const [walking, setWalking] = useState(false);
   /** What came of a meeting, still on screen: the campaign has moved on already, the company on the map has not. */
   const [met, setMet] = useState<{ before: Campaign; done: Outcome } | null>(null);
@@ -33,14 +33,15 @@ export function useJourney(c: Campaign, map: RefObject<ValeMap | null>, o: { onC
     setWalking(true);
     let now = from;
     for (const [i, p] of along.entries()) {
-      const next = walkTo(now, p);
+      // (what comes of it is known at once: the map shows it before the campaign moves on)
+      const go = { t: 'walk', to: p } as const;
+      const next = campStep(now, go).campaign;
       const { ambush, meeting: stranger } = worldOf(next);
       const barred = Boolean(ambush ?? (stranger && !MEETINGS[stranger.id].at));
       await map.current?.walk(worldOf(now).at, p, barred ? 'half' : 'all');
       if (!alive.current) return;
       if (next.blessing === 'omen' && now.blessing !== 'omen') o.onHungry();
-      now = next;
-      o.onCampaign(now);
+      now = o.act(go).campaign;
       if (ambush || stranger) {
         onward.current = along.slice(i + 1);
         audio.play(ambush ? 'error' : 'page');
@@ -52,9 +53,8 @@ export function useJourney(c: Campaign, map: RefObject<ValeMap | null>, o: { onC
 
   /** What the company says to whoever it met (null: it walks on). */
   const answer = (choice: RoadChoice | null) => {
-    const r = settle(c, choice);
-    if (choice && !r.ok && !r.gains.length && r.campaign === c) return;
-    o.onCampaign(r.campaign);
+    const r = o.act({ t: 'settle', choice });
+    if (r.campaign === c) return;
     if (choice) {
       audio.play(gainSound(r));
       map.current?.greet(r.ok);

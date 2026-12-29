@@ -5,8 +5,9 @@ import { createPortal } from 'react-dom';
 import { cycleOf, type OathId } from '../../content/reckoning';
 import { REGIONS } from '../../content/world/regions';
 import { wayKey } from '../../content/world/regions/keys';
+import type { CampDo } from '../../engine/camp/step';
 import type { Campaign } from '../../engine/campaign';
-import { layDown, type PastStory } from '../../engine/reckoning';
+import type { PastStory } from '../../engine/reckoning';
 import { audio } from '../../game/audio';
 import { getLang, landKey, t } from '../../i18n';
 import { Confirm, Modal } from '../components/Modal';
@@ -16,7 +17,7 @@ import { companyTitle, pair, reckoningName } from '../text';
 import { Answers } from './Answers';
 import { OathWords, oathSum } from './oaths';
 
-export function ReckoningButton({ campaign: c, onCampaign, onStory }: { campaign: Campaign; onCampaign(c: Campaign): void; /** Reads the ending of its nth story again. */ onStory(n: number): void }) {
+export function ReckoningButton({ campaign: c, act, onStory }: { campaign: Campaign; act: CampDo; /** Reads the ending of its nth story again. */ onStory(n: number): void }) {
   const [open, setOpen] = useState(false);
   const [asked, setAsked] = useState<OathId | null>(null);
   const name = reckoningName(cycleOf(c));
@@ -62,7 +63,7 @@ export function ReckoningButton({ campaign: c, onCampaign, onStory }: { campaign
             onNo={() => setAsked(null)}
             onYes={() => {
               audio.play('page');
-              onCampaign(layDown(c, asked));
+              act({ t: 'layDown', id: asked });
               setAsked(null);
             }}
           />,

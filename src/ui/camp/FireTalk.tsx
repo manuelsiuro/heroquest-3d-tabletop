@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { heroesOf } from '../../content/bonds';
 import { FIRESIDE, pairOfTalk, type FireId } from '../../content/fireside';
+import type { CampDo } from '../../engine/camp/step';
 import type { Campaign } from '../../engine/campaign';
-import { fireLinesFor, talkOver, toldLines, type FireWay } from '../../engine/fireside';
+import { fireLinesFor, toldLines, type FireWay } from '../../engine/fireside';
 import { audio } from '../../game/audio';
 import { useVoice } from '../../game/voice';
 import { t, useLang } from '../../i18n';
@@ -15,7 +16,7 @@ import { useShort } from '../stage/menuStage';
 import { pairName } from '../text';
 import { FireArt } from './FireArt';
 
-export function FireTalk({ campaign, id, onChange, onClose }: { campaign: Campaign; id: FireId; onChange(c: Campaign): void; onClose(): void }) {
+export function FireTalk({ campaign, id, act, onClose }: { campaign: Campaign; id: FireId; act: CampDo; onClose(): void }) {
   useLang();
   const short = useShort();
   // the talk as it began: the campaign moves on with its last line
@@ -35,7 +36,7 @@ export function FireTalk({ campaign, id, onChange, onClose }: { campaign: Campai
   const goOn = (n: number, w = way) => {
     audio.play('page');
     setShown(n);
-    if ((w || !ask) && n >= fireLinesFor(met, id, w).length) onChange(talkOver(campaign, id, w));
+    if ((w || !ask) && n >= fireLinesFor(met, id, w).length) act({ t: 'talk', id, way: w });
   };
 
   // the last line in sight, and the keyboard on what comes next when its button is gone

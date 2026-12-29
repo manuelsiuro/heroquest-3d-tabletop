@@ -2,7 +2,8 @@
 import { useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { carriedSpells, MANA, SPELLS_CARRIED, spellsOfSchool } from '../../content/spells';
-import { setCarriedSpells, type Campaign } from '../../engine/campaign';
+import type { CampDo } from '../../engine/camp/step';
+import type { Campaign } from '../../engine/campaign';
 import type { HeroClass, School, SpellId } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { t } from '../../i18n';
@@ -13,10 +14,8 @@ import { ManaCost } from '../hud/Mana';
 import { Icon } from '../forge/icons';
 import { SpellArt } from '../forge/spellArt';
 
-type Change = (c: Campaign) => void;
-
 /** One school: a spell set aside leaves its place open; the choice is kept once it is full again. */
-function SchoolChoice({ campaign, who, school, onChange }: { campaign: Campaign; who: HeroClass; school: School; onChange: Change }) {
+function SchoolChoice({ campaign, who, school, act }: { campaign: Campaign; who: HeroClass; school: School; act: CampDo }) {
   const hero = campaign.party.find((h) => h.cls === who)!;
   const [draft, setDraft] = useState<SpellId[] | null>(null);
   const on = draft ?? carriedSpells(hero, school).map((sp) => sp.id);
@@ -26,7 +25,7 @@ function SchoolChoice({ campaign, who, school, onChange }: { campaign: Campaign;
     const next = on.includes(id) ? on.filter((x) => x !== id) : [...on, id];
     const full = next.length === SPELLS_CARRIED;
     setDraft(full ? null : next);
-    if (full) onChange(setCarriedSpells(campaign, who, school, next));
+    if (full) act({ t: 'spells', hero: who, school, ids: next });
   };
   return (
     <section style={{ '--c': schoolColor(school) } as CSSProperties}>
@@ -71,7 +70,7 @@ function SchoolChoice({ campaign, who, school, onChange }: { campaign: Campaign;
 }
 
 /** The button that opens the spell book (`icon`: its picture only). */
-export function SpellBookButton({ campaign, onChange, icon, className = '' }: { campaign: Campaign; onChange: Change; icon?: boolean; className?: string }) {
+export function SpellBookButton({ campaign, act, icon, className = '' }: { campaign: Campaign; act: CampDo; icon?: boolean; className?: string }) {
   const [open, setOpen] = useState(false);
   const label = t('spells.choose');
   return (
@@ -86,7 +85,7 @@ export function SpellBookButton({ campaign, onChange, icon, className = '' }: { 
           <Modal title={label} kicker={t('campaign.party')} wide onClose={() => setOpen(false)}>
             <p className="mb-4 text-[0.95rem] leading-snug text-[#e3d3b4]">{t('spells.intro', { n: SPELLS_CARRIED })} {t('mana.how', { n: MANA.perRound })}</p>
             <div className="flex flex-col gap-3">
-              {campaign.party.flatMap((h) => h.schools.map((sc) => <SchoolChoice key={`${h.cls}.${sc}`} campaign={campaign} who={h.cls} school={sc} onChange={onChange} />))}
+              {campaign.party.flatMap((h) => h.schools.map((sc) => <SchoolChoice key={`${h.cls}.${sc}`} campaign={campaign} who={h.cls} school={sc} act={act} />))}
             </div>
           </Modal>,
           document.body,

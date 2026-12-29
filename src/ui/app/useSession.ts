@@ -1,6 +1,6 @@
 // Where the player is and with what: the screen up, the slot's campaign, and every way from one quest
 // or screen to another that also writes progress.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { delveId, isDelve, parseDelveId } from '../../content/delve/spec';
 import { questById } from '../../content/quests';
 import type { PlaceId } from '../../content/world/places';
@@ -8,6 +8,7 @@ import type { RegionId } from '../../content/world/region';
 import { devBridge } from '../../dev/bridge';
 import type { OrderId } from '../../content/orders';
 import { questBonds } from '../../engine/bonds';
+import { campStep, type CampDo } from '../../engine/camp/step';
 import { newCampaign, type Campaign } from '../../engine/campaign';
 import { dailyOf } from '../../engine/daily';
 import { setOutOn, worldOf } from '../../engine/journey';
@@ -61,7 +62,13 @@ export type Session = ReturnType<typeof useSession>;
 export function useSession() {
   const [screen, setScreen] = useState<Screen>({ id: 'title' });
   const [slot, setSlot] = useState(() => getActiveSlot());
-  const [campaign, setCampaign] = useState<Campaign | null>(() => loadCampaign());
+  const [campaign, showCampaign] = useState<Campaign | null>(() => loadCampaign());
+  /** The campaign as it is, before the screen is drawn again: several actions may come at once. */
+  const live = useRef(campaign);
+  const setCampaign = useCallback((c: Campaign | null) => {
+    live.current = c;
+    showCampaign(c);
+  }, []);
   /** Another tab went on with the slot, or today's vault, of the quest on this one's table: the player chooses whose progress stays. */
   const [taken, setTaken] = useState(false);
   /** Counts the changes other tabs made to today's vault while its screen is up: it is read again. */
@@ -87,7 +94,15 @@ export function useSession() {
     const c = noted(changed);
     setCampaign(c);
     saveCampaign(c);
-  }, []);
+    return c;
+  }, [setCampaign]);
+
+  /** What the company does between two quests. */
+  const act = useCallback<CampDo>((a) => {
+    const was = live.current!;
+    const r = campStep(was, a);
+    return r.campaign === was ? r : { ...r, campaign: updateCampaign(r.campaign) };
+  }, [updateCampaign]);
 
   /** A new game of a quest with the company (its creatures and loot are drawn here, before their models load). */
   const newGame = (questId: string, mutators?: DelveMutator[]) => {
@@ -191,7 +206,7 @@ export function useSession() {
   }, [campless]);
 
   return {
-    screen, setScreen, slot, campaign, setCampaign, updateCampaign, dailyAt, levelsLater, setLevelsLater,
+    screen, setScreen, slot, campaign, setCampaign, act, dailyAt, levelsLater, setLevelsLater,
     startQuest, resumeQuest, playDaily, descendFrom, begin, selectSlot, deleteSlot, taken, keepOurTable, takeTheirTable,
   };
 }

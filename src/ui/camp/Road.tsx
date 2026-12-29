@@ -4,8 +4,9 @@ import { useState } from 'react';
 import { BLESSING_N, type BlessingId } from '../../content/blessings';
 import { ROAD_OPTIONS, roadOption, type RoadChoice, type RoadEffect } from '../../content/road';
 import type { MeetEffect } from '../../content/world/meetings';
+import type { CampDo } from '../../engine/camp/step';
 import type { Campaign } from '../../engine/campaign';
-import { cannotChoose, chooseRoad, roadGold, type RoadGain } from '../../engine/road';
+import { cannotChoose, roadGold, type RoadGain } from '../../engine/road';
 import { audio } from '../../game/audio';
 import { useVoice } from '../../game/voice';
 import { t, useLang } from '../../i18n';
@@ -77,7 +78,7 @@ export function Gain({ g }: { g: RoadGain }) {
   );
 }
 
-export function RoadScene({ campaign, onChange, onDone }: { campaign: Campaign; onChange(c: Campaign): void; onDone(): void }) {
+export function RoadScene({ campaign, act, onDone }: { campaign: Campaign; act: CampDo; onDone(): void }) {
   useLang();
   // the scene as it was met: the campaign moves on as soon as something is chosen
   const [met] = useState(campaign);
@@ -86,8 +87,7 @@ export function RoadScene({ campaign, onChange, onDone }: { campaign: Campaign; 
   const words = done ? `road.${id}.${done.choice}.${done.ok ? 'ok' : 'bad'}` : `road.${id}.text`;
   useVoice(words);
   const pick = (choice: RoadChoice | null) => {
-    const r = chooseRoad(met, choice);
-    onChange(r.campaign);
+    const r = act({ t: 'road', choice });
     if (!choice) {
       audio.play('page');
       onDone();

@@ -4,6 +4,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import type { FindId } from '../../../content/finds/finds';
 import { GRADE_COLOR, gradeOf, greatest, notable } from '../../../content/finds/grades';
 import { isAwake } from '../../../content/finds/sum';
+import type { CampDo } from '../../../engine/camp/step';
 import { holdersOf, type Campaign } from '../../../engine/campaign';
 import { isRune } from '../../../engine/finds/carry';
 import { HERO_ORDER, type PartyHero } from '../../../engine/types';
@@ -22,13 +23,13 @@ const FIRST = 0.5;
 interface Company {
   campaign: Campaign;
   before: readonly PartyHero[];
-  onCampaign(c: Campaign): void;
+  act: CampDo;
 }
 
 /** Who has a find now, and what the camp's rules let the company do with it. */
-function Holder({ id, campaign, before, onCampaign }: { id: FindId } & Company) {
+function Holder({ id, campaign, before, act }: { id: FindId } & Company) {
   const { party } = campaign;
-  const on = campActions(campaign, onCampaign);
+  const on = campActions(act);
   if (isRune(id)) {
     const bearing = party.filter((h) => h.finds.worn.rune !== id);
     return (

@@ -1,6 +1,7 @@
 // A hero's finds between quests: worn, taken off, handed to a companion; and their gold, shared.
 import { useState, type ReactNode } from 'react';
-import { transferGold, type Campaign } from '../../engine/campaign';
+import type { CampDo } from '../../engine/camp/step';
+import type { Campaign } from '../../engine/campaign';
 import { HERO_ORDER, type HeroClass } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { t } from '../../i18n';
@@ -10,7 +11,7 @@ import { Finds, hasFinds } from '../hud/Finds';
 import { HeroLevel } from '../camp/LevelUp';
 import { HeroStats, HeroTabs } from './HeroBar';
 
-function GiveGold({ campaign, who, onChange }: { campaign: Campaign; who: HeroClass; onChange(c: Campaign): void }) {
+function GiveGold({ campaign, who, act }: { campaign: Campaign; who: HeroClass; act: CampDo }) {
   const others = HERO_ORDER.filter((c) => c !== who);
   const [chosen, setChosen] = useState<HeroClass>(others[0]);
   const to = chosen === who ? others[0] : chosen;
@@ -39,7 +40,7 @@ function GiveGold({ campaign, who, onChange }: { campaign: Campaign; who: HeroCl
             disabled={gold <= 0}
             onClick={() => {
               audio.play('buy');
-              onChange(transferGold(campaign, who, to, n));
+              act({ t: 'giveGold', hero: who, to, n });
             }}
           >
             {t('shop.transferAmount', { n })}
@@ -51,7 +52,7 @@ function GiveGold({ campaign, who, onChange }: { campaign: Campaign; who: HeroCl
 }
 
 /** `children`: what else the screen it opens on has to show of the hero. */
-export function HeroPack({ campaign, who, onWho, onChange, onClose, children }: { campaign: Campaign; who: HeroClass; onWho(c: HeroClass): void; onChange(c: Campaign): void; onClose(): void; children?: ReactNode }) {
+export function HeroPack({ campaign, who, onWho, act, onClose, children }: { campaign: Campaign; who: HeroClass; onWho(c: HeroClass): void; act: CampDo; onClose(): void; children?: ReactNode }) {
   const h = campaign.party.find((x) => x.cls === who)!;
   return (
     <Modal title={t(`hero.${who}.name`)} kicker={t('market.pack')} onClose={onClose}>
@@ -59,7 +60,7 @@ export function HeroPack({ campaign, who, onWho, onChange, onClose, children }: 
       <div className="mt-3 mb-4">
         <HeroStats h={h} />
       </div>
-      <HeroLevel h={h} camp={{ campaign, onChange }} />
+      <HeroLevel h={h} camp={{ campaign, act }} />
       {children}
       {hasFinds(h) ? (
         <Finds
@@ -67,12 +68,12 @@ export function HeroPack({ campaign, who, onWho, onChange, onClose, children }: 
           party={campaign.party}
           others={HERO_ORDER.filter((c) => c !== who)}
           free
-          on={campActions(campaign, onChange)}
+          on={campActions(act)}
         />
       ) : (
         <p className="text-[0.92rem] text-[#cdbb98] italic">{t('market.noFinds')}</p>
       )}
-      <GiveGold campaign={campaign} who={who} onChange={onChange} />
+      <GiveGold campaign={campaign} who={who} act={act} />
     </Modal>
   );
 }

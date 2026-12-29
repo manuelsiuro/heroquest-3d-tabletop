@@ -4,7 +4,8 @@ import type { ScenarioPack } from '../../scenario/pack';
 import type { OrderId } from '../../content/orders';
 import { questDepth } from '../../content/depth';
 import { questPay } from '../../content/reckoning';
-import { learners, type Campaign } from '../../engine/campaign';
+import type { CampDo } from '../../engine/camp/step';
+import { learners } from '../../engine/campaign';
 import { chapterOf, type ScenarioRun } from '../../scenario/run';
 import type { HeroClass } from '../../engine/types';
 import { audio } from '../../game/audio';
@@ -22,7 +23,7 @@ import { useMenuStage, useShort } from '../stage/menuStage';
 import { Waiting } from '../camp/Waiting';
 import { said } from './words';
 
-export function ScenarioCamp({ pack, run, onChange, onStart, onBack }: { pack: ScenarioPack; run: ScenarioRun; onChange(c: Campaign): void; onStart(): void; onBack(): void }) {
+export function ScenarioCamp({ pack, run, act, onStart, onBack }: { pack: ScenarioPack; run: ScenarioRun; act: CampDo; onStart(): void; onBack(): void }) {
   useLang();
   /** The market is open; on an order, or not. */
   const [market, setMarket] = useState<{ order?: OrderId } | null>(null);
@@ -32,7 +33,7 @@ export function ScenarioCamp({ pack, run, onChange, onStart, onBack }: { pack: S
   const short = useShort() && !tall;
   const c = run.campaign;
   const next = pack.chapters[chapterOf(pack, run)];
-  if (market) return <Market campaign={c} away={false} depth={questDepth(next.quest)} order={market.order} onChange={onChange} onDone={() => setMarket(null)} />;
+  if (market) return <Market campaign={c} away={false} depth={questDepth(next.quest)} order={market.order} act={act} onDone={() => setMarket(null)} />;
 
   return (
     <div className="forge-ui pointer-events-none relative flex h-full w-full flex-col">
@@ -58,7 +59,7 @@ export function ScenarioCamp({ pack, run, onChange, onStart, onBack }: { pack: S
               <Icon name="bag" size={18} />
               {t('market.pack')}
             </button>
-            <SpellBookButton icon={tall || short} campaign={c} onChange={onChange} />
+            <SpellBookButton icon={tall || short} campaign={c} act={act} />
           </div>
         </div>
         <article className={`f-panel anim-rise pointer-events-auto flex min-h-0 flex-col [--fw:20px] ${tall ? 'max-h-[60%]' : 'max-h-full w-[min(27.5rem,46%)] self-center'}`}>
@@ -95,8 +96,8 @@ export function ScenarioCamp({ pack, run, onChange, onStart, onBack }: { pack: S
           </div>
         </article>
       </div>
-      {bags && <HeroPack campaign={c} who={bags} onWho={setBags} onChange={onChange} onClose={() => setBags(null)} />}
-      <Waiting campaign={c} later={later} onLater={() => setLater(true)} onChange={onChange} />
+      {bags && <HeroPack campaign={c} who={bags} onWho={setBags} act={act} onClose={() => setBags(null)} />}
+      <Waiting campaign={c} later={later} onLater={() => setLater(true)} act={act} />
     </div>
   );
 }

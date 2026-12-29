@@ -204,7 +204,7 @@ describe.each(LANGS)('in %s', (lang) => {
       const campaign = atChapter(null, id, n);
       const pages = {
         title: createElement(Title, { campaign, slot: 0, onSelectSlot: none, onDeleteSlot: none, onContinue: none, onCampaign: none, onDelve: none, onVale: none, onCustom: none, onJournal: none, onDaily: none, onNew: none, onHelp: none, onSettings: none }),
-        camp: createElement(CampaignScreen, { campaign, onStart: none, onMarket: none, onVale: none, onEnding: none, onAgain: none, onStory: none, onCampaign: none, log: { unread: 0, onOpen: none }, onBack: none, onHelp: none, onSettings: none }),
+        camp: createElement(CampaignScreen, { campaign, onStart: none, onMarket: none, onVale: none, onEnding: none, onAgain: none, onStory: none, act: none as never, log: { unread: 0, onOpen: none }, onBack: none, onHelp: none, onSettings: none }),
         ...(n === 99 ? { choice: createElement(EndingScreen, { campaign, doors: [], onDecide: none, onLater: none }) } : {}),
       };
       for (const [name, page] of Object.entries(pages)) {

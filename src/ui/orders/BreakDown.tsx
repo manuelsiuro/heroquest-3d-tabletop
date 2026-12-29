@@ -4,8 +4,9 @@ import { createPortal } from 'react-dom';
 import type { FindId } from '../../content/finds/finds';
 import { gradeOf } from '../../content/finds/grades';
 import { fittingsOf } from '../../content/trophies';
+import type { CampDo } from '../../engine/camp/step';
 import type { Campaign } from '../../engine/campaign';
-import { breakable, breakDown, breakWarnings } from '../../engine/orders';
+import { breakable, breakWarnings } from '../../engine/orders';
 import { sellPrice } from '../../engine/market';
 import type { HeroClass } from '../../engine/types';
 import { audio } from '../../game/audio';
@@ -14,7 +15,7 @@ import { Confirm } from '../components/Modal';
 import { GradeTag } from '../forge/grade';
 import { FindArt, PartArt } from '../forge/itemArt';
 
-export function BreakDown({ campaign, who, onChange }: { campaign: Campaign; who: HeroClass; onChange(c: Campaign): void }) {
+export function BreakDown({ campaign, who, act }: { campaign: Campaign; who: HeroClass; act: CampDo }) {
   const [asked, setAsked] = useState<FindId | null>(null);
   const h = campaign.party.find((x) => x.cls === who)!;
   const ids = breakable(h).sort((a, b) => gradeOf(a) - gradeOf(b));
@@ -51,7 +52,7 @@ export function BreakDown({ campaign, who, onChange }: { campaign: Campaign; who
             onYes={() => {
               audio.play('break');
               setAsked(null);
-              onChange(breakDown(campaign, who, asked));
+              act({ t: 'breakDown', hero: who, id: asked });
             }}
           />,
           document.body,

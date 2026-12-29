@@ -122,6 +122,9 @@ export function wayTo(w: World, to: PlaceId): PlaceId[] {
   return dist.get(to)?.way ?? [];
 }
 
+/** Whether a road the company knows of goes straight there. */
+export const nextDoor = (w: World, to: PlaceId): boolean => w.seen.includes(to) && tracksFrom(w, w.at).some((x) => x.to === to);
+
 const trackTo = (w: World, from: PlaceId, to: PlaceId) => tracksFrom(w, from).find((x) => x.to === to)!.track;
 
 /** Time goes by. A new day costs a meal, besides `meals` more; `hungry` when there are too few. */

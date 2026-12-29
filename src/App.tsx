@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { learners, newCampaign, resolvePendingTrinket, type Campaign } from "./engine/campaign";
+import { learners, newCampaign, type Campaign } from "./engine/campaign";
 import { regionIn } from "./content/world/regions";
 import { landScene } from "./ui/lands";
 import { audio } from "./game/audio";
@@ -18,7 +18,7 @@ import { earnDeed } from "./game/book";
 import { deedOfWay } from "./content/deeds";
 import { beginAgain, mayBeginAgain } from "./engine/reckoning";
 import { stepsHarder } from "./content/reckoning";
-import { ledgerOf, ledgerWaits, settleLedger } from "./engine/ending";
+import { ledgerOf, ledgerWaits } from "./engine/ending";
 import { useAudioUnlock, useHoverSound, useSettingsAtWork } from "./ui/app/globalEffects";
 import { UpdateBanner, useUpdate } from "./ui/app/UpdateBanner";
 import { useSession, type Screen, type Session } from "./ui/app/useSession";
@@ -112,7 +112,7 @@ export default function App() {
               campaign={session.campaign}
               quest={log.quest}
               inside={screen.id === "game"}
-              onRead={session.updateCampaign}
+              onRead={() => session.act({ t: "read", facts: log.quest?.facts })}
               onPlace={(to) => {
                 setLog(null);
                 setScreen({ id: "vale", to });
@@ -167,7 +167,7 @@ interface ScreenProps {
 
 /** The screen the session is on (its table and its results: below). */
 function CurrentScreen({ session, onLog, onHelp, onSettings }: ScreenProps) {
-  const { screen, setScreen, campaign, updateCampaign, startQuest, resumeQuest, playDaily } = session;
+  const { screen, setScreen, campaign, act, startQuest, resumeQuest, playDaily } = session;
   const toTitle = () => setScreen({ id: "title" });
   switch (screen.id) {
     case "title":
@@ -213,7 +213,7 @@ function CurrentScreen({ session, onLog, onHelp, onSettings }: ScreenProps) {
             onEnding={() => setScreen({ id: "ending" })}
             onAgain={() => setScreen({ id: "again" })}
             onStory={(story) => setScreen({ id: "ending", story })}
-            onCampaign={updateCampaign}
+            act={act}
             onLevels={levelsTo(session, campaign, away)}
             log={{ unread: unread(campaign, quest?.facts), onOpen: () => onLog(quest) }}
             onBack={toTitle}
@@ -225,12 +225,12 @@ function CurrentScreen({ session, onLog, onHelp, onSettings }: ScreenProps) {
       );
     }
     case "market":
-      return campaign && <Market campaign={campaign} away={questUnderWay() !== null} order={screen.order} onChange={updateCampaign} onDone={() => setScreen({ id: screen.back ?? "camp" })} />;
+      return campaign && <Market campaign={campaign} away={questUnderWay() !== null} order={screen.order} act={act} onDone={() => setScreen({ id: screen.back ?? "camp" })} />;
     case "delve":
       return (
         <DelveScreen
           campaign={campaign}
-          onCampaign={updateCampaign}
+          act={act}
           onBegin={(id, mutators) => startQuest(id, mutators)}
           onMarket={campaign ? () => setScreen({ id: "market" }) : undefined}
           onBack={toTitle}
@@ -248,7 +248,7 @@ function CurrentScreen({ session, onLog, onHelp, onSettings }: ScreenProps) {
             away={away}
             look={screen}
             log={{ unread: unread(campaign, away?.facts), onOpen: () => onLog(away) }}
-            onCampaign={updateCampaign}
+            act={act}
             onPlay={(id) => startQuest(id, undefined, true)}
             onResume={resumeQuest}
             onDrop={() => {
@@ -272,7 +272,7 @@ function CurrentScreen({ session, onLog, onHelp, onSettings }: ScreenProps) {
             campaign={campaign}
             story={campaign.stories?.[screen.story ?? -1]}
             onDecide={(way) => {
-              updateCampaign(settleLedger(campaign, way));
+              act({ t: "ledger", way });
               const deed = deedOfWay(regionIn(campaign).ending.fact, way);
               if (deed) earnDeed(deed, Date.now());
             }}
@@ -324,7 +324,7 @@ function CurrentScreen({ session, onLog, onHelp, onSettings }: ScreenProps) {
             floor={d.floor + 1}
             floors={d.floors}
             campaign={campaign ?? undefined}
-            onCampaign={updateCampaign}
+            act={act}
             onReady={() => startQuest(screen.questId, screen.mutators)}
           />
         )
@@ -341,7 +341,7 @@ function CurrentScreen({ session, onLog, onHelp, onSettings }: ScreenProps) {
 const levelsTo = (session: Session, campaign: Campaign, away: boolean) => (!away && learners(campaign).length ? () => session.setLevelsLater(false) : undefined);
 
 function CompanyWaiting({ session, campaign, away }: { session: Session; campaign: Campaign; away: boolean }) {
-  return <WaitingOnRoad campaign={campaign} away={away} later={session.levelsLater} onLater={() => session.setLevelsLater(true)} onChange={session.updateCampaign} />;
+  return <WaitingOnRoad campaign={campaign} away={away} later={session.levelsLater} onLater={() => session.setLevelsLater(true)} act={session.act} />;
 }
 
 /** The quest on the table: the campaign's, a delve's, the vale's, or today's vault. */
@@ -380,7 +380,7 @@ function Table({ session, screen, onLog, onHelp, onSettings }: ScreenProps & { s
 
 /** How that quest ended, and where to go from there. */
 function Ending({ session, screen }: { session: Session; screen: Extract<Screen, { id: "results" }> }) {
-  const { campaign, setScreen, updateCampaign, startQuest, playDaily } = session;
+  const { campaign, setScreen, act, startQuest, playDaily } = session;
   const { day, end, before } = screen;
   const onMap = !day && fromMap(before, end.state.questId);
   // the last chapter is just won: the last word comes before anything else
@@ -399,9 +399,9 @@ function Ending({ session, screen }: { session: Session; screen: Extract<Screen,
       day={day}
       written={screen.written}
       onDescend={day ? undefined : session.descendFrom(end)}
-      onCampaign={day ? undefined : updateCampaign}
+      act={day ? undefined : act}
       onPick={(pick) => {
-        if (!day && campaign?.pendingTrinket) updateCampaign(resolvePendingTrinket(campaign, pick));
+        if (!day && campaign?.pendingTrinket) act({ t: "trinket", hero: campaign.pendingTrinket.hero, pick });
       }}
     />
   );

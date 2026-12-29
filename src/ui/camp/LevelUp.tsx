@@ -6,7 +6,8 @@ import { createPortal } from 'react-dom';
 import { CAMPAIGN } from '../../content/growth';
 import { HEROES } from '../../content/heroes';
 import { findSum } from '../../content/finds/sum';
-import { choose, type Campaign } from '../../engine/campaign';
+import type { CampDo } from '../../engine/camp/step';
+import type { Campaign } from '../../engine/campaign';
 import { advised, choicesDue, nextChoice, raised } from '../../engine/growth';
 import { maxMana } from '../../engine/mana';
 import { heroSpeed } from '../../engine/stats';
@@ -91,7 +92,7 @@ interface Taken {
  * The company's choices, all on one screen (`who`: this hero's only): the heroes side by side, one at a
  * time where there is no room. Those left undecided wait. Shows nothing once no choice is left.
  */
-export function LevelUp({ campaign, who, onChange, onLater, onDone }: { campaign: Campaign; who?: HeroClass; onChange(c: Campaign): void; onLater(): void; /** Every choice is made, and seen. */ onDone?(): void }) {
+export function LevelUp({ campaign, who, act, onLater, onDone }: { campaign: Campaign; who?: HeroClass; act: CampDo; onLater(): void; /** Every choice is made, and seen. */ onDone?(): void }) {
   useLang();
   const [taken, setTaken] = useState<Taken[] | null>(null);
   const waiting = campaign.party.filter((h) => nextChoice(h) && (!who || h.cls === who));
@@ -113,7 +114,7 @@ export function LevelUp({ campaign, who, onChange, onLater, onDone }: { campaign
         audio.play('levels');
         for (const { h } of made) menuStage.play(h.cls, 'cheer');
         setTaken(made);
-        onChange(made.reduce((c, { h, gain }) => choose(c, h.cls, gain), campaign));
+        for (const { h, gain } of made) act({ t: 'choose', hero: h.cls, gain });
       }}
     />
   );
@@ -274,7 +275,7 @@ function Gains({ taken, onClose }: { taken: Taken[]; onClose(): void }) {
 }
 
 /** A hero's level in their bags: what the levels gave, the talents learnt, and the way to the rest (and to a choice that waits). */
-export function HeroLevel({ h, camp }: { h: PartyHero; /** Nothing: in a quest, the choices wait for the camp. */ camp?: { campaign: Campaign; onChange(c: Campaign): void } }) {
+export function HeroLevel({ h, camp }: { h: PartyHero; /** Nothing: in a quest, the choices wait for the camp. */ camp?: { campaign: Campaign; act: CampDo } }) {
   const [page, setPage] = useState<'talents' | 'choose' | null>(null);
   const close = () => setPage(null);
   const { level = 1, talents = [] } = h;
@@ -302,7 +303,7 @@ export function HeroLevel({ h, camp }: { h: PartyHero; /** Nothing: in a quest, 
             <LevelUp
               campaign={camp.campaign}
               who={h.cls}
-              onChange={camp.onChange}
+              act={camp.act}
               onDone={close}
               onLater={close}
             />

@@ -1,7 +1,8 @@
 // What waits for a company between two quests, or two chapters of a scenario: the road's scene, the
 // trinket a boss left, the choices of a level.
 import { useState } from 'react';
-import { resolvePendingTrinket, type Campaign } from '../../engine/campaign';
+import type { CampDo } from '../../engine/camp/step';
+import type { Campaign } from '../../engine/campaign';
 import { TrinketOffer } from '../hud/TrinketOffer';
 import { RoadScene } from './Road';
 import { LevelUp } from './LevelUp';
@@ -11,7 +12,7 @@ interface Props {
   /** The levels' choices were put off. */
   later: boolean;
   onLater(): void;
-  onChange(c: Campaign): void;
+  act: CampDo;
 }
 
 /** With the road's scene first. `away`: a quest is under way, and its party is the one that counts: the road and the levels wait for it. */
@@ -22,9 +23,9 @@ export function WaitingOnRoad({ away, ...p }: Props & { away: boolean }) {
     return (
       <RoadScene
         campaign={p.campaign}
-        onChange={(next) => {
+        act={(a) => {
           setOnRoad(true);
-          p.onChange(next);
+          return p.act(a);
         }}
         onDone={() => setOnRoad(false)}
       />
@@ -32,8 +33,8 @@ export function WaitingOnRoad({ away, ...p }: Props & { away: boolean }) {
   return <Waiting {...p} later={p.later || away} />;
 }
 
-export function Waiting({ campaign, later, onLater, onChange }: Props) {
+export function Waiting({ campaign, later, onLater, act }: Props) {
   const offer = campaign.pendingTrinket;
-  if (offer) return <TrinketOffer offer={offer} worn={campaign.party.find((p) => p.cls === offer.hero)?.trinket} onPick={(pick) => onChange(resolvePendingTrinket(campaign, pick))} />;
-  return later ? null : <LevelUp campaign={campaign} onChange={onChange} onLater={onLater} />;
+  if (offer) return <TrinketOffer offer={offer} worn={campaign.party.find((p) => p.cls === offer.hero)?.trinket} onPick={(pick) => act({ t: 'trinket', hero: offer.hero, pick })} />;
+  return later ? null : <LevelUp campaign={campaign} act={act} onLater={onLater} />;
 }

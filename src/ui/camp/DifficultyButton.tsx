@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { difficultyOf } from '../../content/difficulty';
-import { easiestOf, setDifficulty, type Campaign } from '../../engine/campaign';
+import type { CampDo } from '../../engine/camp/step';
+import { easiestOf, type Campaign } from '../../engine/campaign';
 import type { Difficulty } from '../../engine/types';
 import { t } from '../../i18n';
 import { DifficultyChoices } from '../components/Choice';
@@ -44,6 +45,6 @@ export function DifficultyButton({ value, note, easiest, onPick, className = '' 
 }
 
 /** The campaign's difficulty at the camp: another holds from the next quest on. */
-export const CampDifficulty = ({ campaign: c, onCampaign }: { campaign: Campaign; onCampaign(c: Campaign): void }) => (
-  <DifficultyButton className="self-start" value={difficultyOf(c.difficulty)} note={t('difficulty.fromNext')} easiest={easiestOf(c)} onPick={(d) => onCampaign(setDifficulty(c, d))} />
+export const CampDifficulty = ({ campaign: c, act }: { campaign: Campaign; act: CampDo }) => (
+  <DifficultyButton className="self-start" value={difficultyOf(c.difficulty)} note={t('difficulty.fromNext')} easiest={easiestOf(c)} onPick={(d) => act({ t: 'difficulty', to: d })} />
 );

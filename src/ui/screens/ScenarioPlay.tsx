@@ -2,7 +2,7 @@
 // their results and the camp between them. All of it lies apart from the player's campaign.
 import { useEffect, useRef } from 'react';
 import { deactivateCustomScenario } from '../../scenario/customScenarios';
-import { resolvePendingTrinket, type Campaign } from '../../engine/campaign';
+import type { Campaign } from '../../engine/campaign';
 import { afterScenarioChapter, chapterPrint, hasCamp, isCampaign } from '../../scenario/run';
 import { chapterStore, forgetRun, saveRun } from '../../game/saves';
 import { voice } from '../../game/voice';
@@ -24,7 +24,7 @@ export type ScenarioView = 'menu' | 'game' | 'results';
 
 export function ScenarioPlay({ mine, onView, onBack, onHelp, onSettings }: { /** The player's campaign: read, never changed. */ mine: Campaign | null; onView(v: ScenarioView): void; onBack(): void; onHelp(): void; onSettings(): void }) {
   useLang();
-  const { at, setAt, play, setPlay, later, setLater, taken, listAt, toList, setOut, begin, playOne, goOn, resume, change, keepOurTable, takeTheirTable } = useScenario(mine);
+  const { at, setAt, play, setPlay, later, setLater, taken, listAt, toList, setOut, begin, playOne, goOn, resume, act, keepOurTable, takeTheirTable } = useScenario(mine);
 
   const view: ScenarioView = at.id === 'game' || at.id === 'results' ? at.id : 'menu';
   const viewRef = useRef(onView);
@@ -44,7 +44,7 @@ export function ScenarioPlay({ mine, onView, onBack, onHelp, onSettings }: { /**
         body = <StoryPage pack={pack} run={run} part={at.id} onOn={() => (at.id === 'prologue' ? setOut(pack, run) : toList())} onBack={toList} />;
         break;
       case 'camp':
-        body = <ScenarioCamp pack={pack} run={run} onChange={change} onStart={() => setOut(pack, run)} onBack={toList} />;
+        body = <ScenarioCamp pack={pack} run={run} act={act} onStart={() => setOut(pack, run)} onBack={toList} />;
         break;
       case 'game': {
         const store = chapterStore(pack.id, chapterPrint(pack, at.chapter));
@@ -90,10 +90,10 @@ export function ScenarioPlay({ mine, onView, onBack, onHelp, onSettings }: { /**
               to={!several || (!end.won && !toCamp) ? 'menu.customScenarios' : run.over ? 'scenario.toEnd' : toCamp ? 'result.toCampaign' : 'scenario.nextChapter'}
               onLeave={several && (end.won || toCamp) ? toList : undefined}
               onRetry={() => (several ? setOut(pack, run) : playOne(pack))}
-              onCampaign={several ? change : undefined}
-              onPick={(pick) => change(resolvePendingTrinket(run.campaign, pick))}
+              act={several ? act : undefined}
+              onPick={(pick) => run.campaign.pendingTrinket && act({ t: 'trinket', hero: run.campaign.pendingTrinket.hero, pick })}
             />
-            {several && !toCamp && !run.over && !run.campaign.pendingTrinket && <Waiting campaign={run.campaign} later={later} onLater={() => setLater(true)} onChange={change} />}
+            {several && !toCamp && !run.over && !run.campaign.pendingTrinket && <Waiting campaign={run.campaign} later={later} onLater={() => setLater(true)} act={act} />}
           </>
         );
         break;

@@ -3,6 +3,7 @@ import { questDepth } from '../../content/depth';
 import { MUTATOR_DEFS } from '../../content/difficulty';
 import { questById } from '../../content/quests';
 import { DELVE_SIZE_IDS, delveId, type DelveSize } from '../../content/delve/spec';
+import type { CampDo } from '../../engine/camp/step';
 import type { Campaign } from '../../engine/campaign';
 import { DELVE_MUTATORS, type DelveMutator, type HeroClass } from '../../engine/types';
 import { audio } from '../../game/audio';
@@ -48,7 +49,7 @@ function Choice<T extends string | number>({ label, value, options, set }: { lab
 }
 
 /** The Deep Vaults: generated floors beside the campaign. Size, number of floors and seed, then down the stair. */
-export function DelveScreen(props: { campaign: Campaign | null; onCampaign(c: Campaign): void; onBegin(questId: string, mutators?: DelveMutator[]): void; onBack(): void; onMarket?(): void }) {
+export function DelveScreen(props: { campaign: Campaign | null; act: CampDo; onBegin(questId: string, mutators?: DelveMutator[]): void; onBack(): void; onMarket?(): void }) {
   useLang();
   useMenuStage('gate');
   const [size, setSize] = useState<DelveSize>('long');
@@ -125,7 +126,7 @@ export function DelveScreen(props: { campaign: Campaign | null; onCampaign(c: Ca
             </fieldset>
           </div>
           <div className="flex flex-wrap gap-2 px-5 pt-1.5 pb-5 sm:px-6">
-            {props.campaign && <SpellBookButton className="!min-h-[3.25rem]" campaign={props.campaign} onChange={props.onCampaign} />}
+            {props.campaign && <SpellBookButton className="!min-h-[3.25rem]" campaign={props.campaign} act={props.act} />}
             {props.onMarket && (
               <button className="f-btn !min-h-[3.25rem]" onClick={props.onMarket}>
                 <Icon name="coin" size={18} />
@@ -156,11 +157,11 @@ export function DescendScreen(props: {
   floor: number;
   floors: number;
   campaign?: Campaign;
-  onCampaign(c: Campaign): void;
+  act: CampDo;
   onReady(): void;
 }) {
   useLang();
-  const { questId, campaign, onCampaign, onReady } = props;
+  const { questId, campaign, act, onReady } = props;
   const [who, setWho] = useState<HeroClass>('sellsword');
   const [pack, setPack] = useState(false);
   const hero = campaign?.party.find((h) => h.cls === who);
@@ -184,13 +185,13 @@ export function DescendScreen(props: {
                 trader="peddler"
                 depth={questDepth(questById(questId))}
                 services={campaign.party.some((h) => h.wounds) ? ['heal'] : undefined}
-                onChange={onCampaign}
+                act={act}
               />
             </>
           )}
         </div>
         <div className="flex gap-2 px-5 pt-1.5 pb-5 sm:px-6">
-          {campaign && <SpellBookButton className="!min-h-[3.25rem]" campaign={campaign} onChange={onCampaign} />}
+          {campaign && <SpellBookButton className="!min-h-[3.25rem]" campaign={campaign} act={act} />}
           <button
             className="f-btn f-btn-ember min-w-0 flex-1 !min-h-[3.25rem] text-[1.02rem]"
             onClick={() => {
@@ -204,7 +205,7 @@ export function DescendScreen(props: {
           </button>
         </div>
       </article>
-      {campaign && pack && <HeroPack campaign={campaign} who={who} onWho={setWho} onChange={onCampaign} onClose={() => setPack(false)} />}
+      {campaign && pack && <HeroPack campaign={campaign} who={who} onWho={setWho} act={act} onClose={() => setPack(false)} />}
     </div>
   );
 }
