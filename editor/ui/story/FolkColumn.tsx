@@ -4,6 +4,7 @@ import { FOLK_IDS, folkFigure, type FolkId } from '../../../src/content/world/fo
 import type { ScenarioChapter } from '../../../src/scenario/pack';
 import { gameText } from '../../core/gameText';
 import { BLANK, folkLabel, nodesOf, setFolkName, talkText, type diagnoseTalks } from '../../core/talks';
+import { FolkOptions } from '../PlacePalettes';
 import { LocalePair } from './LocalePair';
 import type { TalkEditorProps } from './TalkEditor';
 
@@ -46,12 +47,12 @@ export function WriteFor({ taken, onPick }: { taken: readonly FolkId[]; onPick(f
   return (
     <select className="ed-select" aria-label="Write for someone not on the map" value="" onChange={(e) => e.target.value && onPick(e.target.value as FolkId)}>
       <option value="">Write for someone else…</option>
-      {left.map((f) => <option key={f} value={f}>{gameText(`folk.${f}.name`)!.en}</option>)}
+      <FolkOptions among={left} />
     </select>
   );
 }
 
-/** Who they are here: a scenario borrows a figure of the vale, and may give it another name. */
+/** Who they are here: a scenario borrows a figure of one of the lands, and may give it another name. */
 function FolkNames({ chapter, folk, editChapter }: Pick<TalkEditorProps, 'editChapter'> & { chapter: ScenarioChapter; folk: FolkId }) {
   const name = chapter.quest.folk?.find((f) => f.id === folk)?.name;
   return (

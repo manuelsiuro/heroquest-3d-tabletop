@@ -2,7 +2,7 @@
 // kept in step with the graphics settings, disposed when it leaves.
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { visibleOf } from '../../../engine/queries';
-import type { Weather } from '../../../content/world/weather';
+import type { BoardWeather } from '../../../content/world/weather';
 import type { GameState } from '../../../engine/types';
 import type { Settings } from '../../../game/settings';
 import { audio } from '../../../game/audio';
@@ -15,7 +15,7 @@ export function useWorld(o: {
   /** The state the table is built from. */
   start: GameState;
   settings: Settings;
-  weather?: Weather;
+  weather?: BoardWeather;
   onPick(p: PickResult, kind: 'hover' | 'click'): void;
   onContextLost?(lost: boolean): void;
 }) {

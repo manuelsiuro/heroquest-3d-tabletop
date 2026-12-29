@@ -1,6 +1,6 @@
 # Figures, made in Blender
 
-Every figure (the four heroes, the companion, the Deep Vaults' captive, the five traders, the eight villagers and the monsters) is a
+Every figure (the four heroes, the companion, the Deep Vaults' captive, the five traders, the villagers of the five lands and the monsters) is a
 Blender model built by a Python script. Four things are kept for each:
 
 | File | What it is |
@@ -11,10 +11,11 @@ Blender model built by a Python script. Four things are kept for each:
 | `../public/models/<id>.glb` | what the game loads |
 
 The five traders share one script, `figures/traders.py`, eight villagers of Harrow Vale another,
-`figures/villagers.py`, and neither keeps a `.blend` (Odo wears the companion's figure and Quill the
-scribe's: `folkFigure` in `src/content/world/folk.ts`). They also have a
+`figures/villagers.py`, and the eight of each other land one more, `figures/<land>_folk.py` (what they wear
+and carry in common: `figures/wares.py`). None of them keeps a `.blend` (Odo wears the companion's figure and
+Quill the scribe's: `folkFigure` in `src/content/world/folk.ts`). They also have a
 portrait, `../public/traders/<id>.webp`: rendered from the unreduced sculpt after the bake
-(`PORTRAIT` in each script frames it) and set on a warm dark ground by the pack step.
+(framed by `PORTRAIT` in the first two scripts, by `portrait=` in the lands') and set on a warm dark ground by the pack step.
 
 ## Building
 
@@ -89,6 +90,9 @@ Things the figures taught us:
   game, not the strength: choose bright colours.
 - **Two skins for two colours.** `mannequin(skin, J, parts=('torso',))` and `parts=('arms',)` on
   two skins dress the trunk and the arms differently.
+- **A people is told by three things**: the colour on the rim of their stand (`band`), what their clothes are
+  made of (`oilskin`, `linen`, `wool`, `bark` in `wares.py`), and what hangs from them. One big shape each
+  (a lens, a parasol, a sledge, a tree) tells them apart from across the table.
 - **Keep 12 mm of air** between a moving part and its neighbour (a sleeve and a coat): closer than
   that, the neighbour's dark underside is baked onto it and shows when the part moves.
 - **Tiny separate parts vanish** when the mesh is reduced. Join rivets and studs into the plate

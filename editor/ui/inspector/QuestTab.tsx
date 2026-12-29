@@ -8,6 +8,7 @@ import { questIdError, renameQuest, TOP_LEVEL } from '../../core/chapters';
 import { mapSize } from '../../core/grid';
 import { toggleHabitat, updateQuestSettings } from '../../core/ops';
 import { setPeaceful } from '../../core/places';
+import { byLand, landOfBiome } from '../../core/lands';
 import { ALL_BIOMES } from '../../core/types';
 import { isOpenAir } from '../../runtime/previewCatalog';
 import { FindPicker, FindRow, MonsterSelect } from '../Pickers';
@@ -102,15 +103,21 @@ function PrizeCard({ q, edit }: QuestCardProps) {
   );
 }
 
+/** Every setting: those under ground, then each land's own ground under the open sky. */
+const SETTINGS = [
+  { label: 'Underground', items: ALL_BIOMES.filter((b) => !isOpenAir(b)) },
+  ...byLand(ALL_BIOMES, landOfBiome).map((g) => ({ label: `Open air · ${g.label}`, items: g.items })),
+];
+
 function BiomeCard({ q, edit }: QuestCardProps) {
   return (
     <div className="ed-card">
       <div className="ed-card-title">Biome Setting</div>
-      {[false, true].map((open) => (
-        <div key={String(open)} role="group" aria-label={open ? 'Open air' : 'Underground'}>
-          <div className="ed-section-label">{open ? 'Open air' : 'Underground'}</div>
+      {SETTINGS.map(({ label, items }) => (
+        <div key={label} role="group" aria-label={label}>
+          <div className="ed-section-label">{label}</div>
           <div className="ed-chip-grid">
-            {ALL_BIOMES.filter((bid) => isOpenAir(bid) === open).map((bid) => {
+            {items.map((bid) => {
               const b = BIOME_CATALOG[bid];
               return (
                 <button
@@ -129,7 +136,7 @@ function BiomeCard({ q, edit }: QuestCardProps) {
           </div>
         </div>
       ))}
-      {isOpenAir(q.biome) && <div className="ed-hint">Under the open sky, rock is trees, cliffs or broken houses, and corridors are open ground. Paint paths, group foes in bands, and stand houses on the rock.</div>}
+      {isOpenAir(q.biome) && <div className="ed-hint">Under the open sky, rock is trees, cliffs, dunes or broken houses, and corridors are open ground. Paint paths, group foes in bands, and stand houses on the rock.</div>}
       <CheckField label="Peaceful place" checked={Boolean(q.peaceful)} onChange={(on) => edit((q) => setPeaceful(q, on))} />
       <div className="ed-hint">
         {q.peaceful

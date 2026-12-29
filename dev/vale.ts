@@ -1,31 +1,36 @@
-// Dev map of the campaign's open air: all of Harrow Vale and fallen Varnhold at once, on the game's own
-// 3D map without its clouds, every place named (dashboard: /dev/#/vale). The controls set how far the
+// Dev map of the open air: all of one land at once (`?region=coast`), on the game's own 3D map without its clouds, every place named (dashboard: /dev/#/vale). The controls set how far the
 // campaign is, the hour and the weather; a place tells what it holds and where its roads go. Everything
 // is read from content/world, so a new place or road shows here by itself. Console: __vale, the map.
 import { panel, query, readout } from './kit/page';
 import '@fontsource/cinzel/700.css';
-import { QUESTS } from '../src/content/quests';
 import { placeQuestId } from '../src/content/world/ids';
 import { MEETING_IDS, MEETINGS } from '../src/content/world/meetings';
-import { PLACE_IDS, PLACES, TRACKS, VALE, WORKS, type PlaceId } from '../src/content/world/places';
+import type { PlaceId } from '../src/content/world/places';
+import { REGION_IDS } from '../src/content/world/region';
+import { REGIONS } from '../src/content/world/regions';
 import { WORLD_QUESTS } from '../src/content/world/quests';
 import type { Weather } from '../src/content/world/weather';
 import { newWorld, recall, tripOf, wayTo, wonAt, type World } from '../src/engine/vale';
 import { ensureLang, setLang, t, type Lang } from '../src/i18n';
+import { LANDS } from '../src/render/vale/lands';
 import { createValeMap, type ValeMap } from '../src/render/vale/valeMap';
 import { questT } from '../src/ui/text';
 import { layNames } from '../src/ui/vale/names';
 import { h } from './kit/dom';
 import { qualitySelect, startQuality } from './stage';
 
-const isPlace = (p: string | null): p is PlaceId => PLACE_IDS.includes(p as PlaceId);
+const REGION = REGION_IDS.find((r) => r === query.get('region')) ?? 'vale';
+const { start, places: PLACES, tracks: TRACKS, works: WORKS } = REGIONS[REGION];
+const PLACE_IDS = Object.keys(PLACES) as PlaceId[];
+
+const isPlace = (p: string | null): p is PlaceId => p !== null && p in PLACES;
 const placeAsked = (key: string): PlaceId => {
   const p = query.get(key);
-  return isPlace(p) ? p : VALE.start;
+  return isPlace(p) ? p : (start as PlaceId);
 };
 
 /** The chapters in the order they are played. */
-const CHAPTERS = QUESTS.map((q) => q.id);
+const CHAPTERS: readonly string[] = REGIONS[REGION].chapters.map((q) => q.id);
 const placeOf = (chapter: string) => PLACE_IDS.find((p) => PLACES[p].story === chapter)!;
 const HOURS = ['Morning', 'Noon', 'Dusk', 'Night'] as const;
 const WEATHERS: readonly Weather[] = ['clear', 'mist', 'rain', 'snow'];
@@ -33,9 +38,7 @@ const WEATHERS: readonly Weather[] = ['clear', 'mist', 'rain', 'snow'];
 const FACTS: ReadonlyArray<[fact: string, label: string]> = [
   ...PLACE_IDS.flatMap((p): Array<[string, string]> => (PLACES[p].quest ? [[`won:${PLACES[p].quest}`, `Won: ${PLACES[p].quest}`]] : [])),
   ...WORKS.map(({ id }): [string, string] => [`built:${id}`, `Built: ${id}`]),
-  ['lit:ashgate', 'Watchtower lit'],
-  ['stone:given', 'Heartstone given'],
-  ['road:family', 'Family helped'],
+  ...LANDS[REGION].told.map((fact): [string, string] => [fact, fact]),
   ...PLACE_IDS.flatMap((p): Array<[string, string]> => (PLACES[p].needs?.startsWith('know:') ? [[PLACES[p].needs, `Told of: ${p}`]] : [])),
 ];
 
@@ -55,7 +58,7 @@ let at = placeAsked('at');
 function worldNow(): World {
   const won = CHAPTERS.slice(0, chapters);
   // (on its first day a company meets hardly anybody: not what the roads are like)
-  let w = recall({ ...newWorld(), day: 2, watch: hour, facts: [...facts] }, won);
+  let w = recall({ ...newWorld(REGION), day: 2, watch: hour, facts: [...facts] }, won);
   // it has been wherever it won something, and saw the next places from there
   for (const p of PLACE_IDS) if ((PLACES[p].story ?? PLACES[p].quest) && wonAt(w, p)) w = recall({ ...w, at: p }, won);
   w = recall({ ...w, at }, won);
@@ -65,7 +68,7 @@ function worldNow(): World {
 // ---------------------------------------------------------------- names over the map
 
 type Kind = 'campaign' | 'village' | 'quest' | 'secret' | 'spot';
-const KIND_NAME: Record<Kind, string> = { campaign: 'Chapter of the campaign', village: 'Village', quest: 'Quest of the vale', secret: 'Secret place', spot: 'Place on the road' };
+const KIND_NAME: Record<Kind, string> = { campaign: 'Chapter of the campaign', village: 'Village', quest: 'Side quest', secret: 'Secret place', spot: 'Place on the road' };
 const RANK: Record<Kind, number> = { campaign: 1, village: 2, quest: 3, secret: 4, spot: 5 };
 const kindOf = (p: PlaceId): Kind => {
   const { story, village, quest, secret } = PLACES[p];
@@ -133,6 +136,7 @@ function nameLabels() {
 
 function makeMap(): ValeMap {
   const m = createValeMap(canvas, {
+    region: REGION,
     quality,
     reducedMotion: query.flag('rm'),
     survey: true,
@@ -183,7 +187,7 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 /** What a fact a place or a road waits for means. */
 function factWords(fact: string): string {
   const [what, name] = fact.split(':');
-  if (what === 'won') return `“${questT(CHAPTERS.includes(name) ? name : `vale.${name}`, 'title')}” is won`;
+  if (what === 'won') return `“${questT(CHAPTERS.includes(name) ? name : `${REGION}.${name}`, 'title')}” is won`;
   return what === 'know' ? 'somebody has told of it' : what === 'built' ? `“${t(`vale.work.${name}`)}” is built` : fact;
 }
 
@@ -194,9 +198,9 @@ function tell(way: readonly PlaceId[]) {
   const p = PLACES[sel];
   const kind = kindOf(sel);
   const won = wonAt(world, sel);
-  const board = p.story ?? WORLD_QUESTS.get(`vale.${p.quest ?? sel}`)?.id;
+  const board = p.story ?? WORLD_QUESTS.get(`${REGION}.${p.quest ?? sel}`)?.id;
   const order = board && !p.story ? Math.max(1, WORLD_QUESTS.get(board)!.order) : 0;
-  const open = !p.needs || world.facts.includes(p.needs) || (p.secret && world.facts.includes('won:crown'));
+  const open = !p.needs || world.facts.includes(p.needs) || (p.secret && REGION === 'vale' && world.facts.includes('won:crown'));
   const trip = way.length ? tripOf(world, way) : null;
   const roads = TRACKS.filter((x) => x.a === sel || x.b === sel);
   const met = MEETING_IDS.filter((m) => MEETINGS[m].at === sel);
@@ -208,7 +212,7 @@ function tell(way: readonly PlaceId[]) {
     h('p', { class: 'kind' }, `${KIND_NAME[kind]}${p.story ? ` ${signOf(sel)} of ${CHAPTERS.length}` : ''} · ${sel} · x ${p.x}, y ${p.y}`),
     h('h1', null, nameOf(sel)),
     line(t(`place.${sel}.${won ? 'after' : 'text'}`)),
-    ...(p.needs ? [line(`On the map once ${factWords(p.needs)}${p.secret ? ', or the beacon on the Crown burns' : ''}${open ? ': it is.' : ': not yet.'}`)] : []),
+    ...(p.needs ? [line(`On the map once ${factWords(p.needs)}${p.secret && REGION === 'vale' ? ', or the beacon on the Crown burns' : ''}${open ? ': it is.' : ': not yet.'}`)] : []),
     ...(board ? part(kind === 'village' ? 'The village' : 'What waits there', line(`${questT(board, 'title')}${won ? ' (won)' : ''}`), p.again && line(`New foes after ${plural(p.again.days, 'day')}, ${plural(p.again.levels, 'level')} higher.`)) : []),
     ...(p.deed ? part('To do there', line(`${t(`vale.deed.${p.deed.id}`)}: ${p.deed.gives.join(' ')}`), line(`${p.deed.days ? `Every ${plural(p.deed.days, 'day')}` : 'Only once'}, ${plural(p.deed.watches, 'watch').replace('watchs', 'watches')}${p.deed.cost ? `, ${p.deed.cost} gold` : ''}`)) : []),
     ...(works.length ? part('To build', ...works.map((x) => line(`${t(`vale.work.${x.id}`)}: ${x.cost} gold, once ${factWords(x.needs)}`))) : []),
@@ -224,7 +228,7 @@ function tell(way: readonly PlaceId[]) {
           return h(
             'tr',
             null,
-            h('td', null, h('button', { type: 'button', onclick: () => pick(to) }, nameOf(to)), h('br'), `${x.land}${x.path ? ', footpath' : ''}${shut ? `, shut until ${factWords(x.needs!)}` : ''}`),
+            h('td', null, h('button', { type: 'button', onclick: () => pick(to) }, nameOf(to)), h('br'), `${x.land}${x.path ? ', footpath' : ''}${x.open ? `, open at ${x.open.map((w) => HOURS[w].toLowerCase()).join(' and ')}` : ''}${shut ? `, shut until ${factWords(x.needs!)}` : ''}`),
             h('td', null, plural(x.watches, 'watch').replace('watchs', 'watches'), h('br'), `ambush ${percent(x.risk)}`),
           );
         }),
@@ -251,6 +255,10 @@ function tell(way: readonly PlaceId[]) {
 
 const ui = panel('World map');
 const look = ui.section('View');
+// (a land is a page of its own: its places, its facts and its map are other ones)
+look.select('Land', REGION_IDS, REGION, (r) => {
+  location.search = `?${new URLSearchParams({ region: r, hour: String(hour), weather })}`;
+});
 look.button('Whole map', whole);
 look.switch('Clouds, as the company sees it', clouds, (on) => {
   clouds = on;
@@ -317,14 +325,14 @@ const goTo = (p: PlaceId) => {
 };
 const chapterList = ui.section('The campaign', { open: false });
 const chapterButtons = CHAPTERS.map((id, i) => ({ p: placeOf(id), n: `${i + 1}. `, el: chapterList.button('', () => goTo(placeOf(id))) }));
-const valeList = ui.section('The vale', { open: false });
-const valeButtons = PLACE_IDS.filter((p) => !PLACES[p].story).map((p) => ({ p, n: '', el: valeList.button('', () => goTo(p)) }));
+const placeList = ui.section('Other places', { open: false });
+const placeButtons = PLACE_IDS.filter((p) => !PLACES[p].story).map((p) => ({ p, n: '', el: placeList.button('', () => goTo(p)) }));
 
 /** The game's own names and words, in a language. */
 async function speak(lang: Lang) {
   await ensureLang(lang);
   setLang(lang);
-  for (const { p, n, el } of [...chapterButtons, ...valeButtons]) el.textContent = n + nameOf(p);
+  for (const { p, n, el } of [...chapterButtons, ...placeButtons]) el.textContent = n + nameOf(p);
   nameLabels();
   show();
 }

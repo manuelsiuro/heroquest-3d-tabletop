@@ -1,9 +1,10 @@
 // The weather over Harrow Vale: one kind a day, told by the campaign's day alone, so the map and the
-// boards played that day agree, and a saved game finds the same sky. For the eyes only: no rule reads it.
+// boards played that day agree, and a saved game finds the same sky. For the eyes only, but for a land whose rules say otherwise (./region.ts `slow`).
 
 import { hashStr, rng } from '../../lib/math';
-import type { Biome } from '../../engine/types';
+import { OPEN_AIR, type Biome } from '../../engine/types';
 import { isWorld } from './ids';
+import { regionOfQuest } from './regions';
 
 export type Weather = 'clear' | 'mist' | 'rain' | 'snow';
 
@@ -18,12 +19,20 @@ export function weatherOf(day: number): Weather {
   return 'clear';
 }
 
+/** What a day's weather is on the boards: besides the vale's kinds, the waste's blown sand and the great wood's fine warm rain. */
+export type BoardWeather = Weather | 'sand' | 'drizzle';
+
+const COLD = { rain: 'snow' } as const;
+const DRY = { rain: 'sand', mist: 'clear', snow: 'clear' } as const;
+const WARM = { rain: 'drizzle', snow: 'mist' } as const;
+/** What the day brings a land that has not the lowland's weather. */
+const MET: Partial<Record<Biome, Partial<Record<Weather, BoardWeather>>>> = { peaks: COLD, tundra: COLD, glacier: COLD, dunes: DRY, canyon: DRY, greendeep: WARM, mire: WARM };
+
 /** The day's weather as it is met on one kind of land: rain is snow in the peaks, and snow never comes down to the city. */
-export function weatherOn(day: number, land: Biome): Weather {
+export function weatherOn(day: number, land: Biome): BoardWeather {
   const w = weatherOf(day);
-  if (land === 'peaks') return w === 'rain' ? 'snow' : w;
-  return w === 'snow' ? 'mist' : w;
+  return (MET[land] ?? { snow: 'mist' as const })[w] ?? w;
 }
 
-/** The sky over a quest's board: the day's on the vale's own, none under the vaults (nor on somebody's own scenario). */
-export const weatherOver = (questId: string, land: Biome, day: number): Weather | undefined => (isWorld(questId) ? weatherOn(day, land) : undefined);
+/** The sky over a quest's board: the day's on the lands' own and on a chapter in the open, none under the vaults (nor on somebody's own scenario). */
+export const weatherOver = (questId: string, land: Biome, day: number): BoardWeather | undefined => (isWorld(questId) || (regionOfQuest(questId) && (OPEN_AIR as readonly Biome[]).includes(land)) ? weatherOn(day, land) : undefined);

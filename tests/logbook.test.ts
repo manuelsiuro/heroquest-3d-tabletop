@@ -4,12 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { PAIR_IDS } from '../src/content/bonds';
 import { LEDGER_WAYS } from '../src/content/ending';
 import { RELIC_IDS } from '../src/content/finds/legends';
-import { ECHOES } from '../src/content/world/echoes';
-import { FOLK_HOME, FOLK_IDS } from '../src/content/world/folk';
-import { LEADS, TALES } from '../src/content/world/log';
-import { MEETING_IDS, MEETINGS } from '../src/content/world/meetings';
-import { PLACE_IDS, PLACES, WORKS } from '../src/content/world/places';
-import { ERRANDS, TALKS } from '../src/content/world/talks';
+import { TALES as ALL_TALES } from '../src/content/world/log';
+import { MEETINGS } from '../src/content/world/meetings';
+import { PLACES } from '../src/content/world/places';
 import { QUESTS, questById } from '../src/content/quests';
 import { newCampaign, type Campaign } from '../src/engine/campaign';
 import { settleLedger } from '../src/engine/ending';
@@ -17,13 +14,20 @@ import { boardId, build, withWorld, worldOf } from '../src/engine/journey';
 import { allRead, logbookOf, noted, unread } from '../src/engine/logbook';
 import { folkOf } from '../src/engine/queries';
 import { createGame } from '../src/engine/state';
-import { PLEDGES } from '../src/engine/talk';
+import { PLEDGES as ALL_PLEDGES } from '../src/engine/talk';
 import { newWorld, worldAfter } from '../src/engine/vale';
 import { mendCampaign } from '../src/game/saveCheck';
 import { LANGS, t } from '../src/i18n';
-import { en } from '../src/i18n/en';
-import { ok, place } from './helpers';
+import { KEYS, ok, place } from './helpers';
+import { ECHOES } from '../src/content/world/regions/vale/echoes';
+import { FOLK_HOME } from '../src/content/world/folk';
+import { VALE_FOLK as FOLK_IDS, VALE_MEETINGS as MEETING_IDS, VALE_PLACES as PLACE_IDS } from '../src/content/world/regions/vale/ids';
+import { LEADS, TALES as VALE_TALES } from '../src/content/world/regions/vale/log';
+import { WORKS } from '../src/content/world/regions/vale/places';
+import { ERRANDS, TALKS } from '../src/content/world/regions/vale/talks';
 
+const TALES = ALL_TALES.filter((row) => VALE_TALES.includes(row) || /^(woke|bond):/.test(row[0]));
+const PLEDGES = ALL_PLEDGES.filter((p) => p.folk in TALKS);
 const FIGHTS = PLACE_IDS.filter((p) => PLACES[p].quest);
 
 /** What somebody says once (their news of the company's own doings): no line is needed for having heard it. */
@@ -107,7 +111,7 @@ describe('nothing goes unwritten', () => {
         expect(text, `${l} ${k}`).not.toBe(k);
         expect(text.length, `${l} ${k}`).toBeLessThan(230);
       }
-    expect(Object.keys(en).filter((k) => /^(tale|lead|todo)\./.test(k) && !keys.includes(k))).toEqual([]);
+    expect(KEYS.filter((k) => /^(tale|lead|todo)\./.test(k) && !keys.includes(k))).toEqual([]);
     for (const { quest } of PLEDGES) expect(t(ERRANDS[quest] ? `errand.${quest}` : `quest.vale.${quest}.title`), quest).not.toMatch(/^(errand|quest)\./);
   });
 });

@@ -10,8 +10,8 @@ export interface FloorDef {
   turn: boolean;
   checker?: boolean;
   uneven: number;
-  /** Glowing joints (an emissive map: the forge's embers). */
-  glow?: boolean;
+  /** Glowing joints (an emissive map: the forge's embers); `night`: as brightly as the hour is dark. */
+  glow?: true | 'night';
   /** Relief of the fine speckle over the paving (default 0.6; polished stone less). */
   relief?: number;
   draw: (p: Pen, def: FloorDef, variant: number) => void;
@@ -527,6 +527,228 @@ function ruinedMarble(p: Pen, d: FloorDef, v: number) {
   }
 }
 
+/** Fine lines the wind or the tide has drawn across loose sand, running on from tile to tile. */
+function ripples(p: Pen, n: number, light: string, dark: string, a: number) {
+  const { S, r } = p;
+  const [k1, k2] = [r() * 6, r() * 6];
+  for (let i = 0; i < n; i++) {
+    const y0 = ((i + 0.5) * S) / n;
+    const amp = S * 0.018;
+    for (const [c, dy, color] of [[p.c, 0, light], [p.c, S / n / 2, dark], [p.h, 0, grey(180, 0.4)], [p.h, S / n / 2, grey(96, 0.4)]] as const) {
+      c.strokeStyle = c === p.c ? shade(color, 1, a) : color;
+      c.lineWidth = S / n / 2.6;
+      c.beginPath();
+      for (let x = 0; x <= S; x += S / 32) {
+        const u = (x / S) * Math.PI * 2;
+        const y = y0 + dy + Math.sin(u + k1) * amp + Math.sin(u * 2 + k2 + i * 0.9) * amp * 0.7;
+        if (x) c.lineTo(x, y);
+        else c.moveTo(x, y);
+      }
+      c.stroke();
+    }
+  }
+}
+
+/** Sand: fine, rippled, a shell or a pebble in it. */
+export function sandy(p: Pen, d: FloorDef, v: number) {
+  const { S, r } = p;
+  ground(p, d.base, 128, 0.95);
+  patches(p, 12, [40, 100], () => (r() < 0.5 ? shade(d.alt, 1, 0.4) : shade(d.grout, 1, 0.16)));
+  if (v !== 1) ripples(p, v === 3 ? 6 : 9, d.alt, d.grout, 0.13);
+  for (let i = 0; i < 6 + v * 6; i++) {
+    const s = 2 + r() * 5;
+    stone(p, r() * S, r() * S, s, s * 0.8, s * 0.4, shade(r() < 0.5 ? d.alt : d.grout, 1.1), 0.8, 0.7);
+  }
+}
+
+/** The way over loose sand: trodden hollows, and at the water's edge a gloss of wet. */
+function troddenSand(p: Pen, d: FloorDef, v: number) {
+  const { S, r } = p;
+  ground(p, d.base, 128, 0.95);
+  patches(p, 16, [24, 70], () => shade(r() < 0.5 ? d.alt : d.grout, 1, 0.2));
+  for (let i = 0; i < 17; i++) {
+    const [x, y, a] = [S * (0.08 + r() * 0.84), S * (0.08 + r() * 0.84), r() * 3];
+    p.c.fillStyle = shade(d.grout, 1, 0.3);
+    p.h.fillStyle = grey(70, 0.7);
+    for (const c of [p.c, p.h]) {
+      c.beginPath();
+      c.ellipse(x, y, 7 + r() * 4, 4 + r() * 2, a, 0, Math.PI * 2);
+      c.fill();
+    }
+  }
+  if (d === FLOORS.wetsand) for (let i = 0; i <= v; i++) damp(p, S * (0.2 + r() * 0.6), S * (0.2 + r() * 0.6), 30 + r() * 40, '58,70,66', 0.4, 0.1);
+}
+
+/** Rock in broad worn plates, split along its bedding. */
+function plates(p: Pen, d: FloorDef, v: number) {
+  const { S, r } = p;
+  ground(p, d.base, 118, 0.88);
+  patches(p, 18, [30, 90], () => (r() < 0.6 ? shade(d.alt, 1, 0.32) : shade(d.grout, 1.2, 0.2)));
+  // its beds, seen on edge
+  for (let i = 0; i < 3; i++) {
+    const [y, w, up] = [r() * S, 5 + r() * 14, r() < 0.5];
+    for (const [c, color] of [[p.c, up ? shade(d.alt, 1.15, 0.16) : shade(d.grout, 1.1, 0.14)], [p.h, up ? grey(170, 0.5) : grey(90, 0.5)]] as const) {
+      c.strokeStyle = color;
+      c.lineWidth = w;
+      c.beginPath();
+      c.moveTo(-9, y);
+      c.bezierCurveTo(S * 0.3, y + i * 40 - 50, S * 0.7, y + 40 - i * 50, S + 9, y);
+      c.stroke();
+    }
+  }
+  for (let i = 0; i < 4 + v; i++) crack(p, r() * S, r() * S, 60 + r() * 90, 8, 1.8);
+  for (let i = 0; i < 30; i++) {
+    const s = 2 + r() * 5;
+    stone(p, r() * S, r() * S, s, s * 0.8, s * 0.4, r() < 0.5 ? d.alt : d.base, 0.95, 0.7);
+  }
+}
+
+/** The bed of a river that has gone: mud dried into plates. */
+function dryBed(p: Pen, d: FloorDef, _v: number) {
+  const { S, r } = p;
+  ground(p, d.grout, 60, 0.96);
+  const n = 5;
+  const u = S / n;
+  // the corners of the plates are shared, and wrap from side to side
+  const jog = Array.from({ length: n * n }, () => [(r() - 0.5) * u * 0.62, (r() - 0.5) * u * 0.62]);
+  const at = (i: number, j: number) => {
+    const [dx, dy] = jog[(j % n) * n + (i % n)];
+    return [i * u + dx, j * u + dy];
+  };
+  for (let j = -1; j < n + 1; j++)
+    for (let i = -1; i < n + 1; i++) {
+      const pts = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]) => at(a + n, b + n).map((k) => k - S));
+      const [cx, cy] = [0, 1].map((k) => pts.reduce((s, q) => s + q[k], 0) / 4);
+      const tone = 0.88 + (((i + n) * 7 + (j + n) * 3) % 5) * 0.05;
+      for (const [c, fill] of [[p.c, shade(d.base, tone)], [p.h, grey(200)]] as const) {
+        c.fillStyle = fill;
+        c.beginPath();
+        pts.forEach(([x, y], k) => {
+          const q = [cx + (x - cx) * 0.93, cy + (y - cy) * 0.93] as const;
+          if (k) c.lineTo(...q);
+          else c.moveTo(...q);
+        });
+        c.fill();
+      }
+    }
+  patches(p, 12, [14, 50], () => shade(d.alt, 1, 0.3));
+}
+
+/** Deep snow, blown smooth: long soft waves, and a sparkle. */
+function driftFloor(p: Pen, d: FloorDef, _v: number) {
+  const { S, r } = p;
+  ground(p, d.base, 160, 0.72);
+  patches(p, 18, [40, 110], () => (r() < 0.55 ? shade(d.alt, 1, 0.24) : 'rgba(250,252,255,0.5)'));
+  ripples(p, 5, '#ffffff', d.grout, 0.07);
+  for (let i = 0; i < 40; i++) {
+    p.c.fillStyle = 'rgba(255,255,255,0.9)';
+    p.c.fillRect(r() * S, r() * S, 1.4, 1.4);
+  }
+}
+
+/** Blue ice, clear to a depth: white flaws run through it, bubbles hang in it. */
+function iceFloor(p: Pen, d: FloorDef, v: number) {
+  const { S, r } = p;
+  ground(p, d.base, 128, 0.16);
+  patches(p, 16, [30, 100], () => shade(r() < 0.5 ? d.alt : d.grout, 1, 0.4));
+  p.m.fillStyle = rm(0.14);
+  p.m.fillRect(0, 0, S, S);
+  veins(p, 7 + v * 2, 6, 34, 1.6, () => `rgba(236,250,255,${0.25 + r() * 0.45})`);
+  for (let i = 0; i < 26; i++) {
+    p.c.fillStyle = `rgba(230,248,255,${0.2 + r() * 0.3})`;
+    p.c.beginPath();
+    p.c.arc(r() * S, r() * S, 1 + r() * 2.4, 0, Math.PI * 2);
+    p.c.fill();
+  }
+  if (v > 1) crack(p, r() * S, r() * S, 110, 9, 1.4);
+}
+
+/** Trodden or swept snow over ice or earth: rough at the edges of what shows through. */
+function sweptFloor(p: Pen, d: FloorDef, v: number) {
+  const { S, r } = p;
+  iceFloor(p, d, v);
+  patches(p, 24, [18, 60], () => 'rgba(236,244,250,0.5)');
+  for (let i = 0; i < 24; i++) {
+    const s = 3 + r() * 7;
+    stone(p, r() * S, r() * S, s, s * 0.8, s * 0.4, '#e8f1f7', 0.6, 0.7);
+  }
+}
+
+/** Specks that glow by night, in the glow canvas. */
+function glowSpecks(p: Pen, n: number, colors: readonly string[]) {
+  const { S, r, e } = p;
+  if (!e) return;
+  for (let i = 0; i < n; i++) {
+    const [x, y, rad] = [S * (0.06 + r() * 0.88), S * (0.06 + r() * 0.88), 3 + r() * 6];
+    const color = colors[Math.floor(r() * colors.length)];
+    const g = e.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, shade(color, 1));
+    g.addColorStop(0.3, shade(color, 0.7, 0.7));
+    g.addColorStop(1, shade(color, 1, 0));
+    e.fillStyle = g;
+    e.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+}
+
+/** The floor of the great wood: deep moss over roots that cross it. */
+function rootMoss(p: Pen, d: FloorDef, v: number) {
+  const { S, r } = p;
+  turf(p, d, 0);
+  for (let i = 0; i < 1 + (v % 3); i++) {
+    const [y0, y1, w] = [r() * S, r() * S, 7 + r() * 9];
+    for (const [c, color, k] of [[p.c, '#2a2118', 1.3], [p.c, '#5c4630', 0.85], [p.c, '#7c6142', 0.3], [p.h, grey(150), 1], [p.h, grey(250), 0.5]] as const) {
+      c.strokeStyle = color;
+      c.lineWidth = w * k;
+      c.beginPath();
+      c.moveTo(-4, y0);
+      c.bezierCurveTo(S * 0.3, y0 + (y1 - y0) * 0.1 + 20, S * 0.6, y1 - 24, S + 4, y1);
+      c.stroke();
+    }
+  }
+  glowSpecks(p, 3 + v * 2, ['#58e0d0', '#9cf08c']);
+}
+
+/** Old steps of cut stone, sunk in moss. */
+function stepstones(p: Pen, d: FloorDef, v: number) {
+  const { S, r } = p;
+  turf(p, { ...d, base: '#4c6630', alt: '#6c8040', grout: '#2c3a1e' }, 0);
+  const n = 2;
+  const u = S / n;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) stone(p, i * u + 7 + r() * 5, j * u + 7 + r() * 5, u - 18, u - 18, 9, r() < 0.5 ? d.base : d.alt, 0.9, 1.1);
+  if (v) crack(p, r() * S, r() * S, 80, 7, 1.8);
+  patches(p, 9 + v * 3, [8, 26], () => 'rgba(84,112,48,0.6)');
+}
+
+/** Sodden black earth and moss, water standing in it. */
+function boggy(p: Pen, d: FloorDef, v: number) {
+  const { S, r } = p;
+  turf(p, d, 0);
+  for (let i = 0; i < 2 + v; i++) damp(p, S * (0.15 + r() * 0.7), S * (0.15 + r() * 0.7), 24 + r() * 40, '8,14,14', 0.6, 0.34);
+  glowSpecks(p, 2 + v * 2, ['#48b8f0', '#f0a83c', '#58e0d0']);
+}
+
+/** Split logs laid side by side over the mud. */
+function logs(p: Pen, d: FloorDef, _v: number) {
+  const { S, r } = p;
+  ground(p, d.grout, 40, 0.8);
+  const n = 6;
+  const u = S / n;
+  for (let i = 0; i < n; i++) {
+    const [col, x0, x1] = [r() < 0.5 ? d.base : d.alt, r() * 9, S - r() * 9];
+    stone(p, x0, i * u + 2, x1 - x0, u - 4, u * 0.4, col, 0.85, 1.2);
+    for (let k = 0; k < 7; k++) {
+      const y = i * u + 5 + r() * (u - 10);
+      p.c.strokeStyle = shade(col, 0.55 + r() * 0.3, 0.55);
+      p.c.lineWidth = 0.8 + r();
+      p.c.beginPath();
+      p.c.moveTo(x0 + 4, y);
+      p.c.lineTo(x1 - 4, y + (r() - 0.5) * 4);
+      p.c.stroke();
+    }
+  }
+  patches(p, 9, [10, 30], () => 'rgba(76,100,46,0.5)');
+}
+
 export const FLOORS: Record<FloorKind, FloorDef> = {
   corridor: { base: '#5b564f', alt: '#4a4640', grout: '#1b1714', turn: true, uneven: 0.8, draw: flags },
   crypt: { base: '#62656a', alt: '#51545a', grout: '#17181a', turn: true, uneven: 0.6, draw: slab },
@@ -550,4 +772,21 @@ export const FLOORS: Record<FloorKind, FloorDef> = {
   moss: { base: '#4a5a30', alt: '#6a5a38', grout: '#2e361e', turn: true, uneven: 0.9, draw: turf },
   snow: { base: '#b2bdc9', alt: '#8c9298', grout: '#70767c', turn: true, uneven: 0.6, draw: snowfield },
   trail: { base: '#8e7750', alt: '#a08c64', grout: '#5a4a30', turn: true, uneven: 0.6, draw: trail },
+  // the lands beyond the vale (lands.ts)
+  sand: { base: '#cdb98c', alt: '#ded0a8', grout: '#8c7a54', turn: false, uneven: 0.5, relief: 0.2, draw: sandy },
+  wetsand: { base: '#b8a578', alt: '#ccb98c', grout: '#7c6a48', turn: true, uneven: 0.5, relief: 0.2, draw: troddenSand },
+  skerry: { base: '#4a5054', alt: '#62686a', grout: '#1c2022', turn: true, uneven: 1, draw: plates },
+  planking: { base: '#8c7e68', alt: '#76695a', grout: '#1c1814', turn: false, uneven: 0.7, draw: planks },
+  dunesand: { base: '#d9a860', alt: '#ebc582', grout: '#9c6c38', turn: false, uneven: 0.5, relief: 0.2, draw: sandy },
+  sandway: { base: '#b8844c', alt: '#cc9c60', grout: '#7c5430', turn: true, uneven: 0.5, relief: 0.2, draw: troddenSand },
+  redrock: { base: '#a8664a', alt: '#c48a64', grout: '#643828', turn: true, uneven: 0.9, draw: plates },
+  drybed: { base: '#c49468', alt: '#d8b084', grout: '#6c4630', turn: false, uneven: 0.4, relief: 0.3, draw: dryBed },
+  drift: { base: '#dbe4ec', alt: '#b8cadb', grout: '#8ca4bc', turn: false, uneven: 0.4, relief: 0.1, draw: driftFloor },
+  packed: { base: '#98a4ac', alt: '#76808a', grout: '#5c5448', turn: true, uneven: 0.7, draw: snowfield },
+  blueice: { base: '#7fb4d0', alt: '#a8d4e6', grout: '#33688c', turn: true, uneven: 0.4, relief: 0.05, draw: iceFloor },
+  sweptice: { base: '#9cc4d8', alt: '#c8e2ee', grout: '#5c8cac', turn: true, uneven: 0.5, relief: 0.1, draw: sweptFloor },
+  rootmoss: { base: '#4c5e34', alt: '#76783f', grout: '#2c3820', turn: true, uneven: 0.9, glow: 'night', draw: rootMoss },
+  stepstone: { base: '#8a8e7c', alt: '#747a6a', grout: '#28301e', turn: true, uneven: 0.6, draw: stepstones },
+  bog: { base: '#3e4c2c', alt: '#5c6236', grout: '#1a2018', turn: true, uneven: 0.8, glow: 'night', draw: boggy },
+  logs: { base: '#76603f', alt: '#645036', grout: '#171410', turn: false, uneven: 0.9, draw: logs },
 };

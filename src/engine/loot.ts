@@ -4,7 +4,8 @@ import { BLESSING } from '../content/blessings';
 import { consumableTable } from '../content/chests';
 import { lootDepth } from '../content/depth';
 import { LOOT, dropChance } from '../content/loot';
-import { isRelic } from '../content/finds/legends';
+import { isRelic, strangeFinds } from '../content/finds/legends';
+import { regionOfQuest } from '../content/world/regions';
 import { FIND_LOOT, findTable, tableFor } from '../content/finds/placing';
 import type { FindId } from '../content/finds/finds';
 import { foundGold } from '../content/trinkets';
@@ -51,9 +52,9 @@ function trophyFrom({ s }: Ctx, m: MonsterState, sure: boolean): TrophyId | unde
   return trophyOf(m.type);
 }
 
-/** The relics that lie somewhere on the board, or wait as its prize: no foe carries a second one. */
+/** What this land has none of, and the relics that lie somewhere on the board, or wait as its prize: no foe carries a second one. */
 const relicsAbout = (s: GameState): ReadonlySet<FindId> =>
-  new Set([...s.chests.flatMap((c) => c.finds ?? []), ...s.loot.flatMap((l) => l.finds ?? []), ...s.traders.flatMap((t) => t.stock.flatMap((o) => ('find' in o.goods ? [o.goods.find] : []))), ...(s.prize ? [s.prize] : [])].filter(isRelic));
+  new Set([...strangeFinds(regionOfQuest(s.questId)), ...[...s.chests.flatMap((c) => c.finds ?? []), ...s.loot.flatMap((l) => l.finds ?? []), ...s.traders.flatMap((t) => t.stock.flatMap((o) => ('find' in o.goods ? [o.goods.find] : []))), ...(s.prize ? [s.prize] : [])].filter(isRelic)]);
 
 /** A slain monster may leave gold, a consumable and a find on its tile (see content/loot.ts). A boss, a named foe or an elite always leaves something; a foe called up by another, nothing. */
 export function rollDrop(ctx: Ctx, m: MonsterState) {

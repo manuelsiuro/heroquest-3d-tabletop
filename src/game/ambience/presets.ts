@@ -5,7 +5,7 @@ import { BIOMES, type Biome } from '../../engine/types';
 export type Ambience = 'title' | 'vale' | Biome;
 export const AMBIENCES: Ambience[] = ['title', 'vale', ...BIOMES];
 
-export type Extra = 'whisper' | 'chain' | 'fire' | 'water' | 'choir' | 'gust' | 'toll' | 'echo' | 'lap' | 'creak' | 'drowned' | 'settle';
+export type Extra = 'whisper' | 'chain' | 'fire' | 'water' | 'choir' | 'gust' | 'toll' | 'echo' | 'lap' | 'creak' | 'drowned' | 'settle' | 'surf' | 'gulls' | 'sand' | 'ice' | 'night';
 
 export interface Preset {
   /** MIDI note of the drone's fundamental (26 = D1, 36.7 Hz). */
@@ -46,6 +46,18 @@ export const PRESETS: Record<Ambience, Preset> = {
   forest: { root: 29, wind: 0.8, windFreq: 380, rumble: 0.2, unease: 0.08, drip: null, groan: [50, 90], metal: null, motif: [28, 50], extras: ['gust', 'creak'] },
   peaks: { root: 26, wind: 1.35, windFreq: 330, rumble: 0.4, unease: 0.12, drip: null, groan: [36, 64], metal: null, motif: [32, 56], extras: ['gust', 'settle'] },
   streets: { root: 24, wind: 0.9, windFreq: 260, rumble: 0.5, unease: 0.35, drip: null, groan: [24, 44], metal: [40, 70], motif: [28, 50], extras: ['gust', 'settle'] },
+  // the coast: surf on sand; against the black rocks it booms
+  shore: { root: 29, wind: 0.9, windFreq: 420, rumble: 0.15, unease: 0.05, drip: null, groan: [70, 120], metal: null, motif: [30, 54], extras: ['surf', 'gulls'] },
+  skerries: { root: 26, wind: 1.2, windFreq: 340, rumble: 0.45, unease: 0.18, drip: null, groan: [40, 70], metal: null, motif: [32, 56], extras: ['gust', 'surf', 'gulls'] },
+  // the waste: a dry high wind; between the red walls it hums, and stones come loose
+  dunes: { root: 28, wind: 0.95, windFreq: 520, rumble: 0.15, unease: 0.12, drip: null, groan: [60, 110], metal: null, motif: [32, 58], extras: ['gust', 'sand'] },
+  canyon: { root: 25, wind: 0.8, windFreq: 250, rumble: 0.4, unease: 0.2, drip: null, groan: [36, 64], metal: null, motif: [32, 58], extras: ['gust', 'settle'] },
+  // the marches: wind over snow; under the ice something groans
+  tundra: { root: 27, wind: 1.25, windFreq: 360, rumble: 0.25, unease: 0.1, drip: null, groan: [50, 90], metal: null, motif: [32, 58], extras: ['gust'] },
+  glacier: { root: 23, wind: 0.9, windFreq: 280, rumble: 0.7, unease: 0.3, drip: [6, 14], groan: [14, 28], metal: null, motif: [32, 58], extras: ['gust', 'ice'] },
+  // the great wood: hardly a breath of wind under it, drops from leaf to leaf, old wood creaking
+  greendeep: { root: 28, wind: 0.35, windFreq: 300, rumble: 0.3, unease: 0.15, drip: [2.5, 6], groan: [40, 70], metal: null, motif: [28, 50], extras: ['creak', 'night'] },
+  mire: { root: 25, wind: 0.25, windFreq: 240, rumble: 0.45, unease: 0.35, drip: [2, 5], groan: [30, 54], metal: null, motif: [30, 54], extras: ['water', 'night'] },
 };
 
 /** The pitch of a MIDI note, in Hz. */

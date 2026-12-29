@@ -5,7 +5,8 @@
 import { ELITE_TRAITS } from '../engine/types';
 import type { ConsumableId, EliteTrait, MonsterType, QuestDef, SidequestKind } from '../engine/types';
 import type { DelveSize } from './delve/spec';
-import { parseWorldId } from './world/ids';
+import { parseWorldId, questName } from './world/ids';
+import { regionOfQuest } from './world/regions';
 
 export const SIDEQUEST = {
   /** The prisoner's Body once freed (foes next to them strike them when no hero holds their eye). */
@@ -68,6 +69,8 @@ export const captiveKey = (q: Pick<QuestDef, 'sidequests'> & { id?: string }): s
   if (id) return `captive.${id}`;
   const place = q.id ? parseWorldId(q.id) : null;
   if (place?.wild) return 'companion.carter';
+  const land = q.id ? regionOfQuest(q.id) : undefined;
+  if (land && land.id !== 'vale') return `companion.${place ? questName(place.base) : q.id}`;
   if (place?.base === 'vale.burners') return 'companion.burner';
   return q.id === 'cartographer' ? 'companion.name' : 'side.prisoner.name';
 };

@@ -256,6 +256,22 @@ const EXTRA_BEDS: Partial<Record<Extra, (b: ReturnType<typeof bedTools>) => void
     lfo(0.11, 140, bp.frequency);
     water.connect(level(0.45, send));
   },
+  // the open sea: it never stops, and every third wave or so is a bigger one
+  surf({ level, lfo, noise, filter }) {
+    const sea = level(0.07);
+    const lp = filter('lowpass', 520, 0.6);
+    noise().connect(lp).connect(sea);
+    lfo(0.12, 0.04, sea.gain);
+    lfo(0.043, 0.022, sea.gain);
+    lfo(0.12, 210, lp.frequency);
+  },
+  // the great wood: insects, a thin ringing that swells and thins
+  night({ level, lfo, noise, filter }) {
+    const ring = level(0.007);
+    noise().connect(filter('bandpass', 4300, 14)).connect(ring);
+    lfo(17, 0.004, ring.gain);
+    lfo(0.07, 0.003, ring.gain);
+  },
   // a vast space: a hollow, very low air tone that breathes
   settle({ send, level, lfo, noise, filter }) {
     const hall = level(0.05);

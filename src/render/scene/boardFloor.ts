@@ -9,6 +9,7 @@ import { type FloorKind, ROOM_THEMES } from '../biomes';
 import { BOARD_RENDER_ORDER } from '../models/kit';
 import type { BoardPlan } from './boardPlan';
 import { atlas, floorSet, marksMaterial, waterMaterial } from './environ';
+import { FLOORS } from './environFloors';
 import { type Mark, MARKS } from './environMarks';
 import { indexToWorld, tileToWorld } from './tiles';
 
@@ -75,6 +76,7 @@ export function layPaving(plan: BoardPlan, slots: FloorSlots) {
   byTheme.forEach((tiles, theme) => {
     const set = floorSet(theme, texSize);
     const mat = fog.apply(atlas(set.material.clone(), 2));
+    if (plan.open && FLOORS[theme].glow === 'night') mat.emissiveIntensity *= plan.open.glow;
     owned.push(mat);
     const geo = tileGeo.clone();
     owned.push(geo);
@@ -109,6 +111,8 @@ export function layPaving(plan: BoardPlan, slots: FloorSlots) {
   });
 }
 
+/** Loose sand and snow keep no marks: a damp spot, a few stones, on few of their tiles. */
+const FEW = { crack: 0, moss: 0, stain: 0.6, puddle: 0.5, rubble: 0.4, soot: 0, straw: 0 };
 /** Open ground grows moss and gathers leaves and stones, never cracks. */
 const GROUND_MARKS: Partial<Record<FloorKind, Partial<Record<Mark, number>>>> = {
   meadow: { crack: 0, moss: 1, stain: 0.6, puddle: 0.5, rubble: 0.2, soot: 0, straw: 0.1 },
@@ -118,6 +122,13 @@ const GROUND_MARKS: Partial<Record<FloorKind, Partial<Record<Mark, number>>>> = 
   grass: { crack: 0, moss: 3, stain: 1, puddle: 1, rubble: 1, soot: 0, straw: 0 },
   gravel: { crack: 0, moss: 1.5, stain: 0.5, puddle: 1.5, rubble: 0.5, soot: 0, straw: 0 },
   cave: { crack: 1, moss: 0.5, puddle: 2.5, rubble: 4, soot: 0, straw: 0, stain: 0.5 },
+  // the lands beyond the vale: their own small things lie there (outdoors.ts), few marks
+  ...Object.fromEntries((['sand', 'wetsand', 'dunesand', 'sandway', 'drift', 'packed', 'blueice', 'sweptice', 'drybed'] as const).map((k) => [k, FEW])),
+  skerry: { crack: 2, moss: 0.6, stain: 0.4, puddle: 2.5, rubble: 1.5, soot: 0, straw: 0 },
+  redrock: { crack: 3, moss: 0, stain: 0.3, puddle: 0, rubble: 3, soot: 0, straw: 0 },
+  rootmoss: { crack: 0, moss: 3, stain: 1, puddle: 0.8, rubble: 0.4, soot: 0, straw: 0.2 },
+  stepstone: { crack: 1, moss: 4, stain: 0.6, puddle: 0.6, rubble: 0.6, soot: 0, straw: 0 },
+  bog: { crack: 0, moss: 2, stain: 1, puddle: 3, rubble: 0.2, soot: 0, straw: 0.3 },
 };
 
 /** Marks on the floor: cracks, moss, soot, stains, puddles, straw, rubble. */
@@ -130,6 +141,7 @@ export function layMarks(plan: BoardPlan, slots: FloorSlots) {
   const placed: Array<{ x: number; z: number; rot: number; s: number; cell: number; tile: number }> = [];
   for (const i of plan.tiles) {
     if (b.region[i] < 0 || b.furnitureAt[i] >= 0 || r() > density) continue;
+    if (GROUND_MARKS[plan.floorAt(i)] === FEW && r() > 0.3) continue;
     const w = kinds.map((k) => GROUND_MARKS[plan.floorAt(i)]?.[k] ?? ROOM_THEMES[plan.themeAt(i)].marks?.[k] ?? biome.marks[k]);
     let pick = r() * w.reduce((a, c) => a + c, 0);
     let kind = kinds[0];

@@ -234,5 +234,68 @@ export const EXTRA_SOUNDS: Record<Extra, FarSound | null> = {
       hit(t, dur, { freq: f, freqTo: f * 1.9, q: 2.2, vol: 0.085, attack: dur * 0.5, release: dur * 0.45, rev: 0.5 });
     },
   },
+  // a bigger wave comes in, breaks, and runs back over the stones
+  surf: {
+    first: [2, 5],
+    gap: [7, 13],
+    fire({ hit, r }, t) {
+      const f = 380 + r() * 160;
+      const up = 1.4 + r() * 0.8;
+      hit(t, up + 1.6, { type: 'lowpass', freq: f, freqTo: f * 2.6, q: 0.7, vol: 0.09, attack: up, release: 1.4, rev: 0.4 });
+      hit(t + up, 2.8, { freq: 2600, freqTo: 1300, q: 0.8, vol: 0.016, attack: 0.5, release: 2, rev: 0.4 });
+    },
+  },
+  // a gull or two, somewhere over the water: each cry breaks and falls
+  gulls: {
+    first: [5, 12],
+    gap: [13, 30],
+    fire({ voice, r }, t) {
+      const f = 880 + r() * 260;
+      let at = t;
+      for (let k = 0, n = 2 + Math.floor(r() * 4); k < n; k++) {
+        const dur = (k ? 0.24 : 0.42) + r() * 0.1;
+        voice(at, f * 1.25, dur, { type: 'triangle', vol: 0.016, attack: 0.04, release: dur * 0.5, slideTo: f * 0.8, rev: 1.4 });
+        voice(at, f * 2.52, dur, { vol: 0.005, attack: 0.04, release: dur * 0.5, slideTo: f * 1.62, rev: 1.4 });
+        at += dur + 0.08 + r() * 0.12;
+      }
+    },
+  },
+  // sand let go by the crest of a dune: a hiss, and under it the dune hums
+  sand: {
+    first: [6, 12],
+    gap: [14, 30],
+    fire({ voice, hit, r }, t) {
+      const dur = 3 + r() * 2;
+      hit(t, dur, { type: 'highpass', freq: 3400, freqTo: 2400, q: 0.5, vol: 0.011, attack: dur * 0.4, release: dur * 0.5, rev: 0.4 });
+      if (r() < 0.4) voice(t + 0.6, 78 + r() * 14, dur, { type: 'triangle', vol: 0.03, attack: dur * 0.4, release: dur * 0.5, filter: 240, rev: 0.7 });
+    },
+  },
+  // the ice gives: a crack that runs off, high to low, and the deep note after it
+  ice: {
+    first: [6, 12],
+    gap: [12, 28],
+    fire({ voice, hit, r }, t) {
+      const f = 1500 + r() * 900;
+      hit(t, 0.05, { type: 'highpass', freq: 1800, vol: 0.03, rev: 2 });
+      voice(t, f, 0.5, { vol: 0.026, attack: 0.003, slideTo: f * 0.12, rev: 2 });
+      if (r() < 0.5) voice(t + 0.16, f * 1.3, 0.4, { vol: 0.012, attack: 0.003, slideTo: f * 0.16, rev: 2 });
+      voice(t + 0.3, 92, 3.4, { vol: 0.05, attack: 0.5, release: 2, slideTo: 58, rev: 1.6 });
+    },
+  },
+  // the wood's small voices: one frog, and another answers; or a bird nobody has seen
+  night: {
+    first: [3, 7],
+    gap: [6, 15],
+    fire({ voice, r }, t) {
+      if (r() < 0.65) {
+        for (const [at, f] of [[0, 190 + r() * 60], [0.9 + r() * 0.5, 150 + r() * 40]])
+          for (let k = 0; k < 4; k++) voice(t + at + k * 0.075, f, 0.07, { type: 'sawtooth', vol: 0.016, attack: 0.01, slideTo: f * 1.25, filter: 720, rev: 0.9 });
+        return;
+      }
+      const f = 700 + r() * 500;
+      voice(t, f, 0.5, { vol: 0.016, attack: 0.08, release: 0.2, slideTo: f * 1.05, rev: 1.8 });
+      voice(t + 0.62, f * 1.34, 0.8, { vol: 0.014, attack: 0.08, release: 0.5, slideTo: f * 0.9, rev: 1.8 });
+    },
+  },
   choir: null,
 };

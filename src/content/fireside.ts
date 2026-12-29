@@ -1,6 +1,7 @@
 // The talks by the fire: one for each rank of each pair (./bonds.ts), as data. Texts: `fire.<talk>.<line>`,
 // its name `fire.<talk>.title`. A line may need a fact to be said: the vale's (world/talks.ts), `fell:<hero>` (went
-// down in the last quest won) or `fire:<talk>` (that talk is over). Some let the player choose what one of the two
+// down in the last quest won) or `fire:<talk>` (that talk is over)
+// or `land:away` (the campaign is another land's: Varnhold is where they come from, not where they are). Some let the player choose what one of the two
 // says: both ways lead on, and neither costs anything. Who the four are, and what each owes: docs/story.md.
 import type { HeroClass } from '../engine/types';
 import type { BondRank, PairId } from './bonds';
@@ -10,7 +11,7 @@ export type FireId = `${PairId}.${BondRank}`;
 export type FireLine = readonly [who: HeroClass, id: string, when?: Condition];
 
 export interface FireTalk {
-  /** A fact it waits for, though the rank is there: a chapter won. */
+  /** A fact it waits for, though the rank is there: a chapter won (in another land it waits for none). */
   needs?: `won:${string}`;
   lines: readonly FireLine[];
   /** What `who` says is the player's choice (texts `a` and `b`), and what follows each. */
@@ -24,6 +25,8 @@ const S = 'ranger';
 const M = 'arcanist';
 const has = (...facts: string[]): Condition => ({ has: facts });
 const not = (...facts: string[]): Condition => ({ not: facts });
+const AWAY = has('land:away');
+const HERE = not('land:away');
 
 export const FIRESIDE: Record<FireId, FireTalk> = {
   // ---- Kaela and Brannoc: what a thing costs
@@ -91,7 +94,7 @@ export const FIRESIDE: Record<FireId, FireTalk> = {
   },
   'runesmith.ranger.2': {
     needs: 'won:ashgate',
-    lines: [[B, '1'], [S, '2'], [B, '3']],
+    lines: [[B, '1', HERE], [B, '1.far', AWAY], [S, '2'], [B, '3']],
     ask: { who: S, a: [[B, 'a1'], [S, 'a2'], [B, 'a3']], b: [[B, 'b1'], [S, 'b2'], [B, 'b3']] },
   },
   'runesmith.ranger.3': {
@@ -102,8 +105,8 @@ export const FIRESIDE: Record<FireId, FireTalk> = {
 
   // ---- Brannoc and Maelis: Varnhold, before
   'runesmith.arcanist.1': {
-    lines: [[B, '1'], [M, '2'], [B, '3'], [M, '4']],
-    ask: { who: B, a: [[M, 'a1'], [B, 'a2'], [M, 'a3']], b: [[M, 'b1'], [B, 'b2'], [M, 'b3']] },
+    lines: [[B, '1', HERE], [B, '1.far', AWAY], [M, '2', HERE], [M, '2.far', AWAY], [B, '3', HERE], [B, '3.far', AWAY], [M, '4']],
+    ask: { who: B, a: [[M, 'a1', HERE], [M, 'a1.far', AWAY], [B, 'a2'], [M, 'a3']], b: [[M, 'b1'], [B, 'b2'], [M, 'b3']] },
   },
   'runesmith.arcanist.2': {
     lines: [[M, '1'], [B, '2'], [M, '3', not('won:archive')], [M, '3.archive', has('won:archive')], [B, '4']],
@@ -130,7 +133,7 @@ export const FIRESIDE: Record<FireId, FireTalk> = {
   },
   'ranger.arcanist.3': {
     needs: 'won:cartographer',
-    lines: [[M, '1'], [M, '2'], [S, '3'], [M, '4']],
+    lines: [[M, '1', HERE], [M, '1.far', AWAY], [M, '2'], [S, '3'], [M, '4']],
     ask: { who: S, a: [[M, 'a1']], b: [[M, 'b1']] },
     end: [[M, '5'], [S, '6']],
   },

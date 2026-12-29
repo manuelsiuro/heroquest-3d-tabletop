@@ -161,7 +161,7 @@ const RIM = 0.45;
  * `ghost` pass is transparent, draws only that, at down to COLUMN_FADE, and writes no depth (it
  * hides neither the figures nor the columns behind it, whatever order the two are drawn in). The
  * base course, below the walls' split, stays solid in both. No per-frame work: two materials per
- * kind of stone, the fade is a varying. `near`: only close to what the view looks at (a house).
+ * kind of stone, the fade is a varying. `near`: only close to what the view looks at (a house), and its `aCenter.z` tiles further.
  */
 export function columnFade<M extends THREE.Material>(m: M, u: CutawayUniforms, pass: 'solid' | 'ghost', near = false): M {
   m.userData.cutaway = u;
@@ -183,7 +183,7 @@ varying float vColY;`
         '#include <begin_vertex>',
         `#include <begin_vertex>
 {
-${near ? nearCutGlsl('vColCut', 'aCenter.xy') : cutFactorGlsl('vColCut')}
+${near ? nearCutGlsl('vColCut', 'aCenter.xy', 'aCenter.z') : cutFactorGlsl('vColCut')}
   vColY = position.y;
 }`
       );
@@ -203,22 +203,24 @@ varying float vColY;`
 {
   // see-through, its outline a little stronger (where the surface turns away), so it still reads as a column
   float rim = 1.0 - abs(dot(geometryNormal, normalize(vViewPosition)));
-  gl_FragColor.a *= mix(1.0, ${COLUMN_FADE.toFixed(2)}, vColCut) + vColCut * ${RIM.toFixed(2)} * rim * rim * rim;
+  // (what towers over everything, a great trunk, is all but gone up there: several stand one behind the other)
+  float tall = 1.0 - 0.65 * vColCut * smoothstep(3.0, 6.0, vColY);
+  gl_FragColor.a *= tall * (mix(1.0, ${COLUMN_FADE.toFixed(2)}, vColCut) + vColCut * ${RIM.toFixed(2)} * rim * rim * rim);
 }`
           : '#include <opaque_fragment>'
       );
   });
   // keep in step with cutFactor(); one program per base material type and pass
-  m.customProgramCacheKey = () => `columnFade2:${pass}:${near}`;
+  m.customProgramCacheKey = () => `columnFade4:${pass}:${near}:${m.userData.skin ?? ''}`;
   return m;
 }
 
-/** GLSL: how much something standing at `at` hides what the view looks at; past a few tiles it hides nothing that matters. */
-const nearCutGlsl = (out: string, at: string) => `  vec2 toCam = normalize(uCam - uTarget);
+/** GLSL: how much something standing at `at` hides what the view looks at; past a few tiles (`reach` more, and wider, for what is very tall) it hides nothing that matters. */
+const nearCutGlsl = (out: string, at: string, reach = '0.0') => `  vec2 toCam = normalize(uCam - uTarget);
   vec2 rel = ${at} - uTarget;
   float ahead = dot(rel, toCam);
   float side = abs(dot(rel, vec2(-toCam.y, toCam.x)));
-  ${out} = smoothstep(0.2, 1.2, ahead) * (1.0 - smoothstep(4.0, 6.5, ahead)) * (1.0 - smoothstep(4.0, 6.5, side)) * uAmount;`;
+  ${out} = smoothstep(0.2, 1.2, ahead) * (1.0 - smoothstep(4.0 + ${reach}, 6.5 + ${reach}, ahead)) * (1.0 - smoothstep(4.0 + 0.4 * ${reach}, 6.5 + 0.4 * ${reach}, side)) * uAmount;`;
 
 /** How low the land and its trees go in front of what the view looks at. */
 const LOWERED = 0.34;
@@ -254,7 +256,7 @@ ${nearCutGlsl('cut', at)}
 }`
       );
   });
-  m.customProgramCacheKey = () => `settle2:${what}`;
+  m.customProgramCacheKey = () => `settle2:${what}:${m.userData.skin ?? ''}`;
   return m;
 }
 

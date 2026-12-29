@@ -427,6 +427,36 @@ export function stoneMaterial(color = '#77736c'): THREE.MeshStandardMaterial {
   );
 }
 
+/** The furrowed bark of a very old tree, pale: whoever wears it brings its colour (vertex colours). Its grain runs up. */
+export function barkMaterial(): THREE.MeshStandardMaterial {
+  return surface(
+    'bark',
+    (c, h, size, r) => {
+      c.fillStyle = '#c4beb4';
+      c.fillRect(0, 0, size, size);
+      h.fillStyle = '#a0a0a0';
+      h.fillRect(0, 0, size, size);
+      for (let i = 0; i < 90; i++) {
+        const [x, y, len, wide] = [r() * size, r() * size, size * (0.2 + r() * 0.5), 1 + r() * 4];
+        for (const oy of [0, -size]) {
+          c.strokeStyle = `rgba(30,24,18,${0.25 + r() * 0.35})`;
+          h.strokeStyle = 'rgba(10,10,10,0.75)';
+          for (const g of [c, h]) {
+            g.lineWidth = wide;
+            g.beginPath();
+            g.moveTo(x, y + oy);
+            g.bezierCurveTo(x + (r() - 0.5) * 14, y + oy + len * 0.3, x + (r() - 0.5) * 14, y + oy + len * 0.7, x + (r() - 0.5) * 8, y + oy + len);
+            g.stroke();
+          }
+        }
+      }
+      noise(c, size, r, 0.14, true, 700);
+    },
+    { roughness: 0.96, metalness: 0 },
+    3
+  );
+}
+
 /** Old bone, slightly glossy. */
 export function boneMaterial(): THREE.MeshStandardMaterial {
   return surface(

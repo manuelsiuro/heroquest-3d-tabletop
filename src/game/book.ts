@@ -7,7 +7,7 @@ import { parseDelveId } from '../content/delve/spec';
 import { FINDS, type FindId } from '../content/finds/finds';
 import { findsHeld } from '../content/finds/sum';
 import { MONSTERS } from '../content/monsters';
-import { QUESTS } from '../content/quests';
+import { REGION_LIST } from '../content/world/regions';
 import type { Campaign } from '../engine/campaign';
 import { dailyScore } from '../engine/daily';
 import type { Tally } from '../engine/tally';
@@ -125,7 +125,7 @@ export function writeQuest(book: Book, end: GameState, tl: Tally, campaign: Camp
     end,
     tally: tl,
     campaign,
-    order: delve || isWorld(end.questId) ? null : (QUESTS.find((q) => q.id === end.questId)?.order ?? 0),
+    order: delve || isWorld(end.questId) ? null : (REGION_LIST.flatMap((r) => r.chapters).find((q) => q.id === end.questId)?.order ?? 0),
     delveDone,
     floors: delve?.floors ?? 0,
     days: Object.values(b.days).filter((d) => d.won).length,
@@ -133,6 +133,7 @@ export function writeQuest(book: Book, end: GameState, tl: Tally, campaign: Camp
     slain: slainIn(b),
     finds: b.finds.length,
     bosses: b.bosses,
+    lands: REGION_LIST.filter((r) => b.quests[r.ending.chapter]).length,
   };
   const deeds = DEED_IDS.filter((id) => b.deeds[id] === undefined && DEEDS[id](facts));
   for (const id of deeds) b.deeds[id] = opts.now;

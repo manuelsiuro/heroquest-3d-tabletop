@@ -1,6 +1,6 @@
 // The Inspector's cards for what the open air has: a villager, a piece of scenery.
 
-import { FOLK_IDS, type FolkId } from '../../../src/content/world/folk';
+import type { FolkId } from '../../../src/content/world/folk';
 import { SCENERY } from '../../../src/engine/types';
 import { FOLK_CATALOG, SCENERY_CATALOG } from '../../core/catalog';
 import { factChoices } from '../../core/conditions';
@@ -10,7 +10,7 @@ import { type StoryPlace } from '../../core/types';
 import { SCENERY_MAX, type LocaleText, type ScenarioChapter, type ScenarioPack } from '../../../src/scenario/pack';
 import { isOpenAir } from '../../runtime/previewCatalog';
 import { EdIcon } from '../icons';
-import { FACE_LABELS, FolkPortrait } from '../PlacePalettes';
+import { FACE_LABELS, FolkOptions, FolkPortrait } from '../PlacePalettes';
 import { ConditionFields } from '../story/FactFields';
 import { type CardProps, CoordRow, NumberField, ObjectHead, SelectField, TextField } from './fields';
 
@@ -36,11 +36,7 @@ export function FolkCard({ q, index, edit, tools, pack, chapterIndex, editChapte
         <label className="ed-field" style={{ flex: 1 }}>
           <span className="ed-label">Who</span>
           <select className="ed-select" value={f.id} onChange={(e) => edit((q) => updateFolk(q, index, { id: e.target.value as FolkId }))}>
-            {FOLK_IDS.map((id) => (
-              <option key={id} value={id} disabled={id !== f.id && q.folk!.some((o) => o.id === id)}>
-                {FOLK_CATALOG[id].label}, {FOLK_CATALOG[id].title}
-              </option>
-            ))}
+            <FolkOptions taken={(id) => id !== f.id && q.folk!.some((o) => o.id === id)} />
           </select>
         </label>
       </div>

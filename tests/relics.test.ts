@@ -11,7 +11,6 @@ import { slotOf, type Powers } from '../src/content/finds/powers';
 import { SET_IDS, setOf, setRule } from '../src/content/finds/sets';
 import { activePowers, findSum, isAwake } from '../src/content/finds/sum';
 import { questById, QUESTS } from '../src/content/quests';
-import { TALKS } from '../src/content/world/talks';
 import { campGive, campWear, finishQuest, newCampaign, type Campaign } from '../src/engine/campaign';
 import { castQuest } from '../src/engine/casting';
 import { slay } from '../src/engine/combat';
@@ -32,6 +31,7 @@ import { replies, talkFacts } from '../src/engine/talk';
 import { LANGS, t } from '../src/i18n';
 import type { Ctx } from '../src/engine/ctx';
 import { calm, ctxOf, hero, of, place, revive, run } from './helpers';
+import { TALKS } from '../src/content/world/regions/vale/talks';
 
 const HOMES: Array<[string, FindId]> = RELIC_IDS.map((id) => [RELICS[id].home.startsWith('vale.') ? `${RELICS[id].home}@3` : RELICS[id].home, id]);
 /** The game's own board (the shared fixtures stand in for some). */

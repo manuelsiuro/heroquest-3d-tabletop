@@ -1,4 +1,4 @@
-// The campaign's chapters as the company's deeds in the vale have them (content/world/echoes.ts): which of
+// The campaign's chapters as the company's deeds in the land have them (content/world/echoes.ts): which of
 // those are felt is settled as a game begins and kept in it, so a save goes on with the board it had.
 
 import { ECHOES, type BoardChange, type Echo } from '../content/world/echoes';

@@ -43,6 +43,37 @@ export function lumpy(g: Geo, amount: number, seed: number): Geo {
   return g;
 }
 
+/** A limb along a path (roots, ribs, tusks, bent trunks): `radius` by the share of the way along, in `sides` faces. */
+export function limb(path: ReadonlyArray<readonly [number, number, number]>, radius: (t: number) => number, sides = 6, steps = path.length * 2): Geo {
+  const curve = new THREE.CatmullRomCurve3(path.map((p) => new THREE.Vector3(...p)));
+  const { normals, binormals } = curve.computeFrenetFrames(steps, false);
+  const at = new THREE.Vector3();
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const index: number[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    curve.getPointAt(t, at);
+    const rad = Math.max(0.001, radius(t));
+    for (let k = 0; k <= sides; k++) {
+      const a = (k / sides) * Math.PI * 2;
+      const [n, b] = [Math.cos(a) * rad, Math.sin(a) * rad];
+      pos.push(at.x + normals[i].x * n + binormals[i].x * b, at.y + normals[i].y * n + binormals[i].y * b, at.z + normals[i].z * n + binormals[i].z * b);
+      uv.push(k / sides, t);
+      if (i && k) {
+        const v = i * (sides + 1) + k;
+        index.push(v, v - 1, v - sides - 2, v, v - sides - 2, v - sides - 1);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
 const BARK = '#5c4632';
 
 /** A spruce about 2 tall: ragged skirts of needles round a straight trunk. */
@@ -190,3 +221,13 @@ export const boulder = (seed: number, color: string, foot: string): Geo => paint
 
 /** The one material all of these wear. */
 export const paintedMaterial = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, flatShading: true, side: THREE.DoubleSide });
+
+/** The same, shining with its own colours: `strength` says how much. */
+export function shiningMaterial(strength: number): THREE.MeshStandardMaterial {
+  const m = paintedMaterial();
+  m.emissive.set('#ffffff');
+  m.emissiveIntensity = strength;
+  m.onBeforeCompile = (shader) => void (shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;'));
+  m.userData.skin = 'shining';
+  return m;
+}

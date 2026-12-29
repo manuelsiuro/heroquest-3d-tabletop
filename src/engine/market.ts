@@ -6,11 +6,13 @@ import { CUP_DRINKS, swore, type Again } from '../content/reckoning';
 import { tierOf } from '../content/bestiary/haunting';
 import { findTable } from '../content/finds/placing';
 import { FINDS, type FindId } from '../content/finds/finds';
+import { strangeFinds } from '../content/finds/legends';
 import { CONSUMABLES, ITEMS } from '../content/items';
 import { BARGAIN, TRADE, tradable, tradeOf, tradeOfFind, TRADERS, type TraderId } from '../content/traders';
 import { TRINKET } from '../content/trinkets';
 import { hashStr, rng } from '../lib/math';
-import type { Campaign } from './campaign';
+import { type Campaign } from './campaign';
+import { regionIn } from '../content/world/regions';
 import { piled, receiveFind, takeOne } from './finds/carry';
 import { leanOf } from './finds/sets';
 import { buy, canBuy, gearWorth, tradeInRefund, unequip } from './gear';
@@ -104,13 +106,13 @@ export interface CampOffer extends Offer {
   key: string;
 }
 
-/** What a trader of the camp has for sale since the last quest won, at this depth (never a relic the company has). */
+/** What a trader of the camp has for sale since the last quest won, at this depth (never a relic the company has, nor one of another land). */
 export function campStock(c: Campaign, trader: TraderId, depth: number): CampOffer[] {
   const r = rng(hashStr(`${c.started}:${c.market.visit}:${trader}`));
   // (the peddler is only met this way at a delve's stair, where no oath holds)
   const stock: CampOffer[] = rationed(traderStock(trader, depth, r), trader === 'peddler' ? {} : c).map((o) => ({ ...o, key: `${trader}:${Object.values(o.goods)[0]}` }));
   if (c.market.visit === 1 && trader === BARGAIN.trader) stock.push({ goods: { item: BARGAIN.item }, price: BARGAIN.price, once: true, key: `${trader}:bargain` });
-  const { never } = leanOf(c.party);
+  const never = new Set([...leanOf(c.party).never, ...strangeFinds(regionIn(c))]);
   return stock.filter((o) => !c.market.sold.includes(o.key) && !('find' in o.goods && never.has(o.goods.find)));
 }
 

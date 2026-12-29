@@ -14,7 +14,7 @@ import { ValeBackdrop } from '../ending/ValeBackdrop';
 export function EndingScreen({ campaign, story, doors, onDecide, onLater }: { campaign: Campaign; story?: PastStory; doors: readonly Door[]; onDecide(way: LedgerWay): void; onLater(): void }) {
   const way = ledgerOf(campaign);
   if (story) return <PastPages story={story} onDone={onLater} />;
-  return way ? <LastPages campaign={campaign} way={way} doors={doors} /> : <LastChoice onDecide={onDecide} onLater={onLater} />;
+  return way ? <LastPages campaign={campaign} way={way as LedgerWay} doors={doors} /> : <LastChoice onDecide={onDecide} onLater={onLater} />;
 }
 
 function PastPages({ story, onDone }: { story: PastStory; onDone(): void }) {

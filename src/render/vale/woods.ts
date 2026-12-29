@@ -1,10 +1,11 @@
-// What grows on the vale's map, drawn cheaply: every kind of plant is one instanced mesh for those near
+// What grows on a land's map, drawn cheaply: every kind of plant is one instanced mesh for those near
 // and one, of far fewer faces, for those further off. Both hold only the squares of the sheet that are
 // in view. Shadows are cast by the plain shapes alone.
 
 import * as THREE from 'three';
 import type { Quality } from '../types';
-import { SHEET, UNIT } from './land';
+import type { Land } from './land';
+import type { Phase } from './scenery';
 import type { Own } from './stage';
 
 export interface Spot {
@@ -16,9 +17,17 @@ export interface Spot {
 }
 export interface Plant {
   near: THREE.BufferGeometry;
-  /** Its plain shape; without one it is not drawn far off, and casts no shadow. */
+  /** Its plain shape for far off; without one it is the same at any distance, and casts no shadow. */
   far?: THREE.BufferGeometry;
   spots: Spot[];
+  /** Its height, in world units (0.5 when left out). */
+  tall?: number;
+  /** Too small to be missed: not drawn at all where others would be plain. */
+  small?: true;
+  /** It lies on the water, not on its bed. */
+  floats?: true;
+  /** Which facts it stands by. */
+  when?: Phase;
 }
 /** The side of a square, in tiles. */
 const CELL = 6;
@@ -39,22 +48,24 @@ interface Cell {
 export interface Woods {
   /** Leaves out what `over` hides. */
   cull(hidden: (x: number, y: number) => boolean): void;
+  /** The story went on: some plants stand by it. */
+  stage(stands: (when: Phase) => boolean): void;
   /** Fits the plants to a new view. */
   look(view: THREE.Camera, sun: THREE.Camera): void;
 }
 
-export function createWoods(scene: THREE.Scene, painted: THREE.Material, plants: readonly Plant[], quality: Quality, shadows: boolean, at: (s: Spot) => THREE.Vector3, own: Own): Woods {
+export function createWoods(scene: THREE.Scene, { sheet }: Land, painted: THREE.Material, plants: readonly Plant[], quality: Quality, shadows: boolean, at: (s: Spot, floats?: true) => THREE.Vector3, own: Own): Woods {
   const tmp = new THREE.Object3D();
-  const [cols, rows] = [Math.ceil(SHEET.w / CELL), Math.ceil(SHEET.h / CELL)];
-  const kinds = plants.map(({ near, far, spots }) => {
+  const [cols, rows] = [Math.ceil(sheet.w / CELL), Math.ceil(sheet.h / CELL)];
+  const kinds = plants.map(({ near, far, spots, tall = 0.5, when = '', floats, small }) => {
     const heaps: Spot[][] = Array.from({ length: cols * rows }, () => []);
     for (const s of spots) heaps[Math.min(rows - 1, Math.floor(s.y / CELL)) * cols + Math.min(cols - 1, Math.floor(s.x / CELL))].push(s);
     const cells: Cell[] = [];
     let from = 0;
     for (const heap of heaps) {
       if (!heap.length) continue;
-      const box = new THREE.Box3().setFromPoints(heap.map(at));
-      box.max.y += 0.5;
+      const box = new THREE.Box3().setFromPoints(heap.map((s) => at(s, floats)));
+      box.max.y += tall;
       cells.push({ ball: box.expandByScalar(0.2).getBoundingSphere(new THREE.Sphere()), from, n: heap.length, up: 0, spots: heap });
       from += heap.length;
     }
@@ -79,7 +90,7 @@ export function createWoods(scene: THREE.Scene, painted: THREE.Material, plants:
       cast.onBeforeShadow = () => void (cast.count = casting.n);
       cast.onAfterShadow = () => void (cast.count = 0);
     }
-    return { cells, place, tone, near: make(near, true), far: far ? make(far, true) : null, cast, casting, key: '' };
+    return { cells, place, tone, near: make(near, true), far: far ? make(far, true) : null, cast, casting, key: '', when, floats, small, up: true };
   });
 
   const frustum = new THREE.Frustum();
@@ -95,7 +106,7 @@ export function createWoods(scene: THREE.Scene, painted: THREE.Material, plants:
           c.up = 0;
           for (const s of c.spots) {
             if (hidden(s.x, s.y)) continue;
-            tmp.position.copy(at(s));
+            tmp.position.copy(at(s, k.floats));
             tmp.rotation.set(0, s.turn, 0);
             tmp.scale.setScalar(s.s);
             tmp.updateMatrix();
@@ -105,6 +116,9 @@ export function createWoods(scene: THREE.Scene, painted: THREE.Material, plants:
           }
         }
       }
+    },
+    stage(stands) {
+      for (const k of kinds) k.up = stands(k.when);
     },
     look(view, sun) {
       view.updateMatrixWorld();
@@ -116,10 +130,10 @@ export function createWoods(scene: THREE.Scene, painted: THREE.Material, plants:
         const [close, off, dark]: [Cell[], Cell[], Cell[]] = [[], [], []];
         let key = '';
         k.cells.forEach((c, i) => {
-          if (!c.up) return;
+          if (!c.up || !k.up) return;
           if (frustum.intersectsSphere(c.ball)) {
-            const plain = k.far !== null && eye.distanceTo(c.ball.center) > FAR[quality];
-            (plain ? off : close).push(c);
+            const plain = (k.far !== null || k.small) && eye.distanceTo(c.ball.center) > FAR[quality];
+            if (!plain || !k.small) (plain ? off : close).push(c);
             key += plain ? `${i}f` : `${i}n`;
           }
           wide.copy(c.ball).radius += REACH;
@@ -178,11 +192,11 @@ export function fromAbove(g: THREE.BufferGeometry, limit = -0.78): THREE.BufferG
 }
 
 /** The sheet's ground cut into pieces that share its corners, so that those out of view are not drawn. */
-export function cutLand(top: THREE.BufferGeometry, across: number, deep: number): THREE.BufferGeometry[] {
+export function cutLand(land: Land, top: THREE.BufferGeometry, across: number, deep: number): THREE.BufferGeometry[] {
   const pos = top.attributes.position;
   const lists: number[][] = Array.from({ length: across * deep }, () => []);
   const idx = top.index!.array;
-  const [w, h] = [SHEET.w * UNIT, SHEET.h * UNIT];
+  const [w, h] = land.size;
   for (let i = 0; i < idx.length; i += 3) {
     const [x, z] = [pos.getX(idx[i]) / w + 0.5, pos.getZ(idx[i]) / h + 0.5];
     const cell = Math.min(across - 1, Math.max(0, Math.floor(x * across))) + across * Math.min(deep - 1, Math.max(0, Math.floor(z * deep)));

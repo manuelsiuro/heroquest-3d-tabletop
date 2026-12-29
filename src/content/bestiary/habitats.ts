@@ -103,6 +103,24 @@ export const HABITATS = {
 export type HabitatId = keyof typeof HABITATS;
 export const HABITAT_IDS = Object.keys(HABITATS) as HabitatId[];
 
+/**
+ * Who keeps to each kind of country in the lands beyond the vale: kinds of the habitats above, brought
+ * together by where they are at home. For the ambushes there alone (content/world/wild.ts): no vault
+ * draws one.
+ */
+export const COUNTRIES = {
+  tideline: ['foamhair_siren', 'reefguard_merfolk', 'bandtail_sea_snake', 'pearlharp_enchantress', 'riptide_spirit', 'surfcast_javelineer', 'sparkfin_serpent', 'phantom_crab', 'mossjaw_turtle', 'slatefeather_harpy'],
+  wreckers: ['ochre_kobold', 'hatchet_orc', 'ridgebrow_hobgoblin', 'shambling_serf', 'swollen_husk', 'barrowguard_wight', 'driftwood_tidecaller', 'billabong_bunyip', 'spinehook_impaler'],
+  sandsea: ['dusk_jackal', 'barrow_viper', 'hoofbow', 'shagflank_bowman', 'grim_manticore', 'coffinhead_mamba', 'cobrastaff_naga', 'cairn_beetle', 'scimitar_naga', 'obsidian_scorpion', 'riddling_sphinx'],
+  gravesands: ['rattling_bones', 'linen_walker', 'graveclaw_ghoul', 'tombspear_guardian', 'faience_servant', 'cobracollar_magus', 'sunbound_pharaoh', 'ankh_embalmer'],
+  redrocks: ['gnoll_bonesinger', 'bristleback_gnoll', 'cottonjaw_viper', 'cragback_monitor', 'slatefeather_harpy', 'gravelgut_slime', 'cinderscale_salamander', 'ventneck_wurm', 'brasshorn_captain', 'quarry_giant'],
+  snowfields: ['ashcoat_wolf', 'brindle_hound', 'needleback', 'shagback_yak', 'glacier_beast', 'trunkbearer_ogre', 'longarm_troll', 'dreadhorn_yak', 'rimebeard_giant', 'rustmane_elephant'],
+  icehalls: ['rattling_bones', 'hollowcore_eddy', 'glacier_beast', 'barrowguard_wight', 'ice_effigy', 'hoarfrost_drake', 'rimescale_draconian', 'icicleshoulder_fiend', 'dread_winterheart'],
+  oldwood: ['teal_pouncer', 'silkglobe_spinner', 'dapplehide_faun', 'amberwing_nymph', 'gloomwood_scout', 'coarsehair_hunter', 'reedpipe_satyr', 'thornbrow_frog', 'briar_stalker', 'leafplate_knight', 'acorn_druid', 'palebelly_matriarch'],
+  blackwater: ['flicker_frog', 'mossback_bullfrog', 'spitgland_slug', 'peatbound_dead', 'mourning_moth', 'wartmound_toad', 'barbel_mudwalker', 'sporeback_shambler', 'mire_drake', 'blackwater_alligator', 'striding_mangrove', 'marsh_hydra'],
+} satisfies Record<string, CreatureId[]>;
+export type CountryId = keyof typeof COUNTRIES;
+
 /** Foes with a name and a move of their own: one at most on a floor, and it always leaves a find. */
 export const NAMED: readonly CreatureId[] = [
   'scythe_wizard', 'meathook_imp', 'motleycloak_gnoll', 'quickgrin_cutpurse', 'plumehat_chieftain', 'oversleeve_apprentice', 'scowling_cudgeller', 'dunesash_prince',

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addNode, addReply, applyDraft, deleteNode, deleteReply, deleteTalk, diagnoseTalks, duplicateNode, duplicateReply, factsFor, moveNode, moveReply, nodeIdError,
-  nodesOf, patchNode, patchReply, renameNode, renameReply, setFolkName, setTalkText, talkFaults, talkGraph, talkText, valeDraft, withoutUnmet,
+  nodesOf, patchNode, patchReply, renameNode, renameReply, setFolkName, setTalkText, talkFaults, talkGraph, talkText, ownDraft, withoutUnmet,
 } from '../../editor/core/talks';
 import { factChoices } from '../../editor/core/conditions';
 import { TALK_TEMPLATES } from '../../editor/core/talkTemplates';
@@ -70,7 +70,7 @@ describe('changing a talk', () => {
   });
 
   it('two answers of one name share their words until one is renamed', () => {
-    const c = applyDraft(first, 'reeve', valeDraft('reeve'), 'replace');
+    const c = applyDraft(first, 'reeve', ownDraft('reeve'), 'replace');
     const hello = (x: ScenarioChapter) => nodesOf(x, 'reeve').find((n) => n.id === 'hello')!;
     expect(hello(c).replies.slice(0, 2).map((r) => r.id)).toEqual(['who', 'who']);
     const renamed = renameReply(c, 'reeve', 'hello', 0, 'name');
@@ -202,12 +202,12 @@ describe('a talk brought from elsewhere', () => {
   it.each(FOLK_IDS)('what %s says in the vale, without the vale’s story, is whole', (folk) => {
     const base = createBlankChapter();
     base.quest.folk = [{ id: folk, x: 1, y: 1 }];
-    const c = applyDraft(base, folk, withoutUnmet(valeDraft(folk), []), 'replace');
+    const c = applyDraft(base, folk, withoutUnmet(ownDraft(folk), []), 'replace');
     expect(nodesOf(c, folk).length).toBeGreaterThan(1);
     expect(diagnoseTalks(c)).toEqual([]);
     expect(JSON.stringify(c.quest.talks)).not.toMatch(/won:|bless:/);
     // and with it, all of it
-    expect(nodesOf(applyDraft(base, folk, valeDraft(folk), 'replace'), folk)).toHaveLength(TALKS[folk].length);
+    expect(nodesOf(applyDraft(base, folk, ownDraft(folk), 'replace'), folk)).toHaveLength(TALKS[folk].length);
   });
 });
 

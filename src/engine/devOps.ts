@@ -13,10 +13,10 @@ import { EVENT_CARDS, EventCardId } from '../content/events';
 import { ITEMS } from '../content/items';
 import { maxMana } from './mana';
 import { BEHAVIOUR, MONSTERS } from '../content/monsters';
-import { QUESTS } from '../content/quests';
 import { PART_IDS, type TrophyId } from '../content/trophies';
 import { PASTS } from '../content/world/echoes';
 import { risen, type Campaign } from './campaign';
+import { chaptersOf, regionIn } from '../content/world/regions';
 import { settleLedger } from './ending';
 import { GearSlot, unequip, wearFree } from './gear';
 import { heroAt, heroById, isFree, monsterAt, onBoard, terrainOf } from './queries';
@@ -409,11 +409,11 @@ export const campaignLevel = (c: Campaign, level: number): Campaign => ({
 /** Marks every quest but the last as won, so all of them can be started. */
 export const unlockAll = (c: Campaign): Campaign => risen({
   ...c,
-  completed: [...new Set([...c.completed, ...QUESTS.slice(0, -1).map((q) => q.id)])],
+  completed: [...new Set([...c.completed, ...chaptersOf(c).slice(0, -1).map((q) => q.id)])],
 });
 
-/** Every quest won and the king's ledger settled, so that the company may begin again. */
-export const endStory = (c: Campaign): Campaign => settleLedger(risen({ ...c, completed: QUESTS.map((q) => q.id) }), 'kept');
+/** Every chapter won and the last word said, so that the company may begin again. */
+export const endStory = (c: Campaign): Campaign => settleLedger(risen({ ...c, completed: chaptersOf(c).map((q) => q.id) }), regionIn(c).ending.ways.at(-1)!.id);
 
 export const campaignEquip = (c: Campaign, cls: HeroClass, item: ItemId): Campaign => ({
   ...c,

@@ -4,7 +4,6 @@ import type { ScenarioPack } from '../src/scenario/pack';
 import { registerEditorQuest } from '../editor/runtime/questRegistry';
 import { activateCustomScenario, deactivateCustomScenario } from '../src/scenario/customScenarios';
 import { questById } from '../src/content/quests';
-import { TALKS } from '../src/content/world/talks';
 import { step } from '../src/engine/reducer';
 import { createGame, freshParty } from '../src/engine/state';
 import { folkNear, greeting, talksOf } from '../src/engine/talk';
@@ -16,6 +15,7 @@ import { linesFor } from '../src/ui/chronicle';
 import { replyText } from '../src/ui/contentText';
 import { aftermath, folkName, folkTitle, masterLine, tr } from '../src/ui/text';
 import { storyPack } from './fixtures/storyPack';
+import { TALKS } from '../src/content/world/regions/vale/talks';
 
 setLang('en');
 let id = '';

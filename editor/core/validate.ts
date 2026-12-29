@@ -3,7 +3,7 @@
 import { isDelve } from '../../src/content/delve/spec';
 import type { HabitatId } from '../../src/content/bestiary/habitats';
 import { questDepth } from '../../src/content/depth';
-import { QUESTS } from '../../src/content/quests';
+import { CHAPTERS } from '../../src/content/quests';
 import { buildBoard, furnitureTiles } from '../../src/engine/board';
 import { bandOf, isStoryFoe } from '../../src/engine/casting';
 import { OPEN_AIR, type QuestDef } from '../../src/engine/types';
@@ -23,8 +23,6 @@ import { clearTerrainOnTiles, terrainMapFromQuest } from './terrain';
 import { chapterTexts, isBlank, mapTexts } from '../../src/scenario/chapterTexts';
 import type { EditorIssue, IssueSeverity, QuickFixId, Selection } from './types';
 import type { LocaleText, ScenarioChapter, ScenarioPack } from '../../src/scenario/pack';
-
-const CAMPAIGN_QUEST_IDS = new Set(QUESTS.map((q) => q.id));
 
 type Extra = Omit<EditorIssue, 'id' | 'severity' | 'source' | 'message'>;
 type Say = (message: string, extra?: Extra) => void;
@@ -69,7 +67,7 @@ function engineErrors(q: QuestDef, { error }: Report): void {
 /** Ids, and things that wait for what cannot happen. */
 function ruleIssues(q: QuestDef, { error, warn }: Report): void {
   if (!q.id.trim()) error('Quest ID cannot be empty.');
-  else if (CAMPAIGN_QUEST_IDS.has(q.id)) warn(`Quest ID "${q.id}" matches an official campaign quest (rename before exporting).`);
+  else if (CHAPTERS.has(q.id)) warn(`Quest ID "${q.id}" matches an official campaign quest (rename before exporting).`);
 
   const checkDups = (kind: string, items: ReadonlyArray<{ id?: string }>) => {
     const seen = new Set<string>();
@@ -128,7 +126,7 @@ function designIssues(q: QuestDef, facts: readonly string[] | undefined, { warn 
   if (unusedThemes.length) warn(`Unused room theme(s): ${unusedThemes.join(', ')}`, { fixId: 'prune-unused-themes', fixLabel: 'Prune themes' });
   // by day there is light enough
   if (!open && !q.furniture.some((f) => f.type === 'brazier' || f.type === 'candelabrum')) warn('No braziers or candelabra placed — rooms may feel dark in 3D.');
-  if (q.scenery?.length && !open) warn('Scenery only shows under the open sky: choose the village, forest, peaks or streets setting.', { selection: { kind: 'scenery', index: 0 } });
+  if (q.scenery?.length && !open) warn('Scenery only shows under the open sky: choose one of the open-air settings.', { selection: { kind: 'scenery', index: 0 } });
   for (const sel of badLooks(q).slice(0, 1))
     warn(`${nameOf(q, sel)} wears a look made for another kind or size: the game may show its plain one.`, { selection: sel, fixId: 'plain-looks', fixLabel: 'Take such looks off' });
   for (const index of badDecor(q).slice(0, 1))

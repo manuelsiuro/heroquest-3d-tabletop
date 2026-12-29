@@ -5,21 +5,21 @@
 
 import * as THREE from 'three';
 import type { Board } from '../../engine/board';
-import { rng, smooth01, vnoise } from '../../lib/math';
-import type { OpenAir } from '../biomes';
+import { rng } from '../../lib/math';
+import type { OpenAir, SmallPlant } from '../biomes';
 import { mergePlain } from '../geometry';
 import { radialTexture } from '../materials';
-import { asOneStone, building, BUILDING_MATS, type BuildingMat } from '../models/buildings';
-import { boulder, fern, paintedMaterial, TREES, tuft, type TreeKind } from '../models/nature';
+import { asOneStone, building, BUILDING_MATS, type BuildingMat, isTinted } from '../models/buildings';
+import { LAND_PLANTS, type LandPlant } from '../models/landPlants';
+import { boulder, fern, paintedMaterial, shiningMaterial, TREES, tuft, type TreeKind } from '../models/nature';
 import { columnFade, settle, stripForMerge, tagCenter } from './cutaway';
-import { deadStreets } from './deadStreets';
-import { earthMaterial, rockMaterial } from './environ';
+import { deadStreets, type Raised } from './deadStreets';
+import { earthMaterial, rockMaterial, sandMaterial } from './environ';
 import type { FogOfWar } from './fog';
 import { Kit } from './instances';
+import { dressLand } from './landDress';
+import { BEYOND, type Heights, landGeometry, landHeights, layered, openWaterMaterial, waterGeometry } from './landForms';
 import type { OpenGround, OutsideCtx, OutsideDressing } from './outside';
-
-/** How far the land goes on beyond the board, in tiles. */
-export const BEYOND = 9;
 
 interface Plant {
   x: number;
@@ -35,90 +35,22 @@ interface Smoke {
   tile: number;
 }
 
+type Tree = TreeKind | LandPlant;
+const treeOf = (kind: Tree, seed: number) => (kind in TREES ? TREES[kind as TreeKind] : LAND_PLANTS[kind as LandPlant])(seed);
+
 const floorOf = (b: Board) => (x: number, y: number) => x >= 0 && y >= 0 && x < b.w && y < b.h && b.region[y * b.w + x] >= 0;
 
-type Heights = (px: number, py: number) => number;
-
-/** How high the ground stands at a point (board space): flat on the floor and the `plot`s, rising away from them. */
-function landHeights(b: Board, plot: Uint8Array, land: OpenAir['land'], seed: number): Heights {
-  const flat = Uint8Array.from(plot, (p, i) => (p || b.region[i] >= 0 ? 1 : 0));
-  const far = 5;
-  /** From a point (board space) to the nearest flat tile, up to `far`. */
-  const away = (px: number, py: number) => {
-    let best = far;
-    const [cx, cy] = [Math.floor(px), Math.floor(py)];
-    for (let y = Math.max(0, cy - far); y <= Math.min(b.h - 1, cy + far); y++)
-      for (let x = Math.max(0, cx - far); x <= Math.min(b.w - 1, cx + far); x++) {
-        if (!flat[y * b.w + x]) continue;
-        const dx = Math.max(x - px, 0, px - x - 1);
-        const dy = Math.max(y - py, 0, py - y - 1);
-        best = Math.min(best, Math.hypot(dx, dy));
-      }
-    return best;
-  };
-  return (px, py) => {
-    const d = away(px, py);
-    if (d <= 0) return 0;
-    const n = vnoise(px * 0.45, py * 0.45, seed * 0.01);
-    const fine = vnoise(px * 1.7, py * 1.7, 3.1);
-    const edge = smooth01(Math.min(1, d / 0.34)) * land.bank * (0.7 + fine * 0.6);
-    // the last tiles before the board ends rise less, so no wall of hills stands before the view
-    return edge + land.hill * smooth01(Math.min(1, Math.max(0, d - 0.5) / 4)) * (0.35 + n * 0.9) + fine * 0.05 * Math.min(1, d);
-  };
-}
-
-/** The land: a grid over the board and beyond it, left open over the floor. */
-function landGeometry(b: Board, land: OpenAir['land'], res: number, heightAt: Heights): THREE.BufferGeometry {
-  const [hw, hh] = [b.w / 2, b.h / 2];
-  const [nx, ny] = [(b.w + 2 * BEYOND) * res, (b.h + 2 * BEYOND) * res];
-  const pos = new Float32Array((nx + 1) * (ny + 1) * 3);
-  const uv = new Float32Array((nx + 1) * (ny + 1) * 2);
-  for (let j = 0, v = 0; j <= ny; j++)
-    for (let i = 0; i <= nx; i++, v++) {
-      const [px, py] = [i / res - BEYOND, j / res - BEYOND];
-      const y = heightAt(px, py) - 0.02;
-      pos.set([px - hw, y, py - hh], v * 3);
-      uv.set([px / 2, (py + y * 1.5) / 2], v * 2);
-    }
-  const index: number[] = [];
-  for (let j = 0; j < ny; j++)
-    for (let i = 0; i < nx; i++) {
-      const [tx, ty] = [Math.floor(i / res) - BEYOND, Math.floor(j / res) - BEYOND];
-      if (tx >= 0 && ty >= 0 && tx < b.w && ty < b.h && b.region[ty * b.w + tx] >= 0) continue;
-      const a = j * (nx + 1) + i;
-      index.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2);
-    }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  geo.setIndex(index);
-  geo.computeVertexNormals();
-  const col = new Float32Array(pos.length);
-  const c = new THREE.Color();
-  const [low, high, steep, snow] = [land.low, land.high, land.steep, '#e8eef4'].map((x) => new THREE.Color(x));
-  const nor = geo.attributes.normal;
-  for (let v = 0; v < pos.length / 3; v++) {
-    const [x, y, z] = [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]];
-    const n = vnoise(x * 0.8, z * 0.8, 7.7);
-    c.lerpColors(low, high, Math.min(1, y / Math.max(0.4, land.hill) + n * 0.5));
-    c.lerp(steep, 1 - THREE.MathUtils.smoothstep(nor.getY(v), 0.55, 0.88));
-    if (land.snow) c.lerp(snow, land.snow * THREE.MathUtils.smoothstep(nor.getY(v) + n * 0.12, 0.72, 0.92));
-    c.multiplyScalar(1.25 + n * 0.3).toArray(col, v * 3);
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  return geo;
-}
-
 /** Where the woods stand: on the rock tiles, small and upright next to the floor, and thinner on the land beyond. */
-function placeTrees(b: Board, rockTiles: readonly number[], plot: Uint8Array, trees: OpenAir['trees'], share: number, r: () => number): Record<TreeKind, Plant[]> {
+function placeTrees(b: Board, rockTiles: readonly number[], plot: Uint8Array, trees: OpenAir['trees'], share: number, r: () => number): Map<Tree, Plant[]> {
   const isFloor = floorOf(b);
-  const wood: Record<TreeKind, Plant[]> = { spruce: [], oak: [], birch: [], bare: [] };
-  const kinds = Object.keys(wood) as TreeKind[];
+  // the vale's kinds always first, in this order: each draws from `r`, and a board keeps its woods
+  const kinds = [...new Set<Tree>(['spruce', 'oak', 'birch', 'bare', ...(Object.keys(trees) as Tree[])])];
+  const wood = new Map<Tree, Plant[]>(kinds.map((k) => [k, []]));
   const planted = (px: number, py: number, near: boolean, keep: number) => {
     for (const kind of kinds) {
-      if (r() >= trees[kind]) continue;
+      if (r() >= (trees[kind] ?? 0)) continue;
       const [ox, oy, s] = [(r() - 0.5) * (near ? 0.3 : 0.9), (r() - 0.5) * (near ? 0.3 : 0.9), near ? 0.7 + r() * 0.3 : 0.85 + r() * 0.5];
-      if (r() < keep) wood[kind].push({ x: px + ox, y: 0, z: py + oy, s, tone: 0.78 + r() * 0.4 });
+      if (r() < keep) wood.get(kind)!.push({ x: px + ox, y: 0, z: py + oy, s, tone: 0.78 + r() * 0.4 });
     }
   };
   for (const i of rockTiles) {
@@ -153,26 +85,39 @@ function placeSmall(b: Board, open: OpenGround, shady: boolean, snow: boolean, s
   return small;
 }
 
+/** What another land strews on its open floor (biomes.ts OpenAir `small`), at the tiles' edges; on a trodden path less. */
+function strew(b: Board, open: OpenGround, kinds: readonly SmallPlant[], share: number, r: () => number): Plant[][] {
+  const out: Plant[][] = kinds.map(() => []);
+  for (let i = 0; i < b.w * b.h; i++) {
+    if (b.region[i] !== 0 || b.solid[i] || open.broken.has(i)) continue;
+    const x = i % b.w;
+    const y = (i - x) / b.w;
+    kinds.forEach(({ share: each, size: [least, most] }, k) => {
+      if (r() > each * share * (open.trail.has(i) ? 0.2 : 1)) return;
+      const a = r() * Math.PI * 2;
+      out[k].push({ x: x + 0.5 + Math.cos(a) * 0.42, y: 0, z: y + 0.5 + Math.sin(a) * 0.42, tone: 0.85 + r() * 0.3, s: least + r() * (most - least) });
+    });
+  }
+  return out;
+}
+
 /** What people built, merged by material; its lamps and fires; where its smoke rises. */
-function raiseBuildings(b: Board, open: OpenGround, plot: Uint8Array, houses: boolean, heightAt: Heights, seed: number) {
+function raiseBuildings(b: Board, open: OpenGround, houses: boolean, about: readonly Raised[], heightAt: Heights, seed: number) {
   const [hw, hh] = [b.w / 2, b.h / 2];
   const isFloor = floorOf(b);
   const built = new Map<BuildingMat, THREE.BufferGeometry[]>();
   const lights: NonNullable<OutsideDressing['lights']> = [];
   const smoke: Smoke[] = [];
-  const raise = (parts: Map<BuildingMat, THREE.BufferGeometry>, cx: number, cz: number, y = 0) => {
+  const raise = (parts: Map<BuildingMat, THREE.BufferGeometry>, cx: number, cz: number, y = 0, reach = 0) => {
     for (const [kind, g] of parts) {
       const mat = houses ? asOneStone(kind, g) : kind;
       g.translate(cx, y, cz);
-      tagCenter(g, cx, cz, 0);
+      tagCenter(g, cx, cz, reach);
       if (!built.has(mat)) built.set(mat, []);
       built.get(mat)!.push(g);
     }
   };
-  if (houses) {
-    const isRock = (x: number, y: number) => x >= 0 && y >= 0 && x < b.w && y < b.h && !isFloor(x, y) && !plot[y * b.w + x];
-    for (const s of deadStreets({ w: b.w, h: b.h, isFloor, isRock }, BEYOND, seed)) raise(s.parts, s.x - hw, s.y - hh, Math.max(0, heightAt(s.x, s.y) - 0.08));
-  }
+  for (const s of about) raise(s.parts, s.x - hw, s.y - hh, houses ? Math.max(0, heightAt(s.x, s.y) - 0.08) : heightAt(s.x, s.y) - 0.05, s.reach);
   open.scenery.forEach((s, n) => {
     const [cx, cz] = [s.x + (s.w ?? 1) / 2 - hw, s.y + (s.h ?? 1) / 2 - hh];
     const tile = s.y * b.w + s.x;
@@ -213,9 +158,26 @@ function raiseSmoke(k: Kit, smoke: readonly Smoke[], fog: FogOfWar): (time: numb
   };
 }
 
+/** What the ground of the land is: turf, bare rock where snow lies, loose sand, ice. */
+function landSkin({ skin = undefined, snow, layers }: OpenAir['land']): THREE.MeshStandardMaterial {
+  const rocky = skin ? skin !== 'sand' : Boolean(snow);
+  const m = (skin === 'sand' ? sandMaterial() : rocky ? rockMaterial('#a8a8a8') : earthMaterial('#b4b4aa', true)).clone();
+  m.vertexColors = true;
+  if (snow) m.normalScale.setScalar(0.45);
+  if (skin === 'ice') {
+    m.roughness = 0.3;
+    m.emissive.set('#0c3c58');
+    m.emissiveIntensity = 0.5;
+  }
+  return layers ? layered(m, layers) : m;
+}
+
+/** What is too low or too thin for its shadow to be missed. */
+const FLAT = new Set<Tree>(['lily', 'marram', 'kelp', 'drygrass', 'frostgrass', 'shards', 'sprouts', 'wrack', 'bones', 'reed', 'bigfern']);
+
 export function landOutside(ctx: OutsideCtx): OutsideDressing {
   const { b, rockTiles, quality, seed, fog, cut, open } = ctx;
-  const { land, trees, houses } = ctx.biome.open!;
+  const { land, trees, houses, small: strewn, dress } = ctx.biome.open!;
   const k = new Kit(fog, quality !== 'low');
   k.group.name = 'outside:land';
   const r = rng(seed + 907);
@@ -226,16 +188,23 @@ export function landOutside(ctx: OutsideCtx): OutsideDressing {
     for (let y = s.y; y < s.y + (s.h ?? 1); y++)
       for (let x = s.x; x < s.x + (s.w ?? 1); x++) plot[y * b.w + x] = 1;
   const heightAt = landHeights(b, plot, land, seed);
-  const geo = k.geo(landGeometry(b, land, quality === 'high' ? 4 : quality === 'medium' ? 3 : 2, heightAt));
-  const skin = (land.snow ? rockMaterial('#a8a8a8') : earthMaterial('#b4b4aa', true)).clone();
-  skin.vertexColors = true;
-  if (land.snow) skin.normalScale.setScalar(0.45);
+  const res = quality === 'high' ? 4 : quality === 'medium' ? 3 : 2;
+  const geo = k.geo(landGeometry(b, land, res, heightAt));
+  const skin = landSkin(land);
   const ground = new THREE.Mesh(geo, k.wear(settle(skin, cut, 'land', wind, fog)));
   ground.name = 'land';
   ground.receiveShadow = true;
   ground.castShadow = quality !== 'low' && land.bank > 0.5;
   ground.userData.noAO = true;
   k.group.add(ground);
+  const pool = land.water && waterGeometry(b, land.water, res, heightAt);
+  if (pool) {
+    const sheet = new THREE.Mesh(k.geo(pool), k.wear(openWaterMaterial(land.water!, wind)));
+    sheet.name = 'open-water';
+    sheet.receiveShadow = true;
+    sheet.userData.noAO = true;
+    k.group.add(sheet);
+  }
 
   // ---- what grows
   const share = quality === 'high' ? 1 : quality === 'medium' ? 0.7 : 0.35;
@@ -246,15 +215,15 @@ export function landOutside(ctx: OutsideCtx): OutsideDressing {
   const landDepth = settle(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), cut, 'land', wind, fog);
   k.owned.push(leafDepth, landDepth);
   ground.customDepthMaterial = landDepth;
-  const plant = (name: string, g: THREE.BufferGeometry, list: Plant[], cast: boolean) => {
+  const plant = (name: string, g: THREE.BufferGeometry, list: Plant[], cast: boolean, skinned = leaf, afloat?: number) => {
     const mesh = k.inst(
       name,
       k.geo(g),
-      leaf,
+      skinned,
       list.length,
       (o, n) => {
         const p = list[n];
-        o.position.set(p.x - hw, heightAt(p.x, p.z) - 0.03, p.z - hh);
+        o.position.set(p.x - hw, afloat ?? heightAt(p.x, p.z) - 0.03, p.z - hh);
         o.rotation.set((r() - 0.5) * 0.08, r() * Math.PI * 2, (r() - 0.5) * 0.08);
         o.scale.set(p.s, p.s * (0.88 + r() * 0.24), p.s);
         return p.tone;
@@ -266,31 +235,43 @@ export function landOutside(ctx: OutsideCtx): OutsideDressing {
     // the AO pass draws with a material of its own, which knows nothing of all this
     mesh.userData.noAO = true;
   };
-  for (const kind of Object.keys(wood) as TreeKind[])
-    for (let t = 0; t < 2; t++)
-      plant(
-        `trees:${kind}${t}`,
-        TREES[kind](seed + t * 31),
-        wood[kind].filter((_, n) => n % 2 === t),
-        true,
-      );
-  if (quality !== 'low') {
-    const small = placeSmall(b, open, trees.spruce + trees.oak > 0.6, Boolean(land.snow), share, r);
+  const wet = (p: Plant) => land.water !== undefined && heightAt(p.x, p.z) < land.water.level;
+  for (const [kind, all] of wood) {
+    // leaves lie on the water, and nothing but reeds stands in it
+    const list = kind === 'lily' ? all.filter(wet) : kind === 'reed' ? all : all.filter((p) => !wet(p));
+    for (let t = 0; t < 2; t++) plant(`trees:${kind}${t}`, treeOf(kind, seed + t * 31), list.filter((_, n) => n % 2 === t), !FLAT.has(kind), leaf, kind === 'lily' ? land.water?.level : undefined);
+  }
+  if (quality !== 'low' && strewn) {
+    const lit = strewn.some((s) => s.glow) ? k.wear(settle(shiningMaterial(1.5 * open.glow), cut, 'plant', wind, fog)) : leaf;
+    strew(b, open, strewn, share, r).forEach((list, n) => plant(`small:${strewn[n].kind}`, LAND_PLANTS[strewn[n].kind](seed + n), list, false, strewn[n].glow ? lit : leaf));
+  } else if (quality !== 'low') {
+    const small = placeSmall(b, open, (trees.spruce ?? 0) + (trees.oak ?? 0) > 0.6, Boolean(land.snow), share, r);
     plant('tufts', land.snow ? tuft(3, '#a89c70', '#7c7458') : tuft(3, '#a3ac58', '#566a34'), small.tuft, false);
     plant('ferns', fern(5), small.fern, false);
     plant('stones', boulder(9, land.snow ? '#a8adb4' : '#8c8878', '#5c5a50'), small.stone, false);
   }
 
   // ---- what people built; each piece fades whole when it hides the view
-  const { built, lights, smoke } = raiseBuildings(b, open, plot, Boolean(houses), heightAt, seed);
+  const isFloor = floorOf(b);
+  const isPlot = (x: number, y: number) => x >= 0 && y >= 0 && x < b.w && y < b.h && plot[y * b.w + x] > 0;
+  const about = houses
+    ? deadStreets({ w: b.w, h: b.h, isFloor, isRock: (x, y) => x >= 0 && y >= 0 && x < b.w && y < b.h && !isFloor(x, y) && !isPlot(x, y) }, BEYOND, seed)
+    : dress
+      ? dressLand(dress, { w: b.w, h: b.h, isFloor, isPlot, heightAt, water: land.water?.level }, BEYOND - 1, share, seed)
+      : [];
+  const { built, lights, smoke } = raiseBuildings(b, open, Boolean(houses), about, heightAt, seed);
   for (const [mat, list] of built) {
-    const g = k.geo(mergePlainTagged(list, houses && mat === 'stone'));
+    const colored = isTinted(mat) || (houses && mat === 'stone');
+    const g = k.geo(mergePlainTagged(list, colored));
     const skinOf = () => {
+      // (a copy would lose the shader that makes caps shine)
+      if (mat === 'shine') return shiningMaterial(1.2 * open.glow);
       const m = BUILDING_MATS[mat]().clone();
-      m.vertexColors = !!houses && mat === 'stone';
+      m.vertexColors = Boolean(colored);
       // plaster left to the weather for years
       if (houses && mat === 'daub') m.color.multiplyScalar(0.7);
       if (mat === 'window') m.emissiveIntensity *= open.glow;
+      if (mat === 'gleam') m.emissiveIntensity *= 0.15 + 0.85 * open.glow;
       return m;
     };
     for (const pass of ['solid', 'ghost'] as const) {

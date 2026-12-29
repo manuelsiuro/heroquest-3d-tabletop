@@ -54,8 +54,8 @@ export const RECKONING = {
   pay: 0.1,
   /** The same for the chance that a find is a great one. */
   luck: 0.2,
-  /** Past level 10 the company gains a level each time it has won this many chapters of a Reckoning. */
-  levelEvery: 5,
+  /** Past level 10 the company gains this many levels in a Reckoning, each for as large a share of its chapters won. */
+  levels: 2,
   /** The most dice a foe's attack is raised to. */
   maxAtk: 12,
 };

@@ -1,5 +1,5 @@
 import { ROAD_OPTIONS } from '../src/content/road';
-import { MEETING_IDS, MEETINGS } from '../src/content/world/meetings';
+import { MEETINGS } from '../src/content/world/meetings';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { mergeSettings } from '../src/game/settings';
@@ -10,6 +10,7 @@ import { en } from '../src/i18n/en';
 import { questText } from '../src/ui/text';
 import { LINES, roleOf } from '../voice/lines';
 import { plan } from '../voice/pack';
+import { VALE_MEETINGS as MEETING_IDS } from '../src/content/world/regions/vale/ids';
 
 const TEXT: Record<string, string> = { a: 'First line.', b: 'Second line.', gone: 'No file.', bad: 'Not a sound.' };
 const line = (key: string) => [textHash(TEXT[key]), `f-${key}`] as const;

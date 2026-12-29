@@ -23,6 +23,8 @@ uniform vec3 uMoonDir;
 uniform vec3 uMoonCol;
 uniform float uTime;
 uniform float uDay;
+uniform float uAurora;
+uniform float uSecond;
 varying vec3 vDir;
 float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float noise(vec3 p) {
@@ -51,17 +53,38 @@ void main() {
   vec3 q = d / max(0.12, d.y + 0.15) * 1.4 + vec3(uTime * 0.01, 0.0, uTime * 0.004);
   float cl = smoothstep(0.55, 0.85, noise(q) * 0.65 + noise(q * 2.3) * 0.35) * smoothstep(0.0, 0.25, h);
   c = mix(c, mix(uHorizon * 1.4 + uMoonCol * pow(m, 8.0) * 0.25, vec3(0.95), uDay), cl * 0.6);
+  if (uSecond > 0.0) {
+    float m2 = max(dot(d, normalize(vec3(-3.0, 9.0, 13.0))), 0.0);
+    c += vec3(1.0, 0.98, 0.92) * (smoothstep(0.99988, 0.99992, m2) * 1.4 + pow(m2, 1800.0) * 0.5);
+  }
+  if (uAurora > 0.0) {
+    // curtains: folds along the sky, rayed upwards, green below and violet above
+    vec2 a = d.xz / max(0.2, d.y + 0.25);
+    float fold = a.y + sin(a.x * 1.3 + uTime * 0.05) * 0.5 + (noise(vec3(a * 1.6, uTime * 0.04)) - 0.5) * 1.1;
+    float veil = pow(max(0.0, 1.0 - abs(fract(fold * 0.55) - 0.35) * 2.6), 2.2);
+    float rays = 0.55 + 0.45 * noise(vec3(a.x * 9.0 + fold * 2.0, uTime * 0.12, 3.0));
+    float up = smoothstep(0.02, 0.2, d.y) * smoothstep(1.0, 0.5, d.y);
+    c += mix(vec3(0.1, 0.85, 0.5), vec3(0.45, 0.25, 0.8), smoothstep(0.15, 0.7, d.y)) * veil * rays * up * uAurora * 0.55;
+  }
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
 }
 `;
+
+/** What some lands have in their sky besides. */
+export interface SkyExtras {
+  /** Curtains of light. */
+  aurora?: boolean;
+  /** A second, small white sun. */
+  twoSuns?: boolean;
+}
 
 export class OpenSky {
   readonly mesh: THREE.Mesh;
   private mat: THREE.ShaderMaterial;
 
   /** `moon` is the sun's colour by `day`. */
-  constructor(zenith: number, horizon: number, moon: number, day = false) {
+  constructor(zenith: number, horizon: number, moon: number, day = false, { aurora, twoSuns }: SkyExtras = {}) {
     this.mat = new THREE.ShaderMaterial({
       uniforms: {
         uZenith: { value: new THREE.Color(zenith) },
@@ -70,6 +93,8 @@ export class OpenSky {
         uMoonCol: { value: new THREE.Color(moon) },
         uTime: { value: 0 },
         uDay: { value: day ? 1 : 0 },
+        uAurora: { value: aurora && !day ? 1 : 0 },
+        uSecond: { value: twoSuns && day ? 1 : 0 },
       },
       vertexShader: SKY_VERT,
       fragmentShader: SKY_FRAG,

@@ -18,20 +18,21 @@ import { ownsFind } from '../engine/finds/carry';
 import { linkSets } from '../engine/finds/sets';
 import { FIND_SLOTS } from '../content/finds/powers';
 import { CAMPAIGN, classTalents, MAX_LEVEL } from '../content/growth';
-import { LEDGER_WAYS } from '../content/ending';
 import { OATH_IDS } from '../content/reckoning';
 import type { PastStory } from '../engine/reckoning';
 import { HEROES } from '../content/heroes';
 import { ITEMS } from '../content/items';
 import { ORDER_IDS } from '../content/orders';
 import { MONSTERS } from '../content/monsters';
-import { questById, QUESTS } from '../content/quests';
+import { questById } from '../content/quests';
 import { ROAD_IDS } from '../content/road';
 import { SCHOOLS, SPELLS } from '../content/spells';
 import { CARDS } from '../content/treasure';
 import { PART_IDS, TROPHY, TROPHY_IDS } from '../content/trophies';
-import { MEETING_IDS } from '../content/world/meetings';
-import { PLACE_IDS, TRACKS } from '../content/world/places';
+import type { MeetingId } from '../content/world/meetings';
+import type { PlaceId } from '../content/world/places';
+import { REGION_IDS, type RegionDef, type RegionId } from '../content/world/region';
+import { chaptersOf, regionIn, regionNaming, REGIONS } from '../content/world/regions';
 import { boardFor } from '../engine/board';
 import type { Bonds, QuestBonds } from '../engine/bonds';
 import { echoed } from '../engine/echoes';
@@ -117,23 +118,29 @@ function mendGrowth(g: unknown): HeroGrowth | undefined {
 const isOffer = (o: unknown): o is TrinketOffer => isRaw(o) && oneOf(HERO_ORDER, o.hero) && Array.isArray(o.options) && o.options.every((x) => oneOf(TRINKETS, x));
 
 /** One road leads from the first to the second, or they are the same place. */
-const nextTo = (at: string, to: unknown): boolean => at === to || TRACKS.some((t) => (t.a === at && t.b === to) || (t.b === at && t.a === to));
+const nextTo = (land: RegionDef, at: string, to: unknown): boolean => at === to || land.tracks.some((t) => (t.a === at && t.b === to) || (t.b === at && t.a === to));
 
-function mendWorld(v: unknown): World | undefined {
+/** What only one land could have made true, of a place, a quest or a work: whatever else a fact says is let be. */
+const OF_PLACE = /^(?:won|know|take|paid|again|built):(\w+)$/;
+
+/** The company in its own land: no place, no meeting and no deed of another. */
+function mendWorld(v: unknown, land: RegionDef): World | undefined {
   if (!isRaw(v)) return undefined;
-  const w = { ...newWorld(), ...v } as World & Raw;
-  if (!oneOf(PLACE_IDS, w.at)) return undefined;
+  const w = { ...newWorld(land.id), ...v } as World & Raw;
+  const places = Object.keys(land.places) as PlaceId[];
+  const meetings = Object.keys(land.meetings) as MeetingId[];
+  if (!oneOf(places, w.at)) return undefined;
   w.day = Math.max(1, count(w.day, 1));
   w.watch = count(w.watch) % 4;
   w.food = count(w.food);
-  w.seen = known(PLACE_IDS, w.seen);
-  w.facts = strings(w.facts);
-  w.deeds = counts(w.deeds, PLACE_IDS);
-  for (const k of ['back', 'worked'] as const) if (w[k] !== undefined) w[k] = counts(w[k], PLACE_IDS);
-  if (w.ambush !== undefined && !(isRaw(w.ambush) && typeof w.ambush.quest === 'string' && isQuest(w.ambush.quest) && nextTo(w.at, w.ambush.to))) delete w.ambush;
-  if (w.met !== undefined) w.met = known(MEETING_IDS, w.met);
-  if (w.metOn !== undefined) w.metOn = counts(w.metOn, MEETING_IDS);
-  if (w.meeting !== undefined && !(isRaw(w.meeting) && oneOf(MEETING_IDS, w.meeting.id) && nextTo(w.at, w.meeting.to))) delete w.meeting;
+  w.seen = known(places, w.seen);
+  w.facts = strings(w.facts).filter((f) => (regionNaming(OF_PLACE.exec(f)?.[1] ?? '') ?? land) === land);
+  w.deeds = counts(w.deeds, places);
+  for (const k of ['back', 'worked'] as const) if (w[k] !== undefined) w[k] = counts(w[k], places);
+  if (w.ambush !== undefined && !(isRaw(w.ambush) && typeof w.ambush.quest === 'string' && isQuest(w.ambush.quest) && nextTo(land, w.at, w.ambush.to))) delete w.ambush;
+  if (w.met !== undefined) w.met = known(meetings, w.met);
+  if (w.metOn !== undefined) w.metOn = counts(w.metOn, meetings);
+  if (w.meeting !== undefined && !(isRaw(w.meeting) && oneOf(meetings, w.meeting.id) && nextTo(land, w.at, w.meeting.to))) delete w.meeting;
   if (typeof w.chapter !== 'string') delete w.chapter;
   if (!isNum(w.scouted)) delete w.scouted;
   return w;
@@ -152,11 +159,18 @@ function mendAgain(o: { cycle?: number; oaths?: PastStory['oaths'] }) {
   if (o.oaths !== undefined) put(o, 'oaths', o.cycle && oaths.length ? oaths : undefined);
 }
 
+/** The land of a campaign or a story; Harrow Vale, or one the game does not know, is said by none. */
+const mendRegion = (v: unknown): RegionId | undefined => (v !== 'vale' && oneOf(REGION_IDS, v) ? v : undefined);
+
 function mendStory(v: unknown): PastStory | null {
-  if (!isRaw(v) || !oneOf(LEDGER_WAYS, v.way)) return null;
+  if (!isRaw(v)) return null;
+  const region = mendRegion(v.region);
+  const way = REGIONS[region ?? 'vale'].ending.ways.find((w) => w.id === v.way)?.id;
+  if (!way) return null;
   return {
     cycle: Math.max(1, count(v.cycle, 1)),
-    way: v.way,
+    ...(region ? { region } : {}),
+    way,
     begun: count(v.begun),
     ended: count(v.ended),
     days: Math.max(1, count(v.days, 1)),
@@ -236,7 +250,8 @@ export function mendCampaign(raw: unknown): Campaign | null {
   const fresh = freshParty();
   c.party = order.map((cls) => heroOf(cls, fresh.find((h) => h.cls === cls)!));
   linkSets(c.party);
-  c.completed = [...new Set(strings(raw.completed))].filter((id) => QUESTS.some((q) => q.id === id));
+  if (c.region !== undefined) put(c, 'region', mendRegion(c.region));
+  c.completed = [...new Set(strings(raw.completed))].filter((id) => chaptersOf(c).some((q) => q.id === id));
   c.started = isNum(raw.started) ? raw.started : 0;
   const m = isRaw(raw.market) ? raw.market : {};
   c.market = { ...m, visit: count(m.visit), sold: strings(m.sold) };
@@ -246,7 +261,7 @@ export function mendCampaign(raw: unknown): Campaign | null {
   if (!oneOf(BLESSING_IDS, c.blessing)) delete c.blessing;
   if (!oneOf(ROAD_IDS, c.road)) delete c.road;
   if (c.roads !== undefined) c.roads = known(ROAD_IDS, c.roads);
-  if (c.world !== undefined) put(c, 'world', mendWorld(c.world));
+  if (c.world !== undefined) put(c, 'world', mendWorld(c.world, regionIn(c)));
   if (c.log !== undefined) put(c, 'log', mendLog(c.log));
   if (c.bonds !== undefined) put(c, 'bonds', mendBonds(c.bonds));
   if (c.pouch !== undefined) put(c, 'pouch', mendPouch(c.pouch));

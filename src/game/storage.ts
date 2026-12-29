@@ -5,7 +5,7 @@ import type { Settings } from './settings';
 
 /** Every key the game keeps in localStorage starts with this. */
 export const PREFIX = 'ashenvaults.';
-export const SAVE_SLOTS = 3;
+export const SAVE_SLOTS = 6;
 export const KEYS = {
   version: `${PREFIX}saveVersion`,
   settings: `${PREFIX}settings`,

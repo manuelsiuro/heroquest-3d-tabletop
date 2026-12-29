@@ -1,6 +1,61 @@
 // The figures of the game (each has a model in public/models) and what a model must contain.
 // No imports: the tests and scripts read this too.
 
+/** People who talk and trade, never fight: packed like the catalogue's creatures (BUDGET.lightBytes, lightTris). */
+const TOWNSFOLK = [
+  // the traders (content/traders.ts), met at the camp and on quests' maps
+  'smith',
+  'apothecary',
+  'jeweller',
+  'scribe',
+  'peddler',
+  // the people of the vale (content/world/folk.ts)
+  'reeve',
+  'innkeeper',
+  'priest',
+  'shepherd',
+  'burner',
+  'keeper',
+  'pell',
+  'wendle',
+  // the drowned coast
+  'harbourmaster',
+  'lampwright',
+  'netwife',
+  'bellringer',
+  'ferryman',
+  'wrecker',
+  'chandler',
+  'saltchild',
+  // the dunes
+  'wellwarden',
+  'glasswright',
+  'waterseller',
+  'porter',
+  'caravaner',
+  'astronomer',
+  'mirrorer',
+  'exile',
+  // the rime
+  'hearthkeeper',
+  'trapper',
+  'runecarver',
+  'skald',
+  'sledder',
+  'icefisher',
+  'mourner',
+  'housecarl',
+  // the deep woods
+  'sawyer',
+  'herbwife',
+  'forgetter',
+  'beekeeper',
+  'boughwarden',
+  'grafter',
+  'toadcatcher',
+  'rootsinger',
+] as const;
+
 export const FIGURE_IDS = [
   'sellsword',
   'runesmith',
@@ -21,26 +76,12 @@ export const FIGURE_IDS = [
   'weaver',
   'wraith',
   'hulk',
-  // the traders (content/traders.ts), met at the camp and on quests' maps
-  'smith',
-  'apothecary',
-  'jeweller',
-  'scribe',
-  'peddler',
-  // the people of the vale (content/world/folk.ts)
-  'reeve',
-  'innkeeper',
-  'priest',
-  'shepherd',
-  'burner',
-  'keeper',
-  'pell',
-  'wendle',
+  ...TOWNSFOLK,
 ] as const;
 export type FigureId = (typeof FIGURE_IDS)[number];
 
-/** The figures packed like the catalogue's creatures: smaller textures, a tighter budget (BUDGET.lightBytes, lightTris). */
-export const LIGHT_FIGURES: readonly FigureId[] = ['smith', 'apothecary', 'jeweller', 'scribe', 'peddler', 'reeve', 'innkeeper', 'priest', 'shepherd', 'burner', 'keeper', 'pell', 'wendle'];
+/** The figures packed with smaller textures and held to a tighter budget. */
+export const LIGHT_FIGURES: readonly FigureId[] = TOWNSFOLK;
 
 /** The figures held to the boss budget (BUDGET.bossBytes, bossTris). */
 export const BOSS_FIGURES: readonly FigureId[] = ['hollow_king'];

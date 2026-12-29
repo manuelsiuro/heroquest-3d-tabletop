@@ -2,18 +2,20 @@
 // bot/botCamp.ts): lost quests are tried again, and between two quests it dresses, sells and buys.
 // Prints, for each quest, how it went, the foes it met and what the company held as it set out.
 // Usage: npx tsx scripts/campaignRun.ts [campaigns=20] [--jobs=4] [--plain] [--difficulty=story|grimdark]
-//        [--cycles=1] [--oaths=lamp,cup] [--kits]
+//        [--region=coast] [--cycles=1] [--oaths=lamp,cup] [--kits]
 // --jobs: processes that share the campaigns between them.
 // --plain: a player who makes little of what they have (plainCamp).
+// --region: whose campaign (none: Harrow Vale's).
 // --cycles: how many Reckonings each company plays, one after the other (a table for each).
 // --oaths: what it swears before each but the first.
-// --kits: writes what the first campaigns' companies held into bot/kits.json, the kits quests are measured with,
+// --kits (Harrow Vale's only): writes what the first campaigns' companies held into bot/kits.json, the kits quests are measured with,
 // and the first one's into src/content/companies.json, those a scenario's own company sets out with.
 import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { tierOf } from '../src/content/bestiary/haunting';
 import { MONSTERS } from '../src/content/monsters';
-import { QUESTS } from '../src/content/quests';
+import { REGION_IDS } from '../src/content/world/region';
+import { chaptersOf, regionIn } from '../src/content/world/regions';
 import { OATH_IDS } from '../src/content/reckoning';
 import { finishQuest, newCampaign, pendingOffer, type Campaign } from '../src/engine/campaign';
 import { castQuest } from '../src/engine/casting';
@@ -38,6 +40,8 @@ const flag = (name: string) => process.argv.includes(`--${name}`);
 const jobs = Number(option('jobs') ?? 1);
 const cycles = Number(option('cycles') ?? 1);
 const difficulty = DIFFICULTIES.find((d) => d === option('difficulty')) ?? 'standard';
+const region = REGION_IDS.find((id) => id === option('region')) ?? 'vale';
+const QUESTS = chaptersOf({ region });
 const plain = flag('plain');
 const sworn = (option('oaths') ?? '').split(',');
 const oaths = OATH_IDS.filter((id) => sworn.includes(id));
@@ -137,7 +141,7 @@ function play(c: Campaign, k: number, cycle: number, into: Played[]): { campaign
 function run(from: number, to: number): Report {
   const report: Report = { played: [], ended: [], kits: [] };
   for (let k = from; k <= to; k++) {
-    let c: Campaign = { ...newCampaign(undefined, difficulty), started: k * 1000 };
+    let c: Campaign = { ...newCampaign(undefined, difficulty, region), started: k * 1000 };
     for (let cycle = 1; cycle <= cycles; cycle++) {
       const done = play(c, k, cycle, report.played);
       if (!done) {
@@ -147,7 +151,7 @@ function run(from: number, to: number): Report {
       const { held, filled } = pouchOf(done.campaign);
       report.ended.push({ cycle, given: false, holding: holdingOf(done.campaign.party), over: held, filled });
       if (cycle === 1 && k <= KITS) report.kits.push(done.kits);
-      c = beginAgain(settleLedger(done.campaign, 'kept'), oaths, k * 1000 + cycle);
+      c = beginAgain(settleLedger(done.campaign, regionIn(done.campaign).ending.ways.at(-1)!.id), oaths, k * 1000 + cycle);
     }
   }
   return report;
@@ -207,7 +211,7 @@ else {
   const report = jobs > 1 ? await share() : run(1, n);
   for (let cycle = 1; cycle <= cycles; cycle++) print(report, cycle);
 
-  if (flag('kits')) {
+  if (flag('kits') && region === 'vale') {
     // by quest order (one more: the campaign won), then by campaign
     // (what nobody has looked at yet is no part of a kit)
     const bare = (party: PartyHero[]) => party.map(({ finds: { fresh: _, ...finds }, ...h }) => ({ ...h, finds }));

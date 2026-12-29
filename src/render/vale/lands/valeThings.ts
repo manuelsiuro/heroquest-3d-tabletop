@@ -1,24 +1,23 @@
-// What stands on the vale's map, and where: the places, each with its own small scene, and fallen
+// What stands on Harrow Vale's map, and where: the places, each with its own small scene, and fallen
 // Varnhold between them, its houses along its streets, its squares, its yards gone to weeds.
 
-import { PLACES, type PlaceId } from '../../content/world/places';
-import type { SceneryKind } from '../../engine/types';
-import { rng, smoothstep } from '../../lib/math';
-import type { DeadKind } from '../models/deadHouses';
-import type { RuinKind } from '../models/ruins';
-import type { LandmarkKind } from './landmarks';
-import { cityAt, roadLine, SQUARES, streets, weedsAt, type Land, type Pt } from './land';
-
-/** When a thing stands there: always (''), only once the company holds a fact (`+won:wolves`), or only until then (`-won:wolves`); several are parted by spaces. */
-export type Phase = string;
-export type Put = (kind: SceneryKind | RuinKind | LandmarkKind, x: number, y: number, o?: { w?: number; h?: number; turn?: number; scale?: number; when?: Phase }) => void;
-/** A glow with no flame of its own: a colour, how wide, how high, how much of it shows by day. */
-export type Glow = (x: number, y: number, o: { color: string; size: number; up: number; day?: number; when?: Phase }) => void;
-/** A fire: its place, its size (1 is the beacon's), when it burns. */
-export type Light = (x: number, y: number, o: { size: number; up: number; when?: Phase }) => void;
+import * as THREE from 'three';
+import { PLACES, type PlaceId } from '../../../content/world/places';
+import type { SceneryKind } from '../../../engine/types';
+import { rng, smoothstep } from '../../../lib/math';
+import { plain } from '../../geometry';
+import type { DeadKind } from '../../models/deadHouses';
+import { lumpy } from '../../models/nature';
+import type { RuinKind } from '../../models/ruins';
+import type { Land, Pt } from '../land';
+import type { LandmarkKind } from '../landmarks';
+import type { WonderStage } from '../recipe';
+import type { Put, Scenery } from '../scenery';
+import { onGround } from '../stage';
+import { cityAt, CLEFT, SQUARES, streets, weedsAt } from './valeLand';
 
 /** What stands at each place. */
-export function placeThings(put: Put, light: Light, glow: Glow) {
+function placeThings({ put, fire: light, glow, land: { roadLine } }: Scenery) {
   const at = (p: PlaceId, dx: number, dy: number): Pt => [PLACES[p].x + dx, PLACES[p].y + dy];
   const V = (kind: SceneryKind | RuinKind | LandmarkKind, dx: number, dy: number, o?: Parameters<Put>[3]) => put(kind, ...at('alderwick', dx, dy), o);
   V('chapel', -0.4, -4, { w: 4, h: 4 });
@@ -145,7 +144,7 @@ export function placeThings(put: Put, light: Light, glow: Glow) {
 }
 
 /** The dead city: houses in rows along every street, yards behind them, its two squares, the camps of those who hide there, and what is left of its wall on the side of the vale. Tells what else stands in the way of trees. */
-export function cityThings(put: Put, light: Light, land: Land): (x: number, y: number) => boolean {
+function cityThings({ put, fire: light, land }: Scenery): (x: number, y: number) => boolean {
   const r = rng(909);
   const taken: Array<{ x: number; y: number; r: number }> = SQUARES.map((q) => ({ ...q }));
   const near = (x: number, y: number, room: number) => taken.some((t) => Math.hypot(t.x - x, t.y - y) < t.r + room);
@@ -161,7 +160,7 @@ export function cityThings(put: Put, light: Light, land: Land): (x: number, y: n
   put('statue', king.x, king.y, { scale: 1.1, turn: -0.4 });
 
   // the houses, shoulder to shoulder along the streets, their fronts to them
-  for (const line of streets()) {
+  for (const line of streets(land)) {
     for (const side of [-1, 1]) {
       let walked = r() * 2;
       for (let n = 2; n < line.length - 2; n++) {
@@ -213,3 +212,36 @@ export function cityThings(put: Put, light: Light, land: Land): (x: number, y: n
 
 /** 0..1: how likely a bush or a young tree stands in the city's open ground. */
 export const wildYard = (land: Land, x: number, y: number) => cityAt(x, y) * weedsAt(x, y) * smoothstep(1, 1.8, land.road(x, y)) * smoothstep(2, 3.4, land.place(x, y)) * smoothstep(1, 2.4, land.cleft(x, y)) * smoothstep(1, 1.6, land.river(x, y));
+
+/** Rope bridges over the miners' cleft. */
+function hangBridges({ land, add }: Scenery) {
+  const tmp = new THREE.Object3D();
+  for (const n of [10, 21, 32]) {
+    const [x, y] = CLEFT[n];
+    const side = (dy: number) => onGround(land, x, y + dy, 0.03);
+    const [a, b] = [side(-1.35), side(1.35)];
+    tmp.position.copy(a).lerp(b, 0.5);
+    tmp.scale.setScalar(1);
+    tmp.lookAt(b);
+    tmp.updateMatrix();
+    const len = a.distanceTo(b);
+    const deck = [new THREE.BoxGeometry(0.09, 0.015, len), ...[-1, 1].map((s) => new THREE.BoxGeometry(0.012, 0.012, len).translate(s * 0.05, 0.07, 0)), ...[-1, 1].flatMap((s) => [-1, 1].map((e) => new THREE.BoxGeometry(0.02, 0.14, 0.02).translate(s * 0.05, 0.03, (e * len) / 2)))];
+    for (const g of deck) add('timber', plain(g, tmp.matrix));
+  }
+}
+
+/** The thane's mound, green, with a dark door. */
+export function raiseMound({ land, mesh, own }: WonderStage) {
+  const { x, y } = PLACES.barrow;
+  const mound = mesh(lumpy(new THREE.SphereGeometry(0.42, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0.05, 9).scale(1.15, 0.62, 1), own(new THREE.MeshStandardMaterial({ color: '#6d7c3c', roughness: 1 })), true);
+  mound.position.copy(onGround(land, x, y - 3.2, -0.03));
+  const door = mesh(new THREE.BoxGeometry(0.16, 0.15, 0.1), own(new THREE.MeshStandardMaterial({ color: '#0c0a09', roughness: 1 })));
+  door.position.copy(onGround(land, x, y - 1.35, 0.06));
+}
+
+export function furnishVale(on: Scenery) {
+  placeThings(on);
+  const builtUp = cityThings(on);
+  hangBridges(on);
+  return builtUp;
+}

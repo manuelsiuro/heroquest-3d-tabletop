@@ -17,7 +17,7 @@ const talkId = (p: PairId, rank: BondRank): FireId => `${p}.${rank}`;
 /** What a talk by the fire may know of. */
 function fireFacts(c: Campaign): string[] {
   const { told, fell = [] } = c.bonds ?? none;
-  return [...worldOf(c).facts, ...Object.keys(told).map((id) => `fire:${id}`), ...fell.map((h) => `fell:${h}`)];
+  return [...worldOf(c).facts, ...(c.region ? ['land:away'] : []), ...Object.keys(told).map((id) => `fire:${id}`), ...fell.map((h) => `fell:${h}`)];
 }
 
 export interface BondLine {
@@ -45,7 +45,7 @@ export function bondsOf(c: Campaign): BondLine[] {
     const ids = BOND_RANKS.map((r) => talkId(pair, r));
     const open = ids.slice(0, rank).find((id) => !b.told[id]);
     const { needs } = open ? FIRESIDE[open] : {};
-    const until = needs && !facts.includes(needs) ? needs : undefined;
+    const until = needs && !c.region && !facts.includes(needs) ? needs : undefined;
     return { pair, heroes: heroesOf(pair), points, rank, ...(rank < BOND.ranks.length ? { next: BOND.ranks[rank] } : {}), ...(until ? { until } : open ? { waits: open } : {}), told: ids.filter((id) => b.told[id]) };
   });
 }

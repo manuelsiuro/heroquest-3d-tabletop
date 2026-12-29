@@ -12,9 +12,10 @@ import { lootDepth, questDepth } from '../content/depth';
 import { answerAt, answerOf, isLesson, luckOf, type Again } from '../content/reckoning';
 import { isDelve } from '../content/delve/spec';
 import type { FindId } from '../content/finds/finds';
-import { isRelic } from '../content/finds/legends';
+import { isRelic, strangeFinds } from '../content/finds/legends';
 import { DELVE_ANSWER, findsBorne, hardenAgain, hardenFloor, HARDENED, hardenQuest, sharpness } from '../content/elites';
 import { isCreature } from '../content/monsters';
+import { regionOfQuest } from '../content/world/regions';
 import type { Rand } from '../lib/draw';
 import { hashStr, rng } from '../lib/math';
 import { boardOf, furnitureTiles } from './board';
@@ -55,7 +56,7 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
   const depth = questDepth(q);
   const riches = lootDepth(q, again);
   const luck = luckOf(again);
-  const met = new Set<FindId>(q.chests.flatMap((c) => c.finds ?? []));
+  const met = new Set<FindId>([...strangeFinds(regionOfQuest(q.id)), ...q.chests.flatMap((c) => c.finds ?? [])]);
   if (q.prize && q.prize !== 'random') met.add(q.prize);
   const lean = leanOf(party);
   const draw = () => {

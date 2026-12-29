@@ -228,7 +228,7 @@ function Camp() {
 function Again() {
   return (
     <>
-      <Topic title={t('help.reckoning.title')} body={t('help.reckoning.body', { purse: RECKONING.purse, level: MAX_LEVEL, every: RECKONING.levelEvery, max: CAMPAIGN.maxLevel })} />
+      <Topic title={t('help.reckoning.title')} body={t('help.reckoning.body', { purse: RECKONING.purse, level: MAX_LEVEL, max: CAMPAIGN.maxLevel })} />
       <Topic title={t('help.oaths.title')} body={t('help.oaths.body')}>
         <List title={t('help.fold.oaths', { n: OATH_IDS.length })}>
           <ul className="grid gap-2 sm:grid-cols-2">

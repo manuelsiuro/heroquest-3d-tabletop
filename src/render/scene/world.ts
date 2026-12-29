@@ -8,7 +8,7 @@ import type { Board } from '../../engine/board';
 import { ConsumableId, DX, DY, FolkDef, GameState, KeyColor, MonsterState, PropState, QuestDef, Terrain, TraderState, TrapType } from '../../engine/types';
 import { folkHere } from '../../engine/folk';
 import { boardOfState, brazierIndex, interactTargets, monsterVisible, questOf } from '../../engine/queries';
-import type { Weather } from '../../content/world/weather';
+import type { BoardWeather } from '../../content/world/weather';
 import { companionFigure } from '../../content/sidequests';
 import { createFx } from '../fx/fx';
 import { createPost, FpsGovernor, pickQuality } from '../post';
@@ -29,7 +29,7 @@ import { FogOfWar } from './fog';
 import { disposeVeil } from './veil';
 import { OpenSky } from './sky';
 import { openGround } from './outside';
-import { BEYOND } from './outdoors';
+import { BEYOND } from './landForms';
 import type { TintId } from '../fx/tints';
 import { FindModels } from './findModels';
 import type { FindId } from '../../content/finds/finds';
@@ -73,7 +73,7 @@ export interface WorldOptions {
   shake: boolean;
   colorblind?: boolean;
   /** The weather over an open-air board (content/world/weather.ts `weatherOver`). */
-  weather?: Weather;
+  weather?: BoardWeather;
   onPick(p: PickResult, kind: 'hover' | 'click'): void;
   onQuality?(q: Quality): void;
   onContextLost?(lost: boolean): void;
@@ -336,16 +336,19 @@ export class World {
     this.hazards.setMasonry(s.masonry);
     this.hazards.setCollapse(Boolean(s.collapse));
     // the open sky over a churchyard; pale shafts of light into a ruined hall
-    const sky = biome.night ? new OpenSky(biome.night.zenith, biome.night.horizon, biome.night.moon) : biome.open ? new OpenSky(biome.sky, biome.fog, biome.key, biome.lamp < 1) : null;
+    const sky = biome.night ? new OpenSky(biome.night.zenith, biome.night.horizon, biome.night.moon) : biome.open ? new OpenSky(biome.sky, biome.fog, biome.key, biome.lamp < 1, biome.open) : null;
     this.sky = sky;
     if (sky) this.scene.add(sky.mesh);
     this.furnish = new Furnishings({ b, q: this.q, level: this.level, fog: this.fog, quality: this.quality, biome, lights: this.lights, boardMeshes: this.boardMeshes, lazy: Boolean(this.chunked) });
-    if (biome.shafts) this.furnish.addShafts(biome.shafts);
+    // (in the open, only the sun throws them)
+    if (biome.shafts && (!biome.open || (biome.lamp === 0 && (this.opts.weather ?? 'clear') === 'clear'))) this.furnish.addShafts(biome.shafts);
 
     if (biome.open) {
       // past its land, more of the same (round a dungeon, the veil)
-      this.addGround(2 * BEYOND - 1, -0.3, 0x080708);
-      this.addGround(120, -0.32, biome.open.land.low);
+      // (deeper down where the land goes under water: that has a floor of its own, and reaches as far)
+      const under = biome.open.land.water ? 1.4 : 0;
+      this.addGround(2 * BEYOND - 1, -0.3 - under, 0x080708);
+      this.addGround(120, -0.32 - under, biome.open.land.low);
     }
 
     // shadow camera covers the board; a big board's follows the view instead (see followView)
@@ -372,7 +375,7 @@ export class World {
     const biome = this.biome;
     // a big board's air fills a window that follows the view (see followView), not the whole board
     const [aw, ah] = isBig(b) ? [AIR_WINDOW, AIR_WINDOW] : [b.w, b.h];
-    this.raining = biome.air === 'rain';
+    this.raining = biome.air === 'rain' || biome.air === 'drizzle';
     const motes = this.quality === 'low' ? 0 : Math.round(aw * ah * (this.quality === 'high' ? 0.7 : 0.35));
     if (motes) {
       this.air = new AirMotes(biome.air, biome.airColor, aw, ah, motes, b.w * 13 + b.h, this.fog);

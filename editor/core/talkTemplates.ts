@@ -1,18 +1,21 @@
 // Conversations to start from. Each comes with its words in both languages, and without a fault of its
-// own (tests/editor/talks.test.ts): the author changes the words, not the wiring.
+// own (tests/editor/talks.test.ts): the author changes the words, not the wiring. The people of each land have
+// words of their own for it (./talkVoices.ts).
 
 import type { FolkId } from '../../src/content/world/folk';
+import type { RegionId } from '../../src/content/world/region';
 import type { TalkDraft } from './talks';
+import { VOICES } from './talkVoices';
 
 export interface TalkTemplate {
   id: string;
   label: string;
   hint: string;
-  /** The facts are named after the villager, so that two of them may use the same template. */
-  make(folk: FolkId): TalkDraft;
+  /** The facts are named after the villager, so that two of them may use the same template. `voice`: the land whose way of speaking it takes. */
+  make(folk: FolkId, voice?: RegionId): TalkDraft;
 }
 
-export const TALK_TEMPLATES: readonly TalkTemplate[] = [
+const PLAIN: ReadonlyArray<Omit<TalkTemplate, 'id' | 'make'> & { id: keyof (typeof VOICES)['coast']; make(folk: FolkId): TalkDraft }> = [
   {
     id: 'greeting',
     label: 'Greeting',
@@ -98,3 +101,11 @@ export const TALK_TEMPLATES: readonly TalkTemplate[] = [
     }),
   },
 ];
+
+export const TALK_TEMPLATES: readonly TalkTemplate[] = PLAIN.map((t) => ({
+  ...t,
+  make: (folk, voice = 'vale') => {
+    const { nodes, texts } = t.make(folk);
+    return { nodes, texts: voice === 'vale' ? texts : { ...texts, ...VOICES[voice][t.id] } };
+  },
+}));

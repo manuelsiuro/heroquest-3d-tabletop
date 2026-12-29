@@ -7,6 +7,7 @@ import { questById } from '../content/quests';
 import { RECKONING } from '../content/reckoning';
 import { captiveKey } from '../content/sidequests';
 import type { FolkId } from '../content/world/folk';
+import { regionOfQuest } from '../content/world/regions';
 
 /** A piece of text that is translated when shown, so a language switch re-translates history. */
 export type TextRef = { k: string; p?: Record<string, TextParam> };
@@ -20,8 +21,17 @@ export function tr(r: TextRef): string {
   return t(r.k, p);
 }
 
-/** What a quest of the campaign is called by its place in it. */
-export const chapterName = (order: number): string => (order ? t('campaign.chapter', { n: order }) : t('campaign.prologue'));
+/** A chapter's number in its land's story, from 1; 0: Harrow Vale's prologue. (The other lands' `order` tells how hard one is: they skip a number.) */
+export function chapterNo(id: string): number {
+  const land = regionOfQuest(id);
+  const i = land?.chapters.findIndex((q) => q.id === id) ?? -1;
+  return i < 0 ? questById(id).order : land?.id === 'vale' ? i : i + 1;
+}
+/** What it is called by its place in the story. */
+export const chapterName = (id: string): string => {
+  const n = chapterNo(id);
+  return n ? t('campaign.chapter', { n }) : t('campaign.prologue');
+};
 
 /** What a Reckoning is called (content/reckoning.ts), and what the company that is in it is. */
 export const reckoningName = (cycle: number): string => (cycle <= RECKONING.hardest ? t(`reckoning.name.${cycle}`) : t('reckoning.name.more', { n: cycle }));

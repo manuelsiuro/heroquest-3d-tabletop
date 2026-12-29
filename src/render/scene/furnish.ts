@@ -578,7 +578,7 @@ export class Furnishings {
     const b = this.b;
     const r = rng(b.w * 29 + b.h * 7);
     const floor: number[] = [];
-    for (let i = 0; i < b.w * b.h; i++) if (b.region[i] > 0 && !b.solid[i]) floor.push(i);
+    for (let i = 0; i < b.w * b.h; i++) if (b.region[i] >= (this.biome.open ? 0 : 1) && !b.solid[i]) floor.push(i);
     const want = Math.max(1, Math.round((floor.length * per100) / 100));
     const chosen: number[] = [];
     for (let tries = 0; tries < want * 30 && chosen.length < want; tries++) {

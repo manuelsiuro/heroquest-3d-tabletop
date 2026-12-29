@@ -21,10 +21,11 @@ PEWTER = '#8d949c'
 traders.PORTRAIT.update(reeve=(0.82, 0.7, -16), innkeeper=(0.8, 0.74, -18), priest=(0.82, 0.72, -14), shepherd=(0.78, 0.72, -20), burner=(0.8, 0.72, -16), keeper=(0.79, 0.72, -18), pell=(0.68, 0.58, -16), wendle=(0.73, 0.56, -16))
 
 
-def villager(name, size, base=0.33, greeting=None, motion=None, **st):
+def villager(name, size, base=0.33, greeting=None, motion=None, band=PEWTER, portrait=None, **st):
+    """One of a village: `band` is the metal of the base, a colour for each land. portrait: the frame of the bust, as in PORTRAIT."""
     m = dict(cast='hands', clips=dict(cheer=greeting or greet()), flare='#ffc46a', **(motion or {}))
-    f = Folk(name, size, base, base_kind='hero', base_color=PEWTER, motion=m, **st)
-    f.fig.portrait = traders.PORTRAIT[name]
+    f = Folk(name, size, base, base_kind='hero', base_color=band, motion=m, **st)
+    f.fig.portrait = portrait or traders.PORTRAIT[name]
     return f
 
 

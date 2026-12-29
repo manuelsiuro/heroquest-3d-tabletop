@@ -257,8 +257,8 @@ export function applyDraft(c: ScenarioChapter, folk: FolkId, draft: TalkDraft, m
   return change(base, folk, [...first, ...old, ...added.filter((n) => !first.includes(n))], texts);
 }
 
-/** What someone of the vale says, to be adapted. */
-export function valeDraft(folk: FolkId): TalkDraft {
+/** What someone of a land says in the game, to be adapted. */
+export function ownDraft(folk: FolkId): TalkDraft {
   const nodes = structuredClone([...talksOf({ world: true }, folk)]);
   const texts: Record<string, LocaleText> = {};
   for (const n of nodes)
@@ -284,7 +284,7 @@ export function withoutUnmet(draft: TalkDraft, known: readonly string[]): TalkDr
     const reached = reachable(nodes);
     nodes = nodes.filter((n) => reached.has(n.id));
   }
-  // (what the vale's map and blessings read means nothing elsewhere)
+  // (what a land’s map and blessings read means nothing elsewhere)
   const { asked } = talkFacts(nodes);
   const useful = (r: Reply): Reply => patched<Reply>(r, { facts: r.facts?.filter((f) => asked.includes(f) || !/^(know|bless):/.test(f)) });
   return { texts: draft.texts, nodes: nodes.map((n) => ({ ...n, replies: n.replies.length ? n.replies.map(useful) : [newReply('bye')] })) };

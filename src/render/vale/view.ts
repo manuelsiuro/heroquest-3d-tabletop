@@ -1,8 +1,8 @@
-// The view over the vale's map: a camera that glides over the land after fingers, wheel and company,
+// The view over a land's map: a camera that glides over the land after fingers, wheel and company,
 // and comes close when somebody is met.
 
 import * as THREE from 'three';
-import { SHEET, toWorld, UNIT, type Land, type Pt } from './land';
+import { UNIT, type Land, type Pt } from './land';
 
 /** How steeply the view looks down: over the land, and close to somebody met. */
 const PITCH = { over: 0.92, close: 0.66 };
@@ -43,7 +43,7 @@ export interface View {
 /** `onTap`: the canvas was touched at these pixels, without a drag. `survey`: it may stand as far off as `whole` needs. */
 export function createView(canvas: HTMLCanvasElement, land: Land, onTap: (x: number, y: number) => void, survey = false): View {
   const cam = new THREE.PerspectiveCamera(32, 1, 0.5, survey ? 160 : 60);
-  const [W, H] = [SHEET.w * UNIT, SHEET.h * UNIT];
+  const [W, H] = land.size;
   const eye = { x: 0, z: 0, d: DIST.start, y: 0.4, tilt: PITCH.over };
   const goal = { ...eye };
   /** How far off the view was before it came close to somebody. */
@@ -56,7 +56,7 @@ export function createView(canvas: HTMLCanvasElement, land: Land, onTap: (x: num
     goal.x = Math.min(W / 2 - 0.5, Math.max(-W / 2 + 0.5, goal.x));
     goal.z = Math.min(H / 2 + 0.4, Math.max(-H / 2 + 0.6, goal.z));
     // the view rises with the land, or a high place would not be where one looks
-    goal.y = land.lie(goal.x / UNIT + SHEET.w / 2, goal.z / UNIT + SHEET.h / 2) + 0.12;
+    goal.y = land.lie(goal.x / UNIT + land.sheet.w / 2, goal.z / UNIT + land.sheet.h / 2) + 0.12;
   };
 
   const touches = new Map<number, Pt>();
@@ -117,7 +117,7 @@ export function createView(canvas: HTMLCanvasElement, land: Land, onTap: (x: num
     busy: () => touches.size > 0 || AXES.some((a) => Math.abs(goal[a] - eye[a]) >= 0.0005),
     follow(at, far) {
       if (far) goal.d = far;
-      [goal.x, goal.z] = toWorld(...at);
+      [goal.x, goal.z] = land.toWorld(...at);
       clampGoal();
     },
     approach(at, size) {

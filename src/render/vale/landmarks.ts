@@ -1,4 +1,4 @@
-// The vale's own landmarks, small models that only its map has (render/vale/things.ts says where they
+// The vale's own landmarks, small models that only its map has (lands/valeThings.ts says where they
 // stand): what tells one place from another at a glance. Built like models/ruins.ts, at the houses'
 // scale: merged meshes by material, front to +Z.
 

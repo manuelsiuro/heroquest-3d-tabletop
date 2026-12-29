@@ -1,10 +1,11 @@
-// The sun (or moon) and sky over the vale's map: they change with the hour and the weather, and the
+// The sun (or moon) and sky over a land's map: they change with the hour and the weather, and the
 // sun's shadows follow the view.
 
 import * as THREE from 'three';
 import type { Weather } from '../../content/world/weather';
 import type { Quality } from '../types';
 import { easeLight, type Skylight } from './hours';
+import type { LandRecipe } from './recipe';
 
 /** The seconds the light takes from one hour or weather to the next. */
 const DAWN = 2;
@@ -21,7 +22,7 @@ export interface Sun {
   aim(eye: { x: number; z: number; d: number }, aspect: number): void;
 }
 
-export function createSun(scene: THREE.Scene, u: Skylight, quality: Quality, shadows: boolean): Sun {
+export function createSun(scene: THREE.Scene, recipe: LandRecipe, u: Skylight, quality: Quality, shadows: boolean): Sun {
   const sun = new THREE.DirectionalLight(0xffffff, 2);
   const sky = new THREE.HemisphereLight(0xffffff, 0x554433, 1);
   sun.castShadow = shadows;
@@ -49,7 +50,7 @@ export function createSun(scene: THREE.Scene, u: Skylight, quality: Quality, sha
     ease(dt, atOnce) {
       // by time, not by frame, and the last of it at once: the light ends where the hour and the weather want it
       shade = atOnce ? 0 : Math.max(0, shade - dt);
-      easeLight(u, sun, sky, room, from, watch, weather, shade ? 1 - Math.exp(-dt * 3) : 1);
+      easeLight(recipe, u, sun, sky, room, from, watch, weather, shade ? 1 - Math.exp(-dt * 3) : 1);
     },
     aim({ x, z, d }, aspect) {
       // the shadows cover what is in view

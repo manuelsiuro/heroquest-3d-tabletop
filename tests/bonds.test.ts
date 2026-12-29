@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import { BOND, BOND_RANKS, heroesOf, PAIR_IDS } from '../src/content/bonds';
 import { FIRE_IDS, FIRESIDE, pairOfTalk, type FireId } from '../src/content/fireside';
 import { QUESTS, questById } from '../src/content/quests';
-import { TALKS } from '../src/content/world/talks';
 import { bondsAfter, countBonds, pairOf, questBonds, raiseBonus, rankOf, type Bonds } from '../src/engine/bonds';
 import { finishQuest, newCampaign, type Campaign } from '../src/engine/campaign';
 import { bondsOf, fireLines, talkOver, talksWaiting, toldLines, type FireWay } from '../src/engine/fireside';
@@ -19,6 +18,7 @@ import { LANGS, t } from '../src/i18n';
 import { en } from '../src/i18n/en';
 import { ASHGATE } from './fixtures/quests';
 import { calm, of, place, revive, run } from './helpers';
+import { TALKS } from '../src/content/world/regions/vale/talks';
 
 const TOP = BOND.ranks[BOND.ranks.length - 1];
 const allAt = (points: number): Bonds => ({ points: Object.fromEntries(PAIR_IDS.map((p) => [p, points])), told: {} });
@@ -177,6 +177,7 @@ describe('the talks by the fire', () => {
       ...Object.values(TALKS).flatMap((nodes) => nodes.flatMap((n) => n.replies.flatMap((r) => r.facts ?? []))),
       ...['wolves', 'burners', 'sisters', 'barrow', 'pass', 'crown'].map((q) => `won:${q}`),
       ...FIRE_IDS.map((id) => `fire:${id}`),
+      'land:away',
     ]);
     for (const id of FIRE_IDS) {
       const { needs, lines, ask, end = [] } = FIRESIDE[id];

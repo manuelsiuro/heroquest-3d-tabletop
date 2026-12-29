@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { learners, newCampaign, resolvePendingTrinket, type Campaign } from "./engine/campaign";
+import { regionIn } from "./content/world/regions";
 import { audio } from "./game/audio";
 import { useSettings } from "./game/settings";
 import { voice } from "./game/voice";
@@ -13,6 +14,7 @@ import { Title } from "./ui/screens/Title";
 import { dailyOf } from "./engine/daily";
 import { recordEnd } from "./game/record";
 import { earnDeed } from "./game/book";
+import { deedOfWay } from "./content/deeds";
 import { beginAgain, mayBeginAgain } from "./engine/reckoning";
 import { cycleOf, stepsHarder } from "./content/reckoning";
 import { ledgerOf, ledgerWaits, settleLedger } from "./engine/ending";
@@ -267,7 +269,8 @@ function CurrentScreen({ session, onLog, onHelp, onSettings }: ScreenProps) {
             story={campaign.stories?.[screen.story ?? -1]}
             onDecide={(way) => {
               updateCampaign(settleLedger(campaign, way));
-              earnDeed(`ledger_${way}`, Date.now());
+              const deed = deedOfWay(regionIn(campaign).ending.fact, way);
+              if (deed) earnDeed(deed, Date.now());
             }}
             onLater={() => setScreen({ id: "camp" })}
             doors={[
@@ -378,7 +381,7 @@ function Ending({ session, screen }: { session: Session; screen: Extract<Screen,
   const { day, end, before } = screen;
   const onMap = !day && fromMap(before, end.state.questId);
   // the king has just fallen: his ledger comes before anything else
-  const ends = !day && end.won && end.state.questId === "throne" && campaign !== null && ledgerWaits(campaign);
+  const ends = !day && end.won && campaign !== null && end.state.questId === regionIn(campaign).ending.chapter && ledgerWaits(campaign);
   return (
     <Results
       end={end}

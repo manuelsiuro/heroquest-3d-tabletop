@@ -14,6 +14,11 @@ import { Action, GameEvent, GameState, HeroClass, QuestDef, SidequestKind } from
 import type { Campaign } from '../src/engine/campaign';
 import { newCampaign } from '../src/engine/campaign';
 import { newWorld, type World } from '../src/engine/vale';
+import { en } from '../src/i18n/en';
+import coast from '../src/i18n/regions/coast.en';
+import deep from '../src/i18n/regions/deep.en';
+import dunes from '../src/i18n/regions/dunes.en';
+import rime from '../src/i18n/regions/rime.en';
 
 export const hero = heroById;
 export const W = (s: GameState) => boardOfState(s).w;
@@ -147,3 +152,6 @@ export function memoryStorage(fits: (value: string, key: string, held: Map<strin
   };
   return mem;
 }
+
+/** The keys of the game's texts, but for those that are another land's than Harrow Vale (tests/regions.test.ts). */
+export const KEYS = Object.keys(en).filter((k) => ![coast, deep, dunes, rime].some((land) => k in land));

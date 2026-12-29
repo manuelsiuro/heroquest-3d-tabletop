@@ -2,25 +2,18 @@
 // hollows on the days that bring it; smoke over chimneys and fires.
 
 import * as THREE from 'three';
-import { PLACES, TRACKS, type PlaceId } from '../../content/world/places';
 import { rng, smoothstep, vnoise } from '../../lib/math';
 import type { Skylight } from './hours';
-import { LAKE, roadLine, SHEET, SQUARES, toWorld, type Land, type Pt } from './land';
+import type { Land, Pt } from './land';
 import { tufts } from './puffs';
 import type { Own } from './stage';
 
 /** Tiles the company sees round the places and roads it knows, and over how many the cloud thickens. */
 const SIGHT = 7.2;
 const THICKENS = 4;
-/** The veil: how thick the cloud lies, one point to two tiles. */
-const [VW, VH] = [SHEET.w / 2, SHEET.h / 2];
-
-/** Points all over the vale, west of the dead city. */
-const VALE_WIDE: Pt[] = Array.from({ length: 12 * 9 }, (_, i): Pt => [3 + (i % 12) * 7.6, 3 + Math.floor(i / 12) * 8.2]);
-
 export interface Clouds {
-  /** Tells what the company knows; the cloud lifts off it (`bare`: off all of the land). */
-  uncover(seen: readonly PlaceId[], fromCrown: boolean, bare: boolean): void;
+  /** Tells what the company knows; the cloud lifts off it (`beacon`: off all that one sees by it; `bare`: off all of the land). */
+  uncover(seen: readonly string[], beacon: boolean, bare: boolean): void;
   /** Moves the cloud that is lifting; true while it does. */
   update(dt: number, atOnce: boolean): boolean;
   /** Whether it is lifting. */
@@ -36,10 +29,10 @@ function layMist(scene: THREE.Scene, land: Land, wool: THREE.Texture, u: Skyligh
   const low: number[] = [];
   const m = rng(88);
   for (let tries = 0; tries < 900 && low.length < 110 * 4; tries++) {
-    const [x, y] = [m() * SHEET.w, m() * SHEET.h];
+    const [x, y] = [m() * land.sheet.w, m() * land.sheet.h];
     const damp = smoothstep(7, 2, land.river(x, y)) * 0.8 + vnoise(x * 0.09, y * 0.09, 14) * 0.5;
     if (m() > damp * (1 - land.mountain(x, y))) continue;
-    const [wx, wz] = toWorld(x, y);
+    const [wx, wz] = land.toWorld(x, y);
     low.push(wx, land.height(x, y) + 0.12 + m() * 0.1, wz, 1 + m() * 0.8);
   }
   const mist = tufts(
@@ -56,7 +49,7 @@ void main() {
   stand(spot.xyz + vec3(sin(t) * 0.6, 0.0, cos(t * 0.7) * 0.2), uMist < 0.02 ? vec2(0.0) : vec2(spot.w * 1.25, spot.w * 0.5));
 }`,
     { spot: new THREE.InstancedBufferAttribute(new Float32Array(low), 4) },
-    '#e9ecee',
+    land.recipe.wool.mist,
     6,
     { uMist: u.uMist },
   );
@@ -67,15 +60,18 @@ void main() {
 }
 
 export function createClouds(scene: THREE.Scene, land: Land, wool: THREE.Texture, u: Skylight, own: Own): Clouds {
+  const { sheet, recipe } = land;
+  /** The veil: how thick the cloud lies, one point to two tiles. */
+  const [VW, VH] = [sheet.w / 2, sheet.h / 2];
   // ---- the bank: far tufts first, so that each nearer one lies over them
   const r = rng(515);
   const spots: Array<{ x: number; y: number; at: THREE.Vector3; size: number }> = [];
-  for (let y = 0; y < SHEET.h + 1; y += 2.7)
-    for (let x = (Math.round(y / 2.7) % 2) * 1.6; x < SHEET.w + 1; x += 3.1) {
+  for (let y = 0; y < sheet.h + 1; y += 2.7)
+    for (let x = (Math.round(y / 2.7) % 2) * 1.6; x < sheet.w + 1; x += 3.1) {
       const [px, py] = [x + (r() - 0.5) * 1.5, y + (r() - 0.5) * 1.1];
       // over the highest ground near it, so that no peak shows through
-      const top = Math.max(...[-2, 0, 2].flatMap((dx) => [-2, 0, 2].map((dy) => land.height(px + dx, py + dy))));
-      const [wx, wz] = toWorld(px, py);
+      const top = Math.max(...[-2, 0, 2].flatMap((dx) => [-2, 0, 2].map((dy) => land.surface(px + dx, py + dy))));
+      const [wx, wz] = land.toWorld(px, py);
       spots.push({ x: px, y: py, at: new THREE.Vector3(wx, top + 0.16 + vnoise(px * 0.16, py * 0.16, 6) * 0.35 + r() * 0.1, wz), size: 0.6 + vnoise(px * 0.16, py * 0.16, 6) ** 2 * 0.6 + r() * 0.12 + land.mountain(px, py) * 0.25 });
     }
   spots.sort((a, b) => a.at.z - b.at.z);
@@ -104,7 +100,7 @@ void main() {
   vTone *= 0.93 + 0.09 * sin(spot.x * 1.1 + sin(spot.z * 0.9) * 1.6) * sin(spot.z * 1.5 + spot.x * 0.4);
 }`,
     { spot, thick },
-    '#f1f0ee',
+    land.recipe.wool.bank,
     5,
   );
   bank.renderOrder = 6;
@@ -119,7 +115,9 @@ void main() {
   for (let j = 0; j < VH; j++) for (let i = 0; i < VW; i++) veilData[(j * VW + i) * 2 + 1] = land.mountain(i * 2 + 1, j * 2 + 1) * 255;
 
   let known: Pt[] = [];
+  let open = false;
   const over = (x: number, y: number) => {
+    if (open) return 0;
     let d = Infinity;
     for (const [kx, ky] of known) d = Math.min(d, Math.hypot(kx - x, ky - y));
     const t = smoothstep(SIGHT, SIGHT + THICKENS, d + (vnoise(x * 0.24, y * 0.24, 2) - 0.5) * 4);
@@ -137,17 +135,14 @@ void main() {
     veil,
     over,
     lifting: () => lifting,
-    uncover(seen, fromCrown, bare) {
-      known = seen.map((p) => [PLACES[p].x, PLACES[p].y]);
-      // from the quay the company sees across the flood
-      if (seen.includes('sunken')) known.push([LAKE.x, LAKE.y]);
-      // and from the forge, all the squares between
-      if (seen.includes('cinders')) known.push(...SQUARES.map(({ x, y }): Pt => [x, y]), [117.6, 36.4]);
-      // and from the burning beacon all of the vale, up to its hills
-      if (fromCrown) known.push(...VALE_WIDE);
-      for (const t of TRACKS) if (seen.includes(t.a) && seen.includes(t.b)) known.push(...roadLine(t.a, t.b).filter((_, i) => i % 6 === 0));
-      for (let j = 0; j < VH; j++) for (let i = 0; i < VW; i++) want[0][j * VW + i] = bare ? 0 : over(i * 2 + 1, j * 2 + 1);
-      spots.forEach((p, i) => (want[1][i] = bare ? 0 : over(p.x, p.y)));
+    uncover(seen, beacon, bare) {
+      open = bare;
+      known = seen.map((p) => [recipe.places[p].x, recipe.places[p].y]);
+      known.push(...(recipe.sight?.(seen) ?? []));
+      if (beacon) known.push(...recipe.beacon!.over);
+      for (const [t, line] of land.roads) if (seen.includes(t.a) && seen.includes(t.b)) known.push(...line.filter((_, i) => i % 6 === 0));
+      for (let j = 0; j < VH; j++) for (let i = 0; i < VW; i++) want[0][j * VW + i] = over(i * 2 + 1, j * 2 + 1);
+      spots.forEach((p, i) => (want[1][i] = over(p.x, p.y)));
       lifting = true;
     },
     update(dt, atOnce) {

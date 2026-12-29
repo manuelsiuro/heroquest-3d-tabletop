@@ -6,11 +6,11 @@ import type { FindId } from '../content/finds/finds';
 import { isRelic } from '../content/finds/legends';
 import { setOf, setRule } from '../content/finds/sets';
 import { findsHeld } from '../content/finds/sum';
-import { QUESTS } from '../content/quests';
 import { cycleOf } from '../content/reckoning';
+import { MAX_LEVEL } from '../content/growth';
 import { ORDERS, ORDER_IDS, orderPrice, type OrderId } from '../content/orders';
 import { fittingsOf, PART_IDS, type PartId, type Parts } from '../content/trophies';
-import { companyGold, companyPays, firstWin, type Campaign } from './campaign';
+import { companyGold, companyPays, firstWin, stepOf, type Campaign } from './campaign';
 import { isRune, receiveFind, takeOne } from './finds/carry';
 import { bestFor } from './finds/worth';
 import { withHero } from './party';
@@ -24,11 +24,11 @@ export const huntOf = (c: Campaign, questId: string): number => trophiesLeft(pou
 
 // ---------------------------------------------------------------- orders
 
-/** The chapters that open orders: those won, in the Reckonings before this one too, and those a scenario's company brought. */
-const chaptersOf = (c: Campaign): number => (cycleOf(c) - 1) * QUESTS.length + c.completed.length + (c.past ?? 0);
+/** The chapters that open orders: those won (as Harrow Vale's ten count them, whatever the land), in the Reckonings before this one too, and those a scenario's company brought. */
+const chaptersWon = (c: Campaign): number => (cycleOf(c) - 1) * MAX_LEVEL + stepOf(c) + (c.past ?? 0);
 
 /** Chapters still to win before an order is taken (0: it is). */
-export const ordersIn = (c: Campaign, id: OrderId): number => Math.max(0, ORDERS[id].chapters - chaptersOf(c));
+export const ordersIn = (c: Campaign, id: OrderId): number => Math.max(0, ORDERS[id].chapters - chaptersWon(c));
 
 export interface PartNeed {
   part: PartId;

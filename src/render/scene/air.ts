@@ -8,15 +8,21 @@ import { radialTexture } from '../materials';
 import type { FogOfWar } from './fog';
 import { rng } from '../../lib/math';
 
-/** Each air's motes: how high they drift, their rise (one draw of the seeded random), size, opacity, whether they glow, and how many more there are of them. */
-const AIR: Record<Air, { top: number; rise: (r: () => number) => number; size: number; opacity: number; glow?: boolean; many?: number }> = {
+/** Each air's motes: how high they drift, their rise (one draw of the seeded random), size, opacity, whether they glow, how many more there are of them, and the wind that drives them (tiles a second along x and z). */
+const AIR: Record<Air, { top: number; rise: (r: () => number) => number; size: number; opacity: number; glow?: boolean; many?: number; wind?: [number, number]; streak?: true }> = {
   dust: { top: 2.4, rise: (r) => (r() - 0.5) * 0.03, size: 0.035, opacity: 0.3 },
   embers: { top: 2.4, rise: (r) => 0.12 + r() * 0.3, size: 0.045, opacity: 0.9, glow: true },
   mist: { top: 0.35, rise: (r) => (r() - 0.5) * 0.03, size: 1.5, opacity: 0.022 },
   leaves: { top: 2.6, rise: (r) => -0.06 - r() * 0.12, size: 0.05, opacity: 0.8 },
   snow: { top: 3.2, rise: (r) => -0.16 - r() * 0.2, size: 0.05, opacity: 0.85 },
-  rain: { top: 3.4, rise: (r) => -5 - r() * 2, size: 0.5, opacity: 0.75, many: 4 },
+  rain: { top: 3.4, rise: (r) => -5 - r() * 2, size: 0.5, opacity: 0.75, many: 4, streak: true },
+  drizzle: { top: 3, rise: (r) => -2.6 - r() * 1.2, size: 0.24, opacity: 0.6, many: 3, streak: true },
   ash: { top: 2.4, rise: (r) => -0.05 - r() * 0.1, size: 0.035, opacity: 0.3 },
+  sand: { top: 1.5, rise: (r) => (r() - 0.5) * 0.5, size: 0.05, opacity: 0.6, many: 6, wind: [3.4, 1.5] },
+  flurry: { top: 1.3, rise: (r) => -0.05 - r() * 0.12, size: 0.04, opacity: 0.75, wind: [0.7, 0.3] },
+  spray: { top: 1.8, rise: (r) => (r() - 0.6) * 0.2, size: 0.03, opacity: 0.4, wind: [-0.4, -0.3] },
+  spores: { top: 2.4, rise: (r) => (r() - 0.4) * 0.08, size: 0.05, opacity: 0.55 },
+  fireflies: { top: 1.5, rise: (r) => (r() - 0.5) * 0.12, size: 0.075, opacity: 0.85, glow: true, many: 0.6 },
 };
 
 /** A falling drop: a thin streak, fading upwards. */
@@ -81,17 +87,18 @@ export class AirMotes {
     const def = AIR[kind];
     this.top = def.top;
     count = Math.round(count * (def.many ?? 1));
-    if (kind === 'rain') this.streak = streakTexture();
+    if (def.streak) this.streak = streakTexture();
     const r = rng(seed);
+    const [wx, wz] = def.wind ?? [0, 0];
     const pos = new Float32Array(count * 3);
     this.vel = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       pos[i * 3] = (r() - 0.5) * w;
       pos[i * 3 + 1] = this.top * r();
       pos[i * 3 + 2] = (r() - 0.5) * d;
-      this.vel[i * 3] = (r() - 0.5) * 0.08;
+      this.vel[i * 3] = (r() - 0.5) * 0.08 + wx * (0.7 + (i % 7) * 0.1);
       this.vel[i * 3 + 1] = def.rise(r);
-      this.vel[i * 3 + 2] = (r() - 0.5) * 0.08;
+      this.vel[i * 3 + 2] = (r() - 0.5) * 0.08 + wz * (0.7 + (i % 5) * 0.12);
     }
     this.geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.mat = new THREE.PointsMaterial({

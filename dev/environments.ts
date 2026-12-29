@@ -6,7 +6,7 @@
 // costs: draw calls, triangles, the frame's CPU time and the frame rate.
 import { panel, query, readout } from './kit/page';
 import { questById, QUESTS } from '../src/content/quests';
-import type { Weather } from '../src/content/world/weather';
+import type { BoardWeather } from '../src/content/world/weather';
 import { WORLD_QUESTS } from '../src/content/world/quests';
 import { isWorld, placeQuestId, WILD_KINDS, WILDS, wildId } from '../src/content/world/ids';
 import { newCampaign } from '../src/engine/campaign';
@@ -26,7 +26,7 @@ let view = (query.get('view') as CameraView | null) ?? 'iso';
 /** The written quests, then delve floors of each size, the room shape gallery (every shape in turn), and the two stress maps. */
 const SCENES = [
   ...QUESTS.map((q) => q.id),
-  // the vale: its places, and an ambush of each kind on each land (`hour=0..3`: morning, noon, dusk, night; `weather=mist`, `rain` or `snow`)
+  // the lands: their places, and an ambush of each kind on each kind of country
   ...[...WORLD_QUESTS.values()].map((q) => placeQuestId(q.id, Math.max(1, q.order))),
   ...WILDS.flatMap((land) => WILD_KINDS.map((_, k) => wildId(land, 3, 5 + k))),
   delveId({ size: 'long', floors: 3, floor: 0, seed: 1 }),
@@ -56,7 +56,7 @@ async function show(index: number) {
   const s = createGame(quest, party, 7, { hour: Number(query.get('hour') ?? 1) });
   await loadFigures(gameFigures(s));
   world?.dispose();
-  world = new World(canvas, { quality, reducedMotion: query.flag('rm'), shake: false, weather: (query.get('weather') as Weather | null) ?? undefined, onPick: () => {} });
+  world = new World(canvas, { quality, reducedMotion: query.flag('rm'), shake: false, weather: (query.get('weather') as BoardWeather | null) ?? undefined, onPick: () => {} });
   const t0 = performance.now();
   if (revealAll) {
     const all = new Uint8Array(quest.map.length * quest.map[0].length).fill(1);
@@ -147,6 +147,16 @@ scene.select(
   sceneName(SCENES[current], current),
   (v) => void show(Number(v.split(' ')[0])),
 );
+// an open-air board at the four watches and under any sky
+const HOURS = ['morning', 'noon', 'dusk', 'night'];
+scene.select('Hour', HOURS, HOURS[Number(query.get('hour') ?? 1)], (v) => {
+  query.set('hour', HOURS.indexOf(v));
+  void show(current);
+});
+scene.select('Weather', ['clear', 'mist', 'rain', 'snow', 'sand', 'drizzle'], query.get('weather') ?? 'clear', (v) => {
+  query.set('weather', v);
+  void show(current);
+});
 scene.switch('Fog as in the game', !revealAll, (on) => {
   revealAll = !on;
   query.set('fog', on);
@@ -283,3 +293,13 @@ const hazards = ui.section('Hazards');
 for (const [name, fn] of hz) hazards.button(name, fn);
 hazards.note('Cracks, then Fall: a chasm opens. Masonry, then Stones: rubble falls. Flood: the water spreads.');
 void show(current);
+// for scripts that look at many boards in a row; a place goes by its name alone
+Object.assign(window, {
+  __show: (id: string, look: Record<string, string | number | null>) => {
+    for (const [k, v] of Object.entries(look)) query.set(k, v);
+    const at = SCENES.findIndex((s) => s === id || s.startsWith(`${id}@`));
+    // (an ambush needs no place in the list: its board comes from its id)
+    return show(at < 0 ? SCENES.push(id) - 1 : at);
+  },
+  __wholeMap: wholeMap,
+});

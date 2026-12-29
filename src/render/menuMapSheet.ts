@@ -302,4 +302,12 @@ const GLYPHS: Record<Biome, (g: Ctx2D, x: number, y: number) => void> = {
   forest: () => {},
   peaks: () => {},
   streets: () => {},
+  shore: () => {},
+  skerries: () => {},
+  dunes: () => {},
+  canyon: () => {},
+  tundra: () => {},
+  glacier: () => {},
+  greendeep: () => {},
+  mire: () => {},
 };

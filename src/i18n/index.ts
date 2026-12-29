@@ -140,6 +140,9 @@ export function hasKey(key: string): boolean {
 /** A quest's trigger message (`msg.*`), in the words of that quest when it has its own (`msg.<id>.<quest>`). */
 export const messageKey = (key: string, questId: string): string => (hasKey(`${key}.${questId}`) ? `${key}.${questId}` : key);
 
+/** A text of the game's own as it is told to a company in this land: in other words (`<key>.away`) where Harrow Vale's would name its king or its villages. */
+export const landKey = (key: string, region: string | undefined): string => (region && region !== 'vale' && hasKey(`${key}.away`) ? `${key}.away` : key);
+
 /** What is told when a boss gets a second wind: its own words (`<boss name>.phase`), or the common ones. */
 export const phaseKey = (name: string | undefined, common: string): string => (name && hasKey(`${name}.phase`) ? `${name}.phase` : common);
 

@@ -17,6 +17,7 @@ import { objectiveProgress } from '../src/ui/objective';
 import { questT, questText } from '../src/ui/text';
 import { kitFor, playQuest } from '../bot/bot';
 import { ok, place } from './helpers';
+import { VALE_LANDS } from '../src/content/world/regions/vale/ids';
 
 /** The n-th ambush of a kind on a land. */
 const idOf = (kind: WildKind, n = 1, level = 3, land: (typeof WILDS)[number] = 'forest') => wildId(land, level, n * WILD_KINDS.length + WILD_KINDS.indexOf(kind));
@@ -30,7 +31,7 @@ const quiet = (s: GameState) => {
 
 describe('the boards of the ambushes', () => {
   it('move WILD_GEN on when they change (a fight under way is dropped then: its board is made again from its id)', () => {
-    const boards = WILDS.flatMap((land) => Array.from({ length: 30 }, (_, seed) => questById(wildId(land, 1 + (seed % 9), seed + 1))));
+    const boards = VALE_LANDS.flatMap((land) => Array.from({ length: 30 }, (_, seed) => questById(wildId(land, 1 + (seed % 9), seed + 1))));
     // (not the foes' own dice and Body: how hard those yet to come are may be tuned under a fight)
     const ground = JSON.stringify(boards, (key, v) => (key === 'atk' || key === 'body' ? undefined : v));
     expect([WILD_GEN, hash(ground)]).toEqual([1, 1197062258]);
@@ -203,7 +204,7 @@ describe('their words', () => {
 describe('how hard they are', () => {
   it.each(WILD_KINDS)('%s: mostly won, not without a scare, and soon over', (kind) => {
     let [won, falls, rounds, n] = [0, 0, 0, 0];
-    for (const land of WILDS)
+    for (const land of VALE_LANDS)
       for (const level of [1, 3, 5, 7, 9])
         // (the first dozen are easier than most: 24 come out as a hundred do)
         for (let seed = 1; seed <= 24; seed++, n++) {
@@ -216,5 +217,11 @@ describe('how hard they are', () => {
     expect(won / n).toBeLessThan(0.98);
     expect(falls / n).toBeGreaterThan(0.8);
     expect(rounds / n).toBeLessThan(13);
+  });
+
+  it.each(WILDS.filter((land) => !(VALE_LANDS as readonly string[]).includes(land)))('%s: no harder there than on the vale’s roads', { timeout: 120_000 }, (land) => {
+    let [won, n] = [0, 0];
+    for (const kind of WILD_KINDS) for (const level of [1, 5, 9]) for (let seed = 1; seed <= 4; seed++, n++) if (playQuest(idOf(kind, seed, level, land), kitFor(level, seed), seed).state.phase === 'won') won++;
+    expect(won / n).toBeGreaterThan(0.65);
   });
 });

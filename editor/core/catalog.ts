@@ -12,6 +12,8 @@ import { setOf } from '../../src/content/finds/sets';
 import { MONSTERS, type MonsterDef } from '../../src/content/monsters';
 import { TRADERS, type Trade, type TraderId } from '../../src/content/traders';
 import { FOLK_HOME, FOLK_IDS, type FolkId } from '../../src/content/world/folk';
+import type { RegionId } from '../../src/content/world/region';
+import { regionOf } from '../../src/content/world/regions';
 import {
   BELT_ITEMS,
   OPEN_AIR,
@@ -36,6 +38,7 @@ import {
 } from '../../src/engine/types';
 import { BIOME_DEFS } from '../../src/render/biomes';
 import { EN, FR } from './gameText';
+import { byLand, LAND_LABELS, type LandGroup } from './lands';
 import type { DoorPreset } from './types';
 import type { LocaleText } from '../../src/scenario/pack';
 
@@ -61,6 +64,14 @@ export const BIOME_CATALOG: Record<Biome, BiomeMeta> = {
   forest: { label: 'Forest', stone: BIOME_DEFS.forest.stone, accent: '#6f9a55', summary: 'Open air: trees for walls' },
   peaks: { label: 'Peaks', stone: BIOME_DEFS.peaks.stone, accent: '#b9c8d8', summary: 'Open air: cliffs & snow' },
   streets: { label: 'Streets', stone: BIOME_DEFS.streets.stone, accent: '#b8a888', summary: 'Open air: a dead city, broken houses' },
+  shore: { label: 'Shore', stone: BIOME_DEFS.shore.stone, accent: '#7fc4bd', summary: 'Open air: sand, dunes, tide pools & old hulls' },
+  skerries: { label: 'Skerries', stone: BIOME_DEFS.skerries.stone, accent: '#8fb4c4', summary: 'Open air: black rock, weed & surf' },
+  dunes: { label: 'Dunes', stone: BIOME_DEFS.dunes.stone, accent: '#f0c26a', summary: 'Open air: golden sand & half-buried stones' },
+  canyon: { label: 'Canyon', stone: BIOME_DEFS.canyon.stone, accent: '#e0805a', summary: 'Open air: red rock walls & dry riverbeds' },
+  tundra: { label: 'Tundra', stone: BIOME_DEFS.tundra.stone, accent: '#dfe8f0', summary: 'Open air: snow, stones & wind-bent pines' },
+  glacier: { label: 'Glacier', stone: BIOME_DEFS.glacier.stone, accent: '#8fd4f2', summary: 'Open air: blue ice & crevasses' },
+  greendeep: { label: 'Greendeep', stone: BIOME_DEFS.greendeep.stone, accent: '#7cc06a', summary: 'Open air: giant roots, ferns & stepped stone' },
+  mire: { label: 'Mire', stone: BIOME_DEFS.mire.stone, accent: '#5fd0c0', summary: 'Open air: black water, lily pads & glowing fungi' },
 };
 
 export interface ThemeMeta {
@@ -203,12 +214,20 @@ export interface HabitatFit {
   total: number;
 }
 
-/** Under the open sky no floor is dug, so the habitats name no such setting: those the vale's own places and ambushes there take their foes from. */
+/** Under the open sky no floor is dug, so the habitats name no such setting: those the lands' own places and ambushes there take their foes from, or most of them. */
 const OPEN_HOMES: Record<(typeof OPEN_AIR)[number], readonly HabitatId[]> = {
   village: ['warrens', 'orcholds', 'wilds'],
   forest: ['warrens', 'orcholds', 'wilds'],
   peaks: ['wilds', 'giants', 'warrens'],
   streets: ['crypts', 'tombs', 'orcholds'],
+  shore: ['shoals', 'warrens', 'crypts'],
+  skerries: ['shoals', 'crypts', 'wilds'],
+  dunes: ['tombs', 'wilds', 'serpents'],
+  canyon: ['wilds', 'serpents', 'warrens'],
+  tundra: ['giants', 'lair', 'warrens'],
+  glacier: ['lair', 'giants', 'crypts'],
+  greendeep: ['wilds', 'webs', 'warrens'],
+  mire: ['swamp', 'slimes', 'webs'],
 };
 
 /** Below this many kinds of the right strength a habitat has too little to draw from (the generator's own rule). */
@@ -317,41 +336,75 @@ export interface FolkMeta {
   label: string;
   title: string;
   /** Where the game's own quests have them. */
+  land: RegionId;
   home: string;
   short: string;
   color: string;
+  /** What the search box looks in: name, trade, village and land. */
+  search: string;
 }
 
-const FOLK_COLORS = ['#c9a66b', '#e0955a', '#b8b0d8', '#9cbf7a', '#a8806a', '#e8c35a', '#7fb0e6', '#8f9c88', '#d9c07a', '#b79be0'] as const;
+/** The people's colours in turn: neighbours in a village are easily told apart. */
+const folkColor = (i: number): string => `hsl(${(i * 137) % 360}, 45%, 66%)`;
 
 export const FOLK_CATALOG = Object.fromEntries(
   FOLK_IDS.map((id, i): [FolkId, FolkMeta] => {
     const label = EN[`folk.${id}.name`];
-    return [id, { label, title: EN[`folk.${id}.title`], home: FOLK_HOME[id] === 'alderwick' ? 'Alderwick' : 'Lastlight', short: initials(label), color: FOLK_COLORS[i] }];
+    const title = EN[`folk.${id}.title`];
+    const home = EN[`place.${FOLK_HOME[id]}.name`];
+    const land = regionOf(FOLK_HOME[id]).id;
+    return [id, { label, title, land, home, short: initials(label), color: folkColor(i), search: foldText(`${label} ${FR[`folk.${id}.name`]} ${title} ${home} ${LAND_LABELS[land]} ${id}`) }];
   })
 ) as Record<FolkId, FolkMeta>;
+
+/** The people whose name, trade, village or land has every word typed, village by village. */
+export function folkGroups(text = '', among: readonly FolkId[] = FOLK_IDS): Array<LandGroup<FolkId>> {
+  const found = among.filter((id) => matchesText(FOLK_CATALOG[id].search, text));
+  const homes = [...new Set(found.map((id) => FOLK_HOME[id]))];
+  return byLand(homes, (home) => regionOf(home).id).flatMap(({ land, label, items }) =>
+    items.map((home) => ({ land, label: `${label} · ${EN[`place.${home}.name`]}`, items: found.filter((id) => FOLK_HOME[id] === home) }))
+  );
+}
 
 export interface SceneryMeta {
   label: string;
   short: string;
   color: string;
   desc: string;
+  /** Whose land it is made for: it stands in any. */
+  land: RegionId;
   /** Its usual plot, and the smallest it is made for: along its front, and deep. */
   size: [number, number];
   min: [number, number];
 }
 
 export const SCENERY_CATALOG: Record<SceneryKind, SceneryMeta> = {
-  cottage: { label: 'Cottage', short: 'CTG', color: '#b8925a', desc: 'Daub walls, a thatched roof and a smoking chimney', size: [3, 3], min: [2, 2] },
-  inn: { label: 'Inn', short: 'INN', color: '#d09a4e', desc: 'Two floors, a sign over the door, casks and a bench', size: [5, 3], min: [4, 2] },
-  chapel: { label: 'Chapel', short: 'CHP', color: '#a9a69c', desc: 'Stone under slate, with a bell over the front', size: [4, 4], min: [3, 3] },
-  smithy: { label: 'Smithy', short: 'SMY', color: '#cc6d3e', desc: 'An open forge that lights the ground before it', size: [4, 3], min: [3, 3] },
-  menhir: { label: 'Standing Stone', short: 'STN', color: '#8d9484', desc: 'A tall mossy stone', size: [1, 1], min: [1, 1] },
-  tent: { label: 'Tent', short: 'TNT', color: '#b8a878', desc: 'Patched canvas on a pole', size: [2, 2], min: [2, 2] },
-  kiln: { label: 'Charcoal Kiln', short: 'KLN', color: '#8f6a4a', desc: 'An earth mound, smoking and glowing at its mouth', size: [2, 2], min: [2, 2] },
-  beacon: { label: 'Beacon', short: 'BCN', color: '#9c9589', desc: 'A round stone tower with an iron basket', size: [2, 2], min: [2, 2] },
-  cart: { label: 'Cart', short: 'CRT', color: '#96734a', desc: 'Two wheels and a load of sacks', size: [1, 1], min: [1, 1] },
-  cairn: { label: 'Cairn', short: 'CRN', color: '#8a8478', desc: 'A heap of flat stones', size: [1, 1], min: [1, 1] },
+  cottage: { label: 'Cottage', short: 'CTG', color: '#b8925a', desc: 'Daub walls, a thatched roof and a smoking chimney', land: 'vale', size: [3, 3], min: [2, 2] },
+  inn: { label: 'Inn', short: 'INN', color: '#d09a4e', desc: 'Two floors, a sign over the door, casks and a bench', land: 'vale', size: [5, 3], min: [4, 2] },
+  chapel: { label: 'Chapel', short: 'CHP', color: '#a9a69c', desc: 'Stone under slate, with a bell over the front', land: 'vale', size: [4, 4], min: [3, 3] },
+  smithy: { label: 'Smithy', short: 'SMY', color: '#cc6d3e', desc: 'An open forge that lights the ground before it', land: 'vale', size: [4, 3], min: [3, 3] },
+  menhir: { label: 'Standing Stone', short: 'STN', color: '#8d9484', desc: 'A tall mossy stone', land: 'vale', size: [1, 1], min: [1, 1] },
+  tent: { label: 'Tent', short: 'TNT', color: '#b8a878', desc: 'Patched canvas on a pole', land: 'vale', size: [2, 2], min: [2, 2] },
+  kiln: { label: 'Charcoal Kiln', short: 'KLN', color: '#8f6a4a', desc: 'An earth mound, smoking and glowing at its mouth', land: 'vale', size: [2, 2], min: [2, 2] },
+  beacon: { label: 'Beacon', short: 'BCN', color: '#9c9589', desc: 'A round stone tower with an iron basket', land: 'vale', size: [2, 2], min: [2, 2] },
+  cart: { label: 'Cart', short: 'CRT', color: '#96734a', desc: 'Two wheels and a load of sacks', land: 'vale', size: [1, 1], min: [1, 1] },
+  cairn: { label: 'Cairn', short: 'CRN', color: '#8a8478', desc: 'A heap of flat stones', land: 'vale', size: [1, 1], min: [1, 1] },
+  stilthouse: { label: 'Stilt House', short: 'STH', color: '#7f9aa0', desc: 'Grey boards on posts, clear of the tide, with steps down to the sand', land: 'coast', size: [3, 3], min: [3, 2] },
+  lighthouse: { label: 'Lighthouse', short: 'LTH', color: '#d8d4c8', desc: 'A round white tower with a lantern room', land: 'coast', size: [3, 3], min: [3, 3] },
+  hull: { label: 'Wrecked Hull', short: 'HUL', color: '#7a6450', desc: 'A ship on its side, its ribs showing', land: 'coast', size: [3, 2], min: [3, 2] },
+  netrack: { label: 'Net Rack', short: 'NET', color: '#9a8c6a', desc: 'Poles hung with nets to dry', land: 'coast', size: [2, 2], min: [2, 1] },
+  claybrick: { label: 'Clay House', short: 'CLY', color: '#d0a070', desc: 'Leaning mud walls, a flat roof and a blue door', land: 'dunes', size: [3, 3], min: [3, 2] },
+  awning: { label: 'Awning', short: 'AWN', color: '#c86a4a', desc: 'Striped cloth on poles, with wares laid out in its shade', land: 'dunes', size: [2, 2], min: [2, 2] },
+  obelisk: { label: 'Obelisk', short: 'OBL', color: '#c8a878', desc: 'A stone needle cut with signs', land: 'dunes', size: [1, 1], min: [1, 1] },
+  mirror: { label: 'Great Mirror', short: 'MIR', color: '#f0dc9a', desc: 'A polished disc on a stand, tilted to the sun', land: 'dunes', size: [1, 1], min: [1, 1] },
+  longhouse: { label: 'Longhouse', short: 'LNG', color: '#8a7360', desc: 'Log walls under a snowy roof, with carved beams', land: 'rime', size: [5, 3], min: [4, 3] },
+  icehut: { label: 'Ice Hut', short: 'ICE', color: '#c4e2f0', desc: 'Rings of cut snow round a small fire', land: 'rime', size: [2, 2], min: [2, 2] },
+  bonegate: { label: 'Bone Gate', short: 'BNG', color: '#e2d8c0', desc: 'Two great tusks that meet over a way, with a skull between', land: 'rime', size: [1, 1], min: [1, 1] },
+  frozenship: { label: 'Frozen Ship', short: 'FRZ', color: '#93b4c8', desc: 'A longship lifted by the ice that holds it', land: 'rime', size: [5, 2], min: [4, 2] },
+  roothouse: { label: 'Root House', short: 'RTH', color: '#7c9a5a', desc: 'A round door between the roots of a stump, moss for a roof', land: 'deep', size: [4, 3], min: [3, 3] },
+  treehouse: { label: 'Tree House', short: 'TRH', color: '#5f8a4e', desc: 'A hut on a round floor up a trunk, with steps winding to it', land: 'deep', size: [3, 3], min: [2, 2] },
+  giantcap: { label: 'Giant Mushroom', short: 'CAP', color: '#5fc0c8', desc: 'A cap as wide as a room, that glows underneath', land: 'deep', size: [2, 2], min: [1, 1] },
+  idol: { label: 'Idol', short: 'IDL', color: '#8d9a80', desc: 'A broad stone face under moss, with candles before it', land: 'deep', size: [2, 2], min: [1, 1] },
 };
 
 export interface FurnitureMeta {

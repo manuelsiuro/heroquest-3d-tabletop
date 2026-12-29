@@ -6,7 +6,7 @@
 
 import { CATALOGUE } from '../catalogue';
 import type { CreatureId } from './creatures';
-import { HABITATS, HABITAT_IDS, NAMED, type Habitat, type HabitatId } from './habitats';
+import { COUNTRIES, type CountryId, HABITATS, HABITAT_IDS, NAMED, type Habitat, type HabitatId } from './habitats';
 import { threatOf } from './threat';
 import { MONSTERS } from '../monsters';
 import type { Biome, VaultBiome, MonsterPlacement, MonsterType } from '../../engine/types';
@@ -63,11 +63,14 @@ export const habitatsFor = (biome: Biome, depth: number): HabitatId[] =>
     return (biome === 'throne' || (h.biomes as Biome[]).includes(biome)) && h.kinds.filter((k) => tierWeight(tierOf(k), depth) >= 1).length >= 3;
   });
 
-interface Haunting {
+/** Who lives in a habitat, or in a kind of open country. */
+const kindsOf = (home: HabitatId | CountryId): readonly CreatureId[] => (home in COUNTRIES ? COUNTRIES[home as CountryId] : HABITATS[home as HabitatId].kinds);
+
+interface Haunting<Home> {
   r: Rand;
   depth: number;
   /** The habitats that may hold rooms: one or two are drawn. */
-  homes: readonly HabitatId[];
+  homes: readonly Home[];
   /** The share of the rooms they hold, and the chance of a named foe. */
   share: number;
   named: number;
@@ -80,12 +83,12 @@ interface Haunting {
 }
 
 /** Hands some of a generated floor's rooms to habitats that suit it (dice of its own, so the rest of the floor comes out the same). */
-export const hauntFloor = (monsters: MonsterPlacement[], spec: DelveSpec, attempt: number, depth: number, biome: VaultBiome, roomOf: Haunting['roomOf']): HabitatId[] =>
+export const hauntFloor = (monsters: MonsterPlacement[], spec: DelveSpec, attempt: number, depth: number, biome: VaultBiome, roomOf: Haunting<HabitatId>['roomOf']): HabitatId[] =>
   hauntRooms(monsters, { r: floorRand(spec, attempt, STREAM.creatures), depth, homes: habitatsFor(biome, depth), share: HAUNT.share, named: HAUNT.named, room: HAUNT.room, roomOf });
 
 /** Hands some of the bands to habitats (in place) and returns the names of those drawn. */
-export function hauntRooms(monsters: MonsterPlacement[], { r, depth, homes: suited, share, named, room, later = [], roomOf }: Haunting): HabitatId[] {
-  const drawn: HabitatId[] = [];
+export function hauntRooms<Home extends HabitatId | CountryId>(monsters: MonsterPlacement[], { r, depth, homes: suited, share, named, room, later = [], roomOf }: Haunting<Home>): Home[] {
+  const drawn: Home[] = [];
   const homes = [...suited];
   const wanted = r() < HAUNT.second ? 2 : 1;
   while (drawn.length < wanted && homes.length) drawn.push(...homes.splice(Math.floor(r() * homes.length), 1));
@@ -129,7 +132,7 @@ export function hauntRooms(monsters: MonsterPlacement[], { r, depth, homes: suit
     swap(second, []);
     rooms.splice(rooms.indexOf(second), 1);
   };
-  const locals = drawn.flatMap((id): CreatureId[] => (HABITATS[id] as Habitat).kinds);
+  const locals = drawn.flatMap(kindsOf);
   if (r() < named) alone(NAMED);
   if (r() < HAUNT.beast[Math.min(depth, HAUNT.beast.length - 1)]) {
     const most = Math.max(0, ...rooms.map((b) => threatOf(b))) * room;

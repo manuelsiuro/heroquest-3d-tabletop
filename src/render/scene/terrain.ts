@@ -141,9 +141,19 @@ export class TerrainScene {
         if (this.patched.has(m) || m.userData.shared) continue;
         this.patched.add(m);
         if (mesh.name === 'water') (m as THREE.MeshStandardMaterial).color.setHex(BIOME_DEFS[this.biome].waterTint);
+        this.ofTheLand(mesh.name || mesh.userData.part, m as THREE.MeshStandardMaterial);
         if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial || (m as THREE.MeshBasicMaterial).isMeshBasicMaterial) this.fog.apply(m);
       }
     });
+  }
+
+  /** Rubble, a pit's walls, and the haze down a pit, take a land's own stone and air (biomes.ts OpenAir `ground`). */
+  private ofTheLand(name: string | undefined, m: THREE.MeshStandardMaterial) {
+    const own = BIOME_DEFS[this.biome].open?.ground;
+    if (!own || !name) return;
+    if (name === 'pitStone' || name.startsWith('stone')) m.color.set(own.stone).multiplyScalar(1.5);
+    if (name.startsWith('rubble')) m.color.set(own.stone).multiplyScalar(name === 'rubble:small' ? 1.15 : 1.4);
+    if (name === 'chasm-mist' && own.depths) m.color.set(own.depths);
   }
 
   private newLayer(kind: TerrainKind, tiles: number[]): TerrainLayer {
@@ -151,6 +161,7 @@ export class TerrainScene {
       kind,
       tiles.map((i) => this.xy(i)),
       this.quality,
+      BIOME_DEFS[this.biome].open?.ground?.vent,
     );
     layer.root.position.copy(this.origin);
     this.root.add(layer.root);

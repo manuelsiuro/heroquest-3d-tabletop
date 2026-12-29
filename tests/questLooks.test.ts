@@ -3,11 +3,11 @@ import { dress } from '../src/content/delve/looks';
 import { questById, QUESTS } from '../src/content/quests';
 import { LOOKS } from '../src/content/quests/looks';
 import { doorKind, questLooks, sceneryPiece } from '../src/content/scenery';
-import { ECHOES } from '../src/content/world/echoes';
 import { buildBoard, furnitureTiles } from '../src/engine/board';
 import { echoed } from '../src/engine/echoes';
 import { progressReach, questGround } from '../src/engine/reach';
 import type { QuestDef } from '../src/engine/types';
+import { ECHOES } from '../src/content/world/regions/vale/echoes';
 
 const each = QUESTS.map((q) => [q.id, q] as const);
 

@@ -6,7 +6,9 @@ import { drawFind } from '../content/finds/placing';
 import type { FindId } from '../content/finds/finds';
 import { ROAD_GOLD_GROWTH, roadOption, type RoadChoice, type RoadEffect, type RoadId } from '../content/road';
 import type { BlessingId } from '../content/blessings';
-import { campDepth, companyGets, companyGold, companyPays, roadRng, type Campaign } from './campaign';
+import { strangeFinds } from '../content/finds/legends';
+import { campDepth, companyGets, companyGold, companyPays, roadRng, stepOf, type Campaign } from './campaign';
+import { regionIn } from '../content/world/regions';
 import { markNew, receiveFind } from './finds/carry';
 import { leanOf } from './finds/sets';
 import { addConsumable, withHero } from './party';
@@ -25,7 +27,7 @@ export type RoadGain =
   | { t: 'averted' };
 
 /** Gold on the road, at this point of the campaign. */
-export const roadGold = (c: Campaign, base: number): number => Math.round((base * (1 + ROAD_GOLD_GROWTH * (c.completed.length - 1))) / 5) * 5;
+export const roadGold = (c: Campaign, base: number): number => Math.round((base * (1 + ROAD_GOLD_GROWTH * (stepOf(c) - 1))) / 5) * 5;
 
 /** Why the company cannot choose this, or null. */
 export function cannotChoose(c: Campaign, id: RoadId, choice: RoadChoice): string | null {
@@ -79,7 +81,7 @@ const EFFECTS: Record<RoadEffect[0], Does> = {
     return c;
   },
   find: (c, _e, r, gains) => {
-    const id = drawFind(campDepth(c), () => next(r), new Set(), 0, leanOf(c.party));
+    const id = drawFind(campDepth(c), () => next(r), strangeFinds(regionIn(c)), 0, leanOf(c.party));
     const hero = c.party[int(r, c.party.length)].cls;
     gains.push({ t: 'find', id, hero });
     return withHero(c, hero, (h) => {

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { playQuest } from '../bot/bot';
 import { QUESTS, questById, registerCustomQuest, unregisterCustomQuest } from '../src/content/quests';
-import { ECHOES, PASTS } from '../src/content/world/echoes';
+import { PASTS } from '../src/content/world/echoes';
 import { finishQuest, newCampaign } from '../src/engine/campaign';
 import { boardFor } from '../src/engine/board';
 import { deedsFelt, echoed, echoIds } from '../src/engine/echoes';
@@ -18,6 +18,7 @@ import { validateQuest } from '../src/engine/validate';
 import { newWorld } from '../src/engine/vale';
 import { mendGame, soundGame } from '../src/game/saveCheck';
 import { LANGS, t } from '../src/i18n';
+import { ECHOES } from '../src/content/world/regions/vale/echoes';
 
 const DEEDS = ECHOES.filter((e) => e.when);
 const PUZZLES = ECHOES.filter((e) => !e.when);

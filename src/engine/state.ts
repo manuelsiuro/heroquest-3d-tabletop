@@ -10,7 +10,7 @@ import { CARDS } from '../content/treasure';
 import { TROPHY } from '../content/trophies';
 import { DOORS } from '../content/doors';
 import { noFinds } from '../content/finds/sum';
-import { QUESTS } from '../content/quests';
+import { isChapter, regionOfQuest } from '../content/world/regions';
 import { castQuest } from './casting';
 import { Board, boardFor, DIR_OF, EDGE_OPEN, pieceTiles } from './board';
 import type { QuestBonds } from './bonds';
@@ -20,7 +20,7 @@ import { doorIndex } from './reach';
 import { hash, int, next, shuffle } from './rng';
 import { initSidequests } from './sidequest';
 import { applyElite } from './spawn';
-import { ChestDef, ChestState, DelveMutator, Difficulty, DX, DY, DoorState, ELITE_TRAITS, GameState, HERO_ORDER, HeroState, HeroTurn, MonsterPlacement, MonsterState, PartyHero, PieceState, QuestDef } from './types';
+import { type Biome, ChestDef, ChestState, DelveMutator, Difficulty, DX, DY, DoorState, ELITE_TRAITS, GameState, HERO_ORDER, HeroState, HeroTurn, MonsterPlacement, MonsterState, OPEN_AIR, PartyHero, PieceState, QuestDef } from './types';
 import { questTerrain, updateVision } from './world';
 
 export function freshParty(): PartyHero[] {
@@ -47,7 +47,7 @@ export function createGame(written: QuestDef, party: PartyHero[], seed: number, 
   const diffDef = DIFFICULTY_DEFS[diff];
   const muts = [...new Set([...(opts?.mutators ?? []), ...oathMutators(opts?.oaths)])];
   // (never on an author's changed copy of a chapter)
-  const echoes = QUESTS.includes(written) ? echoIds(written.id, opts?.facts ?? []) : [];
+  const echoes = isChapter(written) ? echoIds(written.id, opts?.facts ?? []) : [];
   const quest = echoed(written, echoes);
   const again: Pick<GameState, 'cycle' | 'oaths'> = { ...(opts?.cycle ? { cycle: opts.cycle } : {}), ...(opts?.oaths?.length ? { oaths: opts.oaths.slice() } : {}) };
   const quiet = isLesson(quest, again) || Boolean(quest.peaceful);
@@ -112,7 +112,8 @@ export function createGame(written: QuestDef, party: PartyHero[], seed: number, 
     // what the company knows: somebody may speak of it, and the board show it
     ...(echoes.length || quest.world || quest.folk?.length || quest.talks ? { facts: unmet(opts?.facts ?? []) } : {}),
     ...(echoes.length ? { echoes } : {}),
-    ...(quest.world ? { hour: opts?.hour ?? 1 } : {}),
+    // (a chapter of the open air has the day's light too)
+    ...(quest.world || (isChapter(written) && (OPEN_AIR as readonly Biome[]).includes(quest.biome)) ? { hour: opts?.hour ?? 1 } : {}),
     ...(opts?.bonds && !quest.peaceful ? { bonds: structuredClone(opts.bonds) } : {}),
     ...(opts?.hunt ? { hunt: { left: opts.hunt, common: Math.min(TROPHY.common, opts.hunt), got: {} } } : {}),
   };
@@ -197,7 +198,7 @@ export const treasureDeck = (s: GameState): number[] => shuffle(s, CARDS.map((_,
 
 /** The quest's dungeon event pile, shuffled (empty in the tutorial and in a village). */
 export function shuffledEvents(s: GameState, q: QuestDef): number[] {
-  return isLesson(q, s) || q.peaceful ? [] : shuffle(s, deckFor(q.biome));
+  return isLesson(q, s) || q.peaceful ? [] : shuffle(s, deckFor(q.biome, regionOfQuest(q.id)?.id));
 }
 
 /** Rooms the party starts in. */

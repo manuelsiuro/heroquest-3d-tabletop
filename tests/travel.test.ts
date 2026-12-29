@@ -1,9 +1,8 @@
 // Travelling: what the places have to do, what a trip costs, where the company is sent, and the names on the map.
 import { describe, expect, it } from 'vitest';
 import { relicIn } from '../src/content/finds/legends';
-import { FOLK_HOME, FOLK_IDS } from '../src/content/world/folk';
 import { parseWorldId } from '../src/content/world/ids';
-import { BEDS, PLACE_IDS, placeOf, PLACES, VALE, WORKS, type PlaceId } from '../src/content/world/places';
+import { placeOf, PLACES, VALE, type PlaceId } from '../src/content/world/places';
 import { WORLD_QUESTS } from '../src/content/world/quests';
 import { questById, QUESTS } from '../src/content/quests';
 import { companyGets, finishQuest, type Campaign } from '../src/engine/campaign';
@@ -15,6 +14,9 @@ import { validateQuest } from '../src/engine/validate';
 import { LANGS, t } from '../src/i18n';
 import { layNames, NAME_H, placeToward } from '../src/ui/vale/names';
 import { company, purse } from './helpers';
+import { FOLK_HOME } from '../src/content/world/folk';
+import { VALE_FOLK as FOLK_IDS, VALE_PLACES as PLACE_IDS } from '../src/content/world/regions/vale/ids';
+import { BEDS, WORKS } from '../src/content/world/regions/vale/places';
 
 const ALL = [...PLACE_IDS];
 const VALE_WON = PLACE_IDS.flatMap((p) => (PLACES[p].quest ? [`won:${PLACES[p].quest}`] : []));
@@ -137,7 +139,7 @@ describe('the deeds of the places', () => {
     const c = company({ at: 'ashgate', seen: ALL }, 1);
     const lit = { ...worldOf(doDeed(c)), watch: 0 };
     const dark = { ...worldOf(c), watch: 0 };
-    expect(tripOf(lit, ['lanterns']).risk).toBeCloseTo(tripOf(dark, ['lanterns']).risk * VALE.lit);
+    expect(tripOf(lit, ['lanterns']).risk).toBeCloseTo(tripOf(dark, ['lanterns']).risk * 0.7);
     expect(tripOf(lit, ['lastlight']).risk).toBeCloseTo(tripOf(dark, ['lastlight']).risk);
   });
 });
@@ -224,7 +226,7 @@ describe('the villages', () => {
       const w = worldOf(company({ at: p, day: 10, facts, seen: ALL }, 10));
       return tripOf(w, [to]).risk;
     };
-    expect(risk('alderwick', 'oak', ['built:palisade'])).toBeCloseTo(risk('alderwick', 'oak', []) * VALE.palisade);
+    expect(risk('alderwick', 'oak', ['built:palisade'])).toBeCloseTo(risk('alderwick', 'oak', []) * 0.7);
     expect(risk('shrine', 'pass', ['built:palisade'])).toBe(risk('shrine', 'pass', []));
   });
 

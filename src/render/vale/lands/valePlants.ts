@@ -1,19 +1,19 @@
-// What grows and lies on the vale's map: where its trees, bushes, rocks and reeds stand (woods.ts draws them).
+// What grows and lies on Harrow Vale's map: where its trees, bushes, rocks and reeds stand (../woods.ts draws them).
 
-import { PLACES } from '../../content/world/places';
-import { rng, smoothstep, vnoise } from '../../lib/math';
-import { boulder, PLAIN_TREES, TREES, tuft, type TreeKind } from '../models/nature';
-import type { Quality } from '../types';
-import { cityAt, inField, SHEET, type Land, woodAt } from './land';
-import { wildYard } from './things';
-import { fromAbove, type Plant, type Spot } from './woods';
+import { PLACES } from '../../../content/world/places';
+import { rng, smoothstep, vnoise } from '../../../lib/math';
+import { boulder, PLAIN_TREES, TREES, tuft, type TreeKind } from '../../models/nature';
+import type { Quality } from '../../types';
+import { SMALL } from '../build';
+import type { Land } from '../land';
+import { fromAbove, type Plant, type Spot } from '../woods';
+import { cityAt, inField, SHEET, woodAt } from './valeLand';
+import { wildYard } from './valeThings';
 
-/** Trees, houses and stones share one scale; the company are large pieces on a small world. */
-export const SMALL = 0.17;
 const TREE_STEP: Record<Quality, number> = { high: 1, medium: 1.3, low: 1.75 };
 
 /** `builtUp`: where the dead city's houses stand. */
-export function growPlants(land: Land, quality: Quality, builtUp: (x: number, y: number) => boolean): Plant[] {
+export function growVale(land: Land, quality: Quality, builtUp: (x: number, y: number) => boolean): Plant[] {
   const r = rng(1207);
   const { trees, bushes } = growTrees(land, TREE_STEP[quality], builtUp, r);
   const plants = (Object.keys(trees) as TreeKind[]).map((kind): Plant => ({ near: fromAbove(TREES[kind](7)), far: fromAbove(PLAIN_TREES[kind](7)), spots: trees[kind] }));

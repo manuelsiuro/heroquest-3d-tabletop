@@ -189,13 +189,13 @@ def head(fig, J, mat, o=None, bone='head'):
 
     o: r      head radius (0.07 for a human)
        jaw    jaw width      chin   chin size     nose  nose length    nose_w  nose width
-       brow   brow ridge     cheek  cheekbones    ears  'round' | 'point' | 'bat' | None
+       jowl   lower cheeks   brow   brow ridge     cheek  cheekbones    ears  'round' | 'point' | 'bat' | None
        ear    ear size       mouth  0..1 depth of the mouth line      snout  pushes the lower face forward
        eyes   colour of the eyes ('#rrggbb'), eye_glow = emission strength, eye_r = size factor
        brows  eyebrow colour or None
        age    0 smooth and young … 1 gaunt and lined (how deep the sockets, cheek hollows and folds are carved)
     """
-    o = {**dict(r=0.07, jaw=1.0, chin=1.0, nose=1.0, nose_w=1.0, brow=1.0, cheek=1.0, ears='round', ear=1.0, mouth=0.6, snout=0.0, eyes='#16110d', eye_glow=0.0, eye_r=1.0, brows=None, age=0.5, voxel=None, skull=(0.9, 1.0, 0.98)), **(o or {})}
+    o = {**dict(r=0.07, jaw=1.0, chin=1.0, nose=1.0, nose_w=1.0, brow=1.0, cheek=1.0, jowl=1.0, ears='round', ear=1.0, mouth=0.6, snout=0.0, eyes='#16110d', eye_glow=0.0, eye_r=1.0, brows=None, age=0.5, voxel=None, skull=(0.9, 1.0, 0.98)), **(o or {})}
     r = o['r']
     c = J['head']
 
@@ -208,7 +208,7 @@ def head(fig, J, mat, o=None, bone='head'):
     s.add(ball(P(0, -0.8, 0.5 + o['snout'] * 0.8), r * 0.22 * o['chin'], sq=(1.3, 0.9, 1), name='chin'), bone)
     for k in (-1, 1):
         s.add(ball(P(k * 0.5, -0.14, 0.6), r * 0.25 * o['cheek'], name='cheek'), bone)
-        s.add(ball(P(k * 0.34, -0.55, 0.52 + o['snout'] * 0.6), r * 0.26 * o['jaw'], name='jowl'), bone)
+        s.add(ball(P(k * 0.34, -0.55, 0.52 + o['snout'] * 0.6), r * 0.26 * o['jaw'] * o['jowl'], name='jowl'), bone)
     s.add(tube([P(-0.58, 0.2, 0.7), P(-0.3, 0.27, 0.88), P(0, 0.24, 0.93), P(0.3, 0.27, 0.88), P(0.58, 0.2, 0.7)], r * 0.12 * o['brow'], seg=8, name='brow'), bone)
     nl = o['nose']
     s.add(limb(P(0, 0.18, 0.9), P(0, -0.16, 0.98 + 0.16 * nl + o['snout'] * 0.4), r * 0.08 * o['nose_w'], r * 0.12 * o['nose_w'], name='nose'), bone)

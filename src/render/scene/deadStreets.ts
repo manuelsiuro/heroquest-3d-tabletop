@@ -13,6 +13,8 @@ export interface Raised {
   parts: Map<BuildingMat, THREE.BufferGeometry>;
   x: number;
   y: number;
+  /** How many tiles further than a house they hide the view (what is very tall). */
+  reach?: number;
 }
 
 interface Ground {

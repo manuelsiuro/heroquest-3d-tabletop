@@ -8,6 +8,7 @@ import math
 from families import gear, hafted
 from families.folk import Folk
 from families.shapes import band, chain, cut_gem
+from figures.wares import kerchief
 from lib import kit
 from lib.anatomy import robe_weights
 from lib.kit import add, ball, box, lathe, lerp, limb, mul, norm, ring, sheet, sub, tube
@@ -38,11 +39,11 @@ def trader(name, size, base=0.33, greeting=None, motion=None, **st):
     return f
 
 
-def face(f, iris='#3a2616', **o):
-    """A head with whites to its eyes: a customer looks a trader in the face."""
-    f.head(eyes='#e9e0cf', eye_r=1.05, **o)
-    f.fig.add(kit.join([ball(f.P(q * 0.35, 0.04, 0.915), f.r * 0.078, sq=(1, 1, 0.5), sub=2) for q in (-1, 1)], 'pupils'), paint(iris, 'gem', edge=0.0, wash=0.0, vary=0.0), 'head', detail=0.8)
-    f.fig.add(kit.join([ball(f.P(q * 0.36, 0.125, 0.8), f.r * 0.15, sq=(1.05, 0.8, 1), rot=(0.25, 0, -q * 0.12), sub=2) for q in (-1, 1)], 'lids'), f.skin, 'head', detail=0.9)
+def face(f, iris='#3a2616', eye=1.05, lid=0.0, **o):
+    """A head with whites to its eyes: a customer looks a trader in the face. eye: their size; lid: how much wider they open."""
+    f.head(eyes='#e9e0cf', eye_r=eye, **o)
+    f.fig.add(kit.join([ball(f.P(q * 0.35, 0.04, 0.915 + 0.1 * (eye - 1.05)), f.r * 0.078 * eye / 1.05, sq=(1, 1, 0.5), sub=2) for q in (-1, 1)], 'pupils'), paint(iris, 'gem', edge=0.0, wash=0.0, vary=0.0), 'head', detail=0.8)
+    f.fig.add(kit.join([ball(f.P(q * 0.36, 0.125 + lid, 0.8), f.r * 0.15, sq=(1.05, 0.8, 1), rot=(0.25, 0, -q * 0.12), sub=2) for q in (-1, 1)], 'lids'), f.skin, 'head', detail=0.9)
 
 
 def body_width(f, y):
@@ -114,7 +115,7 @@ def strap(f, color, side=1, end=None, r=0.0095):
         f.fig.add(tube(pts, r * k, seg=8, sq=0.5), f.leather(color), 'torso', detail=0.8)
 
 
-def lantern(f, c, bone, s=1.0):
+def lantern(f, c, bone, s=1.0, light=WARM, emit=2.4):
     """A small caged lantern, lit; c is its ring."""
     k = f.k * s
     iron = paint('#5a4a34', 'metal', rough=0.45)
@@ -123,7 +124,7 @@ def lantern(f, c, bone, s=1.0):
     f.fig.add(lathe([(0, 0.052 * k), (0.008 * k, 0.05 * k), (0.033 * k, 0.03 * k), (0.033 * k, 0.024 * k), (0, 0.024 * k)], c=q, seg=18), iron, bone, detail=0.7)
     f.fig.add(lathe([(0, -0.03 * k), (0.034 * k, -0.03 * k), (0.034 * k, -0.04 * k), (0, -0.04 * k)], c=q, seg=18), iron, bone, detail=0.6)
     f.fig.add(kit.join([limb(add(q, (math.cos(a) * 0.03 * k, -0.032 * k, math.sin(a) * 0.03 * k)), add(q, (math.cos(a) * 0.03 * k, 0.028 * k, math.sin(a) * 0.03 * k)), 0.0034 * k, 0.0034 * k, seg=6, rings=2) for a in (0.785, 2.356, 3.927, 5.498)], 'bars'), iron, bone, detail=0.8)
-    f.fig.add(lathe([(0, 0.025 * k), (0.02 * k, 0.022 * k), (0.024 * k, 0), (0.02 * k, -0.027 * k), (0, -0.03 * k)], c=q, seg=16), paint(WARM, 'glow', emit=2.4), bone, detail=0.9)
+    f.fig.add(lathe([(0, 0.025 * k), (0.02 * k, 0.022 * k), (0.024 * k, 0), (0.02 * k, -0.027 * k), (0, -0.03 * k)], c=q, seg=16), paint(light, 'glow', emit=emit), bone, detail=0.9)
 
 
 # ---------------------------------------------------------------- the smith
@@ -137,9 +138,7 @@ def smith():
     face(f, '#3f5a3a', r=0.074, age=0.15, jaw=0.88, chin=0.9, nose=0.75, brow=0.6, cheek=0.9, mouth=0.7, brows='#5a2a16')
     P, r = f.P, f.r
     f.hair('#7a3318', 'tied', 0.75)
-    scarf = paint('#b03a24', 'cloth', edge=0.6)
-    f.fig.add(sheet(lambda u, v: P(math.sin((u - 0.5) * 2 * math.pi) * 1.06 * math.cos(v * HALF) ** 0.6, 0.36 + 0.86 * math.sin(v * HALF) - 0.14 * math.cos((u - 0.5) * 2 * math.pi + math.pi), -0.08 + 1.1 * math.cos((u - 0.5) * 2 * math.pi) * math.cos(v * HALF) ** 0.6), 40, 10, r * 0.07, 'scarf'), scarf, 'head', detail=1.4)
-    f.fig.add(kit.join([ball(P(0.75, 0.5, 0.72), r * 0.2, sub=2), tube([P(0.75, 0.5, 0.75), P(1.05, 0.72, 0.85), P(1.25, 0.6, 0.8)], [r * 0.08, r * 0.15, r * 0.03], seg=8, sq=0.5), tube([P(0.75, 0.48, 0.75), P(1.0, 0.3, 0.9), P(1.1, 0.0, 0.85)], [r * 0.08, r * 0.15, r * 0.03], seg=8, sq=0.5)], 'knot'), scarf, 'head', detail=0.9)
+    kerchief(f, '#b03a24')
     f.vest('#8a7a62', 'cloth', long=0.3, collar=False)
     f.trousers('#4b3c30')
     f.boots('#2e2018', high=0.6, fold='#5a3c26')
@@ -195,7 +194,7 @@ def apothecary():
 
     robe = f.robe('#4f6b38', sleeves=False, flare=1.15, folds=9, width=1.05, detail=1.7)
     f.sleeves('#4f6b38', to=0.62, r=1.12, puff=0.35)
-    apron(f, '#d9c9a4', 0.09 * k, 'cloth', wide=0.85, bib=0.42, straps='#b8a57e', pocket=False, over=lambda a, y: _on_robe(f, robe, a, y))
+    apron(f, '#d9c9a4', 0.09 * k, 'cloth', wide=0.85, bib=0.42, straps='#b8a57e', pocket=False, over=lambda a, y: on_robe(f, robe, a, y))
     f.mantle('#8a5a34', r=0.12, drop=0.085, points=9, jag=0.016)
     # the mortar on her left palm, the pestle in it
     c = add(J['handL'], (-0.038 * k, 0.045 * k, 0.03 * k))
@@ -206,24 +205,24 @@ def apothecary():
     f.fig.add(tube([add(c, (0.012 * k, 0.02 * k, 0.0)), J['handR'], add(J['handR'], mul(norm(sub(J['handR'], c)), 0.045 * k))], [0.015 * k, 0.0095 * k, 0.013 * k], seg=10), paint('#c9b48a', 'wood'), 'itemR', detail=0.8)
     # bottles on the belt, herbs drying at the hip, the satchel
     for i, (a, col) in enumerate(((-1.25, '#c8402e'), (-0.88, '#4a9ad0'), (0.9, '#e0a52e'))):
-        p = add(_on_robe(f, robe, a, J['hip'][1] - 0.012 * k), mul((math.sin(a), 0, math.cos(a)), 0.02 * k))
+        p = add(on_robe(f, robe, a, J['hip'][1] - 0.012 * k), mul((math.sin(a), 0, math.cos(a)), 0.02 * k))
         s = 1.55 * k
         f.fig.add(lathe([(0, -0.024 * s), (0.0135 * s, -0.022 * s), (0.017 * s, -0.008 * s), (0.0075 * s, 0.009 * s), (0.007 * s, 0.02 * s), (0, 0.02 * s)], c=p, seg=14), paint(col, 'gem', rough=0.08, emit=0.55), 'hips', detail=0.9)
         f.fig.add(limb(add(p, (0, 0.017 * s, 0)), add(p, (0, 0.03 * s, 0)), 0.008 * s, 0.0085 * s, seg=8), paint('#8a6238', 'wood'), 'hips', detail=0.5)
     a = 1.3
-    p = _on_robe(f, robe, a, J['hip'][1] + 0.005 * k)
+    p = on_robe(f, robe, a, J['hip'][1] + 0.005 * k)
     p = add(p, (0.02 * k, 0, 0))
     for col, off, L in (('#8fae44', -0.025, 0.15), ('#c9a83a', 0.015, 0.125), ('#a06ab4', 0.055, 0.105)):
         q = add(p, (0, 0, off * k))
         leaves = [tube([q, add(q, (f.rnd.uniform(-0.3, 0.8) * 0.04 * k, -L * 0.5 * k, f.rnd.uniform(-1, 1) * 0.022 * k)), add(q, (f.rnd.uniform(-0.2, 1) * 0.045 * k, -L * k * f.rnd.uniform(0.8, 1.15), f.rnd.uniform(-1, 1) * 0.036 * k))], [0.004 * k, 0.014 * k, 0.003 * k], seg=6) for _ in range(9)]
         f.fig.add(kit.join(leaves, 'herbs'), paint(col, 'fur', edge=0.7), 'hips', detail=0.9)
-    sat = add(_on_robe(f, robe, -1.75, J['hip'][1] - 0.035 * k), (-0.028 * k, 0, 0))
+    sat = add(on_robe(f, robe, -1.75, J['hip'][1] - 0.035 * k), (-0.028 * k, 0, 0))
     strap(f, '#5a3820', 1, add(sat, (0.01 * k, 0.045 * k, 0)))
     bag(f, sat, '#7a4e2c', 0.105, 0.09, 0.055, '#5a3820')
     f.done()
 
 
-def _on_robe(f, fn, a, y):
+def on_robe(f, fn, a, y):
     """The point of a robe's surface at angle a (0 in front) and height y."""
     ys, hem = f.J['shoulderL'][1] + 0.03, 0.012
     return fn((0.5 + a / (2 * math.pi)) % 1.0, max(0.0, min(1.0, (ys - y) / (ys - hem))))

@@ -8,7 +8,7 @@ import { normalFromHeight } from '../materials';
 import type { FloorKind, WallStyle } from '../biomes';
 import { rng } from '../../lib/math';
 import { makeCanvas } from '../canvas';
-import { FLOORS, grass, turf } from './environFloors';
+import { FLOORS, grass, sandy, turf } from './environFloors';
 import { drawMarks } from './environMarks';
 import { crack, grey, type Pen, rm, shade, speckle } from './environPen';
 import { CLEAN_WALLS, WALLS } from './environWalls';
@@ -261,6 +261,20 @@ export function earthMaterial(color: string, living = false): THREE.MeshStandard
     metalness: 0,
   });
   cache.set(key, m);
+  return m;
+}
+
+/** Loose sand, pale: whoever wears it brings its colour (tiles every 2 units). */
+export function sandMaterial(): THREE.MeshStandardMaterial {
+  const hit = cache.get('sand') as THREE.MeshStandardMaterial | undefined;
+  if (hit) return hit;
+  const S = 256;
+  const [col, c] = makeCanvas(S);
+  const [hgt, h] = makeCanvas(S);
+  const [, mc] = makeCanvas(S);
+  sandy({ c, h, m: mc, e: null, S, r: rng(619) }, { ...FLOORS.sand, base: '#b4b2ac', alt: '#c0beb8', grout: '#9a9892' }, 1);
+  const m = new THREE.MeshStandardMaterial({ map: tex(col, true), normalMap: tex(normalFromHeight(hgt, 3), false), roughness: 0.96, metalness: 0 });
+  cache.set('sand', m);
   return m;
 }
 

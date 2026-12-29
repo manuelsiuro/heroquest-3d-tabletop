@@ -1,7 +1,7 @@
 // Harrow Vale: its boards, its people's words, its roads and what a company does on them.
 import { describe, expect, it } from 'vitest';
 import { parseWorldId, placeQuestId, wildId, WILDS } from '../src/content/world/ids';
-import { BEDS, PLACE_IDS, PLACES, TRACKS, VALE, type PlaceId } from '../src/content/world/places';
+import { PLACES, VALE, type PlaceId } from '../src/content/world/places';
 import { WORLD_QUESTS } from '../src/content/world/quests';
 import { questById, QUESTS } from '../src/content/quests';
 import { finishQuest, newCampaign, unlockedQuests, type Campaign } from '../src/engine/campaign';
@@ -14,6 +14,8 @@ import { validateQuest } from '../src/engine/validate';
 import { LANGS, t } from '../src/i18n';
 import { createGame, freshParty } from '../src/engine/state';
 import { ok, place } from './helpers';
+import { VALE_PLACES as PLACE_IDS } from '../src/content/world/regions/vale/ids';
+import { BEDS, TRACKS } from '../src/content/world/regions/vale/places';
 
 const world = (w: Partial<World>): World => ({ ...newWorld(), ...w });
 const company = (w: Partial<World> = {}, gold = 60): Campaign => {
@@ -57,7 +59,7 @@ describe('the boards of the vale', () => {
       if (PLACES[p].deed) said(`vale.deed.${PLACES[p].deed!.id}`);
       if (PLACES[p].quest) expect(WORLD_QUESTS.has(`vale.${PLACES[p].quest}`)).toBe(true);
     }
-    for (const id of [...WORLD_QUESTS.keys(), ...WILDS.map((l) => `wild.${l}`)]) for (const part of ['title', 'brief', 'goal']) said(`quest.${id}.${part}`);
+    for (const id of [...[...WORLD_QUESTS.keys()].filter((id) => id.startsWith('vale.')), ...WILDS.map((l) => `wild.${l}`)]) for (const part of ['title', 'brief', 'goal']) said(`quest.${id}.${part}`);
   });
 });
 

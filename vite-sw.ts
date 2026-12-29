@@ -26,10 +26,13 @@ export function catalogueFiles(root: string): Record<string, string> {
 
 const contentHash = (file: string): string => createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 8);
 
-/** The figures and the music: what the worker keeps besides the catalogue (spoken lines come as they are played). */
-const isMedia = (f: string) => (f.endsWith('.glb') || f.endsWith('.ogg')) && !inDeep(f) && !f.startsWith('voice/');
+/**
+ * The figures, their portraits and the music: what the worker keeps besides the catalogue, each when it is first
+ * met (spoken lines come as they are played). So a land's people cost nothing until the company goes there.
+ */
+const isMedia = (f: string) => (f.endsWith('.glb') || f.endsWith('.ogg') || f.startsWith('traders/')) && !inDeep(f) && !f.startsWith('voice/');
 
-/** What the whole offline pack weighs, in megabytes: the catalogue, the figures and the music. */
+/** What the whole offline pack weighs, in megabytes: the catalogue, the figures with their portraits and the music. */
 export function offlineMb(root: string): number {
   const media = walk(root)
     .map((f) => relative(root, f).split('\\').join('/'))
@@ -84,7 +87,7 @@ const SW = `// Generated at build time (vite-sw.ts): smart split PWA cache.
 const CACHE = 'ashen-__VERSION__';
 const MEDIA_CACHE = 'ashen-media-v1';
 const SHELL_ASSETS = __SHELL_ASSETS__;
-// the figures and the music, each with a hash of its content: kept under it (?v=), so a rebuilt file is fetched again
+// the figures, their portraits and the music, each with a hash of its content: kept under it (?v=), so a rebuilt file is fetched again
 const MEDIA = __MEDIA__;
 const MEDIA_ASSETS = Object.entries(MEDIA).map(([f, v]) => './' + f + '?v=' + v);
 // the catalogue's creatures, finds and scenery, each address with a hash of its content
@@ -93,7 +96,7 @@ const DEEP_ASSETS = __DEEP_ASSETS__;
 const DEEP_DIRS = __DEEP_DIRS__;
 const isDeep = (p) => DEEP_DIRS.some((d) => p.includes('/' + d + '/'));
 const isVoice = (p) => p.includes('/voice/');
-const isMediaUrl = (p) => p.endsWith('.glb') || p.endsWith('.ogg') || isDeep(p);
+const isMediaUrl = (p) => p.endsWith('.glb') || p.endsWith('.ogg') || p.includes('/traders/') || isDeep(p);
 
 /** The address a media file is kept under: with the hash of its content. */
 function addressOf(url) {

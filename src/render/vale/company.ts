@@ -1,15 +1,15 @@
-// The company on the vale's map: the heroes' own figures, large pieces on a small world, who walk its
+// The company on a land's map: the heroes' own figures, large pieces on a small world, who walk its
 // roads; and whoever stands before them there.
 
 import * as THREE from 'three';
-import { PLACES } from '../../content/world/places';
 import { HERO_ORDER, type HeroClass } from '../../engine/types';
+import { paintedMaterial } from '../models/nature';
 import { createHeroRig, loadFigures } from '../models';
 import { createGltfRig } from '../models/gltfRig';
 import type { Quality, Rig } from '../types';
-import type { Land, Pt } from './land';
-import { createGoose, GOOSE } from './life';
-import { onGround } from './stage';
+import { UNIT, type Land, type Pt } from './land';
+import { createGoose, ferry, GOOSE } from './creatures';
+import { afloat } from './stage';
 
 /** The company are large pieces on a small world (its houses are 0.17: plants.ts). */
 const PIECE = 0.44;
@@ -35,6 +35,8 @@ export interface Company {
   readonly walking: boolean;
   /** Stands at a point, looking towards another if one is given. */
   stand(at: Pt, towards?: Pt): void;
+  /** Stands where it stood, at the height the ground (or the water) has now. */
+  settle(): void;
   /** Walks a road: all of it, or half way to where somebody waits. Without motion it is there at once. */
   walk(line: Pt[], part: 'all' | 'half' | 'rest'): Promise<void>;
   /** The next steps of a walk. */
@@ -53,16 +55,29 @@ export function createCompany(scene: THREE.Scene, land: Land, o: CompanyOptions)
   scene.add(group);
   let reduced = o.reducedMotion;
   let live = true;
-  let spot: Pt = [PLACES.alderwick.x, PLACES.alderwick.y];
+  let spot: Pt = [land.sheet.w / 2, land.sheet.h / 2];
   let heading = 0;
   let step: { line: Pt[]; t: number; end: number; done(): void } | null = null;
   let guest: Rig | null = null;
   /** Whom the map was last told to show (its model may still be on its way). */
   let asked: string | null = null;
 
+  // where their road is water they go in a boat
+  const boat = new THREE.Mesh(ferry(), paintedMaterial());
+  boat.scale.setScalar(UNIT);
+  boat.castShadow = boat.receiveShadow = true;
+  boat.visible = false;
+  scene.add(boat);
+  /** How high they stand in it. */
+  const DECK = 0.055;
+
   const place = () => {
+    boat.visible = land.height(...spot) < land.tide.level - 0.02;
+    boat.position.copy(afloat(land, ...spot));
+    boat.rotation.y = heading;
     for (const { rig, dx, dy } of pieces) {
-      rig.root.position.copy(onGround(land, spot[0] + dx, spot[1] + dy));
+      if (boat.visible) rig.root.position.copy(boat.position).add(new THREE.Vector3(dx * 0.8 * UNIT, DECK, dy * 0.8 * UNIT));
+      else rig.root.position.copy(afloat(land, spot[0] + dx, spot[1] + dy));
       rig.root.rotation.y = heading;
     }
   };
@@ -104,6 +119,7 @@ export function createCompany(scene: THREE.Scene, land: Land, o: CompanyOptions)
       if (towards) heading = Math.atan2(towards[0] - at[0], towards[1] - at[1]);
       place();
     },
+    settle: place,
     walk(line, part) {
       if (reduced) {
         // no journey to watch: there at once
@@ -143,7 +159,7 @@ export function createCompany(scene: THREE.Scene, land: Land, o: CompanyOptions)
           if (!live || asked !== who) return;
           const rig = who === GOOSE ? createGoose() : createGltfRig(who, { seed: 5, quality: o.quality, reducedMotion: reduced }, 'companion');
           rig.root.scale.setScalar(PIECE * size);
-          rig.root.position.copy(onGround(land, ...at));
+          rig.root.position.copy(afloat(land, ...at));
           rig.root.rotation.y = Math.atan2(spot[0] - at[0], spot[1] - at[1]);
           scene.add(rig.root);
           guest = rig;
@@ -168,6 +184,8 @@ export function createCompany(scene: THREE.Scene, land: Land, o: CompanyOptions)
       step?.done();
       dismiss();
       pieces.forEach((p) => p.rig.dispose());
+      boat.geometry.dispose();
+      boat.material.dispose();
     },
   };
 }

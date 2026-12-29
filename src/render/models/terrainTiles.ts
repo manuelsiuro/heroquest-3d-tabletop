@@ -477,6 +477,7 @@ function emberGlowTex(): THREE.Texture {
   });
 }
 
+/** Coals under an iron grate. */
 const buildEmbers: Builder = (_ts, tiles, q, light) => {
   const group = new THREE.Group();
   const k = new Kit(q);
@@ -494,6 +495,35 @@ const buildEmbers: Builder = (_ts, tiles, q, light) => {
     k.pop();
   }
   instance(k.build(), group, layerMats());
+  return emberBed(group, tiles, q, light);
+};
+
+/** A vent in the glass waste: no grate, but a crust of fused sand broken up round the heat. */
+const buildVent: Builder = (ts, tiles, q, light) => {
+  const group = new THREE.Group();
+  const crust = new THREE.MeshStandardMaterial({ color: '#5c3a24', roughness: 0.32, metalness: 0.1, flatShading: true });
+  const r = rng(tiles.length * 13 + (tiles[0]?.[0] ?? 0) * 7);
+  const parts: THREE.BufferGeometry[] = [];
+  for (const [tx, ty] of tiles)
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (ts.has(tx + dx, ty + dy)) continue;
+      for (let i = 0; i < byQuality(q, 4, 6, 8); i++) {
+        const along = r() - 0.5;
+        const s = 0.05 + r() * 0.07;
+        parts.push(T(rock(i + tx * 5 + ty, s, 0, 0.4), tx + dx * (0.46 + r() * 0.05) + (dy ? along : 0), s * 0.2, ty + dy * (0.46 + r() * 0.05) + (dx ? along : 0), r(), r() * 6, r(), 1.5, 0.55, 1.1));
+      }
+    }
+  if (parts.length) {
+    const rim = new THREE.Mesh(mergePlain(parts), crust);
+    rim.name = 'embers:crust';
+    rim.castShadow = rim.receiveShadow = true;
+    group.add(rim);
+  }
+  return emberBed(group, tiles, q, light);
+};
+
+/** The coals themselves: their glow, their sparks and their light. */
+function emberBed(group: THREE.Group, tiles: Tile[], q: Quality, light?: LightAnchor): Built {
   // coals: lumps with a per-vertex heat (hot in the gaps, low down) and a pulse phase per lump
   const lumps: THREE.BufferGeometry[] = [];
   const per = byQuality(q, 14, 24, 32);
@@ -595,7 +625,7 @@ totalEmissiveRadiance += mix(vec3(0.5, 0.04, 0.0), vec3(3.0, 0.85, 0.14), vHeat 
     },
     dispose: disposer(group, [pool]),
   };
-};
+}
 
 // ================================================================ darkness
 
@@ -734,8 +764,8 @@ const LAYERS: Record<TerrainKind, { build: Builder; light?: { color: number; fli
   oil: { build: buildOil },
 };
 
-/** One object for every tile of a terrain kind (grid frame, see the header). */
-export function createTerrainLayer(kind: TerrainKind, tiles: Tile[], quality: Quality = 'medium'): TerrainLayer {
+/** One object for every tile of a terrain kind (grid frame, see the header); `vent`: embers lie open in the ground, under no grate. */
+export function createTerrainLayer(kind: TerrainKind, tiles: Tile[], quality: Quality = 'medium', vent = false): TerrainLayer {
   const root = new THREE.Group();
   root.name = `terrain:${kind}`;
   let q = quality;
@@ -745,7 +775,7 @@ export function createTerrainLayer(kind: TerrainKind, tiles: Tile[], quality: Qu
   const light: LightAnchor | undefined = def.light && { position: new THREE.Vector3(), intensity: 0, ...def.light };
   const build = () => {
     cur?.dispose();
-    cur = def.build(new TileSet(list), list, q, light);
+    cur = (vent && kind === 'embers' ? buildVent : def.build)(new TileSet(list), list, q, light);
     root.add(cur.group);
   };
   build();

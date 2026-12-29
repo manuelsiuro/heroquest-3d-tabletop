@@ -123,7 +123,7 @@ export function TalkEditor({ pack, chapterIndex, editChapter, onToast, ...first 
           {nodes.length ? (
             <TalkView chapter={chapter} folk={folk} selected={line} faulty={new Set(mine.flatMap((f) => f.at.node ?? []))} onSelect={select} />
           ) : (
-            <StartFrom chapter={chapter} folk={folk} known={facts} onStart={start} />
+            <StartFrom key={folk} chapter={chapter} folk={folk} known={facts} onStart={start} />
           )}
         </div>
         {mine.length > 0 && (
@@ -146,7 +146,7 @@ export function TalkEditor({ pack, chapterIndex, editChapter, onToast, ...first 
           ))}
         </div>
         {side === 'play' && <TalkPreview key={`${folk}:${run.n}`} chapter={chapter} folk={folk} known={known} from={run.from} onLine={select} />}
-        {side === 'start' && <StartFrom chapter={chapter} folk={folk} known={facts} onStart={start} />}
+        {side === 'start' && <StartFrom key={folk} chapter={chapter} folk={folk} known={facts} onStart={start} />}
         {side === 'line' &&
           (node ? (
             <NodeEditor key={`${folk}:${nodes.indexOf(node)}`} chapter={chapter} folk={folk} node={node} known={known} editChapter={editChapter} onSelect={select} onPlay={() => playFrom(node.id)} onToast={onToast} />

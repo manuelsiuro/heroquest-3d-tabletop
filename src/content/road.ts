@@ -4,6 +4,7 @@
 
 import type { ConsumableId } from '../engine/types';
 import type { BlessingId } from './blessings';
+import type { RegionId } from './world/region';
 
 export type RoadEffect =
   /** Gold for the company (its worth grows with the quests won). */
@@ -48,4 +49,9 @@ export const ROAD = {
 
 export type RoadId = keyof typeof ROAD;
 export const ROAD_IDS = Object.keys(ROAD) as RoadId[];
+
+/** Scenes that only some lands could show: an oak and a cold river are not met in a waste of sand. */
+const ONLY: Partial<Record<RoadId, readonly RegionId[]>> = { shrine: ['vale', 'deep'], ford: ['vale', 'rime', 'deep'], witch: ['vale', 'coast', 'deep'] };
+/** Those met in a land. */
+export const roadsOf = (region: RegionId): RoadId[] => ROAD_IDS.filter((id) => ONLY[id]?.includes(region) ?? true);
 export const roadOption = (id: RoadId, o: RoadChoice): RoadOption => ROAD[id][o];

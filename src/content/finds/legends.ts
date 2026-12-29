@@ -5,6 +5,7 @@
 // `talk.<teller>.relic.<id>`; a deed's, `relic.deed.<kind>`. The count is the find's own: HeroFinds.deeds.
 
 import type { FolkId } from '../world/folk';
+import type { RegionDef } from '../world/region';
 import type { FindId } from './finds';
 import type { Powers } from './powers';
 
@@ -41,6 +42,10 @@ export const RELICS = {
 export type RelicId = keyof typeof RELICS;
 export const RELIC_IDS = Object.keys(RELICS) as RelicId[];
 export const isRelic = (id: string): id is RelicId => Object.hasOwn(RELICS, id);
+
+/** What a land's chests, stalls and prizes never hold: the finds whose story is Harrow Vale's, but for the relics it has of its own (RegionDef.relics). None on a floor of the Deep Vaults, which lie under every land. */
+export const strangeFinds = (land: RegionDef | undefined): ReadonlySet<FindId> => new Set(land && land.id !== 'vale' ? [...RELIC_IDS.filter((id) => !land.relics?.includes(id)), 'last_breath_charm' as const] : []);
+
 export const relicOf = (id: FindId): Relic | null => (isRelic(id) ? RELICS[id] : null);
 
 /** The relic that lies in a quest, if any (a place of the vale has its level in its id: `vale.crown@6`). */

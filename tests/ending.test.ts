@@ -4,9 +4,8 @@ import { PAIR_IDS } from '../src/content/bonds';
 import { EPILOGUE, FULL_PURSE, LEDGER_VOICE, LEDGER_WAYS, OPENING, type LedgerWay } from '../src/content/ending';
 import { QUESTS } from '../src/content/quests';
 import { MEETINGS } from '../src/content/world/meetings';
-import { PLACES, WORKS } from '../src/content/world/places';
+import { PLACES } from '../src/content/world/places';
 import { WORLD_QUESTS } from '../src/content/world/quests';
-import { TALKS } from '../src/content/world/talks';
 import { newCampaign, type Campaign } from '../src/engine/campaign';
 import { endingFacts, epilogue, ledgerOf, ledgerWaits, settleLedger } from '../src/engine/ending';
 import { greeting, nodeOf, replies } from '../src/engine/talk';
@@ -15,7 +14,9 @@ import { earnDeed, loadBook } from '../src/game/book';
 import { mendCampaign } from '../src/game/saveCheck';
 import { LANGS, t } from '../src/i18n';
 import { en } from '../src/i18n/en';
-import { memoryStorage } from './helpers';
+import { KEYS, memoryStorage } from './helpers';
+import { WORKS } from '../src/content/world/regions/vale/places';
+import { TALKS } from '../src/content/world/regions/vale/talks';
 
 /** A campaign with the king down, and these facts of the vale. */
 function finished(facts: string[] = []): Campaign {
@@ -85,7 +86,7 @@ describe('the epilogue', () => {
     }
     for (const way of LEDGER_WAYS) whole([...NAMED.filter((f) => !f.startsWith('ledger:')), `ledger:${way}`]);
     // and no line is left that nobody will ever read
-    const lines = Object.keys(en).filter((k) => /^epilogue\.\w+\.\w+$/.test(k));
+    const lines = KEYS.filter((k) => /^epilogue\.\w+\.\w+$/.test(k));
     expect(lines.filter((k) => !told.has(k))).toEqual([]);
   });
 

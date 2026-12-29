@@ -1,16 +1,26 @@
 // The look of each quest's setting: stone, light, air. Room themes choose the
 // paving and the wall style inside it (see scene/environFloors.ts, environWalls.ts). No effect on the rules.
 
-import type { Weather } from '../content/world/weather';
+import type { BoardWeather } from '../content/world/weather';
 import type { Biome, Theme } from '../engine/types';
+import { LAND_DEFS } from './lands';
 import type { FloorDecor } from './models/decor';
+import type { LandPlant } from './models/landPlants';
+import type { TreeKind } from './models/nature';
 import type { Mark } from './scene/environMarks';
+import type { LandDress } from './scene/landDress';
 
 export type WallStyle = 'ashlar' | 'rubble' | 'brick' | 'ossuary' | 'carved' | 'panel' | 'soot' | 'mossy' | 'timber' | 'marble' | 'yard' | 'cave' | 'house' | 'colossal';
-export type Air = 'dust' | 'embers' | 'mist' | 'ash' | 'leaves' | 'snow' | 'rain';
+export type Air = 'dust' | 'embers' | 'mist' | 'ash' | 'leaves' | 'snow' | 'rain' | 'sand' | 'flurry' | 'spray' | 'spores' | 'fireflies' | 'drizzle';
 export type RoomTheme = Theme | 'corridor';
 /** A paving: a room theme's own, or one of the open-air and cave grounds. */
-export type FloorKind = RoomTheme | 'grass' | 'gravel' | 'cave' | 'street' | 'ruined' | 'meadow' | 'moss' | 'snow' | 'trail' | 'cobbles' | 'flags' | 'scree';
+export type FloorKind = RoomTheme | 'grass' | 'gravel' | 'cave' | 'street' | 'ruined' | 'meadow' | 'moss' | 'snow' | 'trail' | 'cobbles' | 'flags' | 'scree' | LandFloor;
+/** The grounds and paths of the lands beyond the vale (lands.ts), a pair for each setting. */
+export type LandFloor =
+  | 'sand' | 'wetsand' | 'skerry' | 'planking'
+  | 'dunesand' | 'sandway' | 'redrock' | 'drybed'
+  | 'drift' | 'packed' | 'blueice' | 'sweptice'
+  | 'rootmoss' | 'stepstone' | 'bog' | 'logs';
 /**
  * What lies beyond the map: rock (boulders, a stalagmite here and there), a cave (more spikes,
  * crystal pockets), a churchyard at night (earth, hedges, dead trees, markers), a drowned
@@ -79,15 +89,64 @@ type Hour = Pick<BiomeDef, 'background' | 'fog' | 'fogDensity' | 'sky' | 'ground
   glow: number;
 };
 
+/** How the land round a board is shaped (scene/landForms.ts). */
+export type LandForm = 'hills' | 'dunes' | 'mesa' | 'drifts' | 'ice' | 'crags' | 'sunk';
+
+/** Water that lies wherever the land goes lower than `level`. */
+export interface LandWater {
+  level: number;
+  /** Where the land goes down to it: beyond the board's far sides, where the view first looks; all round it; or between its own humps. */
+  where: 'ahead' | 'around' | 'under';
+  shallow: string;
+  deep: string;
+  /** 0..1: how much surf runs in. */
+  foam: number;
+}
+
+/** Something small on the open floor, at the tiles' edges. */
+export interface SmallPlant {
+  kind: LandPlant;
+  /** How many per tile, and their size. */
+  share: number;
+  size: [number, number];
+  /** It shines, the more the darker the hour. */
+  glow?: true;
+}
+
 export interface OpenAir {
   /** The paving of a trodden path. */
   trail: FloorKind;
   /** The land round the board: how high its banks rise at the edge and further off, and its colours by slope and height. */
-  land: { bank: number; hill: number; low: string; high: string; steep: string; snow?: number };
+  land: {
+    bank: number;
+    hill: number;
+    low: string;
+    high: string;
+    steep: string;
+    snow?: number;
+    form?: LandForm;
+    /** What it is made of (default: rock where snow lies, else living earth). */
+    skin?: 'sand' | 'rock' | 'ice';
+    /** Two tones its rock is layered in. */
+    layers?: [string, string];
+    water?: LandWater;
+  };
   /** Trees per rock tile, by kind. */
-  trees: { spruce: number; oak: number; birch: number; bare: number };
+  trees: Partial<Record<TreeKind | LandPlant, number>>;
+  /** What lies and grows on the open floor (default: the vale's grass, ferns and stones). */
+  small?: readonly SmallPlant[];
+  /** What stands about on the land (scene/landDress.ts). */
+  dress?: LandDress;
   /** The rock is broken houses (scene/deadStreets.ts), not hills. */
   houses?: true;
+  /** Its own light at a watch of the day, over the vale's, and what else fills the air then. */
+  hours?: Partial<Record<number, Partial<Hour & Pick<BiomeDef, 'air' | 'airColor'>>>>;
+  /** Curtains of light in the night sky. */
+  aurora?: true;
+  /** A second, small white sun. */
+  twoSuns?: true;
+  /** How ground with rules looks there: the stone of a pit's walls and of rubble, the haze down in a pit, and embers as a vent in the sand, not an iron grate. */
+  ground?: { stone: string; depths?: string; vent?: true };
 }
 
 /** Clear noon light, the base of the open-air settings. */
@@ -110,7 +169,7 @@ const HOURS: Array<Hour | null> = [
   { background: 0x111b2e, fog: 0x141f34, fogDensity: 0.022, sky: 0x5f80cc, ground: 0x10141a, hemi: 0.68, key: 0x8cadff, keyIntensity: 1.15, lamp: 1, glow: 1 },
 ];
 
-export const BIOME_DEFS: Record<Biome, BiomeDef> = {
+const VALE_DEFS = {
   gate: {
     stone: '#7b7468',
     trim: '#4d463d',
@@ -444,27 +503,33 @@ export const BIOME_DEFS: Record<Biome, BiomeDef> = {
     outside: 'land',
     open: { trail: 'flags', land: { bank: 0.06, hill: 0.35, low: '#625b50', high: '#726b60', steep: '#4e473d' }, trees: { spruce: 0, oak: 0, birch: 0, bare: 0.09 }, houses: true },
   },
-};
+} satisfies Partial<Record<Biome, BiomeDef>>;
+
+export const BIOME_DEFS: Record<Biome, BiomeDef> = { ...VALE_DEFS, ...LAND_DEFS };
 
 /** An open-air setting as a watch of the day lights it (0 morning, 1 noon, 2 dusk, 3 night); any other setting as it is. */
 export function atHour(biome: BiomeDef, hour = 1): BiomeDef & { lamp: number; glow: number } {
   if (!biome.open) return { ...biome, lamp: 1, glow: 1 };
   const h = HOURS[hour];
   // a setting's own haze stays thicker or thinner than the open meadow's, whatever the hour
-  return h ? { ...biome, ...h, fogDensity: h.fogDensity * (biome.fogDensity / DAYLIGHT.fogDensity) } : { ...biome, lamp: 0, glow: 0 };
+  const lit = h ? { ...biome, ...h, fogDensity: h.fogDensity * (biome.fogDensity / DAYLIGHT.fogDensity) } : { ...biome, lamp: 0, glow: 0 };
+  return { ...lit, ...biome.open.hours?.[hour] };
 }
 
 /** The thickest haze a weather makes: the far side of a street dims, the figures never do. */
 const HAZE_MOST = 0.042;
 
 /** What each weather makes of an open-air setting: the sun's share left, how far the colours go grey, how much thicker the haze, what fills the air. */
-const WEATHERS: Record<Exclude<Weather, 'clear'>, { sun: number; grey: number; haze: number; air: Air; airColor: number }> = {
+const WEATHERS: Record<Exclude<BoardWeather, 'clear'>, { sun: number; grey: number; haze: number; air: Air; airColor: number }> = {
   mist: { sun: 0.6, grey: 0.6, haze: 3.4, air: 'mist', airColor: 0xdfe4e8 },
   rain: { sun: 0.5, grey: 0.6, haze: 1.9, air: 'rain', airColor: 0xc4d2de },
   snow: { sun: 0.65, grey: 0.5, haze: 1.4, air: 'snow', airColor: 0xffffff },
+  // the sun goes copper behind blown sand, and nothing turns grey
+  sand: { sun: 0.6, grey: 0.12, haze: 2.7, air: 'sand', airColor: 0xe8b878 },
+  drizzle: { sun: 0.6, grey: 0.3, haze: 1.25, air: 'drizzle', airColor: 0xbcd4cc },
 };
 /** The same setting (already at its hour) on a day of that weather; under a roof there is none. */
-export function underWeather<B extends BiomeDef>(biome: B, weather: Weather = 'clear'): B {
+export function underWeather<B extends BiomeDef>(biome: B, weather: BoardWeather = 'clear'): B {
   if (!biome.open || weather === 'clear') return biome;
   const w = WEATHERS[weather];
   /** Towards a grey as light as the colour is. */

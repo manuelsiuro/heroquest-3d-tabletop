@@ -13,13 +13,17 @@ sys.path.insert(0, HERE)
 ids = sys.argv[sys.argv.index('--') + 1 :] if '--' in sys.argv else []
 if not ids:
     raise SystemExit('[build] which figures? Pass their ids after --, or run `npm run models` for all of them')
+from figures.coast_folk import COAST  # noqa: E402
+from figures.deep_folk import DEEP  # noqa: E402
+from figures.dunes_folk import DUNES  # noqa: E402
+from figures.rime_folk import RIME  # noqa: E402
 from figures.traders import TRADERS  # noqa: E402
 from figures.villagers import VILLAGERS  # noqa: E402
 from lib.figure import OUTPUT  # noqa: E402
 
-PEOPLE = {**TRADERS, **VILLAGERS}
+PEOPLE = {**TRADERS, **VILLAGERS, **COAST, **DUNES, **RIME, **DEEP}
 for fid in ids:
-    OUTPUT['blend'] = fid not in PEOPLE  # the traders' and villagers' source is their script
+    OUTPUT['blend'] = fid not in PEOPLE  # the traders', villagers' and land folk's source is their script
     if fid in PEOPLE:
         print(f'[build] {fid}')
         PEOPLE[fid]()

@@ -6,12 +6,14 @@ import { lootDepth } from '../content/depth';
 import { cycleOf, questPay, RECKONING, swore, type OathId } from '../content/reckoning';
 import type { FindId } from '../content/finds/finds';
 import type { FindSlot } from '../content/finds/powers';
-import { questById, QUESTS } from '../content/quests';
-import { ROAD_IDS, type RoadId } from '../content/road';
+import { questById } from '../content/quests';
+import { roadsOf, type RoadId } from '../content/road';
 import { SPELLS_CARRIED, spellsOfSchool } from '../content/spells';
 import { isDelve } from '../content/delve/spec';
-import { isWorld, parseWorldId } from '../content/world/ids';
-import { WORLD_QUESTS } from '../content/world/quests';
+import { isWorld, parseWorldId, questName } from '../content/world/ids';
+import { placeQuest } from '../content/world/quests';
+import type { RegionId } from '../content/world/region';
+import { chaptersOf, regionIn } from '../content/world/regions';
 import { isRune, lookedAt, ownsFind, piled, putOnFind, stowFind, takeFind, takeOffFind } from './finds/carry';
 import { bondsAfter, type Bonds } from './bonds';
 import { advised, carriedGrowth, choicesDue, nextChoice } from './growth';
@@ -22,10 +24,12 @@ import { hash, int } from './rng';
 import { freshParty } from './state';
 import { afterChapter, newWorld, worldAfter, type World } from './vale';
 import { canForge, forgeCost, forged, forgeTrophies, type ForgeKind } from './gear';
-import { DIFFICULTIES, type Difficulty, GameState, HeroClass, PartyHero, RiseStat, School, SpellId, TalentId, TrinketId, TrinketOffer } from './types';
+import { DIFFICULTIES, type Difficulty, GameState, HeroClass, PartyHero, type QuestDef, RiseStat, School, SpellId, TalentId, TrinketId, TrinketOffer } from './types';
 
 export interface Campaign {
   v: 2;
+  /** The land it is played in (none: Harrow Vale). */
+  region?: RegionId;
   party: PartyHero[];
   /** Quest ids won, in order. */
   completed: string[];
@@ -45,7 +49,7 @@ export interface Campaign {
   /** The scene waiting on the road (engine/road.ts), and those met so far. */
   road?: RoadId;
   roads?: RoadId[];
-  /** The company's travels in Harrow Vale (engine/vale.ts); none until it first sets out. */
+  /** The company's travels in its land (engine/vale.ts); none until it first sets out. */
   world?: World;
   /** What the heroes are to each other (engine/bonds.ts, engine/fireside.ts); none until a quest brings two of them closer. */
   bonds?: Bonds;
@@ -70,16 +74,22 @@ export interface OwnChoice {
   gain: RiseStat | TalentId;
 }
 
-/** When each line of the logbook was written, by the vale's days (0: nobody noted it), in their order, and how many of them were read. */
+/** When each line of the logbook was written, by the land's days (0: nobody noted it), in their order, and how many of them were read. */
 export interface LogDates {
   lines: Array<[id: string, day: number]>;
   read: number;
 }
 
-export function newCampaign(schools?: Partial<Record<HeroClass, School[]>>, difficulty: Difficulty = 'standard'): Campaign {
+/** Its next chapter; none: all are won. */
+export const nextChapter = (c: Campaign): QuestDef | undefined => chaptersOf(c).find((q) => !c.completed.includes(q.id));
+
+/** How far its chapters have brought it, as a quest's order: the next one's, or MAX_LEVEL and more past the last. (Harrow Vale's ten: as many as are won. A land of eight leaps an order here and there.) */
+export const stepOf = (c: Campaign): number => chaptersOf(c)[c.completed.length]?.order ?? Math.max(c.completed.length, MAX_LEVEL);
+
+export function newCampaign(schools?: Partial<Record<HeroClass, School[]>>, difficulty: Difficulty = 'standard', region: RegionId = 'vale'): Campaign {
   const party = freshParty();
   for (const p of party) if (schools?.[p.cls]) p.schools = schools[p.cls]!.slice();
-  return { v: 2, party, completed: [], started: Date.now(), market: { visit: 0, sold: [] }, log: { lines: [], read: 0 }, ...(difficulty !== 'standard' ? { difficulty } : {}) };
+  return { v: 2, ...(region !== 'vale' ? { region } : {}), party, completed: [], started: Date.now(), market: { visit: 0, sold: [] }, log: { lines: [], read: 0 }, ...(difficulty !== 'standard' ? { difficulty } : {}) };
 }
 
 const easier = (a: Difficulty, b: Difficulty): Difficulty => (DIFFICULTIES.indexOf(a) < DIFFICULTIES.indexOf(b) ? a : b);
@@ -100,12 +110,12 @@ export const setDifficulty = (c: Campaign, d: Difficulty): Campaign => withDiffi
  * completed yet.
  */
 export function unlockedQuests(c: Campaign): string[] {
-  const next = QUESTS.find((q) => !c.completed.includes(q.id));
-  return QUESTS.filter((q) => q === next || c.completed.includes(q.id)).map((q) => q.id);
+  const next = nextChapter(c);
+  return chaptersOf(c).filter((q) => q === next || c.completed.includes(q.id)).map((q) => q.id);
 }
 
 /** How deep the camp's traders are stocked: as the deepest quest the company may start. */
-export const campDepth = (c: Campaign): number => Math.max(...unlockedQuests(c).map((id) => lootDepth(QUESTS.find((q) => q.id === id)!, c)));
+export const campDepth = (c: Campaign): number => Math.max(...unlockedQuests(c).map((id) => lootDepth(questById(id), c)));
 
 /**
  * A trinket offer still waiting at the end of a won quest (a boss's often ends the quest at
@@ -181,24 +191,24 @@ export function finishQuest(c: Campaign, end: GameState, reward: number, pick?: 
 
 /** Whether this defeat is a hard lesson: in a chapter not won yet, below the most, and never on Grimdark nor under an oath. */
 const teachable = (c: Campaign, { phase, questId, difficulty }: GameState): boolean =>
-  phase === 'lost' && difficultyOf(difficulty) !== 'grimdark' && !c.oaths?.length && (c.lessons ?? 0) < LESSONS.most && QUESTS.some((q) => q.id === questId) && !c.completed.includes(questId);
+  phase === 'lost' && difficultyOf(difficulty) !== 'grimdark' && !c.oaths?.length && (c.lessons ?? 0) < LESSONS.most && chaptersOf(c).some((q) => q.id === questId) && !c.completed.includes(questId);
 
 /** Not a first victory: a chapter or a place's quest won already, an ambush, a floor of the Deep Vaults. */
 function wonBefore(c: Campaign, questId: string): boolean {
   const id = parseWorldId(questId);
   if (!id) return isDelve(questId) || c.completed.includes(questId);
-  return Boolean(id.wild || id.again || c.world?.facts.includes(id.base.replace('vale.', 'won:')));
+  return Boolean(id.wild || id.again || c.world?.facts.includes(`won:${questName(id.base)}`));
 }
 
 /** Whether winning this quest would be a first victory (a walk through a village is none). */
 export const firstWin = (c: Campaign, questId: string): boolean => !wonBefore(c, questId) && !isWalk(questId);
 
-/** A walk through a village of the vale. (Only a place of the vale is looked up: a scenario's chapter may be off the list by the time it is counted.) */
+/** A walk through a village. (Only a place of the game's own lands is looked up: a scenario's chapter may be off the list by the time it is counted.) */
 const isWalk = (questId: string): boolean => isWorld(questId) && Boolean(questById(questId).peaceful);
 
-/** Back on the vale's map. A walk through the village changes nothing but purses and promises: no new wares, and the company's blessing stays. */
+/** Back on the map. A walk through a village changes nothing but purses and promises: no new wares, and the company's blessing stays. */
 function homeFromVale(c: Campaign, end: GameState, party: PartyHero[]): Campaign {
-  const world = worldAfter(c.world ?? newWorld(), end);
+  const world = worldAfter(c.world ?? newWorld(c.region), end);
   if (!questById(end.questId).peaceful) return { ...c, party, world, market: { visit: c.market.visit + 1, sold: [] }, pendingTrinket: undefined, blessing: undefined };
   // one blessing rests on a company at a time: the last that was given
   const given = world.facts.filter((f) => f.startsWith('bless:')).at(-1);
@@ -209,11 +219,11 @@ function homeFromVale(c: Campaign, end: GameState, party: PartyHero[]): Campaign
 /** The road's luck at this point of the campaign: the same however often a save is loaded. */
 export const roadRng = (c: Campaign, what: string) => ({ rng: hash(`road:${c.started}:${c.completed.length}:${what}`) });
 
-/** The scene that waits on the road to the next quest, one not met yet. None after the last quest, nor after a company's very first: its first levels are enough news. */
+/** The scene that waits on the road to the next quest, one of the land's not met yet. None after the last quest, nor after a company's very first: its first levels are enough news. */
 function meetRoad(c: Campaign): Campaign {
   const met = c.roads ?? [];
-  const left = ROAD_IDS.filter((id) => !met.includes(id));
-  if (!left.length || QUESTS.every((q) => c.completed.includes(q.id)) || (c.completed.length === 1 && cycleOf(c) === 1)) return c;
+  const left = roadsOf(regionIn(c).id).filter((id) => !met.includes(id));
+  if (!left.length || !nextChapter(c) || (c.completed.length === 1 && cycleOf(c) === 1)) return c;
   const road = left[int(roadRng(c, 'scene'), left.length)];
   return { ...c, road, roads: [...met, road] };
 }
@@ -257,16 +267,21 @@ export const bless = (c: Campaign, id: BlessingId): Campaign => (canBless(c, id)
 
 // ---------------------------------------------------------------- levels
 
-/** How far the company has come, as a campaign order (0 to 9): its chapters won, and half the vale's quests. */
-export const companyLevel = (c: Campaign): number =>
-  Math.min(MAX_LEVEL - 1, c.completed.length + Math.floor((c.world?.facts ?? []).filter((f) => WORLD_QUESTS.has(f.replace('won:', 'vale.'))).length / 2));
+/** The side quests of its land a company has won. */
+export const sidesWon = (c: Campaign): number => (c.world?.facts ?? []).filter((f) => f.startsWith('won:') && placeQuest(f.slice('won:'.length))).length;
+
+/** How far the company has come, as a campaign order (0 to 9): its chapters won, and half the land's side quests. */
+export const companyLevel = (c: Campaign): number => Math.min(MAX_LEVEL - 1, stepOf(c) + Math.floor(sidesWon(c) / 2));
 
 /** The victories a company brings with it into a scenario: a story it has ended counts whole. */
 export const veteranOf = (c: Campaign): number => (cycleOf(c) > 1 ? MAX_LEVEL - 1 : companyLevel(c));
 
+/** The chapters it takes there to gain a level of a Reckoning. */
+export const levelEvery = (c: Pick<Campaign, 'region'>): number => chaptersOf(c).length / RECKONING.levels;
+
 /** The level a company that has set out again has reached: it began at MAX_LEVEL, and each Reckoning that hardens gives as many more. */
 const levelAgain = (c: Campaign): number =>
-  Math.min(CAMPAIGN.maxLevel, MAX_LEVEL + (cycleOf(c) - 2) * Math.floor(QUESTS.length / RECKONING.levelEvery) + Math.floor(c.completed.length / RECKONING.levelEvery));
+  Math.min(CAMPAIGN.maxLevel, MAX_LEVEL + (cycleOf(c) - 2) * RECKONING.levels + Math.floor((c.completed.length * RECKONING.levels) / chaptersOf(c).length));
 
 /** The company with the levels its victories earned (those it brought from elsewhere too). A level is never lost. */
 export function risen(c: Campaign): Campaign {

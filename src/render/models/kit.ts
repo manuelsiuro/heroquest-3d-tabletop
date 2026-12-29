@@ -240,6 +240,7 @@ export function cached<D = undefined>(key: string, q: Quality, build: (k: Kit) =
 export function instance(parts: PartDef[], into: THREE.Object3D = new THREE.Group(), matOf: (key: string) => THREE.Material = mat): THREE.Object3D {
   for (const p of parts) {
     const m = new THREE.Mesh(p.geo, matOf(p.mat));
+    m.userData.part = p.mat;
     m.castShadow = p.shadow;
     m.receiveShadow = !NO_SHADOW.test(p.mat);
     m.renderOrder = p.order;

@@ -239,6 +239,30 @@ const ICONS = {
       />
     </>
   ),
+  // the emblems of the five lands: a gatehouse, a lighthouse over the sea, the sun on a dune, a snowflake, a tree with its roots
+  landVale: <path d="M3.5 21.5 V9 H6 V6 H8.5 V9 H10.5 V3 H13.5 V9 H15.5 V6 H18 V9 H20.5 V21.5 H15.2 V17 A3.2 3.2 0 0 0 8.8 17 V21.5 Z" />,
+  landCoast: (
+    <>
+      <path d="M10 9 H14 L15.2 16.6 H8.8 Z M9.6 4.6 L12 1.8 L14.4 4.6 V7.8 H9.6 Z" />
+      <path d="M8.4 5 L2 3 V9 L8.4 7.2 Z M15.6 5 L22 3 V9 L15.6 7.2 Z" opacity="0.65" />
+      <path d="M2 20 C4 17.6 6 17.6 8 20 S12 22.4 14 20 S18 17.6 22 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+    </>
+  ),
+  landDunes: (
+    <>
+      <path d={circle(12, 8.4, 3.7)} />
+      <path d="M11 1 H13 V3.4 H11 Z M4.6 7.4 V9.4 H7 V7.4 Z M17 7.4 V9.4 H19.4 V7.4 Z M6.1 3.9 L7.5 2.5 L9.2 4.2 L7.8 5.6 Z M17.9 3.9 L16.5 2.5 L14.8 4.2 L16.2 5.6 Z" />
+      <path d="M1.5 21.5 C5.5 14.4 9.6 13.8 13 17.4 C16 14.4 19.8 15 22.5 21.5 Z" />
+    </>
+  ),
+  landRime: (
+    <g fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+      {[0, 60, 120].map((a) => (
+        <path key={a} transform={`rotate(${a} 12 12)`} d="M12 2 V22 M9.2 3.8 L12 6.6 L14.8 3.8 M9.2 20.2 L12 17.4 L14.8 20.2" />
+      ))}
+    </g>
+  ),
+  landDeep: <path d="M12 1.8 C17.4 1.8 21.8 4.8 21.8 8.5 C21.8 11.5 18.6 13 14.8 12.5 C14.6 16 16 18.2 20.4 20.9 L14.8 19.9 L12 22.4 L9.2 19.9 L3.6 20.9 C8 18.2 9.4 16 9.2 12.5 C5.4 13 2.2 11.5 2.2 8.5 C2.2 4.8 6.6 1.8 12 1.8 Z" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

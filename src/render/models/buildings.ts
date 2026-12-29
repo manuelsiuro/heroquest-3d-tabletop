@@ -6,13 +6,31 @@
 import * as THREE from 'three';
 import type { SceneryDef, SceneryKind } from '../../engine/types';
 import { mergePlain, plain } from '../geometry';
-import { glowMaterial, houseMaterial, metalMaterial, stoneMaterial, clothMaterial, woodMaterial } from '../materials';
+import { barkMaterial, clothMaterial, glowMaterial, houseMaterial, metalMaterial, stoneMaterial, woodMaterial } from '../materials';
 import { rng } from '../../lib/math';
-import { lumpy } from './nature';
+import { LAND_BUILD } from './landHouses';
+import { lumpy, paint, paintedMaterial } from './nature';
 
 type Geo = THREE.BufferGeometry;
 
-export type BuildingMat = 'daub' | 'timber' | 'plank' | 'thatch' | 'slate' | 'stone' | 'mossy' | 'earth' | 'canvas' | 'iron' | 'window' | 'fire' | 'brick' | 'soot' | 'char' | 'cloth';
+export type BuildingMat = 'daub' | 'timber' | 'plank' | 'thatch' | 'slate' | 'stone' | 'mossy' | 'earth' | 'canvas' | 'iron' | 'window' | 'fire' | 'brick' | 'soot' | 'char' | 'cloth' | 'bronze' | 'glass' | 'gleam' | TintedMat;
+/** These bring no colour: each piece is painted (Mason.paint), so whatever its colour one mesh holds them all. */
+export type TintedMat = 'paint' | 'shine' | 'crag' | 'bark' | 'ice';
+export const isTinted = (m: BuildingMat): m is TintedMat => m === 'paint' || m === 'shine' || m === 'crag' || m === 'bark' || m === 'ice';
+
+const own = new Map<BuildingMat, THREE.MeshStandardMaterial>();
+/** A material of this file's own, made once. */
+const once = (key: BuildingMat, make: () => THREE.MeshStandardMaterial) => {
+  let m = own.get(key);
+  if (!m) own.set(key, (m = make()));
+  return m;
+};
+const worn = (key: TintedMat, of: () => THREE.MeshStandardMaterial) =>
+  once(key, () => {
+    const m = of().clone();
+    m.vertexColors = true;
+    return m;
+  });
 
 /** `window` and `fire` glow: windows by the hour, a fire always. */
 export const BUILDING_MATS: Record<BuildingMat, () => THREE.MeshStandardMaterial> = {
@@ -33,6 +51,16 @@ export const BUILDING_MATS: Record<BuildingMat, () => THREE.MeshStandardMaterial
   soot: () => stoneMaterial('#4a4540'),
   char: () => stoneMaterial('#2a2522'),
   cloth: () => clothMaterial('#8a2f26'),
+  // the other lands' (landHouses.ts, scene/lands): `gleam` is what glows by itself in the dark
+  bronze: () => metalMaterial('bronze'),
+  glass: () => once('glass', () => new THREE.MeshStandardMaterial({ color: '#eef2f0', metalness: 1, roughness: 0.07, emissive: '#93a8a8', emissiveIntensity: 0.3 })),
+  gleam: () => glowMaterial('#46d2dc', 1.7),
+  paint: () => once('paint', paintedMaterial),
+  // (the boards make it shine by night: outdoors.ts)
+  shine: () => once('paint', paintedMaterial),
+  crag: () => worn('crag', () => stoneMaterial('#c8c4bc')),
+  bark: () => worn('bark', barkMaterial),
+  ice: () => once('ice', () => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.16, emissive: '#1a5a7c', emissiveIntensity: 0.22, envMapIntensity: 1.6 })),
 };
 
 /** Stones that differ in colour alone can share one mesh and material (its `vertexColors` on), tinted against the plain one. */
@@ -66,11 +94,26 @@ export class Mason {
   }
   /** Adds a piece, its texture laid flat on each face at `rep` tiles to a repeat. */
   add(mat: BuildingMat, g: Geo, rep = 1.2) {
-    const n = plain(g);
+    this.lay(mat, plain(g), rep);
+  }
+  /** Adds a piece in a colour of its own: `color` at its top, `foot` at its lowest point. */
+  paint(mat: TintedMat, g: Geo, color: string, foot = color, uneven = 0.1, rep = 1.2) {
+    this.lay(mat, paint(g, color, foot, 1 + Math.floor(this.r() * 1e6), uneven), rep);
+  }
+  /** A painted box. */
+  slab(mat: TintedMat, w: number, h: number, d: number, x: number, y: number, z: number, color: string, rot: [number, number, number] = [0, 0, 0], foot = color) {
+    this.paint(mat, new THREE.BoxGeometry(w, h, d).rotateX(rot[0]).rotateY(rot[1]).rotateZ(rot[2]).translate(x, y, z), color, foot, 0.06);
+  }
+  private lay(mat: BuildingMat, n: Geo, rep: number) {
     const pos = n.attributes.position;
     const nor = n.attributes.normal;
     const uv = n.attributes.uv as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) {
+      // bark keeps to its limb: its furrows run along it
+      if (mat === 'bark') {
+        uv.setXY(i, uv.getX(i) * 2, uv.getY(i) * 1.6);
+        continue;
+      }
       const [ax, ay, az] = [Math.abs(nor.getX(i)), Math.abs(nor.getY(i)), Math.abs(nor.getZ(i))];
       const [x, y, z] = [pos.getX(i), pos.getY(i), pos.getZ(i)];
       // a roof's slope takes its courses down the slope, along the ridge
@@ -280,6 +323,7 @@ const BUILD: Record<SceneryKind, (m: Mason, w: number, d: number) => void> = {
       y += s * 0.78;
     }
   },
+  ...LAND_BUILD,
 };
 
 /** The way out of an open-air board: a finger post with two boards, stones at its foot, a small lamp. */

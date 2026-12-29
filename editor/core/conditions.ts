@@ -3,6 +3,8 @@
 
 import { holds } from '../../src/engine/folk';
 import { factsSaid, inTime, type KnownFact, knownFacts, WON, wonFact } from './facts';
+import { FOLK_CATALOG } from './catalog';
+import { LAND_LABELS } from './lands';
 import { folkLabel } from './talks';
 import type { ScenarioChapter, ScenarioPack } from '../../src/scenario/pack';
 
@@ -16,9 +18,13 @@ export interface FactChoice {
   later: boolean;
 }
 
-/** Every fact of the pack for the chapter at `index` (`inTalk`: for its conversations), those that can be known by then first. */
+/** Where a fact stands in a list: the chapters won, then what is said in each land in turn. */
+const rank = ({ said }: KnownFact): number => (said ? 1 + Object.keys(LAND_LABELS).indexOf(FOLK_CATALOG[said].land) : 0);
+
+/** Every fact of the pack for the chapter at `index` (`inTalk`: for its conversations), those that can be known by then first, and what is said by the people of one land together. */
 export const factChoices = (pack: ScenarioPack, index: number, inTalk = false): FactChoice[] =>
   knownFacts(pack.chapters)
+    .sort((a, b) => rank(a) - rank(b))
     .map((k) => ({ fact: k.fact, label: labelOf(pack, k), said: k.said !== undefined, later: !inTime(k, index, inTalk) }))
     .sort((a, b) => Number(a.later) - Number(b.later));
 
@@ -29,7 +35,7 @@ export function factLabel(pack: ScenarioPack, fact: string): string {
 }
 function labelOf(pack: ScenarioPack, { fact, from: [i], said }: KnownFact): string {
   const c = pack.chapters[i];
-  return said ? `${fact} (${folkLabel(c, said)}, chapter ${i + 1})` : `chapter ${i + 1} won (${chapterTitle(c)})`;
+  return said ? `${fact} (${folkLabel(c, said)}, ${LAND_LABELS[FOLK_CATALOG[said].land]}, chapter ${i + 1})` : `chapter ${i + 1} won (${chapterTitle(c)})`;
 }
 
 export const chapterTitle = (c: ScenarioChapter): string => c.i18n.title.en || c.quest.id;

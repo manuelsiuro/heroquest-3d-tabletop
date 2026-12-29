@@ -3,8 +3,9 @@
 import { generateFloor } from '../../src/content/delve/generate';
 import type { DelveSpec } from '../../src/content/delve/spec';
 import { questDepth } from '../../src/content/depth';
-import { QUESTS } from '../../src/content/quests';
+import { CHAPTERS } from '../../src/content/quests';
 import { WORLD_QUESTS } from '../../src/content/world/quests';
+import { regionOfQuest } from '../../src/content/world/regions';
 import { buildBoard, DIR_OF, furnitureTiles, type Board } from '../../src/engine/board';
 import { isStoryFoe } from '../../src/engine/casting';
 import type { MonsterType, PieceType, QuestDef, SceneryKind, Terrain } from '../../src/engine/types';
@@ -12,8 +13,9 @@ import { TOOL_TYPES, type ToolType } from '../../src/engine/types';
 import { validateQuest } from '../../src/engine/validate';
 import { chapterTexts } from '../../src/scenario/chapterTexts';
 import { gameText } from './gameText';
+import { LAND_LABELS } from './lands';
 import { conditionText } from './places';
-import { applyDraft, BLANK, valeDraft, withoutUnmet } from './talks';
+import { applyDraft, BLANK, ownDraft, withoutUnmet } from './talks';
 import type { LocaleText, ScenarioChapter, ScenarioPack } from '../../src/scenario/pack';
 
 type Texts = Record<string, LocaleText>;
@@ -125,7 +127,10 @@ const GROUND_GLYPH: Record<Terrain, string> = { water: '~', rubble: ':', chasm: 
 /** The tools: a circled letter each, in their order. */
 const toolGlyphs = Object.fromEntries(TOOL_TYPES.map((k, i) => [k, String.fromCodePoint(0x24d0 + i)])) as Record<ToolType, string>;
 const PIECE_GLYPH: Record<PieceType, string> = { barrel: 'b', chandelier: '¤', lever: '/', statue: '&', bridge: '=', runestone: 'ᚱ', sconce: 'ı', ...toolGlyphs };
-const SCENERY_GLYPH: Record<SceneryKind, string> = { cottage: '⌂', inn: '⌂', chapel: '⌂', smithy: '⌂', menhir: '▲', tent: '△', kiln: '◠', beacon: '◬', cart: '⊞', cairn: '∴' };
+const SCENERY_GLYPH: Record<SceneryKind, string> = {
+  cottage: '⌂', inn: '⌂', chapel: '⌂', smithy: '⌂', menhir: '▲', tent: '△', kiln: '◠', beacon: '◬', cart: '⊞', cairn: '∴',
+  stilthouse: '⌂', lighthouse: '◬', hull: '◡', netrack: '#', claybrick: '⌂', awning: '△', obelisk: '▲', mirror: '◯', longhouse: '⌂', icehut: '◠', bonegate: '∩', frozenship: '◡', roothouse: '⌂', treehouse: '⌂', giantcap: '♠', idol: '▲',
+};
 
 /** The board drawn over the map's letters, one layer after the other: the last one on a tile is seen. */
 function drawMap(q: QuestDef, b: Board): string[][] {
@@ -227,12 +232,13 @@ function namedTexts(quest: QuestDef) {
   return texts;
 }
 
-/** A chapter of the campaign, or a place of the vale (`vale.<place>`): one of those comes as a scenario of its own, under an id that is no place's. */
+/** A chapter of a land's campaign, or a place of a land (`vale.<place>`): one of those comes as a scenario of its own, under an id that is no place's. */
 export function importCampaignQuest(id: string): ScenarioChapter | null {
-  const found = QUESTS.find((q) => q.id === id) ?? WORLD_QUESTS.get(id);
+  const found = CHAPTERS.get(id) ?? WORLD_QUESTS.get(id);
   if (!found) return null;
   const { world, ...quest } = structuredClone(found);
   if (world) quest.id = id.replace('.', '_');
+  const land = LAND_LABELS[regionOfQuest(world ? `${id}@1` : id)!.id];
   const line = gameText(`foe.${id}.line`);
   const spoken = gameText(`result.${id}.spoken`);
 
@@ -246,10 +252,10 @@ export function importCampaignQuest(id: string): ScenarioChapter | null {
       ...(line && { line }),
       ...(spoken && { spoken }),
     },
-    notes: world ? `A place of Harrow Vale (${id}). There its foes harden with the company, which a scenario’s own quest does not do.` : `Imported from campaign quest "${id}".`,
+    notes: world ? `A place of ${land} (${id}). There its foes harden with the company, which a scenario’s own quest does not do.` : `Imported from campaign quest "${id}" (${land}).`,
   };
-  // the vale's people say what the vale gives them: elsewhere they bring their words along, less what waits for its story
-  return (quest.folk ?? []).reduce((c, f) => applyDraft(c, f.id, withoutUnmet(valeDraft(f.id), []), 'replace'), chapter);
+  // a land's people say what the land gives them: elsewhere they bring their words along, less what waits for its story
+  return (quest.folk ?? []).reduce((c, f) => applyDraft(c, f.id, withoutUnmet(ownDraft(f.id), []), 'replace'), chapter);
 }
 
 export function importGeneratedDelve(spec: DelveSpec): ScenarioChapter {

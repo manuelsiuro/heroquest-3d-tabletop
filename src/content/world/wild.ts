@@ -6,7 +6,7 @@ import type { ChestDef, MonsterPlacement, MonsterType, QuestDef, SceneryDef, Tra
 import { roundByChance } from '../../lib/draw';
 import { hashStr, rng } from '../../lib/math';
 import { hauntRooms } from '../bestiary/haunting';
-import type { HabitatId } from '../bestiary/habitats';
+import type { CountryId, HabitatId } from '../bestiary/habitats';
 import { questDepth } from '../depth';
 import { HARDENED } from '../elites';
 import { MONSTERS } from '../monsters';
@@ -15,7 +15,7 @@ import { type At, type Dice, type Ground, layGround } from './wildGround';
 
 /** Who lies in wait on a land: its habitats, and by depth (0 to 2) the ordinary kinds they stand in for, who comes later and who leads them. */
 interface Raiders {
-  homes: HabitatId[];
+  homes: Array<HabitatId | CountryId>;
   ranks: MonsterType[][];
   later: MonsterType[][];
   leaders: MonsterType[];
@@ -46,6 +46,69 @@ const RAIDERS: Record<Wild, Raiders> = {
     leaders: ['barrowguard_wight', 'mistcloak_reaper', 'batcrest_knight'],
     wanderer: 'rattling_bones',
     edge: -0.4,
+  },
+  // the drowned coast: what comes up with the tide, and those who live off wrecks
+  shore: {
+    homes: ['tideline', 'wreckers'],
+    ranks: [['goblin', 'orc', 'skeleton', 'orc'], ['orc', 'ghoul', 'orc_crusher', 'orc'], ['orc_crusher', 'revenant', 'ghoul', 'orc_crusher']],
+    later: [['shambling_serf', 'mudcreek_goblin'], ['hatchet_orc', 'foamhair_siren'], ['scarhide_orc', 'reefguard_merfolk']],
+    leaders: ['reefguard_merfolk', 'driftwood_tidecaller', 'spinehook_impaler'],
+    wanderer: 'shambling_serf',
+  },
+  skerries: {
+    homes: ['tideline', 'wreckers', 'shoals'],
+    ranks: [['skeleton', 'orc', 'goblin', 'orc'], ['ghoul', 'orc', 'orc_crusher', 'orc'], ['revenant', 'orc_crusher', 'ghoul', 'orc_crusher']],
+    later: [['shambling_serf', 'soot_bat'], ['foamhair_siren', 'slatefeather_harpy'], ['reefguard_merfolk', 'slatefeather_harpy']],
+    leaders: ['reefguard_merfolk', 'surfcast_javelineer', 'mossjaw_turtle'],
+    wanderer: 'shambling_serf',
+  },
+  // the glass waste: hunters of the sand, and its buried dead
+  dunes: {
+    homes: ['sandsea', 'gravesands'],
+    ranks: [['skeleton', 'orc', 'goblin', 'cultist'], ['orc', 'skeleton', 'orc_crusher', 'bone_archer'], ['orc_crusher', 'bone_knight', 'cultist', 'revenant']],
+    later: [['dusk_jackal', 'rattling_bones'], ['linen_walker', 'bristleback_gnoll'], ['graveclaw_ghoul', 'coilguard']],
+    leaders: ['hoofbow', 'cobrastaff_naga', 'scimitar_naga'],
+    wanderer: 'dusk_jackal',
+  },
+  canyon: {
+    homes: ['redrocks', 'sandsea'],
+    ranks: [['orc', 'goblin', 'orc', 'cultist'], ['orc', 'orc_crusher', 'cultist', 'orc'], ['orc_crusher', 'revenant', 'cultist', 'orc_crusher']],
+    later: [['dusk_jackal', 'ochre_kobold'], ['bristleback_gnoll', 'cottonjaw_viper'], ['bristleback_gnoll', 'gravemane']],
+    leaders: ['cragback_monitor', 'cinderscale_salamander', 'brasshorn_captain'],
+    wanderer: 'dusk_jackal',
+    edge: -0.25,
+  },
+  // the frost marches: packs and giants on the snow, the cold's own dead under the ice
+  tundra: {
+    homes: ['snowfields', 'giants'],
+    ranks: [['hound', 'orc', 'goblin', 'orc'], ['orc', 'orc_crusher', 'hound', 'orc'], ['orc_crusher', 'revenant', 'orc', 'orc_crusher']],
+    later: [['brindle_hound', 'mudcreek_goblin'], ['ridgebrow_hobgoblin', 'brindle_hound'], ['brindle_hound', 'glacier_beast']],
+    leaders: ['trunkbearer_ogre', 'one_eyed_shepherd', 'quarrelling_ogre'],
+    wanderer: 'brindle_hound',
+    // (hounds and wolves hunt as packs)
+    edge: -0.5,
+  },
+  glacier: {
+    homes: ['icehalls', 'snowfields'],
+    ranks: [['skeleton', 'orc', 'hound', 'orc'], ['skeleton', 'ghoul', 'orc_crusher', 'bone_archer'], ['bone_knight', 'revenant', 'orc_crusher', 'ghoul']],
+    later: [['rattling_bones', 'hollowcore_eddy'], ['barrowguard_wight', 'glacier_beast'], ['ice_effigy', 'barrowguard_wight']],
+    leaders: ['barrowguard_wight', 'hoarfrost_drake', 'icicleshoulder_fiend'],
+    wanderer: 'rattling_bones',
+  },
+  // the great wood: the old wood's people and spinners, and what the black water breeds
+  greendeep: {
+    homes: ['oldwood', 'wilds'],
+    ranks: [['goblin', 'orc', 'hound', 'cultist'], ['orc', 'orc_crusher', 'goblin_hexer', 'orc'], ['orc_crusher', 'revenant', 'cultist', 'orc_crusher']],
+    later: [['teal_pouncer', 'dapplehide_faun'], ['silkglobe_spinner', 'amberwing_nymph'], ['coarsehair_hunter', 'gloomwood_scout']],
+    leaders: ['reedpipe_satyr', 'briar_stalker', 'acorn_druid'],
+    wanderer: 'teal_pouncer',
+  },
+  mire: {
+    homes: ['blackwater', 'swamp'],
+    ranks: [['goblin', 'orc', 'skeleton', 'cultist'], ['ghoul', 'orc', 'goblin_hexer', 'orc_crusher'], ['revenant', 'ghoul', 'orc_crusher', 'cultist']],
+    later: [['flicker_frog', 'mudcreek_goblin'], ['peatbound_dead', 'wartmound_toad'], ['sporeback_shambler', 'thornbrow_frog']],
+    leaders: ['barbel_mudwalker', 'mire_drake', 'blackwater_alligator'],
+    wanderer: 'flicker_frog',
   },
 };
 
@@ -90,7 +153,7 @@ class Scene {
   readonly monsters: MonsterPlacement[] = [];
   readonly chests: ChestDef[] = [];
   readonly traps: TrapDef[] = [];
-  readonly scenery: SceneryDef[] = [];
+  readonly scenery: SceneryDef[];
   readonly start: At[];
   readonly exit: At;
   companion: QuestDef['companion'];
@@ -110,6 +173,7 @@ class Scene {
     const [wx, wy] = on.road[3];
     this.start = kind === 'hold' ? [[hx, hy], [hx + 1, hy], [hx, hy + 1], [hx + 1, hy + 1]] : [[wx, wy], [wx - 1, wy], [wx - 1, wy + 1], [wx - 1, wy - 1]];
     this.exit = on.road.at(-1)!;
+    this.scenery = [...on.scenery];
     this.taken = new Set([...this.start, this.exit, ...on.furniture.map((f): At => [f.x, f.y])].map(String));
   }
 
@@ -149,7 +213,7 @@ class Scene {
     const { g } = this.on;
     for (const [dx, dy] of [[0, -2], [0, 2], [1, -2], [1, 2], [-1, -3], [-1, 3], [2, -3], [2, 3]]) {
       const [ax, ay] = [x + dx, y + dy];
-      if (g[ay]?.[ax] !== '#' || ax < 1 || ay < 1 || ax > g[0].length - 2 || ay > g.length - 2) continue;
+      if (g[ay]?.[ax] !== '#' || this.scenery.some((o) => ax >= o.x && ay >= o.y && ax < o.x + (o.w ?? 1) && ay < o.y + (o.h ?? 1)) || ax < 1 || ay < 1 || ax > g[0].length - 2 || ay > g.length - 2) continue;
       this.scenery.push({ kind, x: ax, y: ay });
       return;
     }

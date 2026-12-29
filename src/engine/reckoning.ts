@@ -1,8 +1,9 @@
-// Setting out again, harder: once the king has fallen and his ledger is settled, the company may begin
-// the story anew with what it has earned (content/reckoning.ts has the numbers). What it takes along
+// Setting out again, harder: once the last chapter is won and the last word said, the company may begin
+// the story anew, or another land's, with what it has earned (content/reckoning.ts has the numbers). What it takes along
 // and what starts again is decided field by field below, for every field a campaign and a hero have.
 
-import { EPILOGUE, type LedgerWay } from '../content/ending';
+import type { RegionId } from '../content/world/region';
+import { REGION_LIST, regionIn } from '../content/world/regions';
 import { RECKONING, cycleOf, type OathId } from '../content/reckoning';
 import type { Difficulty, PartyHero } from './types';
 import { easiestOf, newCampaign, type Campaign } from './campaign';
@@ -12,12 +13,14 @@ import { worldOf } from './journey';
 /** A story the company has ended: enough of it to read its ending again. */
 export interface PastStory {
   cycle: number;
-  way: LedgerWay;
+  /** The land it was played in (none: Harrow Vale), and how it was ended there. */
+  region?: RegionId;
+  way: string;
   /** When it was begun (0: nobody knows) and closed. */
   begun: number;
   ended: number;
   days: number;
-  /** Quests won in the vale, and works paid for there. */
+  /** Side quests won in the land, and works paid for there. */
   vale: number;
   works: number;
   /** The easiest difficulty a quest was won on. */
@@ -36,6 +39,7 @@ type Fate = 'kept' | 'afresh' | 'own';
 
 export const CAMPAIGN_FATE: Record<keyof Campaign, Fate> = {
   v: 'kept',
+  region: 'own',
   party: 'own',
   difficulty: 'kept',
   // (paid for, or won: neither is lost on the way)
@@ -88,15 +92,16 @@ const along = <T extends object>(from: T, fate: Record<keyof T, Fate>): Partial<
   structuredClone(Object.fromEntries(Object.entries(from).filter(([k, v]) => fate[k as keyof T] === 'kept' && v !== undefined)) as Partial<T>);
 
 /** Whether the company has ended its story, last word and all, and may begin again. */
-export const mayBeginAgain = (c: Campaign): boolean => c.completed.includes('throne') && ledgerOf(c) !== null;
+export const mayBeginAgain = (c: Campaign): boolean => c.completed.includes(regionIn(c).ending.chapter) && ledgerOf(c) !== null;
 
 /** The gold a company leaves behind on setting out again. */
 export const goldLeft = (c: Campaign): number => c.party.reduce((n, h) => n + Math.max(0, h.gold - RECKONING.purse), 0);
 
-const TOLD = new Set(EPILOGUE.flatMap((card) => [...card.tells.flat(), ...Object.values(card.heroes ?? {}).flat()]).flatMap(({ when }) => [...(when?.has ?? []), ...(when?.not ?? [])]));
+const TOLD = new Set(REGION_LIST.flatMap((r) => r.ending.cards).flatMap((card) => [...card.tells.flat(), ...Object.values(card.heroes ?? {}).flat()]).flatMap(({ when }) => [...(when?.has ?? []), ...(when?.not ?? [])]));
 
 const storyOf = (c: Campaign, now: number): PastStory => ({
   cycle: cycleOf(c),
+  ...(c.region ? { region: c.region } : {}),
   way: ledgerOf(c)!,
   begun: c.started,
   ended: now,
@@ -107,11 +112,11 @@ const storyOf = (c: Campaign, now: number): PastStory => ({
   facts: endingFacts(c).filter((f) => TOLD.has(f)),
 });
 
-/** The same company before the first chapter again, one Reckoning further, under these oaths. */
-export function beginAgain(c: Campaign, oaths: readonly OathId[], now: number): Campaign {
+/** The same company before the first chapter again, one Reckoning further, under these oaths, in the same land or in another. */
+export function beginAgain(c: Campaign, oaths: readonly OathId[], now: number, region: RegionId = regionIn(c).id): Campaign {
   if (!mayBeginAgain(c)) return c;
   return {
-    ...newCampaign(),
+    ...newCampaign(undefined, undefined, region),
     ...along(c, CAMPAIGN_FATE),
     party: c.party.map((h) => ({ ...along(h, HERO_FATE), gold: Math.min(RECKONING.purse, h.gold) }) as PartyHero),
     started: now,

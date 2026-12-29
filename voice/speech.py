@@ -17,7 +17,10 @@ mx.set_cache_limit(256 * 1024 * 1024)
 NAMES = ('Varnhold Alderwick Ashgate Lastlight Harrow Thornwood Bellfield Aldith Ralf Crane Hanne Stave Cobb Wat Ashdown Perrin Sorley Tam Oakes '
          'Pell Oversleeve Wendle Odo Wren Quill Ashby Greymuzzle Dorgan Hidewhip Isolde Scorchsilk Aldous Greatcoat Balgrun Runeshoulder Gulliver Croak '
          'Gorgath Nib Dolorath Harl Joss Dunstan Pip Farrow Corwen Corbin Hale Cendre Dernière-Lueur Museau-Gris Longues-manches '
-         'Kaela Brannoc Sylwen Maelis Merrow Linnet Berin Marn Dray Corrie').split()
+         'Kaela Brannoc Sylwen Maelis Merrow Linnet Berin Marn Dray Corrie '
+         'Abel Thole Juniper Wick Dorcas Reel Barnaby Knell Silas Punt Nan Strake Osbert Ballast Minnow Neve Plumb Jory Cullet Amity Dram Bram '
+         'Yoke Caspar Longrein Aubrey Noke Ottoline Facet Anselm Stile Marta Hobb Jos Snell Hask Nibley Ivo Marl Tibb Runnel Nat Ottersby Elsbet '
+         'Wray Maud Garrow Kerf Nettie Sallow Tully Wilmet Combe Isaude Dabb Quince Medlar Liss Underbough Sousbranche').split()
 
 
 @contextmanager

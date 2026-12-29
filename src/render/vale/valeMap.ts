@@ -1,9 +1,10 @@
-// The map of Harrow Vale: a carved and painted land on the table, with its woods, houses and stones,
+// The map of a land: carved and painted on the table (its recipe: lands/), with its woods, houses and stones,
 // cloud over what the company has not seen, and the company's own figures walking its roads. A canvas
 // and a renderer of its own; the screen (ui/screens/Vale.tsx) lays names and panels over it.
 
 import * as THREE from 'three';
-import { PLACE_IDS, PLACES, type PlaceId } from '../../content/world/places';
+import type { PlaceId } from '../../content/world/places';
+import type { RegionId } from '../../content/world/region';
 import type { Weather } from '../../content/world/weather';
 import { disposeMaterials, setAnisotropy } from '../materials';
 import { releaseFigures } from '../models';
@@ -14,10 +15,11 @@ import { createClouds } from './clouds';
 import { createCompany } from './company';
 import { createFalling } from './falling';
 import { skylight } from './hours';
-import { roadLine, surveyLand, type Pt } from './land';
+import { surveyLand, type Land, type Pt } from './land';
+import { LANDS } from './lands';
 import { createLife } from './life';
 import { woolTexture } from './puffs';
-import { onGround, type Own } from './stage';
+import { afloat, type Own } from './stage';
 import { createSun } from './sun';
 import { layTable } from './table';
 import { createView } from './view';
@@ -63,6 +65,8 @@ export interface ValeMap {
 }
 
 export interface ValeMapOptions {
+  /** The land it shows (Harrow Vale when left out). A map keeps to its land: another land is another map. */
+  region?: RegionId;
   quality: Quality;
   /** Draws fewer pixels, at last without shadows, where the frames come too slowly. */
   auto?: boolean;
@@ -83,10 +87,10 @@ const WOOL: Record<Quality, number> = { high: 192, medium: 128, low: 96 };
 const CALM: Record<Quality, number> = { high: 60, medium: 40, low: 24 };
 
 /** Where the company stands, half way along the road if it is barred, and whoever it met there. */
-function meetingPoint(s: ValeView): { spot: Pt; ahead?: Pt } {
-  const road = s.barred && roadLine(s.at, s.barred);
+function meetingPoint(land: Land, s: ValeView): { spot: Pt; ahead?: Pt } {
+  const road = s.barred && land.roadLine(s.at, s.barred);
   const n = road ? Math.floor(road.length / 2) : 0;
-  const spot: Pt = road ? road[n] : [PLACES[s.at].x, PLACES[s.at].y];
+  const spot: Pt = road ? road[n] : [land.recipe.places[s.at].x, land.recipe.places[s.at].y];
   if (!s.met) return { spot };
   // the stranger: further along the road, or a little aside where the place itself is
   const apart = APART + ((s.met.size ?? 1) - 1) * 1.2;
@@ -118,11 +122,15 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
   };
   let reduced = o.reducedMotion;
   let seen: readonly PlaceId[] = [];
+  /** The same as it was told, with the places of other lands. */
+  let asked: readonly PlaceId[] = [];
   /** Seconds the map goes on drawing for something that just changed, though it is at rest. */
   let awake = 3;
 
-  const land = surveyLand();
-  const spots = Object.fromEntries(PLACE_IDS.map((p) => [p, onGround(land, PLACES[p].x, PLACES[p].y)])) as Record<PlaceId, THREE.Vector3>;
+  const recipe = LANDS[o.region ?? 'vale'];
+  const land = surveyLand(recipe);
+  const { places } = recipe;
+  const spots = Object.fromEntries(Object.entries(places).map(([p, { x, y }]) => [p, afloat(land, x, y)])) as Record<PlaceId, THREE.Vector3>;
   const view = createView(canvas, land, (x, y) => {
     const near = seen
       .map((p) => {
@@ -133,11 +141,14 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
     if (near && near.d < 56) o.onPick(near.p);
   }, o.survey);
 
+  // (seen only on this land's own map)
+  const here = (list: readonly PlaceId[]) => list.filter((p) => p in places);
+
   // ---- the land on its table, and all that stands, lives and falls on it
   const light = skylight();
   const wool = own(woolTexture(WOOL[o.quality]));
   const clouds = createClouds(scene, land, wool, light, own);
-  layTable(scene, land, o.quality, light, clouds.veil, own);
+  const { sea } = layTable(scene, land, o.quality, light, clouds.veil, own);
   const built = buildAll({ scene, land, quality: o.quality, light, wool, clouds, own });
   const life = createLife(scene, land, light, own);
   const falling = createFalling(scene, land, o.quality, light, clouds.veil, own);
@@ -148,7 +159,7 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
     onArrive: (seconds) => (awake = seconds),
     onShadows: () => (renderer.shadowMap.needsUpdate = true),
   });
-  const sun = createSun(scene, light, o.quality, renderer.shadowMap.enabled);
+  const sun = createSun(scene, recipe, light, o.quality, renderer.shadowMap.enabled);
 
   // ---- the canvas's size
   let [padR, padB] = [0, 0];
@@ -192,7 +203,12 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
     const turned = view.moved || sun.changing;
     if (sun.changing) {
       sun.ease(dt, reduced);
-      built.windows.emissiveIntensity = 0.25 + light.uGlow.value * 2.4;
+      if (built.windows) built.windows.emissiveIntensity = 0.25 + light.uGlow.value * 2.4;
+      if (recipe.sea) {
+        land.tide.level = light.uSea.value;
+        built.float(light.uSea.value);
+        company.settle();
+      }
     }
     if (turned) {
       view.aim();
@@ -216,14 +232,14 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
   frame = requestAnimationFrame(loop);
 
   let staged: string | null = null;
-  /** Whether the vale lies open, as seen from the Crown's fire. */
-  let fromCrown = false;
+  /** Whether the land lies open, as seen by its beacon. */
+  let beacon = false;
   let bare = false;
   return {
     show(s) {
-      const wide = s.facts.includes('won:crown');
-      if (s.seen !== seen || wide !== fromCrown || Boolean(s.bare) !== bare) {
-        [seen, fromCrown, bare] = [s.seen, wide, Boolean(s.bare)];
+      const wide = recipe.beacon !== undefined && s.facts.includes(recipe.beacon.fact);
+      if (s.seen !== asked || wide !== beacon || Boolean(s.bare) !== bare) {
+        [asked, seen, beacon, bare] = [s.seen, here(s.seen), wide, Boolean(s.bare)];
         clouds.uncover(seen, wide, bare);
         built.cull();
         life.settle(seen);
@@ -234,14 +250,16 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
       const stage = s.facts.join();
       if (stage !== staged) {
         staged = stage;
+        light.uMood.value.set(...(recipe.mood?.(s.facts) ?? [0, 0]));
         built.stage(s.facts);
+        sea.stage?.(s.facts);
         life.after(s.facts);
         view.moved = true;
       }
       way.mark(s.at, s.way);
       awake = 2;
       if (!company.walking) {
-        const { spot, ahead } = meetingPoint(s);
+        const { spot, ahead } = meetingPoint(land, s);
         company.stand(spot, ahead);
         if (s.met && ahead) {
           company.meet(s.met.who, ahead, s.met.size);
@@ -259,11 +277,11 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
       company.greet(well);
     },
     walk(a, b, part) {
-      const there = company.walk(roadLine(a, b), part);
+      const there = company.walk(land.roadLine(a, b), part);
       if (reduced) view.follow(company.at);
       return there;
     },
-    focus: (p, far) => view.follow([PLACES[p].x, PLACES[p].y], far),
+    focus: (p, far) => view.follow([places[p].x, places[p].y], far),
     whole: (w, h) => view.whole(w, h),
     inset(right, bottom) {
       if (right === padR && bottom === padB) return;

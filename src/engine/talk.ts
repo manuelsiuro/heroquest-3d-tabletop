@@ -18,7 +18,7 @@ import { HERO_ORDER, type FolkDef, type GameState, type HeroClass, type HeroStat
 export const folkNear = (s: GameState, b: Board, h: HeroState): FolkDef[] =>
   onBoard(h) ? folkOf(s).filter((f) => touching(s, b, h.x, h.y, f.x, f.y)) : [];
 
-/** What a villager has to say on this quest: its own words for them, else the vale's on the vale's boards, else nothing. */
+/** What a villager has to say on this quest: its own words for them, else the lands' own on the lands' boards, else nothing. */
 export const talksOf = (q: Pick<QuestDef, 'talks' | 'world'>, folk: FolkId): readonly TalkNode[] => q.talks?.[folk] ?? (q.world ? TALKS[folk] : []);
 
 /** What they say first, as things stand; nothing, when no first words hold. */

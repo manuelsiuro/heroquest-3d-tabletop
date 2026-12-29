@@ -110,7 +110,7 @@ describe('the company’s book', () => {
     for (const id of DEED_IDS) {
       expect(DEED_ICON[id]).toBeDefined();
       expect(`deed.${id}` in en && `deed.${id}.desc` in en, id).toBe(true);
-      expect(DEEDS[id]({ won: false, end: s, tally: newTally(), campaign: newCampaign(), order: 1, delveDone: false, floors: 0, days: 0, kinds: 0, slain: 0, finds: 0, bosses: 0 }), id).toBe(false);
+      expect(DEEDS[id]({ won: false, end: s, tally: newTally(), campaign: newCampaign(), order: 1, delveDone: false, floors: 0, days: 0, kinds: 0, slain: 0, finds: 0, bosses: 0, lands: 0 }), id).toBe(false);
     }
     expect(QUESTS[QUESTS.length - 1].order).toBe(9);
   });

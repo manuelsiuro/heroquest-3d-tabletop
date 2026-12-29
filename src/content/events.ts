@@ -1,3 +1,4 @@
+import type { RegionId } from './world/region';
 import { Biome, RoomKind } from '../engine/types';
 
 /**
@@ -39,6 +40,8 @@ export interface EventCardDef {
   copies: number;
   /** Only in quests of this biome (absent: in every quest). */
   biome?: Biome;
+  /** Never in a quest of another land: it speaks of this one's king. */
+  land?: RegionId;
   /** Whether the card helps the company, hinders it, or does nothing (the chronicle, the card and Help show it so). */
   tone: 'good' | 'bad' | 'quiet';
 }
@@ -66,8 +69,8 @@ export const EVENT_CARDS: EventCardDef[] = [
   { id: 'bellows', copies: 2, biome: 'forge', tone: 'bad' },
   { id: 'rising_water', copies: 2, biome: 'flooded', tone: 'bad' },
   { id: 'cold_water', copies: 2, biome: 'flooded', tone: 'bad' },
-  { id: 'kings_voice', copies: 2, biome: 'throne', tone: 'bad' },
-  { id: 'hollow_procession', copies: 2, biome: 'throne', tone: 'bad' },
+  { id: 'kings_voice', copies: 2, biome: 'throne', land: 'vale', tone: 'bad' },
+  { id: 'hollow_procession', copies: 2, biome: 'throne', land: 'vale', tone: 'bad' },
   { id: 'grave_mist', copies: 2, biome: 'graveyard', tone: 'bad' },
   { id: 'restless_graves', copies: 2, biome: 'graveyard', tone: 'bad' },
   { id: 'rockfall', copies: 2, biome: 'cavern', tone: 'bad' },
@@ -166,11 +169,11 @@ export const ROOM = {
 
 export const eventCardIndex = (id: EventCardId) => EVENT_CARDS.findIndex((c) => c.id === id);
 
-/** The quest's deck before shuffling: each card index as many times as it has copies. */
-export function deckFor(biome: Biome): number[] {
+/** The deck of a quest before shuffling, by its setting and its land (none: a floor of the Deep Vaults, a scenario): each card index as many times as it has copies. */
+export function deckFor(biome: Biome, land?: RegionId): number[] {
   const out: number[] = [];
   EVENT_CARDS.forEach((c, i) => {
-    if (c.biome && c.biome !== biome) return;
+    if ((c.biome && c.biome !== biome) || (land && c.land && c.land !== land)) return;
     for (let k = 0; k < c.copies; k++) out.push(i);
   });
   return out;

@@ -336,7 +336,7 @@ describe('the oaths', () => {
   });
 
   it('the king’s fall earns the deed of the Reckoning and of each oath held', () => {
-    const facts = (cycle?: number, oaths?: OathId[], won = true): DeedFacts => ({ won, end: game('throne', 1, cycle, oaths), tally: newTally(), campaign: newCampaign(), order: 9, delveDone: false, floors: 0, days: 0, kinds: 0, slain: 0, finds: 0, bosses: 0 });
+    const facts = (cycle?: number, oaths?: OathId[], won = true): DeedFacts => ({ won, end: game('throne', 1, cycle, oaths), tally: newTally(), campaign: newCampaign(), order: 9, delveDone: false, floors: 0, days: 0, kinds: 0, slain: 0, finds: 0, bosses: 0, lands: 0 });
     expect([2, 3, 4, 5].map((n) => [DEEDS.reckoning_2, DEEDS.reckoning_3, DEEDS.reckoning_4].map((d) => d(facts(n))))).toEqual([[true, false, false], [false, true, false], [false, false, true], [false, false, true]]);
     expect(DEEDS.reckoning_2(facts())).toBe(false);
     for (const id of OATH_IDS) {

@@ -1,5 +1,6 @@
 // What a Reckoning brings, in numbers: how much harder its foes are, what it pays, and its levels.
 import type { ReactNode } from 'react';
+import { levelEvery } from '../../engine/campaign';
 import { CAMPAIGN } from '../../content/growth';
 import { RECKONING, answerOf, cyclePay, cycleOf, stepsHarder, type Again } from '../../content/reckoning';
 import { t } from '../../i18n';
@@ -22,7 +23,7 @@ export function Answers({ again }: { again: Again }) {
       </Part>
       <Part title={t('reckoning.pays')}>
         <p>{t('reckoning.pays.text', { pay: Math.round(cyclePay(again) * 100), luck: Math.round(stepsHarder(again) * RECKONING.luck * 100) })}</p>
-        {cycleOf(again) <= RECKONING.hardest && <p>{t('reckoning.levels', { n: RECKONING.levelEvery, max: CAMPAIGN.maxLevel })}</p>}
+        {cycleOf(again) <= RECKONING.hardest && <p>{t('reckoning.levels', { n: levelEvery({}), max: CAMPAIGN.maxLevel })}</p>}
       </Part>
     </div>
   );

@@ -2,11 +2,11 @@
 // chapters are won, what they are owed, and what becomes of the company's choices.
 import { describe, expect, it } from 'vitest';
 import { LEDGER_WAYS } from '../src/content/ending';
-import { FOLK_HOME, FOLK_IDS, folkFigure, type FolkId } from '../src/content/world/folk';
-import { MEETING_IDS, MEETINGS } from '../src/content/world/meetings';
-import { PLACE_IDS, PLACES } from '../src/content/world/places';
+import { FOLK_HOME, folkFigure, type FolkId } from '../src/content/world/folk';
+import { MEETINGS } from '../src/content/world/meetings';
+import { PLACES } from '../src/content/world/places';
 import { WORLD_QUESTS } from '../src/content/world/quests';
-import { ERRANDS, TALKS, type Reply, type TalkNode } from '../src/content/world/talks';
+import { type Reply, type TalkNode } from '../src/content/world/talks';
 import { questById, QUESTS } from '../src/content/quests';
 import { boardOf } from '../src/engine/board';
 import { newCampaign } from '../src/engine/campaign';
@@ -18,11 +18,13 @@ import { createGame, freshParty } from '../src/engine/state';
 import { folkNear, greeting, nodeOf, promises, replies, unheard } from '../src/engine/talk';
 import { validateQuest } from '../src/engine/validate';
 import { LANGS, messageKey, phaseKey, t } from '../src/i18n';
-import { en } from '../src/i18n/en';
 import { gameFigures } from '../src/render/models';
 import { replyText } from '../src/ui/contentText';
 import { aftermath, masterLine } from '../src/ui/text';
-import { ok, place } from './helpers';
+import { KEYS, ok, place } from './helpers';
+import { VALE_FOLK as FOLK_IDS, VALE_MEETINGS as MEETING_IDS, VALE_PLACES as PLACE_IDS } from '../src/content/world/regions/vale/ids';
+import { TALKS } from '../src/content/world/talks';
+import { ERRANDS } from '../src/content/world/regions/vale/talks';
 
 const LASTLIGHT = 'vale.lastlight@1';
 const FIGHTS = PLACE_IDS.filter((p) => PLACES[p].quest);
@@ -83,7 +85,7 @@ describe('what a victory leads to', () => {
     const tales = [...QUESTS.map((q) => q.id), ...FIGHTS.map((p) => `vale.${PLACES[p].quest}@2`)].map(aftermath);
     expect(tales).not.toContain(null);
     expect(new Set(tales).size).toBe(tales.length);
-    expect(Object.keys(en).filter((k) => k.endsWith('.spoken') && !tales.includes(k))).toEqual([]);
+    expect(KEYS.filter((k) => k.endsWith('.spoken') && !tales.includes(k))).toEqual([]);
     for (const k of tales) for (const l of LANGS) expect(t(k!, undefined, l).length, `${l} ${k}`).toBeLessThan(260);
   });
   it('is not told again on a return visit, nor for an ambush or a floor of the Deep Vaults', () => {
@@ -92,7 +94,7 @@ describe('what a victory leads to', () => {
   it('a master who speaks has a boss to say it, in a line short enough for a bubble', () => {
     const quests = [...QUESTS, ...FIGHTS.map((p) => questById(`vale.${PLACES[p].quest}@2`))];
     const spoken = quests.filter((q) => masterLine(q.id));
-    expect(spoken).toHaveLength(Object.keys(en).filter((k) => /^foe\..*\.line$/.test(k)).length);
+    expect(spoken).toHaveLength(KEYS.filter((k) => /^foe\..*\.line$/.test(k)).length);
     for (const q of spoken) {
       expect(q.monsters.filter((m) => m.boss), q.id).toHaveLength(1);
       for (const l of LANGS) expect(t(masterLine(q.id)!, undefined, l), `${l} ${q.id}`).toMatch(/^[^{|\d]{1,95}$/);
@@ -104,7 +106,7 @@ describe('what a victory leads to', () => {
     expect(messageKey('msg.hounds', 'cartographer')).toBe('msg.hounds');
     // a quest's own words are for a message that quest sends
     const sent = QUESTS.flatMap((q) => (q.triggers ?? []).map((tr) => messageKey(tr.message!, q.id)));
-    const own = Object.keys(en).filter((x) => x.startsWith('msg.') && QUESTS.some((q) => x.endsWith(`.${q.id}`)));
+    const own = KEYS.filter((x) => x.startsWith('msg.') && QUESTS.some((q) => x.endsWith(`.${q.id}`)));
     expect(own).toHaveLength(4);
     for (const k of own) expect(sent).toContain(k);
     expect(phaseKey('boss.king', 'misc.bossPhase')).toBe('boss.king.phase');
@@ -127,7 +129,7 @@ describe('the words', () => {
           if (r.to) expect(nodeOf(TALKS[folk], r.to), `${line}.${r.id}`).toBeTruthy();
         }
       }
-    const spare = Object.keys(en).filter((k) => /^talk\.\w+\./.test(k) && !used.has(k));
+    const spare = KEYS.filter((k) => /^talk\.\w+\./.test(k) && !used.has(k));
     expect(spare).toEqual([]);
     for (const id of FOLK_IDS) for (const part of ['name', 'title']) for (const l of LANGS) expect(t(`folk.${id}.${part}`, undefined, l)).not.toBe(`folk.${id}.${part}`);
     for (const id of Object.keys(ERRANDS)) for (const l of LANGS) expect(t(`errand.${id}`, undefined, l)).not.toBe(`errand.${id}`);

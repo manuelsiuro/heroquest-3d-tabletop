@@ -6,3 +6,5 @@ export const COAST_CHAPTERS = ['lampfall', 'ropewalk', 'wreckers', 'saltchapel',
 export const COAST_SIDES = ['sealskin', 'smugglers', 'clawpit', 'foglight'] as const;
 export const COAST_FOLK = ['harbourmaster', 'lampwright', 'netwife', 'bellringer', 'ferryman', 'wrecker', 'chandler', 'saltchild'] as const;
 export const COAST_LANDS = ['shore', 'skerries'] as const;
+/** Who is met on its roads (./meetings.ts); the last three wait at the secret place of their name. */
+export const COAST_MEETINGS = ['wrack_cart', 'wrack_cart_paid', 'wrack_cart_sour', 'wrack_seal', 'wrack_seal_back', 'wrack_lamp', 'wrack_letter', 'wrack_choir', 'wrack_assessor', 'wrack_gull', 'wrack_gull_2', 'wrack_gull_3', 'grotto', 'bottle', 'whalefall'] as const;

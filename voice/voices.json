@@ -100,6 +100,134 @@
     "foe.vale.burners": {
       "en": "hunter-a",
       "fr": "hunter-a"
+    },
+    "harbourmaster": {
+      "en": "harbourmaster-a",
+      "fr": "harbourmaster-a"
+    },
+    "lampwright": {
+      "en": "lampwright-a",
+      "fr": "lampwright-a"
+    },
+    "netwife": {
+      "en": "netwife-a",
+      "fr": "netwife-a"
+    },
+    "bellringer": {
+      "en": "bellringer-a",
+      "fr": "bellringer-a"
+    },
+    "ferryman": {
+      "en": "ferryman-a",
+      "fr": "ferryman-a"
+    },
+    "wrecker": {
+      "en": "wrecker-a",
+      "fr": "wrecker-a"
+    },
+    "chandler": {
+      "en": "chandler-a",
+      "fr": "chandler-a"
+    },
+    "saltchild": {
+      "en": "saltchild-a",
+      "fr": "saltchild-a"
+    },
+    "wellwarden": {
+      "en": "wellwarden-a",
+      "fr": "wellwarden-a"
+    },
+    "glasswright": {
+      "en": "glasswright-a",
+      "fr": "glasswright-a"
+    },
+    "waterseller": {
+      "en": "waterseller-a",
+      "fr": "waterseller-a"
+    },
+    "porter": {
+      "en": "porter-a",
+      "fr": "porter-a"
+    },
+    "caravaner": {
+      "en": "caravaner-a",
+      "fr": "caravaner-a"
+    },
+    "astronomer": {
+      "en": "astronomer-a",
+      "fr": "astronomer-a"
+    },
+    "mirrorer": {
+      "en": "mirrorer-a",
+      "fr": "mirrorer-a"
+    },
+    "exile": {
+      "en": "exile-a",
+      "fr": "exile-a"
+    },
+    "hearthkeeper": {
+      "en": "hearthkeeper-a",
+      "fr": "hearthkeeper-a"
+    },
+    "trapper": {
+      "en": "trapper-a",
+      "fr": "trapper-a"
+    },
+    "runecarver": {
+      "en": "runecarver-a",
+      "fr": "runecarver-a"
+    },
+    "skald": {
+      "en": "skald-a",
+      "fr": "skald-a"
+    },
+    "sledder": {
+      "en": "sledder-a",
+      "fr": "sledder-a"
+    },
+    "icefisher": {
+      "en": "icefisher-a",
+      "fr": "icefisher-a"
+    },
+    "mourner": {
+      "en": "mourner-a",
+      "fr": "mourner-a"
+    },
+    "housecarl": {
+      "en": "housecarl-a",
+      "fr": "housecarl-a"
+    },
+    "sawyer": {
+      "en": "sawyer-a",
+      "fr": "sawyer-a"
+    },
+    "herbwife": {
+      "en": "herbwife-a",
+      "fr": "herbwife-a"
+    },
+    "forgetter": {
+      "en": "forgetter-a",
+      "fr": "forgetter-a"
+    },
+    "beekeeper": {
+      "en": "beekeeper-a",
+      "fr": "beekeeper-a"
+    },
+    "boughwarden": {
+      "en": "boughwarden-a",
+      "fr": "boughwarden-a"
+    },
+    "grafter": {
+      "en": "grafter-a",
+      "fr": "grafter-a"
+    },
+    "toadcatcher": {
+      "en": "toadcatcher-a",
+      "fr": "toadcatcher-a"
+    },
+    "rootsinger": {
+      "en": "rootsinger-a",
+      "fr": "rootsinger-a"
     }
   },
   "pace": {
@@ -109,7 +237,14 @@
     "stone": 130,
     "ogre": 140,
     "villain": 160,
-    "hunter": 165
+    "hunter": 165,
+    "ferryman": 155,
+    "porter": 150,
+    "mirrorer": 160,
+    "icefisher": 155,
+    "mourner": 155,
+    "beekeeper": 155,
+    "rootsinger": 150
   },
   "refs": {
     "narrator": {
@@ -203,6 +338,134 @@
     "hunter": {
       "en": "Nothing personal. There is a price on the paper, and there you stand. I have walked nine days in the rain for less. Shall we do this quietly?",
       "fr": "Rien de personnel. Il y a un prix sur le papier, et vous voilà. J’ai marché neuf jours sous la pluie pour moins que ça. On fait ça calmement ?"
+    },
+    "harbourmaster": {
+      "en": "The boats go out at six, and they come back when they come back. I have written it down every day for thirty years. Do not touch the book.",
+      "fr": "Les bateaux sortent à six heures, et ils rentrent quand ils rentrent. Je l’écris chaque jour depuis trente ans. Ne touchez pas au registre."
+    },
+    "lampwright": {
+      "en": "Hold this. No, by the brass, not by the glass. A lamp is a simple thing: it wants oil, a clean wick, and somebody who gets up at night.",
+      "fr": "Tenez-moi ça. Non, par le cuivre, pas par le verre. Une lampe, c’est simple : il lui faut de l’huile, une mèche propre, et quelqu’un qui se lève la nuit."
+    },
+    "netwife": {
+      "en": "Sit down, dear, you are in my light. This hole was a pike, and that one was my husband. I mend the one like I mend the other.",
+      "fr": "Asseyez-vous, mon petit, vous me cachez le jour. Ce trou-là, c’est un brochet, et celui-ci, c’est mon mari. Je répare l’un comme l’autre."
+    },
+    "bellringer": {
+      "en": "Good morning! Or is it evening? I had my head in the big one until just now. She says good day to you. Did you not hear her?",
+      "fr": "Bonjour ! Ou bonsoir ? J’avais la tête dans la grosse jusqu’à maintenant. Elle vous salue. Vous ne l’avez pas entendue ?"
+    },
+    "ferryman": {
+      "en": "Mind the oar. It is four hundred strokes to the other side. I count them. It saves talking.",
+      "fr": "Attention à la rame. Il y a quatre cents coups jusqu’à l’autre bord. Je les compte. Ça évite de parler."
+    },
+    "wrecker": {
+      "en": "People lock their doors when I walk by. They are right to. I would only like one of them, some day, to ask me what I came for.",
+      "fr": "Les gens ferment leur porte quand je passe. Ils ont raison. J’aimerais juste qu’un jour quelqu’un me demande ce que je venais faire."
+    },
+    "chandler": {
+      "en": "For you, half price! That is to say, the price, and I shall forget the other half. The rope is as good as new. It has been new before.",
+      "fr": "Pour vous, moitié prix ! C’est-à-dire le prix, et j’oublierai l’autre moitié. Le cordage est comme neuf. Il l’a déjà été."
+    },
+    "saltchild": {
+      "en": "I have eleven crabs and one shoe. The shoe is not mine. If you find the other one, there is somebody it belongs to, and I would like to ask her something.",
+      "fr": "J’ai onze crabes et une chaussure. La chaussure n’est pas à moi. Si vous trouvez l’autre, elle est à quelqu’un, et je voudrais lui demander quelque chose."
+    },
+    "wellwarden": {
+      "en": "Two cups in the morning, one at noon, and one for the goat. I do not make the rules. I only make them come out even.",
+      "fr": "Deux gobelets le matin, un à midi, et un pour la chèvre. Ce n’est pas moi qui fais les règles. Moi, je fais en sorte que le compte y soit."
+    },
+    "glasswright": {
+      "en": "You do not blow hard. Everybody blows hard. You breathe, you turn, and you do not think about anything else. That is the good part.",
+      "fr": "On ne souffle pas fort. Tout le monde souffle fort. On respire, on tourne, et on ne pense à rien d’autre. C’est ce qu’il y a de bien."
+    },
+    "waterseller": {
+      "en": "Do forgive the price, it was so hot on the road. One would give it away with pleasure, but then what would one write in the ledger?",
+      "fr": "Pardonnez le prix, il faisait si chaud en route. On l’offrirait avec plaisir, mais alors, que mettrait-on dans le registre ?"
+    },
+    "porter": {
+      "en": "Heavy? No. Heavy is when you stop. You put one foot down, then the other one. After that it is only walking.",
+      "fr": "Lourd ? Non. C’est lourd quand on s’arrête. On pose un pied, et puis l’autre. Après, c’est juste marcher."
+    },
+    "caravaner": {
+      "en": "My dears, sit, eat, there are figs! I have lost two wagons, a cook and a very good hat this month, and still I say: what a splendid road!",
+      "fr": "Mes amis, asseyez-vous, mangez, il y a des figues ! J’ai perdu deux chariots, un cuisinier et un très beau chapeau ce mois-ci, et je le dis quand même : quelle route magnifique !"
+    },
+    "astronomer": {
+      "en": "I had it a moment ago. Seventeen degrees, or possibly my spectacles. One looks up for fifty years, and then one trips over the cat.",
+      "fr": "Je l’avais il y a un instant. Dix-sept degrés, ou peut-être mes lunettes. On regarde en l’air pendant cinquante ans, et puis on trébuche sur le chat."
+    },
+    "mirrorer": {
+      "en": "You must not move your hands. If you move, the light goes somewhere else. I was very good at it. I do not know what else I am good at.",
+      "fr": "Il ne faut pas bouger les mains. Si on bouge, la lumière va ailleurs. J’étais très douée. Je ne sais pas pour quoi d’autre je suis douée."
+    },
+    "exile": {
+      "en": "I had a carriage, if you can imagine it, and a man whose whole duty was to open its door. I have since learned how a door works.",
+      "fr": "J’avais un carrosse, figurez-vous, et un homme dont tout l’office était d’en ouvrir la portière. J’ai appris, depuis, comment marche une porte."
+    },
+    "hearthkeeper": {
+      "en": "Wipe your feet, and then your nose. There is soup. Do not ask what is in it, it was a hard week, and some of it was furniture.",
+      "fr": "Essuyez vos pieds, et puis votre nez. Il y a de la soupe. Ne demandez pas ce qu’il y a dedans, la semaine a été dure, et il y avait des meubles."
+    },
+    "trapper": {
+      "en": "Wind’s turned. There’ll be snow by dark. You’ll want to walk where I walk. Not beside. Where.",
+      "fr": "Le vent a tourné. Il neigera avant la nuit. Marchez où je marche. Pas à côté. Où je marche."
+    },
+    "runecarver": {
+      "en": "A letter is not a scratch. A letter has a foot, a back and a shoulder, and if you cut it badly it limps for a thousand years.",
+      "fr": "Une lettre n’est pas une égratignure. Une lettre a un pied, un dos et une épaule, et si vous la taillez mal, elle boite pendant mille ans."
+    },
+    "skald": {
+      "en": "They wept in the harbour towns! One man wept so much that he asked for his money back. I took it as a compliment. Shall I begin?",
+      "fr": "Ils ont pleuré, dans les ports ! Un homme a tant pleuré qu’il a voulu être remboursé. Je l’ai pris comme un compliment. Je commence ?"
+    },
+    "sledder": {
+      "en": "That’s Thistle, that’s Button, and that’s Mother, she isn’t anybody’s mother, she only looks at you like that. Hold on to something. Not to me!",
+      "fr": "Ça, c’est Chardon, ça, c’est Bouton, et elle, c’est Maman, elle n’a pas de petits, c’est juste sa façon de regarder. Tenez-vous à quelque chose. Pas à moi !"
+    },
+    "icefisher": {
+      "en": "You don’t catch a fish, you know. You wait until it has nothing better to do. I’ve been married the same way.",
+      "fr": "On n’attrape pas un poisson, vous savez. On attend qu’il n’ait rien de mieux à faire. Je me suis marié comme ça."
+    },
+    "mourner": {
+      "en": "I read to them on Sundays. I have only the one book, so by now we all know how it ends. Nobody has ever complained.",
+      "fr": "Je leur fais la lecture le dimanche. Je n’ai qu’un livre, alors nous savons tous comment il finit. Personne ne s’est jamais plaint."
+    },
+    "housecarl": {
+      "en": "Two doors, one window, no cover. I will take the wall. If I am asleep at the change of the watch, wake me. I will not be asleep.",
+      "fr": "Deux portes, une fenêtre, aucun abri. Je prends le mur. Si je dors à la relève, réveillez-moi. Je ne dormirai pas."
+    },
+    "sawyer": {
+      "en": "Measure twice. Then ask Tom, and then measure again. A plank does not grow back. I used to say that as a joke.",
+      "fr": "Mesurez deux fois. Puis demandez à Tom, et mesurez encore. Une planche, ça ne repousse pas. Avant, je disais ça pour rire."
+    },
+    "herbwife": {
+      "en": "It tastes horrible, that is how you know it is working. If it tastes nice, spit it out, that was my tea.",
+      "fr": "C’est infect, c’est à ça qu’on voit que ça marche. Si c’est bon, recrachez, c’était mon thé."
+    },
+    "forgetter": {
+      "en": "I had it here. No, that is the soup one. Wait. “You like the rain.” Do I? I do! Well, that is good news.",
+      "fr": "Je l’avais là. Non, ça, c’est celui de la soupe. Attendez. « Tu aimes la pluie. » C’est vrai ? Oui, c’est vrai ! Eh bien, voilà une bonne nouvelle."
+    },
+    "beekeeper": {
+      "en": "We are not in a hurry. We have been to the lime trees and back, twice, and we find the afternoon most satisfactory. Would you hold the lid?",
+      "fr": "Nous ne sommes pas pressées. Nous avons fait deux fois l’aller et retour jusqu’aux tilleuls, et l’après-midi nous paraît très satisfaisant. Voulez-vous tenir le couvercle ?"
+    },
+    "boughwarden": {
+      "en": "Walk in the middle of the plank, and do not run. The last one who ran is still remembered. Not for the running.",
+      "fr": "Marchez au milieu de la planche, et ne courez pas. On se souvient encore du dernier qui a couru. Pas pour sa course."
+    },
+    "grafter": {
+      "en": "Sorry, was that your foot? It has only two leaves, but they are very good leaves. I talk to it. I hope it does not mind. Sorry.",
+      "fr": "Pardon, c’était votre pied ? Elle n’a que deux feuilles, mais ce sont de très bonnes feuilles. Je lui parle. J’espère que ça ne la dérange pas. Pardon."
+    },
+    "toadcatcher": {
+      "en": "You have to pick them up from behind, gently, and say who you are. This one is sulking. She is not ill, she only looks like that on Thursdays.",
+      "fr": "Il faut les prendre par-derrière, doucement, et dire qui on est. Celle-là boude. Elle n’est pas malade, c’est juste la tête qu’elle fait le jeudi."
+    },
+    "rootsinger": {
+      "en": "Come closer, I do not bite, I have not the teeth. You walk like a man who has lost something. Sit. We will listen for it.",
+      "fr": "Approchez, je ne mords pas, je n’ai plus de quoi. Vous marchez comme quelqu’un qui a perdu quelque chose. Asseyez-vous. On va l’écouter venir."
     }
   },
   "voices": {
@@ -488,6 +751,326 @@
       "name": "Corwen, dry and businesslike",
       "instruct": "A bounty hunter of about thirty-five, a man. Dry, flat, slightly nasal tenor voice, thin and clear, unhurried and businesslike, as if reading a price list. Bored, precise, never raises his voice, no warmth.",
       "retune": 1
+    },
+    "harbourmaster-a": {
+      "role": "harbourmaster",
+      "seed": 101,
+      "pitch": [
+        75,
+        130
+      ],
+      "name": "Abel Thole, heavy and grave",
+      "instruct": "A harbourmaster, a man of sixty-two. Heavy, deep, gruff bass-baritone voice, used to giving orders over the wind, short grave sentences, tired, something held back behind them."
+    },
+    "lampwright-a": {
+      "role": "lampwright",
+      "seed": 102,
+      "pitch": [
+        165,
+        230
+      ],
+      "name": "Juniper Wick, bright and brisk",
+      "instruct": "A lamp maker, a woman of about forty-five. Clear, brisk, practical mezzo voice, friendly and quick, a craftswoman who explains with her hands full, a light dry humour."
+    },
+    "netwife-a": {
+      "role": "netwife",
+      "seed": 103,
+      "pitch": [
+        150,
+        215
+      ],
+      "name": "Dorcas Reel, warm old rope",
+      "instruct": "An old fishing-village woman of seventy. Warm, worn, slightly cracked low voice, motherly and blunt, unhurried, teasing and sad in the same breath."
+    },
+    "bellringer-a": {
+      "role": "bellringer",
+      "seed": 104,
+      "pitch": [
+        90,
+        160
+      ],
+      "name": "Barnaby Knell, loud and half deaf",
+      "instruct": "A bellringer of fifty, a huge man, half deaf. Big, booming, cheerful round baritone, always a little too loud, open and simple-hearted, surprised by his own volume."
+    },
+    "ferryman-a": {
+      "role": "ferryman",
+      "seed": 105,
+      "pitch": [
+        70,
+        125
+      ],
+      "name": "Silas Punt, dry old rower",
+      "instruct": "A ferryman of seventy-five, a thin old man. Low, dry, dark, breathy voice, slow and wary, few words, ends his sentences early, a hidden grief."
+    },
+    "wrecker-a": {
+      "role": "wrecker",
+      "seed": 106,
+      "pitch": [
+        150,
+        205
+      ],
+      "name": "Nan Strake, low and bitter",
+      "instruct": "A woman of thirty-five from a family of wreckers. Low, husky, hard alto voice, flat and bitter, defiant, close to a confession, never raises it."
+    },
+    "chandler-a": {
+      "role": "chandler",
+      "seed": 107,
+      "pitch": [
+        120,
+        190
+      ],
+      "name": "Osbert Ballast, oily shopkeeper",
+      "instruct": "A ship's chandler, a round man of forty. Smooth, plump, oily light tenor, a salesman's sing-song, over-friendly, slips quickly past awkward questions."
+    },
+    "saltchild-a": {
+      "role": "saltchild",
+      "seed": 108,
+      "pitch": [
+        230,
+        340
+      ],
+      "name": "Minnow, a frank little girl",
+      "instruct": "A girl of about ten. Clear, high, natural child's voice, frank and curious, serious, matter-of-fact about strange things, never cute, never whining."
+    },
+    "wellwarden-a": {
+      "role": "wellwarden",
+      "seed": 109,
+      "pitch": [
+        140,
+        200
+      ],
+      "name": "Neve Plumb, plain and exact",
+      "instruct": "A village well keeper, a woman of sixty. Deep, calm, plain contralto voice, exact and modest, counts everything, slow to complain, quietly brave."
+    },
+    "glasswright-a": {
+      "role": "glasswright",
+      "seed": 110,
+      "pitch": [
+        85,
+        140
+      ],
+      "name": "Jory Cullet, gruff and guarded",
+      "instruct": "A glassblower of about thirty, a strong man. Rough, warm, chesty baritone, scorched by heat and smoke, short gruff phrases, guarded, ashamed of something."
+    },
+    "waterseller-a": {
+      "role": "waterseller",
+      "seed": 111,
+      "pitch": [
+        185,
+        260
+      ],
+      "name": "Amity Dram, polite and polished",
+      "instruct": "A water seller of thirty, a woman in the service of a rich company. Bright, silky, very polite soprano, a trained smile in every word, sweetly impersonal, doubt showing through."
+    },
+    "porter-a": {
+      "role": "porter",
+      "seed": 112,
+      "pitch": [
+        60,
+        110
+      ],
+      "name": "Bram Yoke, slow giant",
+      "instruct": "A porter, a giant of forty. Very deep, slow, soft-spoken bass voice from a huge chest, simple short phrases, out of breath under a load, gentle, sad."
+    },
+    "caravaner-a": {
+      "role": "caravaner",
+      "seed": 113,
+      "pitch": [
+        95,
+        165
+      ],
+      "name": "Caspar Longrein, rich and jovial",
+      "instruct": "A caravan master of fifty-five, a rich man. Full, rolling, velvety baritone, jovial and theatrical, loves lists and figures, charming, a little false at the bottom."
+    },
+    "astronomer-a": {
+      "role": "astronomer",
+      "seed": 114,
+      "pitch": [
+        170,
+        250
+      ],
+      "name": "Aubrey Noke, vague and learned",
+      "instruct": "A learned old lady of seventy, an astronomer. Thin, high, precise, cultured voice, absent-minded, witty without noticing, trailing off, then suddenly exact."
+    },
+    "mirrorer-a": {
+      "role": "mirrorer",
+      "seed": 115,
+      "pitch": [
+        180,
+        250
+      ],
+      "name": "Ottoline Facet, faraway and numb",
+      "instruct": "A young woman of twenty-five who stood for years in a row, holding a mirror. Light, faraway, colourless voice, very quiet, careful, small pauses, as if she had not spoken for a long time."
+    },
+    "exile-a": {
+      "role": "exile",
+      "seed": 116,
+      "pitch": [
+        95,
+        155
+      ],
+      "name": "Anselm Stile, fallen courtier",
+      "instruct": "A fallen chancellor of forty-five, a man of the court. Elegant, clipped, resonant baritone, long polished sentences, ironic about himself, proud, weary, honest too late."
+    },
+    "hearthkeeper-a": {
+      "role": "hearthkeeper",
+      "seed": 117,
+      "pitch": [
+        170,
+        240
+      ],
+      "name": "Marta Hobb, stout and hearty",
+      "instruct": "A stout woman of fifty who keeps the village fire. Loud, warm, bustling, earthy voice, scolding with affection, joking to hide her worry, always short of time."
+    },
+    "trapper-a": {
+      "role": "trapper",
+      "seed": 118,
+      "pitch": [
+        85,
+        140
+      ],
+      "name": "Jos Snell, curt and cold",
+      "instruct": "A trapper of forty-five, a lean man. Hoarse, low, dry voice, very few words, swallowed endings, rural, wind-worn, keeps his grief shut in."
+    },
+    "runecarver-a": {
+      "role": "runecarver",
+      "seed": 119,
+      "pitch": [
+        75,
+        130
+      ],
+      "name": "Hask Nibley, proud and grumbling",
+      "instruct": "A stone carver of sixty, a broad man. Grating, deep, grumpy voice, precise and proud, lectures everyone, easily offended, moved in spite of himself."
+    },
+    "skald-a": {
+      "role": "skald",
+      "seed": 120,
+      "pitch": [
+        125,
+        200
+      ],
+      "name": "Ivo Marl, vain young singer",
+      "instruct": "A singer of twenty-five, a young man. Ringing, expressive, light tenor speaking voice, showy and vain, playful, plays to the back row, unsure of himself underneath."
+    },
+    "sledder-a": {
+      "role": "sledder",
+      "seed": 121,
+      "pitch": [
+        200,
+        280
+      ],
+      "name": "Tibb Runnel, quick and breathless",
+      "instruct": "A sledge driver of twenty-two, a young woman. Fast, breathless, bright, boyish voice, cheerful chatter, jumps from one thing to the next, goes suddenly quiet when it hurts."
+    },
+    "icefisher-a": {
+      "role": "icefisher",
+      "seed": 122,
+      "pitch": [
+        85,
+        150
+      ],
+      "name": "Old Nat, soft and amused",
+      "instruct": "An ice fisherman of seventy-five, an old man. Soft, whispery, husky, toothless voice, slow and amused, kind, tells big things as if they were small."
+    },
+    "mourner-a": {
+      "role": "mourner",
+      "seed": 123,
+      "pitch": [
+        165,
+        225
+      ],
+      "name": "Elsbet Wray, gentle and hushed",
+      "instruct": "A former schoolmistress of sixty, a woman who has lived alone for eleven years. Gentle, clear, hushed voice, tender and careful as at a bedside, slow, dignified, without self-pity."
+    },
+    "housecarl-a": {
+      "role": "housecarl",
+      "seed": 124,
+      "pitch": [
+        140,
+        195
+      ],
+      "name": "Maud Thole, soldier to the bone",
+      "instruct": "A soldier of thirty-five, a big strong woman. Firm, level, low contralto, military reports in short even sentences, deadpan, no ornament, loyalty and guilt kept under control."
+    },
+    "sawyer-a": {
+      "role": "sawyer",
+      "seed": 125,
+      "pitch": [
+        75,
+        125
+      ],
+      "name": "Garrow Kerf, solid foreman",
+      "instruct": "A master sawyer of forty-five, a very strong man. Thick, deep, slow, woody voice, plain foreman's talk, fair and stubborn, troubled, bad at saying sorry."
+    },
+    "herbwife-a": {
+      "role": "herbwife",
+      "seed": 126,
+      "pitch": [
+        165,
+        235
+      ],
+      "name": "Nettie Sallow, brisk country healer",
+      "instruct": "A village healer of fifty-five, a short woman. Brisk, dry, nasal, no-nonsense country voice, quick humour, sees through everyone, kind in a hurry."
+    },
+    "forgetter-a": {
+      "role": "forgetter",
+      "seed": 127,
+      "pitch": [
+        110,
+        180
+      ],
+      "name": "Marn Tully, lost and cheerful",
+      "instruct": "A former woodcutter of fifty-five, a thin man who has lost his memory. Uncertain, creaky, light voice, stops to look for words, politely cheerful, sudden small frights, childlike."
+    },
+    "beekeeper-a": {
+      "role": "beekeeper",
+      "seed": 128,
+      "pitch": [
+        175,
+        240
+      ],
+      "name": "Wilmet Combe, honeyed and hovering",
+      "instruct": "A beekeeper of forty, a round woman who says \"we\" for herself and her bees. Smooth, humming, honeyed voice, very courteous and slow, dreamy, perfectly serious."
+    },
+    "boughwarden-a": {
+      "role": "boughwarden",
+      "seed": 129,
+      "pitch": [
+        140,
+        195
+      ],
+      "name": "Isaude Dabb, stern and tall",
+      "instruct": "The warden of a village in the trees, a tall woman of sixty. Stern, cold, commanding dark alto, measured, every word a rule, slow to trust, dry gallows humour."
+    },
+    "grafter-a": {
+      "role": "grafter",
+      "seed": 130,
+      "pitch": [
+        135,
+        210
+      ],
+      "name": "Quince Medlar, shy and sorry",
+      "instruct": "A gardener of twenty-eight, a slight, shy man. Soft, high, hesitant tenor, apologises constantly, half-swallowed laughs, tender when he speaks of plants."
+    },
+    "toadcatcher-a": {
+      "role": "toadcatcher",
+      "seed": 131,
+      "pitch": [
+        190,
+        290
+      ],
+      "name": "Corrie Dabb, toad-mad boy",
+      "instruct": "A country boy of fourteen whose voice has not broken yet. Bright, eager, slightly hoarse boy's voice, talks fast and without stopping, bossy about animals, full of facts."
+    },
+    "rootsinger-a": {
+      "role": "rootsinger",
+      "seed": 132,
+      "pitch": [
+        165,
+        250
+      ],
+      "name": "Liss Underbough, tiny and ancient",
+      "instruct": "A blind singer of eighty, a tiny old woman. Very old, thin, reedy, quavering voice, half sung, sly and imperious, amused by everyone, sudden deep tenderness."
     }
   },
   "samples": {
@@ -564,6 +1147,102 @@
     ],
     "hunter": [
       "foe.vale.burners.line"
+    ],
+    "harbourmaster": [
+      "talk.harbourmaster.hello"
+    ],
+    "lampwright": [
+      "talk.lampwright.hello"
+    ],
+    "netwife": [
+      "talk.netwife.hello"
+    ],
+    "bellringer": [
+      "talk.bellringer.hello"
+    ],
+    "ferryman": [
+      "talk.ferryman.hello"
+    ],
+    "wrecker": [
+      "talk.wrecker.hello"
+    ],
+    "chandler": [
+      "talk.chandler.hello"
+    ],
+    "saltchild": [
+      "talk.saltchild.hello"
+    ],
+    "wellwarden": [
+      "talk.wellwarden.hello"
+    ],
+    "glasswright": [
+      "talk.glasswright.hello"
+    ],
+    "waterseller": [
+      "talk.waterseller.hello"
+    ],
+    "porter": [
+      "talk.porter.hello"
+    ],
+    "caravaner": [
+      "talk.caravaner.hello"
+    ],
+    "astronomer": [
+      "talk.astronomer.hello"
+    ],
+    "mirrorer": [
+      "talk.mirrorer.hello"
+    ],
+    "exile": [
+      "talk.exile.hello"
+    ],
+    "hearthkeeper": [
+      "talk.hearthkeeper.hello"
+    ],
+    "trapper": [
+      "talk.trapper.hello"
+    ],
+    "runecarver": [
+      "talk.runecarver.hello"
+    ],
+    "skald": [
+      "talk.skald.hello"
+    ],
+    "sledder": [
+      "talk.sledder.hello"
+    ],
+    "icefisher": [
+      "talk.icefisher.hello"
+    ],
+    "mourner": [
+      "talk.mourner.hello"
+    ],
+    "housecarl": [
+      "talk.housecarl.hello"
+    ],
+    "sawyer": [
+      "talk.sawyer.hello"
+    ],
+    "herbwife": [
+      "talk.herbwife.hello"
+    ],
+    "forgetter": [
+      "talk.forgetter.hello"
+    ],
+    "beekeeper": [
+      "talk.beekeeper.hello"
+    ],
+    "boughwarden": [
+      "talk.boughwarden.hello"
+    ],
+    "grafter": [
+      "talk.grafter.hello"
+    ],
+    "toadcatcher": [
+      "talk.toadcatcher.hello"
+    ],
+    "rootsinger": [
+      "talk.rootsinger.hello"
     ]
   }
 }

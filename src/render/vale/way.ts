@@ -1,10 +1,10 @@
-// The way to the chosen place on the vale's map: glowing dots along the roads, and a ring at its end.
+// The way to the chosen place on the map: glowing dots along the roads, and a ring at its end.
 
 import * as THREE from 'three';
-import { PLACES, type PlaceId } from '../../content/world/places';
+import type { PlaceId } from '../../content/world/places';
 import { smooth01 } from '../../lib/math';
-import { roadLine, type Land } from './land';
-import { onGround, type Own } from './stage';
+import type { Land } from './land';
+import { afloat, type Own } from './stage';
 
 const DOTS = 160;
 
@@ -27,9 +27,9 @@ export function createWay(scene: THREE.Scene, land: Land, own: Own): Way {
     mark(from, way) {
       let n = 0;
       way.forEach((p, i) => {
-        for (const [k, [x, y]] of roadLine(i ? way[i - 1] : from, p).entries()) {
+        for (const [k, [x, y]] of land.roadLine(i ? way[i - 1] : from, p).entries()) {
           if (k % 4 || n >= DOTS) continue;
-          tmp.position.copy(onGround(land, x, y, 0.05));
+          tmp.position.copy(afloat(land, x, y, 0.05));
           tmp.updateMatrix();
           dots.setMatrixAt(n++, tmp.matrix);
         }
@@ -37,7 +37,9 @@ export function createWay(scene: THREE.Scene, land: Land, own: Own): Way {
       dots.count = n;
       dots.instanceMatrix.needsUpdate = true;
       ring.visible = way.length > 0;
-      if (way.length) ring.position.copy(onGround(land, PLACES[way[way.length - 1]].x, PLACES[way[way.length - 1]].y, 0.05));
+      if (!way.length) return;
+      const end = land.recipe.places[way[way.length - 1]];
+      ring.position.copy(afloat(land, end.x, end.y, 0.05));
     },
     update(now, still) {
       if (ring.visible) ring.scale.setScalar(still ? 1 : 1 + smooth01(0.5 + Math.sin(now / 420) / 2) * 0.12);

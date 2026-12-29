@@ -1,9 +1,8 @@
 // Whom the company meets on the vale's roads: when, what each choice brings, and that nobody is left out.
 import { describe, expect, it } from 'vitest';
-import { MEET, MEETING_IDS, MEETINGS, SERIES, type MeetEffect, type MeetingId } from '../src/content/world/meetings';
-import { PLACE_IDS, PLACES, TRACKS, VALE, type PlaceId } from '../src/content/world/places';
+import { MEET, MEETINGS, type MeetEffect, type MeetingId } from '../src/content/world/meetings';
+import { PLACES, VALE, type PlaceId } from '../src/content/world/places';
 import type { Condition } from '../src/content/world/folk';
-import { TALKS } from '../src/content/world/talks';
 import { ROAD_OPTIONS } from '../src/content/road';
 import { QUESTS } from '../src/content/quests';
 import type { Campaign } from '../src/engine/campaign';
@@ -16,6 +15,10 @@ import { createGame } from '../src/engine/state';
 import { questById } from '../src/content/quests';
 import { LANGS, t } from '../src/i18n';
 import { company, purse, won } from './helpers';
+import { VALE_MEETINGS as MEETING_IDS, VALE_PLACES as PLACE_IDS } from '../src/content/world/regions/vale/ids';
+import { SERIES } from '../src/content/world/regions/vale/meetings';
+import { TRACKS } from '../src/content/world/regions/vale/places';
+import { TALKS } from '../src/content/world/regions/vale/talks';
 
 const ALL = [...PLACE_IDS];
 const meeting = (id: MeetingId, to: PlaceId = 'mill', w: Partial<World> = {}, gold = 60) => company({ meeting: { id, to }, ...w }, 3, gold);
@@ -66,7 +69,7 @@ describe('meetings on the road', () => {
     expect([...told].sort()).toEqual([...marks].sort());
   });
 
-  const LATER = SERIES.flatMap((s) => s.slice(1));
+  const LATER: readonly MeetingId[] = SERIES.flatMap((s) => s.slice(1));
 
   it('come once each, all of them in the end, and never too often', () => {
     const seen = new Map<MeetingId, number>();
@@ -91,7 +94,7 @@ describe('meetings on the road', () => {
       met.forEach((id) => all.add(id));
       expect(met.slice(-Math.floor(met.length / 2)).length).toBeGreaterThan(8);
       for (const s of SERIES) {
-        const told = met.filter((id) => s.includes(id));
+        const told = met.filter((id) => (s as readonly MeetingId[]).includes(id));
         expect(told.slice(0, 5), s[0]).toEqual([s[0], s[1], s[2], s[1], s[2]].slice(0, Math.min(5, told.length)));
       }
     }

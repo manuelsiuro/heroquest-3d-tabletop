@@ -2,7 +2,7 @@
 // the scenarios have come. Progress saved by another SAVE_VERSION is dropped on load.
 
 import { DELVE_GEN, isDelve } from '../content/delve/spec';
-import { QUEST_GEN, QUESTS } from '../content/quests';
+import { CHAPTERS, QUEST_GEN } from '../content/quests';
 import { parseWorldId, WILD_GEN } from '../content/world/ids';
 import type { Campaign } from '../engine/campaign';
 import type { Tally } from '../engine/tally';
@@ -59,11 +59,11 @@ export const loadCampaign = (slot = getActiveSlot()): Campaign | null => {
 };
 export const saveCampaign = (c: Campaign, slot = getActiveSlot()) => writeShared(slotKeys(slot).campaign, c);
 
-/** The generation of a quest's board, by what makes it (nothing: a place of the vale, a scenario). */
+/** The generation of a quest's board, by what makes it (nothing: a place of a land, a scenario). */
 const madeBy = (questId: string): Pick<QuestSave, 'delveGen' | 'wildGen' | 'questGen'> => {
   if (isDelve(questId)) return { delveGen: DELVE_GEN };
   if (parseWorldId(questId)?.wild) return { wildGen: WILD_GEN };
-  return QUESTS.some((q) => q.id === questId) ? { questGen: QUEST_GEN } : {};
+  return CHAPTERS.has(questId) ? { questGen: QUEST_GEN } : {};
 };
 
 /**
