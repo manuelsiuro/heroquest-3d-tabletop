@@ -5,7 +5,7 @@
  *
  * It runs nothing but the npm scripts named in SERVER_CHECKS, and it answers only to this
  * computer (the dev server also listens on the network, for phones) and only to pages it serves.
- * Everything it writes goes to `.devdata/` (git-ignored).
+ * Everything it writes goes to `.devdata/` (git-ignored), but the heroes' portraits.
  *
  *   POST /__dev/run/<check>           run the check's npm script; streams NDJSON {out} lines, then {end, ms}
  *   GET|PUT /__dev/baseline/<name>    a saved fingerprint (rules.txt, scene.json); 204 when none yet
@@ -13,6 +13,7 @@
  *   POST /__dev/fx/clear | promote    empty the current set | move it over the baseline (the
  *                                     current set holds the shots that differ, or all of them
  *                                     when there was no baseline)
+ *   PUT /__dev/portrait/<hero>        a hero's face, into public/portraits/
  */
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
@@ -32,6 +33,7 @@ const SERVER_CHECKS: Record<string, string> = {
 };
 const BASELINES = new Set(['rules.txt', 'scene.json']);
 const FX_SETS = new Set(['baseline', 'current']);
+const HEROES = new Set(['sellsword', 'runesmith', 'ranger', 'arcanist']);
 const PNG = /^[\w.-]+\.png$/;
 const DATA = '.devdata';
 const MAX_BODY = 32 * 1024 * 1024;
@@ -93,6 +95,12 @@ export function devDashboard(): Plugin {
         await writeFile(file, await body(req));
         return send(res, 204);
       }
+    }
+
+    if (parts[0] === 'portrait' && parts.length === 2 && m === 'PUT' && HEROES.has(parts[1])) {
+      await mkdir(join(root, 'public/portraits'), { recursive: true });
+      await writeFile(join(root, 'public/portraits', `${parts[1]}.webp`), await body(req));
+      return send(res, 204);
     }
 
     if (parts[0] === 'fx') {

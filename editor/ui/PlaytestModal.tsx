@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState, type ComponentType } from 'react';
 import { audio } from '../../src/game/audio';
 import { getSettings } from '../../src/game/settings';
-import { renderPortraits } from '../../src/render/portraits';
 import { ErrorBoundary } from '../../src/ui/components/ErrorBoundary';
 import { Game } from '../../src/ui/screens/Game';
 import { Help } from '../../src/ui/screens/Help';
@@ -53,7 +52,6 @@ export function PlaytestModal({ onClose, ...start }: PlaytestStart & { onClose()
   const [panel, setPanel] = useState<'help' | 'settings' | null>(null);
   const DevDrawer = useDevDrawer();
   useGameSound();
-  useEffect(() => renderPortraits(), []);
 
   const exit = useCallback(() => {
     audio.stopMusic();

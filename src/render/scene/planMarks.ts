@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { HEROES } from '../../content/heroes';
 import type { FoePlan } from '../../engine/ai';
 import type { HeroClass } from '../../engine/types';
-import { getPortrait } from '../portraits';
+import { portraitUrl } from '../../lib/portraitUrl';
 import type { Figure } from './figures';
 import { paintShield } from './guardMark';
 
@@ -99,8 +99,7 @@ export class PlanMarks {
 
   private texture(look: Look): THREE.CanvasTexture {
     const { kind, hero, stopped } = look;
-    const face = hero ? getPortrait(hero) : null;
-    const key = `${kind}|${hero ?? ''}|${stopped}|${face ? 1 : 0}`;
+    const key = `${kind}|${hero ?? ''}|${stopped}`;
     const had = this.textures.get(key);
     if (had) return had;
     const canvas = document.createElement('canvas');
@@ -109,13 +108,13 @@ export class PlanMarks {
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     paint(g, look, null);
-    if (face) {
+    if (hero) {
       const img = new Image();
       img.onload = () => {
         paint(g, look, img);
         tex.needsUpdate = true;
       };
-      img.src = face;
+      img.src = portraitUrl(hero);
     }
     this.textures.set(key, tex);
     return tex;

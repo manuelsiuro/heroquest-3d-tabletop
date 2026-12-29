@@ -128,6 +128,16 @@ export const TOOLS: Tool[] = [
     handles: ['scene', 'recreate(q, rm)', 'camOverride'],
   },
   {
+    id: 'portraits',
+    title: 'Hero portraits',
+    group: 'Art',
+    path: '/dev/portraits.html',
+    doc: true,
+    icon: 'image',
+    summary: "The heroes' faces of the menus and the board, rendered now from their models beside the pictures the game shows, ready to save.",
+    handles: [],
+  },
+  {
     id: 'spells',
     title: 'Spell icons',
     group: 'Art',

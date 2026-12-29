@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hero portraits · Ashen Vaults dev</title>
+    <style>
+      #heads { display: flex; flex-wrap: wrap; gap: 24px; padding: 32px; }
+      figure { margin: 0; text-align: center; }
+      figure div { display: flex; gap: 12px; }
+      figcaption { padding: 8px; color: #e8d9b8; }
+      #save { margin: 0 32px; }
+      img { width: 192px; height: 192px; background: #17110d; }
+    </style>
+  </head>
+  <body>
+    <div id="heads"></div>
+    <button id="save" disabled>Save the four pictures for the game</button>
+    <script type="module" src="./portraits.ts"></script>
+  </body>
+</html>

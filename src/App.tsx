@@ -5,7 +5,6 @@ import { landScene } from "./ui/lands";
 import { audio } from "./game/audio";
 import { useSettings } from "./game/settings";
 import { voice } from "./game/voice";
-import { renderPortraits } from "./render/portraits";
 import { SLOT_STORE, clearQuest, dailyStore, loadCampaign, loadDaily, questUnderWay } from "./game/saves";
 import { onStorageError } from "./game/storage";
 import { t, useLang } from "./i18n";
@@ -92,8 +91,6 @@ export default function App() {
     if (!inQuest) audio.setScene(onVale ? landScene(land) : "title");
   }, [inQuest, onVale, land]);
 
-  // hero portraits are rendered from the 3D models once, in the background
-  useEffect(() => renderPortraits(), []);
   useAudioUnlock();
 
   return (
