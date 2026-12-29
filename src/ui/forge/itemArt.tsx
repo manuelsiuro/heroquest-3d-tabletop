@@ -1,5 +1,6 @@
 // The items' and valuables' pictures, rendered in Blender (blender/items.py) to public/items/<id>.webp.
 import type { CSSProperties } from 'react';
+import { itemPath } from '../../content/catalogue';
 import { GRADE_COLOR, gradeOf, isGreat } from '../../content/finds/grades';
 import { GradePips } from './grade';
 import { Icon } from './icons';
@@ -15,7 +16,7 @@ export const itemPicture = (id: ItemId | TrinketId | ValuableId) => `${BASE}item
 
 const partPicture = (id: PartId) => `${BASE}items/trophy_${id}.webp`;
 
-const findPicture = (id: FindId) => catalogueUrl(`relics/${id}.webp`);
+const findPicture = (id: FindId) => catalogueUrl(`${itemPath(id)}.webp`);
 
 /** A find's picture in a socket, framed in its grade's colour with as many pips. `awake`: a relic whose second power has woken; `unknown`: only its outline. */
 export function FindArt({ id, size = 56, awake, unknown }: { id: FindId; size?: number; awake?: boolean; unknown?: boolean }) {

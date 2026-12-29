@@ -1,11 +1,11 @@
-// The relics: finds with a story, a deed to do while wearing them, and a second power it wakes. Each is
-// sure to lie in one quest, in a chest or as its prize (content/quests, content/world/quests.ts), and
-// somebody tells of it (content/world/talks.ts). There is one of each: no draw gives a company a second.
+// The relics: finds with a story, a deed to do while wearing them, and a second power it wakes, twelve in
+// Harrow Vale and three in each of the other lands (no draw ever gives one of those three). Each is sure to lie in one quest, in a chest or as its prize (content/world/regions), and
+// somebody tells of it (regions/<id>/talks.ts). There is one of each: no draw gives a company a second.
 // Texts: `legend.<id>` (those of the highest grade have one too), `tale.woke.<id>`, `lead.relic.<id>` and
 // `talk.<teller>.relic.<id>`; a deed's, `relic.deed.<kind>`. The count is the find's own: HeroFinds.deeds.
 
 import type { FolkId } from '../world/folk';
-import type { RegionDef } from '../world/region';
+import type { RegionDef, RegionId } from '../world/region';
 import type { FindId } from './finds';
 import type { Powers } from './powers';
 
@@ -24,7 +24,7 @@ export interface Relic {
   wakes: Powers;
 }
 
-export const RELICS = {
+const VALE = {
   watchmans_helm: { home: 'ashgate', teller: 'keeper', deed: 'home', n: 19, wakes: { brace: 1 } },
   oathblade: { home: 'lanterns', teller: 'keeper', deed: 'brink', n: 3, wakes: { feast: 1 } },
   bellbreaker: { home: 'bellfield', teller: 'keeper', deed: 'undead', n: 10, wakes: { undead: 1 } },
@@ -39,8 +39,43 @@ export const RELICS = {
   moonhowl_medal: { home: 'vale.crown', teller: 'reeve', deed: 'beside', n: 8, wakes: { cull: 1 } },
 } as const satisfies Partial<Record<FindId, Relic>>;
 
+const COAST = {
+  strake_pole: { home: 'wreckers', teller: 'wrecker', deed: 'beside', n: 8, wakes: { feast: 1 } },
+  dry_coat: { home: 'brinehall', teller: 'chandler', deed: 'blocked', n: 25, wakes: { grit: 1 } },
+  bottled_fog: { home: 'coast.foglight', teller: 'lampwright', deed: 'spells', n: 12, wakes: { recall: 1 } },
+} as const satisfies Partial<Record<FindId, Relic>>;
+
+const DUNES = {
+  gate_parasol: { home: 'sandgate', teller: 'caravaner', deed: 'home', n: 12, wakes: { brace: 1 } },
+  kept_night: { home: 'mirrorfield', teller: 'astronomer', deed: 'spells', n: 15, wakes: { regen: 4 } },
+  salters_soles: { home: 'dunes.saltpan', teller: 'porter', deed: 'traps', n: 5, wakes: { eyes: 2 } },
+} as const satisfies Partial<Record<FindId, Relic>>;
+
+const RIME = {
+  long_patience: { home: 'wolfpass', teller: 'trapper', deed: 'afar', n: 10, wakes: { pierce: 1 } },
+  unburnt_staff: { home: 'icenave', teller: 'hearthkeeper', deed: 'spells', n: 12, wakes: { spell: 1 } },
+  last_door: { home: 'rime.trollbridge', teller: 'sledder', deed: 'blocked', n: 30, wakes: { guard: 1 } },
+} as const satisfies Partial<Record<FindId, Relic>>;
+
+const DEEP = {
+  thirteenth_step: { home: 'drownedsteps', teller: 'toadcatcher', deed: 'home', n: 16, wakes: { move: 1 } },
+  twelfth_axe: { home: 'sporehall', teller: 'sawyer', deed: 'slain', n: 9, wakes: { cleave: 1 } },
+  vespers_veil: { home: 'deep.mothfield', teller: 'beekeeper', deed: 'beside', n: 7, wakes: { regen: 5 } },
+} as const satisfies Partial<Record<FindId, Relic>>;
+
+export const RELICS = { ...VALE, ...COAST, ...DUNES, ...RIME, ...DEEP };
 export type RelicId = keyof typeof RELICS;
 export const RELIC_IDS = Object.keys(RELICS) as RelicId[];
+/** Each land's own. */
+export const LAND_RELICS: Record<RegionId, readonly RelicId[]> = {
+  vale: Object.keys(VALE) as RelicId[],
+  coast: Object.keys(COAST) as RelicId[],
+  dunes: Object.keys(DUNES) as RelicId[],
+  rime: Object.keys(RIME) as RelicId[],
+  deep: Object.keys(DEEP) as RelicId[],
+};
+/** Found where they lie and nowhere else: the relics of every land but Harrow Vale, whose own the depths may hold too. */
+export const NEVER_DRAWN: ReadonlySet<string> = new Set(RELIC_IDS.filter((id) => !LAND_RELICS.vale.includes(id)));
 export const isRelic = (id: string): id is RelicId => Object.hasOwn(RELICS, id);
 
 /** What a land's chests, stalls and prizes never hold: the finds whose story is Harrow Vale's, but for the relics it has of its own (RegionDef.relics). None on a floor of the Deep Vaults, which lie under every land. */

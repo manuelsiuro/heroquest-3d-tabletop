@@ -1,12 +1,16 @@
 // Prints quest maps with their contents overlaid, and any validation problems.
-// Usage: npx tsx scripts/showquest.ts [questId|all] [none|good|other]: the last, what the company did in the vale (PASTS in content/world/echoes.ts); (a delve floor's id too, e.g. delve-shapes-1-0-1)
-import { isDelve } from '../src/content/delve/spec';
-import { QUESTS, questById } from '../src/content/quests';
+// Usage: npx tsx scripts/showquest.ts [what] [past]
+// what: `all` (every chapter of every land); a land (`coast`): its chapters, villages and side quests; or one quest: a chapter
+//   (`lampfall`), a place's board (`coast.sealskin`, `coast.sealskin@5+`), an ambush (`wild.shore@3.7`), a delve floor (`delve-shapes-1-0-1`).
+// past: what the company did before, as `none`, `good` or `other` (PASTS in content/world/echoes.ts, Harrow Vale's), or facts with commas between them.
+import { CHAPTERS, questById } from '../src/content/quests';
 import { PASTS } from '../src/content/world/echoes';
+import { WORLD_QUESTS } from '../src/content/world/quests';
+import { REGION_LIST } from '../src/content/world/regions';
 import { echoed, echoIds } from '../src/engine/echoes';
 import { buildBoard, DIR_OF, furnitureTiles, pieceTiles } from '../src/engine/board';
 import type { MonsterType, PieceType, Terrain } from '../src/engine/types';
-import { TOOL_TYPES, type ToolType } from '../src/engine/types';
+import { TOOL_TYPES, type QuestDef, type ToolType } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
 
 const MON: Partial<Record<MonsterType, string>> = {
@@ -19,9 +23,17 @@ const GROUND: Record<Terrain, string> = { water: '~', rubble: ':', chasm: '_', e
 const toolGlyphs = Object.fromEntries(TOOL_TYPES.map((k, i) => [k, String.fromCodePoint(0x24d0 + i)])) as Record<ToolType, string>;
 const PIECE: Record<PieceType, string> = { barrel: 'b', chandelier: '¤', lever: '/', statue: '&', bridge: '=', runestone: 'ᚱ', sconce: 'ı', ...toolGlyphs };
 
-const past = PASTS[(process.argv[3] ?? 'none') as keyof typeof PASTS] ?? [];
-for (const written of process.argv[2] && isDelve(process.argv[2]) ? [questById(process.argv[2])] : QUESTS) {
-  if (process.argv[2] && process.argv[2] !== 'all' && written.id !== process.argv[2]) continue;
+const [what = 'all', told = 'none'] = process.argv.slice(2);
+const past = told in PASTS ? PASTS[told as keyof typeof PASTS] : told.split(',');
+
+function asked(): readonly QuestDef[] {
+  if (what === 'all') return [...CHAPTERS.values()];
+  const land = REGION_LIST.find((r) => r.id === what);
+  if (land) return [...land.chapters, ...land.quests];
+  return [WORLD_QUESTS.get(what) ?? questById(what)];
+}
+
+for (const written of asked()) {
   const q = echoed(written, echoIds(written.id, past));
   const b = buildBoard(q);
   const grid = q.map.map((r) => r.split('').map((c) => (c === '#' ? '█' : c === '.' ? '·' : c.toLowerCase() === c ? c : ' ')));
@@ -33,6 +45,7 @@ for (const written of process.argv[2] && isDelve(process.argv[2]) ? [questById(p
   }
   for (const t of q.terrain ?? []) for (const [x, y] of furnitureTiles(t)) grid[y][x] = GROUND[t.type];
   for (const p of q.pieces ?? []) for (const [x, y] of pieceTiles(p)) grid[y][x] = PIECE[p.type];
+  for (const s of q.scenery ?? []) for (const [x, y] of furnitureTiles(s)) grid[y][x] = '▓';
   for (const f of q.furniture) for (const [x, y] of furnitureTiles(f)) grid[y][x] = '▒';
   for (const t of q.traps) grid[t.y][t.x] = '^';
   for (const c of q.chests) grid[c.y][c.x] = c.relic ? '$' : '¢';
@@ -41,6 +54,7 @@ for (const written of process.argv[2] && isDelve(process.argv[2]) ? [questById(p
   q.start.forEach(([x, y], i) => (grid[y][x] = String(i + 1)));
   for (const k of q.keys ?? []) grid[k.y][k.x] = '?';
   for (const t of q.traders ?? []) grid[t.y][t.x] = 'T';
+  for (const f of q.folk ?? []) grid[f.y][f.x] = '☺';
   if (q.exit) grid[q.exit[1]][q.exit[0]] = '>';
   if (q.companion) grid[q.companion.y][q.companion.x] = '@';
   // doors drawn on the tile on their 'from' side as an arrow
@@ -61,9 +75,11 @@ for (const written of process.argv[2] && isDelve(process.argv[2]) ? [questById(p
   }
   if (q.roomShapes) console.log('shapes ' + Object.entries(q.roomShapes).map(([ch, sh]) => `${ch} ${sh}`).join(', '));
   console.log(`${q.monsters.length} monsters, ${q.chests.length} chests, wanderer ${q.wanderer}, habitats ${q.habitats?.join(', ') ?? 'none'}, traders ${q.traders?.map((t) => t.trader).join(', ') ?? 'none'}`);
+  if (q.folk) console.log(`villagers ${q.folk.map((f) => `${f.id} ${f.x},${f.y}`).join('; ')}`);
+  if (q.scenery) console.log(`scenery ${q.scenery.map((s) => `${s.kind} ${s.x},${s.y}`).join('; ')}`);
   // the legend comes from the glyph tables, so a new monster, terrain or piece shows up in it
   const legend = (t: Record<string, string>) => Object.entries(t).map(([id, g]) => `${g} ${id}`).join('  ');
-  console.log('key: ▒ furniture  ^ trap  ¢ chest  $ relic  Ω altar  ! boss  > exit  @ companion  ? key  T trader  m a catalogue creature');
+  console.log('key: ▒ furniture  ^ trap  ¢ chest  $ relic  Ω altar  ! boss  > exit  @ companion  ? key  T trader  ☺ villager  ▓ scenery  m a catalogue creature');
   console.log(`     ${legend(MON)}`);
   console.log(`     ${legend(GROUND)}  ${legend(PIECE)}`);
   const errs = validateQuest(q);

@@ -1,12 +1,13 @@
-// Ready starts under the open sky, one for each setting: a small board that plays as it is, to build on.
+// Ready starts under the open sky, one for each setting: a small board that plays as it is, to build on. Those
+// of Harrow Vale's settings are here, the other lands' in ./landTemplates.ts.
 // Open ground is `.` (`,` where a path is trodden) and rock is trees, cliffs or broken houses, so there are
 // no rooms: `band` groups the foes.
 
 import type { FolkId } from '../../src/content/world/folk';
 import type { QuestDef } from '../../src/engine/types';
-import { applyDraft, setFolkName } from './talks';
-import { TALK_TEMPLATES } from './talkTemplates';
-import type { LocaleText, QuestLocalization, ScenarioChapter } from '../../src/scenario/pack';
+import type { LocaleText, ScenarioChapter } from '../../src/scenario/pack';
+import { LAND_TEMPLATES } from './landTemplates';
+import { type PlaceTemplate, settled, text, words } from './templateKit';
 
 const VILLAGE: QuestDef = {
   id: 'open_village',
@@ -226,12 +227,6 @@ const STREETS: QuestDef = {
   reward: 90,
 };
 
-const text = (en: string, fr: string): LocaleText => ({ en, fr });
-const words = (title: LocaleText, brief: LocaleText, goal: LocaleText, more: Partial<QuestLocalization> = {}): QuestLocalization => ({ title, brief, goal, bosses: {}, relics: {}, messages: {}, ...more });
-
-/** The chapter with somebody's conversation, one of the ready ones. */
-const saying = (c: ScenarioChapter, folk: FolkId, template: string) => applyDraft(c, folk, TALK_TEMPLATES.find((t) => t.id === template)!.make(folk), 'replace');
-
 /** Who lives in the village: not the people of the vale they look like. */
 const VILLAGERS: ReadonlyArray<[folk: FolkId, talk: string, name: LocaleText, title: LocaleText]> = [
   ['innkeeper', 'rumours', text('Bertha Loam', 'Berthe Limon'), text('Keeper of the Three Chimneys', 'Aubergiste des Trois Cheminées')],
@@ -239,24 +234,18 @@ const VILLAGERS: ReadonlyArray<[folk: FolkId, talk: string, name: LocaleText, ti
   ['shepherd', 'greeting', text('Tam Reed', 'Tam Roseau'), text('Shepherd', 'Berger')],
 ];
 
-export interface PlaceTemplate {
-  label: string;
-  desc: string;
-  chapter: ScenarioChapter;
-}
-
 export const PLACE_TEMPLATES: readonly PlaceTemplate[] = [
   {
     label: 'Village',
     desc: 'Peaceful: an inn, a smithy, three villagers and a trader',
-    chapter: VILLAGERS.reduce((c, [folk, talk, name, title]) => setFolkName(setFolkName(saying(c, folk, talk), folk, 'name', name), folk, 'title', title), {
+    chapter: settled({
       quest: VILLAGE,
       i18n: words(
         text('Willowford', 'Le Gué-aux-Saules'),
         text('Smoke from three chimneys, a dog asleep in the road. Nobody here has drawn a blade in years, and they would like to keep it so.', 'De la fumée à trois cheminées, un chien endormi sur le chemin. Personne ici n’a tiré l’épée depuis des années, et l’on voudrait que cela dure.'),
         text('Walk up to people to talk. Leave whenever you like.', 'Approche-toi des gens pour leur parler. Pars quand tu veux.')
       ),
-    } as ScenarioChapter),
+    } as ScenarioChapter, VILLAGERS),
   },
   {
     label: 'Forest Road',
@@ -296,4 +285,5 @@ export const PLACE_TEMPLATES: readonly PlaceTemplate[] = [
       ),
     },
   },
+  ...LAND_TEMPLATES,
 ];

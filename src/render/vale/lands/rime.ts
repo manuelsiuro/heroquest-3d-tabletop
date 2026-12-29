@@ -114,10 +114,15 @@ function paintUnder(g: CanvasRenderingContext2D, land: Land, r: () => number) {
     const deep = glacier(x, y);
     if (deep < 1.4 || deep > 10 || land.road(x, y) < 1.6 || land.place(x, y) < 5 || vnoise(x * 0.16, y * 0.16, 16) < 0.42) continue;
     const line: Pt[] = [[x, y]];
+    let way: Pt = [0, 0];
     for (let i = 0; i < 12 + r() * 16; i++) {
       const [gx, gy] = [glacier(x + 0.4, y) - glacier(x - 0.4, y), glacier(x, y + 0.4) - glacier(x, y - 0.4)];
       const len = Math.hypot(gx, gy) || 1;
-      [x, y] = [x - (gy / len) * 0.32, y + (gx / len) * 0.32 + (r() - 0.5) * 0.12];
+      const next: Pt = [-gy / len, gx / len];
+      // (it ends where the brink turns a corner)
+      if (i && next[0] * way[0] + next[1] * way[1] < 0.75) break;
+      way = next;
+      [x, y] = [x + way[0] * 0.32, y + way[1] * 0.32 + (r() - 0.5) * 0.12];
       if (land.road(x, y) < 1.1 || land.place(x, y) < 4.6 || glacier(x, y) < 0.8) break;
       line.push([x, y]);
     }
@@ -135,7 +140,7 @@ function paintUnder(g: CanvasRenderingContext2D, land: Land, r: () => number) {
     g.fillRect(p.x - rad, p.y - rad, rad * 2, rad * 2);
   }
   // sledge tracks beside every road over the ice
-  for (const [track, line] of land.roads) if (track.land === 'glacier') for (const s of [-0.5, -0.34, 0.36, 0.5]) stroke(g, line.map(([x, y], i): Pt => [x + s * 0.7 + Math.sin(i * 0.3 + s * 9) * 0.12, y + s]), 0.06, 'rgba(104,142,180,0.5)');
+  for (const [track, line] of land.roads) if (track.land === 'glacier') for (const s of [-0.5, -0.34, 0.36, 0.5]) stroke(g, line.map(([x, y], i): Pt => [x + s * 0.7 + Math.sin(i * 0.3 + s * 9) * 0.12, y + s]), 0.07, 'rgba(58,92,136,0.7)');
 }
 
 // ---------------------------------------------------------------- what stands there
@@ -242,7 +247,11 @@ function furnish(on: Scenery): (x: number, y: number) => boolean {
 
   // stakes with rags over the ice, lanterns once somebody paid for them; floes on the open sea
   for (const [track, line] of land.roads) {
-    if (track.land !== 'glacier') continue;
+    // (on the snow poles without rags, far apart)
+    if (track.land !== 'glacier') {
+      along(line, 4.2, 0.72, 2.2, (x, y, turn, i) => land.wet(x, y) < -0.02 && put(M.snowPole, x, y, { seed: i, turn, when: '-winter:opened' }));
+      continue;
+    }
     along(line, 2.8, 0.75, 1.4, (x, y, turn, i) => icy(x, y) && put(M.iceStake, x, y, { seed: i, turn, when: '-winter:opened' }));
     along(line, 3.6, -0.75, 1.8, (x, y) => (put(M.firePole, x, y, { when: '+built:firepoles' }), glow(x, y, { color: '#ffb860', size: 0.36, up: 0.27, when: '+built:firepoles' })));
   }
@@ -288,7 +297,7 @@ function grow(land: Land, quality: Quality, builtUp: (x: number, y: number) => b
   ];
 }
 
-const SPRINGS = [[-1.9, -2.1, 1.05], [1.4, -2.6, 0.85], [2.9, -0.7, 0.7], [-3.4, 0.4, 0.6], [2.2, 1.7, 0.6]].map(([dx, dy, r]) => ({ x: P.hotspring.x + dx, y: P.hotspring.y + dy, r }));
+const SPRINGS = [[-1.9, -2.1, 1.05], [2.4, -2.7, 0.85], [2.9, -0.7, 0.7], [-3.2, 2.2, 0.6], [2.2, 1.7, 0.6]].map(([dx, dy, r]) => ({ x: P.hotspring.x + dx, y: P.hotspring.y + dy, r }));
 
 export const RIME_LAND: LandRecipe = {
   id: 'rime',
@@ -338,7 +347,7 @@ export const RIME_LAND: LandRecipe = {
       ['#3c424e', (_l, x, y) => smoothstep(1.3, 0.5, toLine(GORGE, x, y)) * 0.85],
     ],
   },
-  roads: { edge: 'rgba(118,138,164,0.55)', bed: '#b9b2a8', worn: 'rgba(226,226,228,0.65)', trodden: '188,180,170' },
+  roads: { edge: 'rgba(62,84,122,0.62)', bed: '#8791a4', worn: 'rgba(176,186,202,0.6)', trodden: '150,154,166' },
   paintUnder,
   untrodden: (x, y) => icy(x, y),
   skin: /* glsl */ `

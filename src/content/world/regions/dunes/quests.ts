@@ -265,7 +265,7 @@ const SALTPAN: QuestDef = {
   chests: [
     { x: 5, y: 1, gold: 45, items: ['draught'] },
     { x: 19, y: 1, gold: 60, items: ['mana_vial'], bounty: true },
-    { x: 7, y: 12, gold: 50, kind: 'ornate', valuables: ['moonstone'] },
+    { x: 7, y: 12, gold: 50, kind: 'ornate', valuables: ['moonstone'], finds: ['salters_soles'] },
   ],
   furniture: [
     { type: 'crate_stack', x: 14, y: 5 },

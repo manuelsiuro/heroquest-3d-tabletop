@@ -330,8 +330,8 @@ export const greatNest: Model = (m) => {
 };
 export const appleTree: Model = (m) => {
   m.stick('#8a6a48', [[0, 0, 0], [0.12, 0.7, 0], [0, 1.3, 0]], 0.15, 0.1, 6);
-  for (let i = 0; i < 5; i++) m.lump('#8cc048', 0.62, 0.5, 0.6, Math.cos(i * 1.26) * 0.55, 1.6 + (i % 2) * 0.35, Math.sin(i * 1.26) * 0.5, '#4c8038', 0.35);
-  for (let i = 0; i < 12; i++) m.lump('#e03a2c', 0.1, 0.1, 0.1, Math.cos(i * 2.4) * 0.95, 1.4 + (i % 4) * 0.22, Math.sin(i * 2.4) * 0.9, undefined, 0.1, 0);
+  for (let i = 0; i < 5; i++) m.lump('#6fae48', 0.62, 0.5, 0.6, Math.cos(i * 1.26) * 0.55, 1.6 + (i % 2) * 0.35, Math.sin(i * 1.26) * 0.5, '#4c8038', 0.35);
+  for (let i = 0; i < 12; i++) m.lump('#e03a2c', 0.13, 0.13, 0.13, Math.cos(i * 2.4) * 1.08, 1.45 + (i % 4) * 0.22, Math.sin(i * 2.4) * 1.02, undefined, 0.1, 0);
 };
 /** Stones to step on, in a mire. */
 export const steppingStone: Model = (m) => m.lump(STONE, 0.42, 0.13, 0.34, 0, 0.02, 0, MOSS, 0.4, 0);

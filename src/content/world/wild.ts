@@ -76,14 +76,14 @@ const RAIDERS: Record<Wild, Raiders> = {
     later: [['dusk_jackal', 'ochre_kobold'], ['bristleback_gnoll', 'cottonjaw_viper'], ['bristleback_gnoll', 'gravemane']],
     leaders: ['cragback_monitor', 'cinderscale_salamander', 'brasshorn_captain'],
     wanderer: 'dusk_jackal',
-    edge: -0.25,
+    edge: -0.35,
   },
-  // the frost marches: packs and giants on the snow, the cold's own dead under the ice
+  // the frost marches: packs, orcs and giants on the snow, the cold's own dead under the ice
   tundra: {
-    homes: ['snowfields', 'giants'],
+    homes: ['snowfields', 'orcholds'],
     ranks: [['hound', 'orc', 'goblin', 'orc'], ['orc', 'orc_crusher', 'hound', 'orc'], ['orc_crusher', 'revenant', 'orc', 'orc_crusher']],
     later: [['brindle_hound', 'mudcreek_goblin'], ['ridgebrow_hobgoblin', 'brindle_hound'], ['brindle_hound', 'glacier_beast']],
-    leaders: ['trunkbearer_ogre', 'one_eyed_shepherd', 'quarrelling_ogre'],
+    leaders: ['trunkbearer_ogre', 'one_eyed_shepherd', 'hoarfrost_drake'],
     wanderer: 'brindle_hound',
     // (hounds and wolves hunt as packs)
     edge: -0.5,

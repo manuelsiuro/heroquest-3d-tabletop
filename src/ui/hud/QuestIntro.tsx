@@ -1,10 +1,11 @@
 import { t, useLang } from '../../i18n';
 import { useVoice } from '../../game/voice';
 import { chapterName, questT, questText } from '../text';
-import { QUESTS, questById } from '../../content/quests';
+import { questById } from '../../content/quests';
 import { relicIn } from '../../content/finds/legends';
 import { runeInChest } from '../../content/finds/placing';
 import { isDelve } from '../../content/delve/spec';
+import { isChapter, regionOfQuest } from '../../content/world/regions';
 import { isWorld } from '../../content/world/ids';
 import { deedsFelt } from '../../engine/echoes';
 import { isRune } from '../../engine/finds/carry';
@@ -13,6 +14,7 @@ import { Icon } from '../forge/icons';
 import { FindArt } from '../forge/itemArt';
 import { Modal } from '../components/Modal';
 import type { GameState } from '../../engine/types';
+import { landName } from '../lands';
 import { TraderPortrait } from '../market/Trader';
 import { SidequestList } from './Sidequests';
 
@@ -21,6 +23,8 @@ export function QuestIntro({ questId, state, onBegin }: { questId: string; state
   useVoice(questText(questId, 'brief').k);
   const q = questById(questId);
   const delve = isDelve(questId);
+  // (another land's chapters are not vaults, most of them)
+  const underSky = isWorld(questId) || (regionOfQuest(questId)?.id ?? 'vale') !== 'vale';
   // a delve floor's rune, unless the company knew it and something else took its place
   const inChest = runeInChest({ rune: q.rune, chests: state.chests }) ? q.rune! : null;
   const prize = inChest ?? state.prize;
@@ -31,10 +35,10 @@ export function QuestIntro({ questId, state, onBegin }: { questId: string; state
   return (
     <Modal
       title={questT(questId, 'title')}
-      kicker={delve ? t('delve.kicker') : isWorld(questId) ? t(q.biome === 'streets' ? 'vale.region.varnhold' : 'vale.title') : !QUESTS.includes(q) ? t('menu.customScenarios') : chapterName(q.order)}
+      kicker={delve ? t('delve.kicker') : isWorld(questId) ? (q.biome === 'streets' ? t('vale.region.varnhold') : landName(regionOfQuest(questId)?.id ?? 'vale')) : !isChapter(q) ? t('menu.customScenarios') : chapterName(questId)}
       footer={
         <button className="f-btn f-btn-ember min-h-14 w-full px-6 text-[1.05rem] sm:w-auto sm:px-10" onClick={onBegin} data-autofocus>
-          {t(q.peaceful ? 'vale.enter' : isWorld(questId) ? 'vale.begin' : 'menu.pressStart')}
+          {t(q.peaceful ? 'vale.enter' : underSky ? 'vale.begin' : 'menu.pressStart')}
         </button>
       }
     >

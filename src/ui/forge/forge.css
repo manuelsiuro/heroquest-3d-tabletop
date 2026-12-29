@@ -559,6 +559,11 @@
     width: 100%;
     max-width: 25rem;
   }
+  .title-slot-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.375rem;
+  }
   .title-menu {
     display: flex;
     flex-direction: column;
@@ -851,6 +856,229 @@
     .title-logo,
     .title-logo.is-long {
       font-size: clamp(1.9rem, 11vh, 3rem);
+    }
+  }
+
+  /* ---------------------------------------------------------------- the choice of a land */
+  /* a land's picture behind the pages of its story */
+  .land-sky {
+    position: absolute;
+    inset: 0;
+    background: 50% 30% / cover #0b0908;
+    animation: fade-in 0.6s both;
+    pointer-events: none;
+  }
+  /* five pictures, the chosen one open: side by side, or one over the other on a tall screen */
+  .lands {
+    position: relative;
+    display: flex;
+    flex: 1;
+    gap: 0.5rem;
+    min-height: 0;
+    padding: 0.8rem 1.5rem 0;
+  }
+  .land {
+    --fade: 74%;
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    align-items: flex-end;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    text-align: left;
+    color: #e3d3b4;
+    background: linear-gradient(180deg, transparent 36%, color-mix(in srgb, var(--tint) 12%, #0b0908) var(--fade)), var(--picture) 50% 30% / cover #17120e;
+    box-shadow: inset 0 0 0 1px rgba(220, 180, 120, 0.28), inset 0 0 0 3px rgba(8, 6, 5, 0.8);
+    filter: saturate(0.75) brightness(0.8);
+    transition: flex-grow 0.35s ease, filter 0.25s;
+    &.is-on {
+      flex-grow: 3.6;
+      filter: none;
+      box-shadow: inset 0 0 0 2px var(--tint), inset 0 0 0 4px rgba(8, 6, 5, 0.8), 0 0 26px color-mix(in srgb, var(--tint) 30%, transparent);
+    }
+    &:focus-visible {
+      outline: 2px solid #ffcf8a;
+      outline-offset: 2px;
+    }
+  }
+  :where([data-hover]) .land:not(.is-on):hover {
+    filter: none;
+  }
+  .land-plate {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 4rem;
+    padding: 0.5rem 0.7rem;
+    text-align: left;
+    color: #e3d3b4;
+    text-shadow: 0 1px 3px #000;
+    background: linear-gradient(90deg, rgba(11, 9, 8, 0.88) 30%, rgba(11, 9, 8, 0.55)), var(--picture) 50% 32% / cover #17120e;
+    box-shadow: inset 0 0 0 1px rgba(220, 180, 120, 0.28);
+    &.is-on {
+      box-shadow: inset 0 0 0 2px var(--tint);
+    }
+    &:focus-visible {
+      outline: 2px solid #ffcf8a;
+      outline-offset: 2px;
+    }
+    .land-title {
+      font-size: 0.88rem;
+    }
+  }
+  .land-words {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    width: 100%;
+    max-height: 100%;
+    padding: 1.2rem 1rem 1rem;
+    text-shadow: 0 1px 4px #000;
+  }
+  .land.is-on .land-words {
+    overflow-y: auto;
+    padding: 1.4rem 1.5rem 1.3rem;
+  }
+  .land-name {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    min-width: 0;
+  }
+  .land:not(.is-on) .land-name {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.4rem;
+  }
+  .land-emblem {
+    color: var(--tint);
+  }
+  .land-kicker,
+  .land-title {
+    display: block;
+    font-family: var(--font-display);
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .land-kicker {
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    color: var(--tint);
+  }
+  .land-title {
+    font-size: 1.02rem;
+    color: #f6e4c0;
+  }
+  .land.is-on .land-title {
+    font-size: 1.7rem;
+  }
+  .land-told {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    max-width: 40rem;
+    font-size: 1rem;
+    line-height: 1.45;
+    animation: fade-in 0.35s both;
+  }
+  .land-rule {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    font-size: 0.92rem;
+    line-height: 1.35;
+    color: #e8c27a;
+    > svg {
+      margin-top: 0.1rem;
+    }
+  }
+  .lands-foot {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 1rem;
+    padding: 0.8rem 1.5rem calc(var(--safe-bottom) + 1rem);
+  }
+  @media (max-aspect-ratio: 9/10) {
+    .lands {
+      flex-direction: column;
+      gap: 0.4rem;
+      padding: 0.7rem 0.75rem 0;
+    }
+    .land {
+      flex: 0 0 3.4rem;
+      align-items: center;
+      background: linear-gradient(90deg, color-mix(in srgb, var(--tint) 10%, rgba(11, 9, 8, 0.92)) 35%, rgba(11, 9, 8, 0.35)), var(--picture) 50% 32% / cover #17120e;
+      &.is-on {
+        flex: 1 1 0;
+        align-items: flex-end;
+        --fade: 55%;
+        background: linear-gradient(180deg, transparent 36%, color-mix(in srgb, var(--tint) 12%, #0b0908) var(--fade)), var(--picture) 50% 0 / 100% auto no-repeat #17120e;
+      }
+    }
+    .land:not(.is-on) .land-name {
+      flex-direction: row;
+      align-items: center;
+      gap: 0.7rem;
+    }
+    .land:not(.is-on) .land-words {
+      padding: 0.3rem 0.9rem;
+    }
+    .land.is-on .land-words {
+      padding: 1rem;
+    }
+    .land.is-on .land-title {
+      font-size: 1.4rem;
+    }
+    .land-told {
+      font-size: 0.95rem;
+      line-height: 1.35;
+    }
+    .lands-foot {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.6rem;
+      padding: 0.6rem 0.75rem calc(var(--safe-bottom) + 0.75rem);
+    }
+  }
+  @media (max-height: 520px) {
+    .lands {
+      gap: 0.35rem;
+      padding: 0.45rem max(1rem, var(--safe-left, 0px)) 0;
+    }
+    .land.is-on {
+      flex-grow: 4.6;
+      --fade: 45%;
+    }
+    .land:not(.is-on) .land-words {
+      padding: 0.6rem;
+    }
+    .land-title {
+      font-size: 0.84rem;
+    }
+    .land:not(.is-on) .land-kicker {
+      display: none;
+    }
+    .land.is-on .land-words {
+      gap: 0.4rem;
+      padding: 0.7rem 0.9rem;
+    }
+    .land.is-on .land-title {
+      font-size: 1.2rem;
+    }
+    .land-told {
+      gap: 0.3rem;
+      font-size: 0.86rem;
+      line-height: 1.3;
+    }
+    .land-rule {
+      font-size: 0.8rem;
+      line-height: 1.25;
+    }
+    .lands-foot {
+      padding: 0.45rem max(1rem, var(--safe-left, 0px)) calc(var(--safe-bottom) + 0.45rem);
     }
   }
 

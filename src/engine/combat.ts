@@ -289,10 +289,20 @@ export function damageMonster(
         damageHero(ctx, h, 1, 'hazard');
       }
     }
+    toLair(ctx, m);
     for (const type of m.phase2Summon ?? []) spawnNear(ctx, type, m.x, m.y, 'boss');
     // the second act opens with its new move
     plotOmen(ctx, m, true);
   }
+}
+
+/** A boss with a lair (MonsterPlacement) is gone from where it stood, and comes up there. */
+function toLair(ctx: Ctx, m: MonsterState) {
+  const lair = ctx.q.monsters.find((p) => p.boss && p.id === m.id)?.lair;
+  const at = lair && nearestFree(ctx, ...lair, true, (i) => !hazardous(ctx.s, i));
+  if (!at) return;
+  [m.x, m.y] = at;
+  ctx.ev.push({ t: 'blink', id: m.id, x: m.x, y: m.y }, { t: 'message', key: `${m.name}.lair` });
 }
 
 /**

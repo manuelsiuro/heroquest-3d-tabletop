@@ -2,6 +2,7 @@
 import type { Ref } from 'react';
 import { questPay } from '../../content/reckoning';
 import { PLACES, type PlaceId } from '../../content/world/places';
+import { regionOf } from '../../content/world/regions';
 import type { Campaign } from '../../engine/campaign';
 import { errands, worldOf } from '../../engine/journey';
 import { logbookOf } from '../../engine/logbook';
@@ -51,7 +52,7 @@ export function PlaceSheet({ campaign: c, sel, here, walking, short, quest, agai
             <span className="f-kicker mr-2 !text-[0.66rem] !text-[#ff9a4a]">{t('objective.label')}</span>
             {questT(quest.id, 'goal')}
             <span className="mt-1 flex flex-wrap items-center gap-x-4 text-[#e8c27a]">
-              <span>{place.story ? `${chapterName(quest.order)} · ${questT(quest.id, 'title')}` : again ? t('vale.again.desc', { n: quest.order }) : t('vale.level', { n: quest.order })}</span>
+              <span>{place.story ? `${chapterName(quest.id)} · ${questT(quest.id, 'title')}` : again ? t('vale.again.desc', { n: quest.order }) : t('vale.level', { n: quest.order })}</span>
               <span className="f-num flex items-center gap-1.5">
                 <Icon name="coin" size={13} />
                 {t('campaign.reward', { n: questPay(quest.reward, c) })}
@@ -79,7 +80,7 @@ export function PlaceSheet({ campaign: c, sel, here, walking, short, quest, agai
       </div>
       {/* the thing to do first is always in sight */}
       <div className={`flex shrink-0 flex-col gap-1.5 pt-1.5 ${short ? 'px-4 pb-3.5' : 'px-6 pb-5'}`}>
-        {trip && <TripCost trip={trip} food={w.food} brief={short} />}
+        {trip && <TripCost land={regionOf(sel).id} trip={trip} food={w.food} brief={short} />}
         <Doing main button={button} {...main} disabled={main.disabled || walking} />
       </div>
     </article>

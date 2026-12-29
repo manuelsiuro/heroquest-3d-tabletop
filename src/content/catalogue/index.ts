@@ -10,6 +10,8 @@ export interface CatalogueEntry {
   /** 1 (the first floors) to 5 (the deepest). */
   tier: 1 | 2 | 3 | 4 | 5;
   name: { en: string; fr: string };
+  /** It has no model of its own, but looks like this entry (a relic of one of the lands). */
+  as?: string;
   /** Held to the boss budget. */
   boss?: true;
 }
@@ -541,6 +543,19 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
   { id: 'crownneck_hydra', kind: 'creature', family: 'manyheaded', tier: 5, name: { en: 'Crownneck Hydra', fr: 'Hydre à couronne de cous' }, boss: true },
   { id: 'northgale_centaur', kind: 'creature', family: 'centaur', tier: 5, name: { en: 'Aquilon the Northgale', fr: 'Aquilon, vent du nord' }, boss: true },
   { id: 'mothback_lancer', kind: 'creature', family: 'winged', tier: 3, name: { en: 'Nib the Mothrider', fr: 'Nib, chevaucheur de phalène' } },
+  // ---- the relics of the four lands (content/finds/legends.ts)
+  { id: 'strake_pole', kind: 'item', family: 'polearm', tier: 3, as: 'pilgrims_pole', name: { en: 'Strake Pole', fr: 'Perche des Strake' } },
+  { id: 'dry_coat', kind: 'item', family: 'armour', tier: 3, as: 'carpscale_coat', name: { en: 'Dry Coat', fr: 'Habit sec' } },
+  { id: 'bottled_fog', kind: 'item', family: 'talisman', tier: 3, as: 'fogcage_pendant', name: { en: 'Bottled Fog', fr: 'Brume en flacon' } },
+  { id: 'gate_parasol', kind: 'item', family: 'shield', tier: 3, as: 'duellists_targe', name: { en: "Gatekeeper's Parasol", fr: 'Parasol du portier' } },
+  { id: 'kept_night', kind: 'item', family: 'orb', tier: 4, as: 'nightfall_globe', name: { en: 'Kept Night', fr: 'Nuit gardée' } },
+  { id: 'salters_soles', kind: 'item', family: 'clothing', tier: 2, as: 'roadworn_boots', name: { en: "Salter's Soles", fr: 'Semelles de saunier' } },
+  { id: 'long_patience', kind: 'item', family: 'bow', tier: 3, as: 'gnarlbow', name: { en: 'Long Patience', fr: 'Longue Patience' } },
+  { id: 'unburnt_staff', kind: 'item', family: 'staff', tier: 3, as: 'alembic_staff', name: { en: 'Unburnt Staff', fr: 'Bâton rescapé' } },
+  { id: 'last_door', kind: 'item', family: 'shield', tier: 3, as: 'rampart_shield', name: { en: 'Thirty-first Door', fr: 'Trente et unième porte' } },
+  { id: 'thirteenth_step', kind: 'item', family: 'talisman', tier: 2, as: 'keepstone_talisman', name: { en: 'Thirteenth Step', fr: 'Treizième marche' } },
+  { id: 'twelfth_axe', kind: 'item', family: 'axe', tier: 3, as: 'oakhewer', name: { en: "Twelfth Man's Axe", fr: 'Hache du douzième' } },
+  { id: 'vespers_veil', kind: 'item', family: 'clothing', tier: 2, as: 'indigo_scarf', name: { en: "Vesper's Veil", fr: 'Voile de Vesper' } },
 ];
 
 /** Limits for one packed model. */
@@ -551,4 +566,8 @@ export const CATALOGUE_BUDGET = {
 };
 
 /** Where an entry's model is served, without its extension: also its figure id for createGltfRig. */
-export const modelPath = (e: Pick<CatalogueEntry, 'id' | 'kind'>) => `${e.kind === 'creature' ? 'bestiary' : 'relics'}/${e.id}`;
+export const modelPath = (e: Pick<CatalogueEntry, 'id' | 'kind' | 'as'>) => `${e.kind === 'creature' ? 'bestiary' : 'relics'}/${e.as ?? e.id}`;
+
+const LOOKS_LIKE = new Map(CATALOGUE.flatMap((e) => (e.as ? [[e.id, e.as]] : [])));
+/** The same for an item, by its id. */
+export const itemPath = (id: string) => `relics/${LOOKS_LIKE.get(id) ?? id}`;

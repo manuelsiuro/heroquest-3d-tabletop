@@ -32,6 +32,8 @@ export const TOOL = {
   gongRange: 10,
   /** oil_jar: tiles the oil covers. */
   oilTiles: 4,
+  /** Tiles a mirror shows in the open, where there is no room to light. */
+  mirrorTiles: 50,
   /** spring: Body it heals. */
   springHeal: 2,
   /** mana_crystal: mana it gives back. */

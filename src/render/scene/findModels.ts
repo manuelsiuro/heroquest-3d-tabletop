@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { itemPath } from '../../content/catalogue';
 import type { FindId } from '../../content/finds/finds';
 import { catalogueUrl } from '../../lib/catalogueUrl';
 import { clamp01, easeInQuad, easeOutBack } from '../../lib/math';
@@ -47,7 +48,7 @@ export class FindModels {
     for (const id of ids) {
       if (this.asked.has(id)) continue;
       this.asked.add(id);
-      this.loader.loadAsync(catalogueUrl(`relics/${id}.glb`)).then(
+      this.loader.loadAsync(catalogueUrl(`${itemPath(id)}.glb`)).then(
         ({ scene }) => {
           const size = new THREE.Box3().setFromObject(scene).getSize(new THREE.Vector3());
           if (this.gone) freeModel(scene);

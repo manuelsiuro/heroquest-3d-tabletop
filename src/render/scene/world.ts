@@ -12,7 +12,7 @@ import type { BoardWeather } from '../../content/world/weather';
 import { companionFigure } from '../../content/sidequests';
 import { createFx } from '../fx/fx';
 import { createPost, FpsGovernor, pickQuality } from '../post';
-import { createCaptiveRig, createCompanionRig, createHeroRig, disposeModelCaches, setModelsReducedMotion } from '../models';
+import { createCompanionRig, createHeroRig, disposeModelCaches, setModelsReducedMotion } from '../models';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { setDecorQuality } from '../models/decor';
 import { disposeMaterials, setAnisotropy } from '../materials';
@@ -444,7 +444,7 @@ export class World {
     if (s.companion) {
       const c = s.companion;
       // a delve floor's companion is a rescue's captive, a figure of its own (the written quest's cartographer is the companion)
-      const rig = (companionFigure(this.q) === 'captive' ? createCaptiveRig : createCompanionRig)({ seed: 77, quality: this.figs.rigQuality, reducedMotion: this.opts.reducedMotion });
+      const rig = createCompanionRig({ seed: 77, quality: this.figs.rigQuality, reducedMotion: this.opts.reducedMotion }, companionFigure(this.q));
       this.figs.add('companion', rig, c.x, c.y, !c.escaped && Boolean(visible[c.y * b.w + c.x]));
     }
     this.traders = s.traders;

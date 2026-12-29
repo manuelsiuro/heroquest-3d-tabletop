@@ -6,6 +6,8 @@ import type { PairId } from '../../content/bonds';
 import { questById } from '../../content/quests';
 import type { TaleKind } from '../../content/world/log';
 import type { PlaceId } from '../../content/world/places';
+import { regionIn, regionNaming } from '../../content/world/regions';
+import { endingKey } from '../../content/world/regions/keys';
 import type { Campaign } from '../../engine/campaign';
 import { ledgerWaits } from '../../engine/ending';
 import type { Errand } from '../../engine/journey';
@@ -13,7 +15,7 @@ import { heldWith, pouchOf } from '../../engine/orders';
 import { allRead, logbookOf, type LeadLine, type Logbook as Book, type PromiseLine, type TaleLine } from '../../engine/logbook';
 import type { GameState } from '../../engine/types';
 import { audio } from '../../game/audio';
-import { t, useLang } from '../../i18n';
+import { landKey, t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
 import { Icon, type IconName } from '../forge/icons';
 import { keyOf } from '../hud/keys';
@@ -22,7 +24,7 @@ import { objectiveProgress } from '../objective';
 import { orderWords } from '../orders/parts';
 import { useShort } from '../stage/menuStage';
 import { chapterName, pairName, questT } from '../text';
-import { errandTitle, errandWords, storyOver } from '../vale/Errands';
+import { errandTitle, errandWords, questNamed, storyOver } from '../vale/Errands';
 
 const TABS = ['tales', 'promises', 'leads'] as const;
 type Tab = (typeof TABS)[number];
@@ -35,10 +37,10 @@ const wordsOf = (kind: 'tale' | 'todo', fact: string) => t(`${kind}.${fact.repla
 /** What stands over a line of the story: the quest it was, or its sort. */
 function headOf({ id, kind }: TaleLine): string {
   const name = id.slice(id.indexOf(':') + 1);
-  if (kind === 'chapter') return `${chapterName(questById(name).order)} · ${questT(name, 'title')}`;
+  if (kind === 'chapter') return `${chapterName(name)} · ${questT(name, 'title')}`;
   const sort = t(`logbook.kind.${kind}`);
   if (kind === 'bond') return `${sort} · ${pairName(name as PairId)}`;
-  return kind === 'victory' || kind === 'back' ? `${sort} · ${questT(`vale.${name}`, 'title')}` : sort;
+  return kind === 'victory' || kind === 'back' ? `${sort} · ${questT(questNamed(name), 'title')}` : sort;
 }
 
 function rewardWords({ reward }: PromiseLine): string {
@@ -113,12 +115,12 @@ function PromiseRow({ p, onPlace }: { p: PromiseLine; onPlace?(at: PlaceId): voi
         {p.fresh && <> <New /></>}
       </span>
       <span className="block text-[0.82rem] text-[#a8977a]">
-        {t(p.later ? 'vale.promise.later' : 'vale.promise.open', { folk })}
+        {t(p.later ? landKey('vale.promise.later', regionNaming(p.quest)?.id) : 'vale.promise.open', { folk })}
         {place && ` · ${place}`}
       </span>
       {!settled && (
         <>
-          <span className="mt-0.5 block">{p.state === 'due' ? t('vale.promise.pay', { folk, place: place ?? '' }) : p.step ? wordsOf('todo', p.step) : questT(`vale.${p.quest}`, 'goal')}</span>
+          <span className="mt-0.5 block">{p.state === 'due' ? t('vale.promise.pay', { folk, place: place ?? '' }) : p.step ? wordsOf('todo', p.step) : questT(questNamed(p.quest), 'goal')}</span>
           <span className="block text-[0.84rem] text-[#e8c27a]">{rewardWords(p)}</span>
         </>
       )}
@@ -168,7 +170,7 @@ function Now({ campaign, book, quest, inside, short, onPlace, onEnding }: { camp
     <section className="f-socket min-w-0 flex-1 px-1.5 py-1.5">
       <h3 className="f-kicker mt-1 mb-0.5 px-3 !text-[0.68rem] !text-[#ff9a4a]">{t('logbook.now')}</h3>
       {under && line('swords', `${t(inside ? 'logbook.quest' : 'vale.away')} · ${questT(under.questId, 'title')}`, objectiveProgress(under) ?? questT(under.questId, 'goal'))}
-      {story ? story.quest !== under?.questId && !(under && short) && chapter(story) : !under && line('flame', t(ledger ? 'ending.open' : 'vale.story'), storyOver(campaign), undefined, ledger && onEnding ? { go: onEnding, icon: 'forward', label: t('ending.decideNow') } : undefined)}
+      {story ? story.quest !== under?.questId && !(under && short) && chapter(story) : !under && line('flame', t(ledger ? endingKey(regionIn(campaign), 'open') : 'vale.story'), storyOver(campaign), undefined, ledger && onEnding ? { go: onEnding, icon: 'forward', label: t('ending.decideNow') } : undefined)}
       {goal && !(under && short) && line('hand', `${t('order.isGoal')} · ${t(`item.${goal}.name`)}`, orderWords(goal, heldWith(pouch, quest?.hunt?.got)))}
       {aside && !under && !short && line('forward', `${t('logbook.aside')} · ${errandTitle(aside.quest)}`, undefined, aside.at)}
     </section>
@@ -183,7 +185,7 @@ export function Logbook(props: {
   inside: boolean;
   /** Everything in it was read. */
   onRead(c: Campaign): void;
-  /** Shows a place on the vale's map. */
+  /** Shows a place on the land's map. */
   onPlace(p: PlaceId): void;
   /** To the last choice, while it waits. */
   onEnding(): void;
@@ -249,7 +251,7 @@ export function Logbook(props: {
         {tab === 'tales' && <Tales tales={book.tales} />}
         {tab === 'promises' && (
           <>
-            {owed.length ? <ul className="flex flex-col gap-1.5">{owed.map((p) => <li key={p.quest}><PromiseRow p={p} onPlace={onPlace} /></li>)}</ul> : <Blank text={t('vale.promise.none')} />}
+            {owed.length ? <ul className="flex flex-col gap-1.5">{owed.map((p) => <li key={p.quest}><PromiseRow p={p} onPlace={onPlace} /></li>)}</ul> : <Blank text={t(landKey('vale.promise.none', props.campaign.region))} />}
             {settled.length > 0 && <Heading>{t('logbook.settled')}</Heading>}
             <ul className="flex flex-col gap-1.5">{settled.map((p) => <li key={p.quest}><PromiseRow p={p} /></li>)}</ul>
           </>

@@ -42,7 +42,7 @@ describe('the pieces that come with the editor', () => {
 
   it('can be laid one after the other on one map', () => {
     let c = wide();
-    c = { ...c, quest: resizeMap(c.quest, 120, 60, { anchor: 'nw' }) };
+    c = { ...c, quest: resizeMap(c.quest, 120, 80, { anchor: 'nw' }) };
     READY_PIECES.forEach((p, i) => {
       const res = lay(c, p.fragment, 20 + (i % 7) * 13, 4 + Math.floor(i / 7) * 16, { over: false, join: true });
       expect(res.reason, p.name).toBeUndefined();

@@ -65,6 +65,12 @@ export const firePole: Model = (m) => {
   m.stick('#4a3a2c', [[0, 0, 0], [0.03, 1.6, 0], [0.3, 1.8, 0]], 0.05, 0.035, 4);
   m.block('#ffc060', 0.2, 0.28, 0.2, 0.3, 1.55, 0, undefined, '#ff9a3c', 2.4);
 };
+/** A pole banded red, with snow on its head: this way under the drifts. */
+export const snowPole: Model = (m) => {
+  m.stick('#4a3a2c', [[0, 0, 0], [0.03 * ((m.seed % 3) - 1), 1.35, 0]], 0.055, 0.05, 4);
+  m.post('#b83c2e', 0.075, 0.075, 0.24, 0, 0.95, 0, 5);
+  m.lump('#f4f8fc', 0.1, 0.07, 0.1, 0, 1.38, 0, undefined, 0.2, 0);
+};
 /** A stake with a rag: this way over the ice. */
 export const iceStake: Model = (m) => {
   m.stick('#4a3a2c', [[0, 0, 0], [0.04 * ((m.seed % 3) - 1), 1.25, 0]], 0.045, 0.035, 4);

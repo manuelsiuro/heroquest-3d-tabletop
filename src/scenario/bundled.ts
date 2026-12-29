@@ -1,6 +1,8 @@
-// 10 handcrafted, balanced Scenario Packs across all 10 biomes and all 6 objectives.
+// The handcrafted, balanced scenario packs that come with the game: ten here, across the ten settings under ground,
+// and one for each land beyond Harrow Vale in ./bundledLands.ts.
 // Auto-seeded into the Level Editor Scenario Library under `asheneditor.*`.
 
+import { LAND_SCENARIOS } from './bundledLands';
 import type { ScenarioPack } from './pack';
 
 const BASE_TS = 1766190000000;
@@ -1253,6 +1255,7 @@ export const BUNDLED_SCENARIOS: readonly ScenarioPack[] = [
       },
     ],
   },
+  ...LAND_SCENARIOS,
 ];
 
 export function getBundledScenarios(): ScenarioPack[] {

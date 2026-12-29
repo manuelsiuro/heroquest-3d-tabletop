@@ -2,6 +2,7 @@
 import './kit/page';
 import { audio } from '../src/game/audio';
 import { copyText, kept } from './kit/browser';
+import { FOLK_CATALOG, folkGroups } from '../editor/core/catalog';
 
 /** An entry of samples.json (voice/generate.py audition). */
 interface Sample {
@@ -39,16 +40,7 @@ const ROLES: Record<string, string> = {
   runesmith: 'Hero: Brannoc, the runesmith',
   ranger: 'Hero: Sylwen, the ranger',
   arcanist: 'Hero: Maelis, the arcanist',
-  reeve: 'Alderwick: Aldith Crane, reeve',
-  innkeeper: 'Alderwick: Tam Oakes, innkeeper',
-  priest: 'Alderwick: Brother Sorley, priest',
-  shepherd: 'Alderwick: Old Cobb, shepherd',
-  burner: 'Alderwick: Wat Ashdown, charcoal burner',
-  keeper: 'Lastlight: Hanne Stave, keeper of the fire',
-  pell: 'Lastlight: Pell Oversleeve, apprentice',
-  wendle: 'Lastlight: Old Wendle, sexton',
-  odo: 'Lastlight: Odo Wren, mapmaker',
-  archivist: 'Lastlight: Quill Ashby, last scholar',
+  ...Object.fromEntries(folkGroups().flatMap((g) => g.items.map((id) => [id, `${g.label}: ${FOLK_CATALOG[id].label}, ${FOLK_CATALOG[id].title}`]))),
   villain: 'Master: the Hollow King',
   matron: 'Master: the Ghoul Matron',
   orc: 'Masters: the orcs Dorgan and Gorgath',
@@ -75,11 +67,12 @@ const el = (tag: string, cls: string, text = '') => Object.assign(document.creat
 function render() {
   $('roles').replaceChildren();
   const has = new Set(Object.values(samples).map((s) => s.role));
-  const roles = Object.keys(ROLES).filter((r) => has.has(r));
+  // (a role this page has no name for still shows)
+  const roles = [...Object.keys(ROLES).filter((r) => has.has(r)), ...[...has].filter((r) => !(r in ROLES))];
   if (!roles.length) $('roles').append(el('p', '', 'No samples here yet: run voice/generate.py (its first lines say how).'));
   for (const role of roles) {
     const card = el('section', 'dk-card');
-    card.append(el('h3', '', ROLES[role]));
+    card.append(el('h3', '', ROLES[role] ?? role));
     const mine = Object.entries(samples).filter(([, s]) => s.role === role && s.lang === lang);
     for (const voice of new Set(mine.map(([, s]) => s.voice))) {
       const box = el('div', 'voice');

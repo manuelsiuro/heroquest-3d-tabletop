@@ -191,12 +191,21 @@ export const mirrorVeiled = mirror('veiled');
 /** A white house of Dial, a glass dome or a parapet on it. */
 export const whiteHouse: Model = (m) => {
   const [w, h] = [1.9 + (m.seed % 3) * 0.3, 1.3 + (m.seed % 4) * 0.45];
-  m.block('#f3ead6', w, h, 1.9, 0, h / 2, 0, undefined, '#d3bd96');
-  m.block('#ffffff', w + 0.14, 0.12, 2.04, 0, h, 0, undefined, '#f3ead6');
-  if (m.seed % 3) m.tint(new THREE.SphereGeometry(0.72, 10, 5, 0, TAU, 0, Math.PI / 2).translate(0, h + 0.05, 0), m.seed % 2 ? '#8fd8e0' : '#e0b860', m.seed % 2 ? '#4a9cb0' : '#b0843c', 0.35);
-  else m.block('#efe4ca', w * 0.5, 0.8, 0.95, -w * 0.2, h + 0.4, -0.3);
+  m.block('#d8cbb2', w, h, 1.9, 0, h / 2, 0, undefined, '#b8a47e');
+  m.block('#e6dcc6', w + 0.14, 0.12, 2.04, 0, h, 0, undefined, '#d8cbb2');
+  if (m.seed % 3) {
+    m.tint(new THREE.SphereGeometry(0.72, 10, 5, 0, TAU, 0, Math.PI / 2).translate(0, h + 0.05, 0), m.seed % 2 ? '#3fa4b4' : '#d09a34', m.seed % 2 ? '#1f6478' : '#8a5a1c', 0.06);
+    // rings of tile, and the sun on the glass: one glint, not a lamp
+    m.tint(new THREE.TorusGeometry(0.71, 0.035, 3, 12).rotateX(Math.PI / 2).translate(0, h + 0.12, 0), '#f0e4c4');
+    m.tint(new THREE.TorusGeometry(0.46, 0.025, 3, 10).rotateX(Math.PI / 2).translate(0, h + 0.6, 0), m.seed % 2 ? '#a8e0e0' : '#f0d088');
+    m.tint(new THREE.CircleGeometry(0.1, 6).rotateX(-0.7).rotateY(-0.5).translate(-0.22, h + 0.59, 0.45), '#ffffff', undefined, 0.3);
+    m.post('#d8a840', 0.04, 0.015, 0.34, 0, h + 0.76, 0, 4);
+  } else m.block('#d2c4a6', w * 0.5, 0.8, 0.95, -w * 0.2, h + 0.4, -0.3);
   m.block('#3f6f80', 0.4, 0.75, 0.05, 0, 0.38, 0.96);
-  for (const s of [-1, 1]) m.pane(s * w * 0.3, h * 0.62, 0.96, 0.18, 0, '#ffe0a0');
+  // (one window has a lamp that shines out: with all of them the town is one white blaze)
+  m.pane(w * 0.3, h * 0.62, 0.96, 0.18, 0, '#ffd890');
+  if (m.seed % 3) m.lights.length = 0;
+  m.block('#ffd890', 0.18, 0.22, 0.04, -w * 0.3, h * 0.62, 0.96, undefined, undefined, 1.2);
 };
 /** A piece of its wall, with a merlon at each end. */
 export const whiteWall: Model = (m) => {

@@ -23,6 +23,14 @@ export const CARDS: readonly EndingCard[] = [
     face: 'mourner',
     tells: [[{ id: 'opened', when: { has: ['winter:opened'] } }, { id: 'kept', when: { has: ['winter:kept'] } }, { id: 'shared' }]],
   },
+  // the jarl's own three, who lie with the rest
+  {
+    id: 'rime_children',
+    at: 'winterkeep',
+    watch: 2,
+    face: 'housecarl',
+    tells: [[{ id: 'opened', when: { has: ['winter:opened'] } }, { id: 'kept', when: { has: ['winter:kept'] } }, { id: 'shared' }]],
+  },
   {
     id: 'rime_beds',
     at: 'hearthhold',
@@ -81,7 +89,14 @@ export const CARDS: readonly EndingCard[] = [
     watch: 2,
     face: 'sledder',
     tells: [
-      [{ id: 'runners', when: { has: ['paid:runners'] } }, { id: 'bell', when: { has: ['paid:trollbridge'] } }, { id: 'never' }],
+      // (whom the thaw woke, the trapper's girl among them, had to be fetched: then the dogs did go north)
+      [
+        { id: 'runners_wake', when: { has: ['paid:runners', 'winter:opened'] } },
+        { id: 'runners', when: { has: ['paid:runners'] } },
+        { id: 'bell', when: { has: ['paid:trollbridge'] } },
+        { id: 'walked', when: { not: ['winter:kept'] } },
+        { id: 'never' },
+      ],
       [{ id: 'houses', when: { has: ['built:turfhouse'] } }, { id: 'poles', when: { has: ['built:firepoles'] } }],
     ],
   },

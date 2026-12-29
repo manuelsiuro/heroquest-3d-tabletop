@@ -2,6 +2,7 @@
 // news, a question whose answer goes as a choice went.
 
 import type { ConsumableId, HeroClass } from '../../engine/types';
+import { RELICS, type RelicId } from '../finds/legends';
 import type { Condition, FolkId } from './folk';
 import type { Reply, TalkNode } from './talks';
 
@@ -45,3 +46,10 @@ export const byOne = (hero: HeroClass, id: string, has: string[], fact: string):
 export const ahead = (folk: FolkId, chapters: readonly string[], from: string): Reply[] =>
   chapters.slice(chapters.indexOf(from)).map((q) => ({ id: 'ahead', when: { has: chapters.slice(0, chapters.indexOf(q)).slice(-1).map((x) => `won:${x}`), not: [`won:${q}`] }, facts: [`heard:${folk}.ahead.${q}`], to: `ahead.${q}` }));
 export const hints = (chapters: readonly string[], from: string): TalkNode[] => about(...chapters.slice(chapters.indexOf(from)).map((q) => `ahead.${q}`));
+
+/**
+ * A relic (../finds/legends.ts) someone tells of once the company has come to its quest (`has`): one at a time (the
+ * first of several answers alike), for as long as it was neither heard nor found. Where to look is then in the logbook.
+ */
+export const relic = (id: RelicId, has: string[] = []): Reply => ({ id: 'relic', when: { has, not: [`heard:${RELICS[id].teller}.relic.${id}`, `relic:${id}`] }, facts: [`heard:${RELICS[id].teller}.relic.${id}`], to: `relic.${id}` });
+export const legends = (...ids: RelicId[]): TalkNode[] => about(...ids.map((id) => `relic.${id}`));

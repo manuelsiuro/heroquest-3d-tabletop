@@ -43,7 +43,7 @@ export const TOOLS: Tool[] = [
     group: '3D previews',
     path: '/dev/characters.html',
     icon: 'figure',
-    summary: 'Every hero, monster and boss figure side by side: play each animation, walk, highlight, turn, or look at one figure alone.',
+    summary: 'Every hero, trader, villager, monster and boss figure side by side: play each animation, walk, highlight, turn, or look at one figure, or the villagers of one land, alone.',
     handles: ['__rigs', '__scrub(anim, t)', '__resume()'],
   },
   {
@@ -88,7 +88,7 @@ export const TOOLS: Tool[] = [
     group: '3D previews',
     path: '/dev/environments.html',
     icon: 'map',
-    summary: "Each quest's whole map revealed in its setting, from the game's three camera views, with cracks, falling masonry and floods on demand.",
+    summary: "The whole map of any chapter, village, side quest or ambush of the five lands revealed in its setting, from the game's three camera views, with cracks, falling masonry and floods on demand.",
     handles: ['__world', '__state()'],
   },
   {
@@ -97,7 +97,7 @@ export const TOOLS: Tool[] = [
     group: '3D previews',
     path: '/dev/vale.html',
     icon: 'map',
-    summary: 'All of Harrow Vale and Varnhold on one map, without its clouds: every place and road with what it holds, at any point of the campaign, hour and weather.',
+    summary: 'Each of the five lands on its map, without its clouds: every place and road with what it holds, at any point of the campaign, hour and weather.',
     handles: ['__vale'],
   },
   {

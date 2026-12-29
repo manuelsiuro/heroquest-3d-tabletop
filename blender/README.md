@@ -114,8 +114,8 @@ Things the figures taught us:
 
 - the eight clips, the bones the game needs (`root`, `base`, `hips`, `torso`, `head`, `focus`), one
   skeleton and one draw call;
-- at most 12,000 triangles and 600 KB (the boss: 15,000 and 800 KB), 10.6 MB for all figures (the
-  thirty-one take about 10.4 MB);
+- at most 12,000 triangles and 600 KB (the boss: 15,000 and 800 KB), 17.7 MB for all figures (the
+  sixty-three take about 17.5 MB);
 - the traders and villagers are lighter: 8,400 triangles, 320 KB, textures of 768 and 384 px (`LIGHT_FIGURES`);
 - textures: 1024 px for the colour map, 512 px for the others;
 - clips that only turn and move bones, with stepped or linear keys (no scale, no spline keys): the

@@ -3,12 +3,15 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cycleOf, type OathId } from '../../content/reckoning';
+import { REGIONS } from '../../content/world/regions';
+import { wayKey } from '../../content/world/regions/keys';
 import type { Campaign } from '../../engine/campaign';
 import { layDown, type PastStory } from '../../engine/reckoning';
 import { audio } from '../../game/audio';
-import { getLang, t } from '../../i18n';
+import { getLang, landKey, t } from '../../i18n';
 import { Confirm, Modal } from '../components/Modal';
 import { Icon } from '../forge/icons';
+import { landName } from '../lands';
 import { companyTitle, reckoningName } from '../text';
 import { Answers } from './Answers';
 import { OathWords, oathSum } from './oaths';
@@ -28,7 +31,7 @@ export function ReckoningButton({ campaign: c, onCampaign, onStory }: { campaign
       {open &&
         createPortal(
           <Modal title={name} kicker={companyTitle(cycleOf(c)) ?? undefined} onClose={() => setOpen(false)}>
-            <Answers again={c} />
+            <Answers again={c} land={c.region} />
             <h3 className="f-kicker mt-4 mb-1.5">{t('oath.title')}</h3>
             <p className="mb-2 text-[0.9rem] leading-snug text-[#cdbb98]" role="status">{oathSum(oaths)}</p>
             <ul className="flex flex-col gap-1.5">
@@ -71,12 +74,13 @@ export function ReckoningButton({ campaign: c, onCampaign, onStory }: { campaign
 
 /** A story ended: its last word, what is known of it, and its epilogue to read again. */
 function Story({ story: s, onRead }: { story: PastStory; onRead(): void }) {
+  const land = s.region ?? 'vale';
   return (
     <li className="f-socket flex flex-col gap-1 px-3 py-2.5 text-[0.86rem] leading-snug text-[#cdbb98]">
-      <span className="font-display text-[0.92rem] leading-tight font-bold text-[#f0dcb4]">{reckoningName(s.cycle)}</span>
-      <span className="text-[#e8c27a]">{t('ending.lastWord')} · {t(`ending.way.${s.way}`)}</span>
+      <span className="font-display text-[0.92rem] leading-tight font-bold text-[#f0dcb4]">{reckoningName(s.cycle)} · {landName(land)}</span>
+      <span className="text-[#e8c27a]">{t('ending.lastWord')} · {t(wayKey(REGIONS[land], s.way))}</span>
       <span>
-        {t('reckoning.story', { difficulty: t(`difficulty.${s.difficulty}`), days: s.days, vale: s.vale, works: s.works })}
+        {t(landKey('reckoning.story', land), { difficulty: t(`difficulty.${s.difficulty}`), days: s.days, vale: s.vale, works: s.works })}
         {s.ended > 0 && ` ${t('reckoning.story.date', { date: new Date(s.ended).toLocaleDateString(getLang(), { day: 'numeric', month: 'long', year: 'numeric' }) })}`}
       </span>
       {s.oaths.length > 0 && <span>{t('reckoning.story.oaths', { list: s.oaths.map((id) => t(`oath.${id}`)).join(', ') })}</span>}

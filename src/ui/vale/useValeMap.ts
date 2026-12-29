@@ -1,6 +1,7 @@
-// The vale's 3D map on its canvas, kept clear of what the screen lays over it.
+// A land's 3D map on its canvas, kept clear of what the screen lays over it.
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { PlaceId } from '../../content/world/places';
+import type { RegionId } from '../../content/world/region';
 import type { Settings } from '../../game/settings';
 import { createValeMap, type ValeMap } from '../../render/vale/valeMap';
 import type { Box } from './names';
@@ -9,6 +10,7 @@ import type { NamesHandle } from './PlaceNames';
 export function useValeMap(
   map: RefObject<ValeMap | null>,
   o: {
+    region: RegionId;
     canvas: RefObject<HTMLCanvasElement | null>;
     /** The plates over the map's top left, and the panel beside or below it: the last thing in it is the sheet. */
     top: RefObject<HTMLElement | null>;
@@ -21,7 +23,7 @@ export function useValeMap(
     onPick(p: PlaceId): void;
   }
 ) {
-  const { canvas, top, panel, names, tall } = o;
+  const { region, canvas, top, panel, names, tall } = o;
   const { quality, reducedMotion } = o.settings;
   const [failed, setFailed] = useState(false);
 
@@ -38,6 +40,7 @@ export function useValeMap(
     if (!canvas.current) return;
     try {
       map.current = createValeMap(canvas.current, {
+        region,
         quality: quality === 'auto' ? (matchMedia('(pointer: coarse)').matches ? 'medium' : 'high') : quality,
         auto: quality === 'auto',
         reducedMotion,
@@ -63,9 +66,9 @@ export function useValeMap(
       map.current?.dispose();
       map.current = null;
     };
-    // a fresh map per quality only
+    // a fresh map per land and quality only
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [quality]);
+  }, [region, quality]);
   useEffect(() => map.current?.setReducedMotion(reducedMotion), [reducedMotion]);
   // under a dialog, whichever screen opened it, the map need not be drawn again and again
   useEffect(() => {

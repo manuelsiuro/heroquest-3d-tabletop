@@ -13,7 +13,7 @@ import { BELT_ITEMS, type BeltItem, type Biome, type ConsumableId, type GameEven
 import { BELT_UI, EVENT_TOLD_BY_DESC, eventDescParams, eventIsGood, eventIsQuiet, gainKey, roomIsGood } from './contentText';
 import { TextRef, actorName, captiveName, folkName, heroName, monsterName, ref } from './text';
 import { goodsKey, gradedName } from './goodsText';
-import { messageKey, phaseKey } from '../i18n';
+import { hasKey, messageKey, phaseKey } from '../i18n';
 import { TIDE_EFFECTS } from './tide';
 import { sidequestTitle } from './sidequests';
 
@@ -104,7 +104,10 @@ const LINES: { [T in Exclude<GameEvent['t'], Untold>]: (e: Extract<GameEvent, { 
   heal: (e, { push }) => push(ref(e.cause === 'trinket' ? 'log.healTrinket' : e.cause === 'item' ? 'log.healPoultice' : e.cause === 'talent' ? 'log.healTalent' : 'log.heal', { hero: heroName(e.to), n: e.amount }), 'treasure'),
   mana: (e, { push }) => push(ref('log.mana', { hero: heroName(e.to), n: e.amount }), 'magic'),
   death(e, { push, s }) {
-    if (e.who.kind === 'monster' && e.by) push(ref('log.deathBy', { hero: heroName(e.by), who: actorName(s, e.who) }), 'combat');
+    // (a boss who does not simply fall has words of its own)
+    const name = e.who.kind === 'monster' ? s.monsters.find((m) => m.id === (e.who as { id: string }).id)?.name : undefined;
+    if (name && hasKey(`${name}.falls`)) push(ref(`${name}.falls`), 'combat');
+    else if (e.who.kind === 'monster' && e.by) push(ref('log.deathBy', { hero: heroName(e.by), who: actorName(s, e.who) }), 'combat');
     else push(ref(e.who.kind === 'hero' ? 'log.heroDeath' : 'log.death', { who: actorName(s, e.who) }), e.who.kind === 'hero' ? 'danger' : 'combat');
     if (e.by && e.streak) push(ref('log.streak', { hero: heroName(e.by), n: e.streak }), 'combat');
   },

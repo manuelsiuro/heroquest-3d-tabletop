@@ -335,7 +335,7 @@ export const DUNES_LAND: LandRecipe = {
   mountain: rock,
   nature: (x, y) => [rock(x, y), Math.max(sands(x, y) * wall(x, y), singer(x, y) > 0 ? 1 : 0) - salt(x, y)],
   pools: [
-    { x: P.mirage.x + 1.6, y: P.mirage.y - 1.9, r: 1.5, ragged: 0.5, deep: '#7a5ac8', shallow: '#7ff0e0' },
+    { x: P.mirage.x - 2, y: P.mirage.y - 1.7, r: 1.5, ragged: 0.5, deep: '#7a5ac8', shallow: '#7ff0e0' },
     { x: P.figgrove.x - 0.6, y: P.figgrove.y - 1, r: 0.55, ragged: 0.15, deep: '#2f7f86', shallow: '#8fd0c0' },
     { x: P.sunfold.x + 2.9, y: P.sunfold.y - 2.6, r: 0.85, ragged: 0.2, deep: '#2f7f86', shallow: '#8fd0c0' },
   ],
@@ -389,7 +389,11 @@ ${WELLS.map((w) => `          green = max(green, smoothstep(1.25, 0.2, distance(
         vec2 toSun = vAt.xz - ${at3({ x: P.noonthrone.x, y: P.noonthrone.y - 2 })};
         float far_ = length(toSun);
         float ray_ = 0.55 + 0.45 * vnoise(vec2(atan(toSun.y, toSun.x) * 9.0, 2.0 + uTime * 0.03));
-        totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(1.0, 0.9, 0.66), vec3(0.95, 0.88, 0.8), uNight) * uMood.x * (0.16 + 0.35 * uNight + 0.15 * uGlow) * ray_ * smoothstep(9.0, 0.5, far_) * gHid;`,
+        totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(1.0, 0.9, 0.66), vec3(0.95, 0.88, 0.8), uNight) * uMood.x * (0.16 + 0.35 * uNight + 0.15 * uGlow) * ray_ * smoothstep(9.0, 0.5, far_) * gHid;
+        // the storm: veils of sand that run low over the ground
+        vec2 blow = vec2(vAt.x * 0.55 - uTime * 1.3, vAt.z * 1.9 + sin(vAt.x * 0.8 + uTime * 0.2) * 0.35);
+        float veil_ = smoothstep(0.42, 0.78, vnoise(blow) * 0.62 + vnoise(blow * vec2(2.3, 3.7) - vec2(uTime * 0.9, 0.0)) * 0.38);
+        totalEmissiveRadiance += (uSkyCol * 0.5 + uSunCol * 0.35) * vec3(1.0, 0.8, 0.52) * (0.12 + veil_ * 0.75) * uSnow * gHid;`,
   mood: (facts) => [second(facts), facts.includes('noon:turned') ? 1 : 0],
 
   seams: [44, 84],
@@ -418,7 +422,7 @@ ${WELLS.map((w) => `          green = max(green, smoothstep(1.25, 0.2, distance(
   falling: [
     // sand off the crests all day, and a storm of it when the rest of the world has rain
     { many: 700, few: 160, share: (l, x, y) => (wall(x, y) > 0.9 ? sands(x, y) * smoothstep(0.1, 0.35, l.height(x, y) - floorAt(x, y)) : 0), colors: ['#ffe2a8', '#f0c070'], size: [0.013, 0.013], rate: 0.32, high: 0.1, side: 1.5, sway: [0.05, 1.6], when: 'always' },
-    { many: 2200, few: 500, share: () => 1, colors: ['#f0c884', '#d89c58'], size: [0.016, 0.022], rate: 0.5, high: 0.6, side: 4.5, sway: [0.12, 2.2], when: 'snow' },
+    { many: 3000, few: 700, share: () => 1, colors: ['#fff2d4', '#ffd698'], size: [0.022, 0.03], rate: 0.5, high: 0.6, side: 4.5, sway: [0.12, 2.2], when: 'snow' },
   ],
 
   hours: [

@@ -1,21 +1,30 @@
 // What the vale says or asks before anything else: how its map works, a quest left half way, an ambush.
+import type { RegionId } from '../../content/world/region';
 import type { GameState } from '../../engine/types';
 import { t } from '../../i18n';
 import { Modal } from '../components/Modal';
 import { Icon } from '../forge/icons';
+import { LAND_LOOK, nightKey } from '../lands';
 import { questT } from '../text';
 
 /** The first look at the map. */
-export function Hint({ onClose }: { onClose(): void }) {
+export function Hint({ land, onClose }: { land: RegionId; onClose(): void }) {
   return (
     <Modal title={t('vale.hint.title')} onClose={onClose}>
       <ul className="mb-4 flex flex-col gap-3 text-[1rem] leading-snug text-[#e3d3b4]">
         {(['search', 'bag', 'flame'] as const).map((icon, i) => (
           <li key={icon} className="flex items-start gap-3">
             <Icon name={icon} size={20} className="mt-0.5 shrink-0 text-[#ff9a4a]" />
-            {t(`vale.hint.${i + 1}`)}
+            {t(i === 1 ? nightKey('vale.hint.2', land) : `vale.hint.${i + 1}`)}
           </li>
         ))}
+        {/* (Harrow Vale's rule, its nights, is every land's: said above) */}
+        {land !== 'vale' && (
+          <li className="flex items-start gap-3">
+            <Icon name={LAND_LOOK[land].rule} size={20} className="mt-0.5 shrink-0 text-[#ff9a4a]" />
+            {t(`region.${land}.rule`)}
+          </li>
+        )}
       </ul>
       <button className="f-btn f-btn-ember h-13 w-full" onClick={onClose} data-autofocus>
         {t('vale.hint.ok')}

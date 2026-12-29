@@ -3,7 +3,7 @@
 import type { Condition, FolkId } from '../../folk';
 import type { Lead, TaleKind } from '../../log';
 import type { PlaceId } from '../../places';
-import { RELIC_IDS, RELICS } from '../../../finds/legends';
+import { relicLeads } from '../../logKit';
 import { FOLK_HOME } from './folk';
 import { PLACES } from './places';
 
@@ -152,5 +152,5 @@ export const LEADS: readonly Lead[] = [
   ...ahead('keeper', 'ashgate', 'lanterns', 'bellfield', 'cartographer', 'galleries', 'cinders', 'sunken', 'archive', 'fallinghall', 'throne'),
   ...ahead('odo', 'galleries', 'cinders', 'sunken', 'archive', 'fallinghall', 'throne'),
   // where the relics lie
-  ...RELIC_IDS.map((id): Lead => ({ id: `relic.${id}`, heard: fact(`heard:${RELICS[id].teller}.relic.${id}`), done: [`relic:${id}`], at: homeOf(RELICS[id].home), who: RELICS[id].teller })),
+  ...relicLeads('vale', homeOf),
 ];

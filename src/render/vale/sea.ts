@@ -3,10 +3,11 @@
 // face at the sheet's edge as if the land were cast in glass. It rises and falls with the watch (`uSea`).
 
 import * as THREE from 'three';
+import { smoothstep } from '../../lib/math';
 import { mergePlain } from '../geometry';
 import { extend } from './ground';
 import type { Skylight } from './hours';
-import { rimOf, UNIT, type Land } from './land';
+import { mix, rimOf, UNIT, type Land } from './land';
 import type { Wonder } from './recipe';
 import type { AddMesh, Own } from './stage';
 
@@ -23,11 +24,21 @@ export interface SeaLook {
   whirl?: { x: number; y: number; r: number; until: string };
 }
 
-/** The ground's height over the sheet, as a texture. */
+/** The ground's height over the sheet, as a texture; softer the deeper it lies, or the brink of a shelf would show the grid's steps through the water. */
 function beds(land: Land): THREE.DataTexture {
   const [w, h] = land.grid;
-  const data = new Uint16Array(w * h);
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) data[j * w + i] = THREE.DataUtils.toHalfFloat(land.height((i / (w - 1)) * land.sheet.w, (j / (h - 1)) * land.sheet.h));
+  const low = Math.min(...land.recipe.sea!.levels);
+  let bed = Float32Array.from({ length: w * h }, (_, k) => Math.max(low - 0.5, land.height(((k % w) / (w - 1)) * land.sheet.w, (Math.floor(k / w) / (h - 1)) * land.sheet.h)));
+  for (let pass = 0; pass < 3; pass++)
+    bed = bed.map((at, k) => {
+      const [i, j] = [k % w, Math.floor(k / w)];
+      const soft = smoothstep(0.02, 0.1, low - at);
+      if (!soft || !i || !j || i === w - 1 || j === h - 1) return at;
+      let sum = 0;
+      for (let dj = -w; dj <= w; dj += w) for (let di = -1; di <= 1; di++) sum += bed[k + dj + di];
+      return mix(at, sum / 9, soft);
+    });
+  const data = Uint16Array.from(bed, THREE.DataUtils.toHalfFloat);
   const t = new THREE.DataTexture(data, w, h, THREE.RedFormat, THREE.HalfFloatType);
   t.magFilter = t.minFilter = THREE.LinearFilter;
   t.unpackAlignment = 2;

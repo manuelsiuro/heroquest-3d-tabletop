@@ -1,6 +1,7 @@
 // The Amber Waste, and the campaign of The Longest Noon: a land where noon lasts a little longer every day,
 // and water is sold by the cup.
 
+import { LAND_RELICS } from '../../../finds/legends';
 import type { RegionDef } from '../../region';
 import { CHAPTERS } from './chapters';
 import { ECHOES } from './echoes';
@@ -53,5 +54,6 @@ export const DUNES: RegionDef = {
   tales: TALES,
   leads: LEADS,
   ending: ENDING,
+  relics: LAND_RELICS.dunes,
   opening: ['sunlight', 'cup', 'four'],
 };

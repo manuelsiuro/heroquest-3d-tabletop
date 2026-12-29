@@ -38,7 +38,7 @@ const SAWPIT: QuestDef = {
     { type: 'sporeback_shambler', x: 21, y: 10, fixed: true, body: 2 },
   ],
   chests: [
-    { x: 4, y: 12, gold: 30, items: ['draught'] },
+    { x: 4, y: 12, gold: 30, items: ['draught'], bounty: true },
     { x: 16, y: 2, gold: 25, kind: 'pile' },
   ],
   furniture: [
@@ -162,7 +162,8 @@ const DROWNEDSTEPS: QuestDef = {
   triggers: [
     { id: 'rising', when: { kind: 'every', n: 3, from: 5 }, flood: { spread: 6 }, message: 'msg.drownedsteps.rising', spawn: [] },
   ],
-  reward: 140,
+  prize: 'thirteenth_step',
+  reward: 240,
 };
 
 /** Three ways to the ring where the sleepers stand: through webs, through thorns, or through grass that is not empty. */
@@ -217,7 +218,7 @@ const WEEPINGWOOD: QuestDef = {
   chests: [
     { x: 5, y: 2, gold: 45, items: ['poultice'], bounty: true },
     { x: 23, y: 17, gold: 45, items: ['poultice'], bounty: true },
-    { x: 22, y: 3, gold: 40, items: ['draught'] },
+    { x: 22, y: 3, gold: 60, items: ['draught'], valuables: ['coin_purse'] },
   ],
   // two who were found first
   furniture: [
@@ -249,7 +250,7 @@ const WEEPINGWOOD: QuestDef = {
     { type: 'grass', x: 13, y: 18 },
     { type: 'grass', x: 17, y: 18, w: 2 },
   ],
-  companion: { x: 20, y: 10 },
+  companion: { x: 20, y: 10, figure: 'rootsinger' },
   decor: [
     { look: 'fern_patch', x: 4, y: 10 },
     { look: 'fern_patch', x: 4, y: 16 },
@@ -259,7 +260,8 @@ const WEEPINGWOOD: QuestDef = {
   triggers: [
     { id: 'threads', when: { kind: 'round', n: 7 }, spawn: [{ type: 'teal_pouncer', x: 2, y: 5 }, { type: 'teal_pouncer', x: 1, y: 6 }], message: 'msg.weepingwood.threads' },
   ],
-  reward: 175,
+  prize: 'random',
+  reward: 330,
 };
 
 /** Under a cap as wide as a market place: three rooms that breathe by turns, and what they breathe out is other people’s. */
@@ -318,7 +320,7 @@ const SPOREHALL: QuestDef = {
     { type: 'walking_slime', x: 21, y: 16 },
   ],
   chests: [
-    { x: 3, y: 1, gold: 55, items: ['draught'] },
+    { x: 3, y: 1, gold: 75, items: ['draught'], kind: 'ornate' },
     { x: 23, y: 3, gold: 60, items: ['holy_water'], bounty: true },
   ],
   furniture: [
@@ -353,7 +355,8 @@ const SPOREHALL: QuestDef = {
     { id: 'first', when: { kind: 'sealed', count: 1 }, spawn: [{ type: 'trembling_ooze', x: 12, y: 9 }, { type: 'trembling_ooze', x: 14, y: 9 }], message: 'msg.sporehall.first' },
     { id: 'second', when: { kind: 'sealed', count: 2 }, spawn: [{ type: 'sporeback_shambler', x: 7, y: 7 }, { type: 'sporeback_shambler', x: 18, y: 7 }], message: 'msg.sporehall.second' },
   ],
-  reward: 200,
+  prize: 'twelfth_axe',
+  reward: 410,
 };
 
 /** Twelve stone servants walk this road every night and nobody may stand on it. The company stands on it. */
@@ -397,7 +400,7 @@ const IDOLWAY: QuestDef = {
     { type: 'rattling_bones', x: 24, y: 11, awake: true },
   ],
   chests: [
-    { x: 1, y: 16, gold: 70, items: ['draught'] },
+    { x: 1, y: 16, gold: 90, items: ['draught'], kind: 'ornate', valuables: ['garnet'] },
     { x: 25, y: 16, gold: 70, bounty: true },
   ],
   furniture: [
@@ -441,10 +444,13 @@ const IDOLWAY: QuestDef = {
   wanderer: 'rattling_bones',
   triggers: [
     { id: 'second', when: { kind: 'round', n: 2 }, message: 'msg.idolway.second', spawn: [{ type: 'faience_servant', x: 12, y: 1 }, { type: 'faience_servant', x: 13, y: 1 }, { type: 'faience_servant', x: 12, y: 19 }, { type: 'faience_servant', x: 13, y: 19 }] },
-    { id: 'fourth', when: { kind: 'round', n: 4 }, message: 'msg.idolway.fourth', spawn: [{ type: 'faience_servant', x: 2, y: 4 }, { type: 'faience_servant', x: 24, y: 4 }, { type: 'faience_servant', x: 1, y: 10 }, { type: 'faience_servant', x: 25, y: 10 }] },
-    { id: 'sixth', when: { kind: 'round', n: 6 }, message: 'msg.idolway.sixth', spawn: [{ type: 'faience_servant', x: 4, y: 3 }, { type: 'faience_servant', x: 22, y: 3 }, { type: 'rattling_bones', x: 3, y: 17 }, { type: 'rattling_bones', x: 4, y: 17 }, { type: 'rattling_bones', x: 22, y: 17 }, { type: 'rattling_bones', x: 23, y: 17 }] },
+    { id: 'fourth', when: { kind: 'round', n: 4 }, message: 'msg.idolway.fourth', spawn: [{ type: 'faience_servant', x: 2, y: 4, atk: 5 }, { type: 'faience_servant', x: 24, y: 4, atk: 5 }, { type: 'faience_servant', x: 1, y: 10 }, { type: 'faience_servant', x: 25, y: 10 }] },
+    { id: 'sixth', when: { kind: 'round', n: 6 }, message: 'msg.idolway.sixth', spawn: [{ type: 'faience_servant', x: 4, y: 3, atk: 5 }, { type: 'faience_servant', x: 22, y: 3, atk: 5 }, { type: 'rattling_bones', x: 3, y: 17 }, { type: 'rattling_bones', x: 4, y: 17 }, { type: 'rattling_bones', x: 22, y: 17 }, { type: 'rattling_bones', x: 23, y: 17 }] },
+    // the two who carry the others home, and whoever is in the way
+    { id: 'bearers', when: { kind: 'round', n: 6 }, message: 'msg.idolway.bearers', spawn: [{ type: 'faience_servant', x: 12, y: 1, atk: 6, body: 7 }, { type: 'faience_servant', x: 13, y: 19, atk: 6, body: 7 }] },
   ],
-  reward: 250,
+  prize: 'random',
+  reward: 520,
 };
 
 /** The granary of the old people. Its heart has two gates, and each is wound up from a room that has something in it. */
@@ -494,7 +500,7 @@ const SEEDVAULT: QuestDef = {
     { x: 17, y: 9, d: 'E', secret: true },
   ],
   monsters: [
-    { id: 'weevil', type: 'cairn_beetle', name: 'boss.weevil', boss: true, x: 13, y: 9, body: 7, atk: 4, phase2At: 4, phase2Summon: ['gutter_rat', 'gutter_rat'], move: 'floorGives', move2: 'nothingStands' },
+    { id: 'weevil', type: 'cairn_beetle', name: 'boss.weevil', boss: true, x: 13, y: 9, body: 7, atk: 4, phase2At: 4, phase2Summon: ['gutter_rat', 'gutter_rat'] },
     // the storekeepers, who still count
     { type: 'faience_servant', x: 9, y: 8 },
     { type: 'faience_servant', x: 16, y: 8 },
@@ -565,7 +571,7 @@ const SEEDVAULT: QuestDef = {
     { id: 'weevils', when: { kind: 'round', n: 9 }, spawn: [{ type: 'teal_pouncer', x: 1, y: 6 }, { type: 'coarsehair_hunter', x: 26, y: 12 }], message: 'msg.seedvault.weevils' },
   ],
   prize: 'random',
-  reward: 300,
+  reward: 560,
 };
 
 /** The biggest tree there is, with a wedge cut out of it, and the man who pays for the cutting. When he falls, so does it. */
@@ -608,13 +614,10 @@ const HEARTWOOD: QuestDef = {
     { type: 'orc', x: 8, y: 6, band: 'a' },
     { type: 'orc_crusher', x: 3, y: 13, band: 'b' },
     { type: 'orc_crusher', x: 8, y: 13, band: 'b' },
-    { type: 'orc', x: 17, y: 7, band: 'c' },
     { type: 'orc', x: 17, y: 9, band: 'c' },
     { type: 'orc_crusher', x: 16, y: 12, band: 'd' },
-    { type: 'orc_crusher', x: 17, y: 13, band: 'd' },
     { type: 'cultist', x: 22, y: 5, band: 'e' },
     { type: 'orc', x: 21, y: 15, band: 'f' },
-    { type: 'orc', x: 20, y: 16, band: 'f' },
     { type: 'orc', x: 15, y: 17, band: 'f' },
     { type: 'revenant', x: 25, y: 11, band: 'g' },
     { type: 'revenant', x: 24, y: 12, band: 'g' },
@@ -657,7 +660,7 @@ const HEARTWOOD: QuestDef = {
     { id: 'shift', when: { kind: 'round', n: 7 }, spawn: [{ type: 'hatchet_orc', x: 6, y: 1 }, { type: 'hatchet_orc', x: 16, y: 1 }], message: 'msg.heartwood.shift' },
   ],
   prize: 'random',
-  reward: 425,
+  reward: 700,
 };
 
 /** Nine trees on nine graves round still water, and on the island in the middle the gardener, who has had no visitors but thieves. */
@@ -695,7 +698,7 @@ const ROOTTHRONE: QuestDef = {
   start: [[12, 20], [14, 20], [12, 21], [14, 21]],
   doors: [],
   monsters: [
-    { id: 'osmerelda', type: 'acorn_druid', name: 'boss.osmerelda', boss: true, x: 13, y: 9, body: 20, atk: 6, def: 4, phase2At: 10, phase2Summon: ['briar_stalker', 'briar_stalker'], move: 'bogGrasp', move2: 'gravesOpen' },
+    { id: 'osmerelda', type: 'acorn_druid', name: 'boss.osmerelda', boss: true, x: 13, y: 9, body: 18, atk: 6, def: 4, phase2At: 10, phase2Summon: ['briar_stalker', 'briar_stalker'] },
     // what grows beside her
     { type: 'briar_stalker', x: 11, y: 11, fixed: true },
     { type: 'briar_stalker', x: 15, y: 11, fixed: true },
@@ -706,8 +709,6 @@ const ROOTTHRONE: QuestDef = {
     { type: 'peatbound_dead', x: 19, y: 4, band: 'b' },
     { type: 'sporeback_shambler', x: 2, y: 9, band: 'c' },
     { type: 'sporeback_shambler', x: 24, y: 9, band: 'c' },
-    { type: 'sporeback_shambler', x: 2, y: 13, band: 'c' },
-    { type: 'sporeback_shambler', x: 24, y: 13, band: 'c' },
     { type: 'briar_stalker', x: 1, y: 11, band: 'd' },
     { type: 'briar_stalker', x: 25, y: 11, band: 'd' },
   ],
@@ -763,7 +764,7 @@ const ROOTTHRONE: QuestDef = {
   objective: { kind: 'slay', target: 'osmerelda' },
   wanderer: 'peatbound_dead',
   triggers: [
-    { id: 'called', when: { kind: 'round', n: 5 }, spawn: [{ type: 'peatbound_dead', x: 9, y: 1 }, { type: 'peatbound_dead', x: 17, y: 1 }], message: 'msg.rootthrone.called' },
+    { id: 'called', when: { kind: 'round', n: 6 }, spawn: [{ type: 'peatbound_dead', x: 9, y: 1 }, { type: 'peatbound_dead', x: 17, y: 1 }], message: 'msg.rootthrone.called' },
     { id: 'sawyers', when: { kind: 'round', n: 9 }, spawn: [{ type: 'swollen_husk', x: 1, y: 14 }, { type: 'swollen_husk', x: 25, y: 14 }], message: 'msg.rootthrone.sawyers' },
   ],
   prize: 'voidglass_rune',

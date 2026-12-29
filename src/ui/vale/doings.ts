@@ -2,7 +2,7 @@
 import type { FindId } from '../../content/finds/finds';
 import { PLACES, VALE, type PlaceId } from '../../content/world/places';
 import { companyGold, type Campaign } from '../../engine/campaign';
-import { bedOf, build, buyFood, canBuyFood, cannotDo, canSleep, deedDone, makeCamp, sleepAtInn, workHere, worldOf } from '../../engine/journey';
+import { bedOf, build, buyFood, campMeals, canBuyFood, cannotDo, canSleep, deedDone, makeCamp, sleepAtInn, workHere, worldOf } from '../../engine/journey';
 import { deedOpen, deedReady, type Trip } from '../../engine/vale';
 import { voice } from '../../game/voice';
 import { t } from '../../i18n';
@@ -72,7 +72,7 @@ export function doingsAt(
       else doings.splice(board ? 1 : 0, 0, it);
     }
     if (!village) {
-      const rest = { icon: 'flame' as const, label: t('vale.rest'), note: t('vale.rest.desc'), onClick: () => act.sleep(makeCamp(c), t('vale.done.rest')) };
+      const rest = { icon: 'flame' as const, label: t('vale.rest'), note: campMeals(c) > 1 ? t('vale.camp.cold', { n: campMeals(c) }) : t('vale.rest.desc'), onClick: () => act.sleep(makeCamp(c), t('vale.done.rest')) };
       if (doings[0]?.disabled) doings.unshift(rest);
       else doings.push(rest);
     }

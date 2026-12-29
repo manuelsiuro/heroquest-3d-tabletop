@@ -1,16 +1,19 @@
 import { useMemo, useRef, useState } from 'react';
 import { questT } from '../text';
-import { questById, QUESTS } from '../../content/quests';
+import { questById } from '../../content/quests';
+import { chaptersOf } from '../../content/world/regions';
 import type { Campaign } from '../../engine/campaign';
 import { audio } from '../../game/audio';
-import { listSaveSlots, loadQuest } from '../../game/saves';
+import { listSaveSlots, loadQuest, type SaveSlotSummary } from '../../game/saves';
 import { useSettings } from '../../game/settings';
 import { dayOf } from '../../engine/daily';
 import { loadBook } from '../../game/book';
-import { t, useLang } from '../../i18n';
+import { landKey, t, useLang } from '../../i18n';
 import { installWay, promptInstall, useInstall } from '../install';
 import { Confirm, Modal } from '../components/Modal';
 import { Icon, type IconName } from '../forge/icons';
+import { LAND_LOOK, landName } from '../lands';
+import { occupied, slotWords } from '../slots';
 import { useMenuStage } from '../stage/menuStage';
 
 /** Up and down arrows move between the menu items, like a game menu. */
@@ -24,48 +27,44 @@ function menuKeys(e: React.KeyboardEvent<HTMLElement>) {
   audio.play('click');
 }
 
-/** The three saved companies. */
-function SaveSlots({ slots, active: current, onSelect, onDelete }: { slots: ReturnType<typeof listSaveSlots>; active: number; onSelect(slot: number): void; onDelete(slot: number): void }) {
+/** The saved companies: each its land, its slot and how far it is. */
+function SaveSlots({ slots, active: current, onSelect, onDelete }: { slots: readonly SaveSlotSummary[]; active: number; onSelect(slot: number): void; onDelete(slot: number): void }) {
   return (
     <div className="title-slots anim-rise" style={{ animationDelay: '0.06s' }} role="group" aria-label={t('slots.title')}>
       <p className="f-kicker mb-1.5 !text-[0.66rem]">{t('slots.title')}</p>
-      <div className="grid grid-cols-3 gap-1.5">
+      <div className="title-slot-grid">
         {slots.map((sl) => {
           const active = sl.slot === current;
-          const occupied = Boolean(sl.campaign || sl.quest);
+          const c = sl.campaign;
+          const land = c?.region ?? 'vale';
           return (
-            <div
-              key={sl.slot}
-              className={`f-choice relative flex min-h-12 flex-col items-start justify-center px-2.5 py-1.5 text-left ${active ? 'is-on' : ''}`}
-            >
+            <div key={sl.slot} className={`f-choice relative flex min-h-12 items-center px-2.5 py-1.5 text-left ${active ? 'is-on' : ''}`}>
               <button
                 type="button"
-                className="flex w-full flex-col items-start text-left before:absolute before:inset-0"
+                className="flex w-full items-center gap-2 text-left before:absolute before:inset-0"
                 aria-pressed={active}
+                aria-label={`${t('slots.slot', { n: sl.slot + 1 })}: ${slotWords(sl)}`}
                 onClick={() => onSelect(sl.slot)}
               >
-                <span className="font-display text-[0.72rem] font-bold tracking-wide text-[#f0dcb4]">
-                  {t('slots.slot', { n: sl.slot + 1 })}
-                </span>
-                <span className="f-num text-[0.7rem] text-[#b8a582]">
-                  {sl.campaign
-                    ? t(sl.campaign.cycle ? 'slots.reckoning' : 'slots.progress', { n: sl.campaign.cycle ?? 1, done: sl.campaign.completed.length, total: QUESTS.length })
-                    : t('slots.empty')}
+                <Icon name={c ? LAND_LOOK[land].icon : 'quill'} size={19} className="shrink-0 text-[#d9a35a]" />
+                <span className="min-w-0 flex-1 pr-3">
+                  <span className="block font-display text-[0.72rem] leading-tight font-bold text-[#f0dcb4]">{c ? landName(land) : t('slots.empty')}</span>
+                  <span className="f-num block text-[0.7rem] leading-tight text-[#b8a582]">
+                    {t('slots.brief', { n: sl.slot + 1, done: c?.completed.length ?? 0, total: chaptersOf(c ?? {}).length })}
+                  </span>
                 </span>
               </button>
-              {occupied && (
-                <button
-                  type="button"
-                  className="absolute top-0 right-0 flex size-11 items-start justify-end rounded-sm p-1.5 text-[#a89270] hover:bg-[rgba(255,90,70,0.2)] hover:text-[#ffb4a4]"
-                  aria-label={t('slots.delete', { n: sl.slot + 1 })}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDelete(sl.slot);
-                  }}
-                >
-                  <Icon name="close" size={13} />
-                </button>
-              )}
+              <button
+                type="button"
+                className="absolute top-0 right-0 flex size-11 items-start justify-end rounded-sm p-1.5 text-[#a89270] hover:bg-[rgba(255,90,70,0.2)] hover:text-[#ffb4a4]"
+                aria-label={t('slots.delete', { n: sl.slot + 1 })}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDelete(sl.slot);
+                }}
+              >
+                <Icon name="close" size={13} />
+              </button>
             </div>
           );
         })}
@@ -122,7 +121,6 @@ export function Title(props: {
 }) {
   useLang();
   const settings = useSettings();
-  const [confirmNew, setConfirmNew] = useState(false);
   const [confirmDelSlot, setConfirmDelSlot] = useState<number | null>(null);
   const [installHelp, setInstallHelp] = useState<string | null>(null);
   const install = useInstall();
@@ -130,9 +128,12 @@ export function Title(props: {
   const [slotTick, setSlotTick] = useState(0);
   const { campaign } = props;
   const save = useMemo(() => loadQuest(props.slot), [props.slot, props.campaign, slotTick]);
-  const slots = useMemo(() => listSaveSlots(), [props.slot, props.campaign, slotTick]);
+  const slots = useMemo(() => listSaveSlots().filter(occupied), [props.slot, props.campaign, slotTick]);
   const [today] = useState(() => loadBook().days[dayOf(new Date())]);
   useMenuStage('gate');
+  /** The company's land. */
+  const land = campaign?.region ?? 'vale';
+  const story = t(landKey('menu.campaignSub', land), { n: chaptersOf({ region: land }).length });
   /** The quest to go on with. */
   const underWay = campaign && save ? save.state : null;
   const main = useRef<HTMLButtonElement>(null);
@@ -172,11 +173,11 @@ export function Title(props: {
           {/* a long name (the French one) is set smaller: on two lines, the whole menu stays in view */}
           <h1 className={`title-logo f-logo ${t('game.title').length > 14 ? 'is-long' : ''}`}>{t('game.title')}</h1>
           <div className="f-rule mt-4 mb-3" aria-hidden="true" />
-          <p className="text-base text-[#d6c6a6] italic sm:text-lg">{t('game.tagline')}</p>
+          <p className="text-base text-[#d6c6a6] italic sm:text-lg">{t(landKey('game.tagline', land))}</p>
         </div>
 
         {/* a first visit has nothing to choose from: the slots come with the first campaign */}
-        {slots.some((sl) => sl.campaign || sl.quest) && (
+        {slots.length > 0 && (
           <SaveSlots
             slots={slots}
             active={props.slot}
@@ -192,21 +193,24 @@ export function Title(props: {
           <button ref={main} className="f-btn f-btn-ember title-go" onClick={click(underWay ? props.onContinue : campaign ? props.onCampaign : props.onNew)} data-autofocus={underWay ? true : undefined}>
             <span>{t(underWay ? 'menu.continue' : campaign ? 'menu.campaign' : 'menu.pressStart')}</span>
             <small>
-              {!underWay
-                ? t('menu.campaignSub', { n: QUESTS.length })
-                : questById(underWay.questId).peaceful
-                  ? questT(underWay.questId, 'title')
-                  : t('menu.continueSub', { quest: questT(underWay.questId, 'title'), round: underWay.round })}
+              {!campaign
+                ? t('menu.landsSub')
+                : !underWay
+                  ? story
+                  : questById(underWay.questId).peaceful
+                    ? questT(underWay.questId, 'title')
+                    : t('menu.continueSub', { quest: questT(underWay.questId, 'title'), round: underWay.round })}
             </small>
           </button>
           <div className="title-ways">
-            {underWay && <Way icon="flame" title={t('menu.campaign')} sub={t('menu.campaignSub', { n: QUESTS.length })} locked={false} onClick={click(props.onCampaign)} />}
-            <Way icon="map" title={t('vale.title')} sub={t('vale.menuSub')} locked={!campaign} onClick={way(props.onVale)} />
+            {underWay && <Way icon="flame" title={t('menu.campaign')} sub={story} locked={false} onClick={click(props.onCampaign)} />}
+            <Way icon="map" title={landName(land)} sub={t('vale.menuSub')} locked={!campaign} onClick={way(props.onVale)} />
+            {/* (without a campaign the ember button is this very thing) */}
+            {campaign && <Way icon="quill" title={t('menu.newCampaign')} sub={t(slots.some((sl) => sl.campaign?.region) ? 'menu.landsSub' : 'menu.newLands')} locked={false} onClick={click(props.onNew)} />}
             <Way icon="door" title={t('delve.title')} sub={t('delve.menuSub')} locked={!campaign} onClick={way(props.onDelve)} />
             <Way icon="hourglass" title={t('daily.title')} sub={today ? t('daily.menuBest', { n: today.best }) : t('daily.menuSub')} locked={!campaign} onClick={way(props.onDaily)} />
           </div>
           <div className="title-smalls">
-            {campaign && <Small icon="quill" label={t('menu.newCampaign')} onClick={click(() => setConfirmNew(true))} />}
             <Small icon="book" label={t('journal.title')} onClick={click(props.onJournal)} />
             <Small icon="scroll" label={t('menu.customScenarios')} onClick={click(props.onCustom)} />
             <Small icon="candle" label={t('menu.help')} onClick={click(props.onHelp)} />
@@ -221,9 +225,6 @@ export function Title(props: {
         {t('game.version', { v: __APP_VERSION__ })}
       </p>
 
-      {confirmNew && (
-        <Confirm title={t('menu.newCampaign')} text={t('menu.confirmNew')} yes={t('menu.confirm')} onNo={() => setConfirmNew(false)} onYes={click(props.onNew)} />
-      )}
       {confirmDelSlot !== null && (
         <Confirm
           title={t('slots.delete', { n: confirmDelSlot + 1 })}

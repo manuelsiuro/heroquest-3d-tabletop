@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { learners, newCampaign, resolvePendingTrinket, type Campaign } from "./engine/campaign";
 import { regionIn } from "./content/world/regions";
+import { landScene } from "./ui/lands";
 import { audio } from "./game/audio";
 import { useSettings } from "./game/settings";
 import { voice } from "./game/voice";
@@ -16,7 +17,7 @@ import { recordEnd } from "./game/record";
 import { earnDeed } from "./game/book";
 import { deedOfWay } from "./content/deeds";
 import { beginAgain, mayBeginAgain } from "./engine/reckoning";
-import { cycleOf, stepsHarder } from "./content/reckoning";
+import { stepsHarder } from "./content/reckoning";
 import { ledgerOf, ledgerWaits, settleLedger } from "./engine/ending";
 import { useAudioUnlock, useHoverSound, useSettingsAtWork } from "./ui/app/globalEffects";
 import { UpdateBanner, useUpdate } from "./ui/app/UpdateBanner";
@@ -24,6 +25,7 @@ import { useSession, type Screen, type Session } from "./ui/app/useSession";
 import { WaitingOnRoad } from "./ui/camp/Waiting";
 import { TabsModal } from "./ui/components/TabsModal";
 import { useTransient } from "./ui/components/hooks";
+import { LandsScreen } from "./ui/screens/Lands";
 import { PartySetup } from "./ui/screens/PartySetup";
 import { CampaignScreen } from "./ui/screens/Campaign";
 import { Market } from "./ui/screens/Market";
@@ -34,6 +36,7 @@ import { gameFigures } from "./render/models";
 import { questById } from "./content/quests";
 import { MenuBackdrop } from "./ui/stage/MenuBackdrop";
 import { parseDelveId } from "./content/delve/spec";
+import { endingKey } from "./content/world/regions/keys";
 import { fromMap } from "./engine/journey";
 import { unread } from "./engine/logbook";
 import type { GameState } from "./engine/types";
@@ -80,12 +83,14 @@ export default function App() {
   // the studs on the portraits' frames: the company's own, not those of today's vault nor of a scenario
   const own = screen.id !== "daily" && screen.id !== "custom" && !("day" in screen && screen.day);
   const studs = own && session.campaign ? stepsHarder(session.campaign) : 0;
-  // outside a quest the title's background plays, or the road song on the vale's map (it starts once a tap or key lets audio run)
+  /** The land whose map is up. */
+  const land = onVale ? ((screen.id === "ending" && session.campaign?.stories?.[screen.story ?? -1]) || session.campaign || {}).region : undefined;
+  // outside a quest the title's background plays, or the land's song on its map (it starts once a tap or key lets audio run)
   const view = screen.id === "custom" ? screen.view : screen.id;
   const inQuest = view === "game" || view === "results" || view === "descend";
   useEffect(() => {
-    if (!inQuest) audio.setScene(onVale ? "vale" : "title");
-  }, [inQuest, onVale]);
+    if (!inQuest) audio.setScene(onVale ? landScene(land) : "title");
+  }, [inQuest, onVale, land]);
 
   // hero portraits are rendered from the 3D models once, in the background
   useEffect(() => renderPortraits(), []);
@@ -179,23 +184,18 @@ function CurrentScreen({ session, onLog, onHelp, onSettings }: ScreenProps) {
           onCustom={() => setScreen({ id: "custom", view: "menu" })}
           onJournal={() => setScreen({ id: "journal" })}
           onDaily={() => setScreen({ id: "daily" })}
-          onNew={() => setScreen({ id: "party" })}
+          onNew={() => setScreen({ id: "lands" })}
           onHelp={onHelp}
           onSettings={onSettings}
         />
       );
+    case "lands":
+      return <LandsScreen active={session.slot} chosen={screen.chosen} onNext={(region, slot) => setScreen({ id: "party", for: { region, slot } })} onBack={toTitle} />;
     case "party":
-      return (
-        <PartySetup
-          onBack={toTitle}
-          onBegin={(c) => {
-            session.begin(c);
-            setScreen({ id: "opening" });
-          }}
-        />
-      );
+      return <PartySetup region={screen.for.region} onBack={() => setScreen({ id: "lands", chosen: screen.for })} onBegin={(c) => session.begin(c, screen.for.slot)} />;
     case "opening":
-      return <OpeningScreen cycle={campaign ? cycleOf(campaign) : 1} onDone={() => setScreen({ id: "camp" })} />;
+      // (Harrow Vale's story starts under its city's gate, by the camp; the others on the road)
+      return campaign && <OpeningScreen campaign={campaign} onDone={() => setScreen({ id: campaign.region ? "vale" : "camp" })} />;
     case "camp": {
       if (!campaign) return null;
       // with a quest still under way the party that counts is the one down there: the road and the levels wait for it
@@ -240,6 +240,8 @@ function CurrentScreen({ session, onLog, onHelp, onSettings }: ScreenProps) {
       return (
         <>
           <ValeScreen
+            // (another campaign is another map)
+            key={campaign.started}
             campaign={campaign}
             away={away}
             look={screen}
@@ -289,9 +291,8 @@ function CurrentScreen({ session, onLog, onHelp, onSettings }: ScreenProps) {
           <NextReckoning
             campaign={campaign}
             away={questUnderWay() !== null}
-            onBegin={(oaths) => {
-              session.begin(beginAgain(campaign, oaths, Date.now()));
-              setScreen({ id: "opening" });
+            onBegin={(oaths, region) => {
+              session.begin(beginAgain(campaign, oaths, Date.now(), region));
             }}
             onMarket={() => setScreen({ id: "market", back: "again" })}
             onBack={() => setScreen({ id: "camp" })}
@@ -380,13 +381,13 @@ function Ending({ session, screen }: { session: Session; screen: Extract<Screen,
   const { campaign, setScreen, updateCampaign, startQuest, playDaily } = session;
   const { day, end, before } = screen;
   const onMap = !day && fromMap(before, end.state.questId);
-  // the king has just fallen: his ledger comes before anything else
+  // the last chapter is just won: the last word comes before anything else
   const ends = !day && end.won && campaign !== null && end.state.questId === regionIn(campaign).ending.chapter && ledgerWaits(campaign);
   return (
     <Results
       end={end}
       campaign={day ? before : (campaign ?? before)}
-      to={ends ? "ending.open" : undefined}
+      to={ends ? endingKey(regionIn(campaign), "open") : undefined}
       onCamp={() => setScreen({ id: ends ? "ending" : day ? "daily" : onMap ? "vale" : "camp" })}
       onRetry={() => (day ? playDaily(day) : startQuest(end.state.questId, end.state.mutators, onMap))}
       onMarket={!day && !onMap && !ends ? () => setScreen({ id: "market" }) : undefined}

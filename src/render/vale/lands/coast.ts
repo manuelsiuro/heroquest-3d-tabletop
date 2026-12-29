@@ -33,14 +33,19 @@ const MAIN: Pt[] = [
 ];
 /** The thin hooked spit with the first light on it. */
 const SPIT: Pt[] = [[30.5, 46], [34, 45.2], [38, 46.6], [P.lampfall.x, P.lampfall.y], [P.lampfall.x + 1.6, P.lampfall.y + 1.6]];
-const CREEK = sample([[8, 13], [12, 17.5], [17, 20.2], [22, 25], [26, 28.4], [29.6, 32.4], [32, 37.6], [34, 39.5]], 110);
+const CREEK = sample([[-3, 11.6], [3, 14.4], [8, 19.4], [12.6, 24.6], [18, 28], [23.4, 30], [27.4, 32.6], [30, 36], [32.4, 38.4], [34, 39.5]], 110);
 
+/** Tide pools the last high water left on the flats. */
+const LEFT_POOLS = [{ x: 14.6, y: 63.4, r: 1.5 }, { x: 6, y: 58.6, r: 1.15 }, { x: 25.6, y: 68, r: 0.95 }, { x: 10.4, y: 53.6, r: 0.75 }];
 /** Tiles to the shore: above 0 on the mainland. */
 const inland = (x: number, y: number) => inside(MAIN, x, y) + (vnoise(x * 0.42, y * 0.42, 3) - 0.5) * 1.7;
 /** 0..1: where the land ends in cliffs, but for the beaches under them. */
 const cliffs = (x: number, y: number) => smoothstep(59, 66, x + (vnoise(x * 0.2, y * 0.2, 6) - 0.5) * 6) * smoothstep(31, 25, y) * (1 - near(P.whalefall, x, y, 4.6, 0.55)) * (1 - near(P.wreckers, x, y + 0.6, 3.6, 0.5));
 /** 0..1: the dunes of the south-west. */
 const dunes = (x: number, y: number) => smoothstep(36, 42, y + (vnoise(x * 0.1, y * 0.1, 8) - 0.5) * 6) * smoothstep(-0.5, 2, inland(x, y));
+
+/** 0..1: open sand between the long dunes, where the tide comes in some winters. */
+const flats = (x: number, y: number) => dunes(x, y) * smoothstep(0.62, 0.46, vnoise(x * 0.35, y * 0.35, 40));
 
 /** The islands: how high each stands at a point, over a sea bed that is lower. */
 function islands(x: number, y: number): number {
@@ -69,7 +74,8 @@ function floorAt(x: number, y: number): number {
   let h: number;
   if (d > 0) {
     const down = 0.13 + vnoise(x * 0.06, y * 0.06, 2) * 0.2 + smoothstep(22, 4, x) * smoothstep(36, 12, y) * 0.3 + bump(x, y, P.gibbet.x, P.gibbet.y - 2, 12) * 0.12;
-    h = mix(0.045, down, smoothstep(0.4, 5, d));
+    // (the creek has a valley of its own)
+    h = mix(0.045, Math.min(down, 0.12 + smoothstep(0.6, 7, toLine(CREEK, x, y)) * 0.5), smoothstep(0.4, 5, d));
     h = Math.max(h, c * mix(0.05, 0.62 + smoothstep(80, 107, x) * 0.42 + vnoise(x * 0.12, y * 0.12, 5) * 0.14, smoothstep(0.1, 1.7, d)));
   } else h = 0.045 + d * mix(0.055, 0.28, c);
   h = Math.max(h, mix(-0.34, -0.5, vnoise(x * 0.08, y * 0.08, 9)) - 0.12 * bump(x, y, P.fathom.x, P.fathom.y, 12));
@@ -83,7 +89,7 @@ function reliefAt(x: number, y: number): number {
   // long dunes that follow the shore, hills behind the harbour, broken heads on the cliffs
   const ridge = 1 - Math.abs(2 * vnoise(x * 0.16 + y * 0.05, y * 0.3, 15) - 1);
   const hills = smoothstep(3, 9, d) * smoothstep(38, 24, y) * ridges(x, y, 0.06, 21, 4);
-  return h + sand * smoothstep(1.5, 5, d) * ridge ** 2 * 0.3 + hills * (0.12 + smoothstep(26, 6, x) * 0.26 + smoothstep(18, 4, y) * smoothstep(76, 50, x) * 0.24) + c * smoothstep(0.8, 3, d) * (vnoise(x * 0.5, y * 0.5, 19) * 0.24 + ridges(x, y, 0.13, 24, 2) * 0.09);
+  return h + smoothstep(1, 5, toLine(CREEK, x, y)) * hills * (0.12 + smoothstep(26, 6, x) * 0.26 + smoothstep(18, 4, y) * smoothstep(76, 50, x) * 0.24) + sand * smoothstep(1.5, 5, d) * ridge ** 2 * 0.3 * Math.min(...LEFT_POOLS.map((p) => smoothstep(p.r + 0.8, p.r + 5, Math.hypot(p.x - x, p.y - y)))) + c * smoothstep(0.8, 3, d) * (vnoise(x * 0.5, y * 0.5, 19) * 0.24 + ridges(x, y, 0.13, 24, 2) * 0.09);
 }
 /** Rock: the cliffs, the skerries and what lies in the surf under them. */
 const rockAt = (x: number, y: number) =>
@@ -100,6 +106,31 @@ function paintSands(g: CanvasRenderingContext2D, land: Land) {
     if (!track.open) continue;
     for (const [wide, style] of [[1.5, 'rgba(232,214,170,0.35)'], [0.8, 'rgba(238,222,180,0.55)']] as const) stroke(g, line, wide * (track.path ? 0.6 : 1), style);
     for (const s of [-1, 1]) stroke(g, line.map(([x, y]): Pt => [x + s * 0.16, y + s * 0.1]), 0.07, 'rgba(110,92,62,0.5)');
+  }
+}
+function paintFlats(g: CanvasRenderingContext2D, land: Land, r: () => number) {
+  // runnels the water drew from pool to pool, ribs of wet sand between them
+  for (const [a, b] of [[LEFT_POOLS[3], LEFT_POOLS[1]], [LEFT_POOLS[1], LEFT_POOLS[0]], [LEFT_POOLS[0], LEFT_POOLS[2]]]) {
+    const run = sample([[a.x, a.y], [a.x + (b.x - a.x) * 0.35 + 0.9, a.y + (b.y - a.y) * 0.35 - 1], [a.x + (b.x - a.x) * 0.7 - 0.9, a.y + (b.y - a.y) * 0.7 + 0.9], [b.x, b.y]], 30);
+    stroke(g, run, 0.6, 'rgba(150,128,88,0.5)');
+    stroke(g, run, 0.24, 'rgba(110,140,132,0.65)');
+  }
+  for (let n = 0; n < 620; n++) {
+    const [x, y] = [r() * 38, 44 + r() * 28];
+    if (flats(x, y) < 0.4 || land.road(x, y) < 1) continue;
+    const rib = Array.from({ length: 8 }, (_, i): Pt => [x + i * 0.3, y + Math.sin(i * 0.9 + n) * 0.09 - i * 0.05]);
+    stroke(g, rib, 0.1, n % 2 ? 'rgba(134,110,70,0.5)' : 'rgba(250,238,204,0.6)');
+  }
+  // a bird walked here
+  for (let n = 0; n < 26; n++) {
+    let [x, y] = [r() * 36, 45 + r() * 26];
+    let way = r() * 6.28;
+    for (let k = 0; k < 16; k++, way += (r() - 0.5) * 0.35) {
+      [x, y] = [x + Math.cos(way) * 0.34, y + Math.sin(way) * 0.34];
+      if (flats(x, y) < 0.4 || land.road(x, y) < 0.8) break;
+      const side = k % 2 ? 0.07 : -0.07;
+      for (const toe of [-0.6, 0, 0.6]) stroke(g, [[x - Math.sin(way) * side, y + Math.cos(way) * side], [x - Math.sin(way) * side + Math.cos(way + toe) * 0.15, y + Math.cos(way) * side + Math.sin(way + toe) * 0.15]], 0.035, 'rgba(84,66,42,0.75)');
+    }
   }
 }
 function paintWalls(g: CanvasRenderingContext2D, land: Land) {
@@ -218,6 +249,13 @@ function furnish(on: Scenery): (x: number, y: number) => boolean {
       take(x, y, 1);
     }
   }
+  // ---- the flats of the south-west: ribs of old ships, what the sea has left, things to sit on for the gulls
+  for (const [x, y, turn, kind, scale] of [[9.4, 66, 0.35, M.wreck, 1.35], [6.4, 50.6, 2.5, M.bow, 1.2], [19.6, 67.4, -0.5, M.bow, 0.95], [34.4, 66.4, 0.9, M.wreck, 0.9]] as const) {
+    put(kind, x, y, { turn, seed: Math.round(x), scale, up: -0.035 });
+    take(x, y, 2);
+  }
+  for (const s of scatter(land, 66, 900, (x, y) => (flats(x, y) > 0.5 && land.road(x, y) > 1.2 && land.river(x, y) > 0.8 && !builtUp(x, y) ? 0.09 : 0), [0.7, 1.2])) put(Math.round(s.turn * 10) % 3 ? M.driftwood : M.shells, s.x, s.y, { turn: s.turn, scale: s.s, seed: Math.round(s.turn * 9) });
+  for (const [x, y] of [[9.4, 64.4], [10.2, 67.6], [6.2, 49], [13.2, 61.6], [16.8, 62.4], [16.9, 64.6], [7.9, 57.6], [24.2, 66.8], [27.2, 67.6], [34.6, 64.9]]) put(M.gull, x, y, { turn: x * 3, scale: 0.9 });
   fire(P.marram.x - 1.2, P.marram.y - 0.6, { size: 0.24, up: 0.01 });
   return builtUp;
 }
@@ -284,6 +322,8 @@ export const COAST_LAND: LandRecipe = {
   tracks,
   told: ['lit:lampfall', 'done:cutdown', 'bell:told', 'bell:silenced', 'bell:given'],
   via: {
+    // round the harbour
+    'saltmere-lampfall': [[29.4, 32.8], [26.8, 37], [28.6, 42.4], [34.6, 45.6]],
     'smugglers-foglight': [[80, 13.2], [90, 13.4], [99, 13.6]],
     'smugglers-whalefall': [[78, 11.4], [83.5, 9.8]],
     'lampfall-grotto': [[P.lampfall.x + 3.4, P.lampfall.y + 4.5], [P.grotto.x + 1.6, P.grotto.y - 5]],
@@ -296,7 +336,10 @@ export const COAST_LAND: LandRecipe = {
   mountain: (x, y) => cliffs(x, y) * smoothstep(-1, 0.5, inland(x, y)),
   nature: (x, y) => [rockAt(x, y), dunes(x, y)],
   streams: [{ line: CREEK, wide: 0.7, deep: '#3c5f5e', shallow: '#8aa08a', flow: 0.35 }],
-  pools: [[1.8, -0.2, 0.9], [0.2, 1.9, 0.7], [-2, 1.4, 0.8], [2.6, 2.2, 0.55]].map(([dx, dy, r]) => ({ x: P.clawpit.x + dx, y: P.clawpit.y + dy, r, ragged: 0.25, deep: '#1f6f78', shallow: '#7fc0ae' })),
+  pools: [
+    ...[[1.8, -0.2, 0.9], [0.2, 1.9, 0.7], [-2, 1.4, 0.8], [2.6, 2.2, 0.55]].map(([dx, dy, r]) => ({ x: P.clawpit.x + dx, y: P.clawpit.y + dy, r, ragged: 0.25, deep: '#1f6f78', shallow: '#7fc0ae' })),
+    ...LEFT_POOLS.map((p) => ({ ...p, ragged: 0.7, deep: '#2f7f86', shallow: '#a8cdb4' })),
+  ],
   sea: { levels: [EBB, FLOOD, EBB, FLOOD], deep: '#123f55', shallow: '#5fb0a6', clear: 0.12, surf: 1, weed: 0, whirl: WHIRL },
   // under the timed roads the sands stand between the two tides, and shallows spread round them
   sculpt: (x, y, h, { timed: d }) => {
@@ -323,7 +366,7 @@ export const COAST_LAND: LandRecipe = {
   },
   roads: { edge: 'rgba(96,88,60,0.45)', bed: '#c2ae80', worn: 'rgba(232,218,178,0.6)', trodden: '196,176,132' },
   paintUnder: paintSands,
-  paintOver: paintWalls,
+  paintOver: (g, land, r) => (paintFlats(g, land, r), paintWalls(g, land)),
   untrodden: (x, y) => rockAt(x, y) > 0.4 && inland(x, y) < 0,
   skin: /* glsl */ `
         // dark rock in tilted beds wherever it is steep, white where the gulls sit

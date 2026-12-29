@@ -435,3 +435,20 @@ export const quay: Model = (m) => {
   m.block('#a5a193', 3.04, 0.08, 0.94, 0, 0.46, 0);
   for (const s of [-1, 1]) m.post('#4a4138', 0.09, 0.07, 0.35, s * 0.9, 0.48, 0.2, 6);
 };
+
+/** What the sea has thrown up: a bleached trunk, a heap of shells. */
+export const driftwood: Model = (m) => {
+  m.stick('#b8ab94', [[-1, 0.06, 0], [0, 0.14, 0.12], [1, 0.1, -0.05]], 0.12, 0.06, 5, '#8a7c66');
+  m.stick('#b8ab94', [[0.2, 0.14, 0.1], [0.55, 0.42, 0.35]], 0.06, 0.03, 4);
+};
+export const shells: Model = (m) => {
+  for (let i = 0; i < 6; i++) m.lump(['#f4ead8', '#e0a894', '#d8c8b8'][i % 3], 0.16, 0.08, 0.14, Math.cos(i * 2.4 + m.seed) * 0.3 * Math.sqrt(i), 0.04, Math.sin(i * 2.4 + m.seed) * 0.3 * Math.sqrt(i), undefined, 0.3, 0);
+};
+/** A gull on its feet. */
+export const gull: Model = (m) => {
+  m.lump('#f7f7f2', 0.17, 0.13, 0.27, 0, 0.3, 0, '#c8ccd0', 0.1, 1);
+  m.lump('#f7f7f2', 0.09, 0.09, 0.1, 0, 0.47, 0.22, undefined, 0.1, 1);
+  m.block('#e0a030', 0.03, 0.03, 0.11, 0, 0.46, 0.35);
+  m.block('#8a949c', 0.31, 0.06, 0.3, 0, 0.37, -0.08);
+  for (const s of [-0.06, 0.06]) m.stick('#e0a030', [[s, 0, 0], [s, 0.22, 0]], 0.015, 0.015, 3);
+};

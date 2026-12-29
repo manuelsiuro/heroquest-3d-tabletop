@@ -318,19 +318,11 @@ def boughwarden():
     f.fig.add(kit.join([tube([P(q * 1.0, 0.75, 0.0), P(q * 1.4, 1.05, 0.0), P(q * 1.45, 1.6, -0.1), P(q * 1.25, 2.0, -0.1)], [r * 0.12, r * 0.1, r * 0.07, r * 0.012], seg=8) for q in (-1, 1)] + [tube([P(q * 1.42, 1.2, -0.02), P(q * 1.7, 1.45, 0.1), P(q * 1.75, 1.75, 0.1)], [r * 0.07, r * 0.055, r * 0.01], seg=7) for q in (-1, 1)], 'twigs'), twig, 'head', detail=1.0)
     f.trousers('#4a4a30')
     f.boots('#4a3420', high=0.9, fold='#8a6a42')
-    f.vest(bark('#6a5a34'), long=0.4, w=1.02, collar=True)
-    one = leaf_one(f, 0.072, 0.021)
     greens = ['#4f7a34', '#6a9038', '#3a6432', '#8a9a3c']
-    y1, y0, z = J['shoulderL'][1] + 0.0 * k, J['waist'][1] - 0.02 * k, J['chest'][2]
-
-    def chest(u, v):
-        a = (u - 0.5) * TAU
-        y = y1 + (y0 - y1) * v
-        R = f.on_chest(a, y, 1.05)
-        return R
-    shingle(f, chest, one, greens, rows=6, n=20, v0=0.08, v1=0.98, detail=2.6)
+    # (the leaves on the chest are baked onto the bark; those below are real, for the outline)
+    f.vest(bark('#6a5a34'), long=0.4, w=1.06, collar=True, scales=[paint(c, 'cloth', edge=0.75, wash=0.9) for c in greens], rows=6)
     kilt = f.loincloth(bark('#5a5030'), long=0.2, tatter=0.2, w=1.12, belt=None, y=0.01)
-    shingle(f, kilt, leaf_one(f, 0.08, 0.023), greens, rows=3, n=20, v0=0.1, v1=0.72, weights=skirt_weights(J, 0.6), detail=2.0)
+    shingle(f, kilt, leaf_one(f, 0.1, 0.03), greens[:2], rows=2, n=15, v0=0.12, v1=0.66, weights=skirt_weights(J, 0.6), detail=4.0)
     for s, q in (('L', 1), ('R', -1)):  # three great leaves on each shoulder
         c = J['shoulder' + s]
         f.fig.add(kit.join([leaf(add(c, (-q * 0.03 * k, (0.042 - 0.006 * i) * k, (0.03 - 0.03 * i) * k)), norm((q, -0.42 - 0.12 * i, 0.35 - 0.35 * i)), 0.125 * k, 0.034 * k, (0, 1, 0)) for i in range(3)], 'shoulder'), paint(greens[1], 'cloth', edge=0.7, wash=0.85), 'torso', detail=0.9)

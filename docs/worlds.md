@@ -49,14 +49,14 @@ a company that comes at another hour waits for the ebb, and is told so.
 **Story.** Saltmere's seven lights have gone out one by one, and each night the sea comes further up and gives back less.
 Everybody says the drowned are angry. They are: for three generations the town lit false lamps and lived off the wrecks.
 The harbourmaster put the true lights out himself, so that the water would cover the hulls before the king's assessor
-counted them. Captain Morrow Vane, whose fleet was the last and largest, rings the sunken bell for every sailor whose name
+counted them. Captain Morrow Fairlead, whose fleet was the last and largest, rings the sunken bell for every sailor whose name
 nobody has said. The people do not lie to the company; they let it notice. **Last choice** (`bell`): *told* (the names are
 read out and the lights relit, and the town must live with it), *silenced* (the bell is broken, the secret kept), *given* (the
 town is left to the sea, and its people go inland).
 
 Chapters: `lampfall` the first dead lighthouse · `ropewalk` the burned rope works · `wreckers` the cove of false lamps ·
 `saltchapel` the chapel the tide rings · `brinehall` the drowned customs house · `hulk` a prison ship aground ·
-`kelpdeep` the sea floor bared at the lowest ebb · `fathom` Vane's flagship in the eye of the whirlpool.
+`kelpdeep` the sea floor bared at the lowest ebb · `fathom` Fairlead's flagship in the eye of the whirlpool.
 
 ## The Amber Waste (`dunes`) — *The Longest Noon*
 

@@ -170,7 +170,7 @@ const STILLMILL: QuestDef = {
   objective: { kind: 'retrieve', relic: 'mill_book' },
   wanderer: 'mudcreek_goblin',
   prize: 'dripstone_rune',
-  reward: 200,
+  reward: 250,
 };
 
 /** One night at the sledge shelter: three gaps in its wall, a bridge that can be cut, and wolves from every side. */
@@ -210,7 +210,7 @@ const WOLFPASS: QuestDef = {
     { type: 'orc', x: 19, y: 13, band: 'b' },
   ],
   chests: [
-    { x: 3, y: 5, gold: 60, items: ['draught'], bounty: true },
+    { x: 3, y: 5, gold: 60, items: ['draught'], finds: ['long_patience'] },
     { x: 21, y: 7, gold: 60, items: ['holy_water'] },
     { x: 7, y: 16, gold: 50, kind: 'pile' },
   ],
@@ -249,7 +249,7 @@ const WOLFPASS: QuestDef = {
     { id: 'grey', when: { kind: 'round', n: 6 }, spawn: [{ type: 'gravemane', x: 2, y: 8, atk: 5, body: 5 }, { type: 'dusk_jackal', x: 2, y: 11, atk: 4, body: 2 }, { type: 'dusk_jackal', x: 22, y: 9, atk: 4, body: 2 }], message: 'msg.wolfpass.grey' },
   ],
   prize: 'yakfrost_horn',
-  reward: 225,
+  reward: 310,
 };
 
 /** A nave cut in blue ice, the same on both sides, split down the middle: three cracked altars to seal. */
@@ -314,7 +314,7 @@ const ICENAVE: QuestDef = {
   chests: [
     { x: 1, y: 13, gold: 60, items: ['draught', 'warding_salt'] },
     { x: 24, y: 13, gold: 70, items: ['holy_water'], bounty: true },
-    { x: 9, y: 2, gold: 80, kind: 'ornate', valuables: ['moonstone'] },
+    { x: 9, y: 2, gold: 80, kind: 'ornate', valuables: ['moonstone'], finds: ['unburnt_staff'] },
   ],
   furniture: [
     { type: 'brazier', x: 9, y: 7 },
@@ -362,7 +362,7 @@ const ICENAVE: QuestDef = {
     { id: 'second', when: { kind: 'sealed', count: 2 }, spawn: [{ type: 'ice_effigy', x: 12, y: 12, atk: 5, body: 4 }, { type: 'ice_effigy', x: 13, y: 12, atk: 5, body: 4 }], message: 'msg.icenave.second' },
   ],
   prize: 'snowglint_ring',
-  reward: 275,
+  reward: 420,
 };
 
 /** Four hundred lie under this field. A step on their thin ice wakes whoever stands near: go round, and bring her out. */
@@ -397,9 +397,9 @@ const SLEEPERS: QuestDef = {
   doors: [],
   monsters: [
     // sleepwalkers: they got up when the casket cracked, and have not woken
-    { type: 'shambling_serf', x: 9, y: 11, fixed: true, atk: 6, body: 5 },
-    { type: 'shambling_serf', x: 6, y: 9, fixed: true, atk: 6, body: 5 },
-    { type: 'ice_effigy', x: 9, y: 6, fixed: true, atk: 6, body: 5 },
+    { type: 'shambling_serf', x: 9, y: 11, fixed: true, atk: 5, body: 4 },
+    { type: 'shambling_serf', x: 6, y: 9, fixed: true, atk: 5, body: 4 },
+    { type: 'ice_effigy', x: 9, y: 6, fixed: true, atk: 5, body: 5 },
     { type: 'shambling_serf', x: 15, y: 8, fixed: true, atk: 6, body: 5 },
     { type: 'ice_effigy', x: 18, y: 6, fixed: true, atk: 6, body: 5 },
     { type: 'wraith', x: 13, y: 3, fixed: true, atk: 6, body: 5 },
@@ -451,9 +451,9 @@ const SLEEPERS: QuestDef = {
   ],
   objective: { kind: 'rescue' },
   wanderer: 'rattling_bones',
-  triggers: [{ id: 'diggers', when: { kind: 'round', n: 6 }, spawn: [{ type: 'orc', x: 25, y: 5, atk: 5, body: 2 }, { type: 'orc', x: 25, y: 11, atk: 5, body: 2 }], message: 'msg.sleepers.diggers' }],
+  triggers: [{ id: 'diggers', when: { kind: 'round', n: 7 }, spawn: [{ type: 'orc', x: 25, y: 5, atk: 5, body: 2 }, { type: 'orc', x: 25, y: 11, atk: 5, body: 2 }], message: 'msg.sleepers.diggers' }],
   prize: 'glacierheart_rune',
-  reward: 300,
+  reward: 490,
 };
 
 /** A needle of rock with a moat of air: west about past the guard, east about over ice, or straight up the ladder. */
@@ -489,18 +489,16 @@ const SKYWATCH: QuestDef = {
   doors: [],
   monsters: [
     // he has looked south so long that he is little else than an eye
-    { id: 'watchman', type: 'dread_winterheart', name: 'boss.watchman', boss: true, x: 13, y: 8, body: 11, atk: 6, def: 4, phase2At: 7, phase2Summon: ['withered_starling', 'withered_starling'], move: 'underGaze', move2: 'stormEye' },
+    { id: 'watchman', type: 'dread_winterheart', name: 'boss.watchman', boss: true, x: 13, y: 8, body: 11, atk: 5, def: 4, phase2At: 7, phase2Summon: ['withered_starling'] },
     { type: 'orc_crusher', x: 4, y: 12, band: 'a' },
-    { type: 'orc', x: 3, y: 10, band: 'a' },
-    { type: 'orc', x: 4, y: 9, band: 'a' },
     { type: 'orc_crusher', x: 5, y: 3, band: 'b' },
     { type: 'cultist', x: 6, y: 2, band: 'b' },
     { type: 'revenant', x: 12, y: 2, band: 'b' },
     { type: 'hound', x: 19, y: 4, band: 'c' },
     { type: 'orc', x: 18, y: 3, band: 'c' },
     { type: 'slatefeather_harpy', x: 20, y: 9, fixed: true, atk: 5, body: 3 },
-    { type: 'ice_effigy', x: 8, y: 7, fixed: true, atk: 6, body: 5 },
-    { type: 'ice_effigy', x: 15, y: 12, fixed: true, atk: 6, body: 5 },
+    { type: 'ice_effigy', x: 8, y: 7, fixed: true, atk: 5, body: 4 },
+    { type: 'ice_effigy', x: 15, y: 12, fixed: true, atk: 5, body: 4 },
     { type: 'cultist', x: 9, y: 12, band: 'd' },
   ],
   chests: [
@@ -542,7 +540,7 @@ const SKYWATCH: QuestDef = {
   objective: { kind: 'slay', target: 'watchman' },
   wanderer: 'ashcoat_wolf',
   prize: 'orrery_rune',
-  reward: 340,
+  reward: 570,
 };
 
 /** Nine ships in the ice. Their captain is all that holds it shut: fell him at the far end, then run for the shore. */
@@ -580,11 +578,8 @@ const FROZENFLEET: QuestDef = {
     { type: 'bone_archer', x: 25, y: 10, band: 'a' },
     { type: 'ghoul', x: 12, y: 6, band: 'b' },
     { type: 'bone_knight', x: 13, y: 4, band: 'b' },
-    { type: 'bone_archer', x: 16, y: 6, band: 'b' },
     { type: 'ghoul', x: 13, y: 11, band: 'c' },
     { type: 'bone_knight', x: 14, y: 12, band: 'c' },
-    { type: 'revenant', x: 19, y: 2, band: 'd' },
-    { type: 'ghoul', x: 18, y: 3, band: 'd' },
     { type: 'ghoul', x: 4, y: 11, band: 'e' },
     { type: 'wraith', x: 20, y: 11, fixed: true, atk: 5, body: 4 },
   ],
@@ -632,9 +627,9 @@ const FROZENFLEET: QuestDef = {
   ],
   objective: { kind: 'slayEscape', target: 'skipper' },
   wanderer: 'rattling_bones',
-  triggers: [{ id: 'rowers', when: { kind: 'round', n: 8 }, spawn: [{ type: 'barrowguard_wight', x: 2, y: 11, atk: 4 }, { type: 'barrowguard_wight', x: 6, y: 13, atk: 4 }], message: 'msg.frozenfleet.rowers' }],
+  triggers: [{ id: 'rowers', when: { kind: 'round', n: 9 }, spawn: [{ type: 'barrowguard_wight', x: 2, y: 11, atk: 4 }, { type: 'barrowguard_wight', x: 6, y: 13, atk: 4 }], message: 'msg.frozenfleet.rowers' }],
   prize: 'frostscale_cuirass',
-  reward: 400,
+  reward: 680,
 };
 
 /** The jarl's keep. The hall's grille is wound up from the room with the three small beds. */
@@ -679,7 +674,7 @@ const WINTERKEEP: QuestDef = {
     { x: 18, y: 3, d: 'E', secret: true },
     { x: 19, y: 3, d: 'E' },
     { x: 3, y: 5, d: 'S' },
-    { x: 22, y: 5, d: 'S' },
+    { x: 22, y: 5, d: 'S', secret: true },
     { x: 5, y: 12, d: 'E' },
     { x: 7, y: 12, d: 'W' },
     { x: 18, y: 12, d: 'E' },
@@ -692,25 +687,18 @@ const WINTERKEEP: QuestDef = {
     { x: 23, y: 15, d: 'S' },
   ],
   monsters: [
-    { id: 'ysolt', type: 'bonecrown_queen', name: 'boss.ysolt', boss: true, x: 13, y: 2, body: 32, atk: 10, def: 6, phase2At: 23, phase2Summon: ['ice_effigy', 'ice_effigy', 'ice_effigy'], move: 'hollowHush', move2: 'lidCloses' },
-    { type: 'furcloak_bulwark', x: 11, y: 3, fixed: true, atk: 8, body: 9 },
-    { type: 'furcloak_bulwark', x: 15, y: 3, fixed: true, atk: 8, body: 9 },
+    { id: 'ysolt', type: 'bonecrown_queen', name: 'boss.ysolt', boss: true, x: 13, y: 2, body: 22, atk: 9, def: 5, phase2At: 13, phase2Summon: ['ice_effigy', 'ice_effigy', 'ice_effigy'] },
+    { type: 'furcloak_bulwark', x: 11, y: 3, fixed: true, atk: 8, body: 4 },
+    { type: 'furcloak_bulwark', x: 15, y: 3, fixed: true, atk: 8, body: 4 },
     { type: 'revenant', x: 9, y: 6 },
-    { type: 'cultist', x: 17, y: 6 },
     { type: 'wraith', x: 3, y: 3, fixed: true, atk: 6, body: 5 },
     { type: 'revenant', x: 22, y: 3 },
-    { type: 'bone_knight', x: 21, y: 2 },
     { type: 'bone_archer', x: 23, y: 4 },
-    { type: 'ghoul', x: 9, y: 12 },
     { type: 'bone_knight', x: 16, y: 13 },
     { type: 'bone_archer', x: 15, y: 11 },
-    { type: 'revenant', x: 10, y: 13 },
     { type: 'ghoul', x: 3, y: 13 },
     { type: 'cultist', x: 2, y: 12 },
-    { type: 'revenant', x: 22, y: 13 },
-    { type: 'bone_archer', x: 23, y: 12 },
     { type: 'bone_knight', x: 3, y: 8 },
-    { type: 'ghoul', x: 22, y: 8 },
   ],
   chests: [
     { x: 1, y: 14, gold: 110, items: ['draught', 'draught'] },

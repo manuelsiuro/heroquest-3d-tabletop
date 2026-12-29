@@ -1,4 +1,4 @@
-// Harrow Vale: the land as a map on the table (render/vale), the company walking its roads, and what
+// A land: Harrow Vale or another, as a map on the table (render/vale), the company walking its roads, and what
 // there is to do where it stands. Rules: engine/vale.ts and engine/journey.ts.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { pairOfTalk, type FireId } from '../../content/fireside';
@@ -6,6 +6,7 @@ import type { FindId } from '../../content/finds/finds';
 import { questById } from '../../content/quests';
 import { MEETINGS } from '../../content/world/meetings';
 import { PLACES, type PlaceId } from '../../content/world/places';
+import { regionIn } from '../../content/world/regions';
 import { weatherOf } from '../../content/world/weather';
 import type { Campaign } from '../../engine/campaign';
 import { talksWaiting } from '../../engine/fireside';
@@ -15,7 +16,7 @@ import { tripOf, wayTo, wonAt } from '../../engine/vale';
 import { audio } from '../../game/audio';
 import { useSettings } from '../../game/settings';
 import { useVoice } from '../../game/voice';
-import { t, useLang } from '../../i18n';
+import { landKey, t, useLang } from '../../i18n';
 import type { ValeMap } from '../../render/vale/valeMap';
 import { FireTalk } from '../camp/FireTalk';
 import { inFieldOrDialog, useTransient, useViewport, useWindowKeys } from '../components/hooks';
@@ -23,6 +24,7 @@ import { Icon } from '../forge/icons';
 import { FindArt } from '../forge/itemArt';
 import { Waiting } from '../forge/parts';
 import { ScreenHeader } from '../forge/screen';
+import { deedsDone, landName } from '../lands';
 import { LogButton, type LogOpener } from '../log/LogButton';
 import { useShort } from '../stage/menuStage';
 import { pairName } from '../text';
@@ -63,6 +65,7 @@ export function ValeScreen(props: {
   const settings = useSettings();
   const c = props.campaign;
   const w = useMemo(() => worldOf(c), [c]);
+  const { id: land } = regionIn(c);
   const [sel, setSel] = useState<PlaceId>(w.ambush?.to ?? w.meeting?.to ?? props.look.to ?? w.at);
   const [note, setNote] = useTransient<{ words: string; find?: FindId }>(5200);
   const [company, setCompany] = useState(false);
@@ -89,12 +92,13 @@ export function ValeScreen(props: {
   };
 
   // ---------------------------------------------------------------- the map
-  const { failed, lay, measure } = useValeMap(map, { canvas, top, panel, names, settings, tall, platesOver: short && !meeting, onPick: pick });
+  const { failed, lay, measure } = useValeMap(map, { region: land, canvas, top, panel, names, settings, tall, platesOver: short && !meeting, onPick: pick });
+  const done = useMemo(() => [...seen.facts, ...deedsDone(seen)], [seen]);
   const way = useMemo(() => (sel === w.at || w.ambush || w.meeting ? [] : wayTo(w, sel)), [w, sel]);
   useEffect(() => {
     lay();
     map.current?.show({
-      at: seen.at, seen: seen.seen, watch: seen.watch, weather: weatherOf(seen.day), facts: seen.facts, way: walking || met ? [] : way,
+      at: seen.at, seen: seen.seen, watch: seen.watch, weather: weatherOf(seen.day), facts: done, way: walking || met ? [] : way,
       barred: seen.ambush?.to ?? (seen.meeting && !MEETINGS[seen.meeting.id].at ? seen.meeting.to : undefined),
       met: meeting && { who: MEETINGS[meeting.id].who, size: MEETINGS[meeting.id].size },
     });
@@ -189,7 +193,7 @@ export function ValeScreen(props: {
         {/* the region where the company stands */}
         <ScreenHeader
           kicker={short ? undefined : t('vale.kicker')}
-          title={t(PLACES[w.at].story || PLACES[w.at].varnhold ? 'vale.region.varnhold' : 'vale.title')}
+          title={land === 'vale' && (PLACES[w.at].story || PLACES[w.at].varnhold) ? t('vale.region.varnhold') : landName(land)}
           onBack={walking ? undefined : props.onBack}
         />
         <Status campaign={c} brief={tall} />
@@ -274,7 +278,7 @@ export function ValeScreen(props: {
           onClose={() => setCompany(false)}
         />
       )}
-      {!w.told && !props.away && !w.ambush && !w.meeting && !met && !c.road && settings.coach && <Hint onClose={() => props.onCampaign(explained(c))} />}
+      {!w.told && !props.away && !w.ambush && !w.meeting && !met && !c.road && settings.coach && <Hint land={land} onClose={() => props.onCampaign(explained(c))} />}
       {props.away ? (
         <Away quest={props.away} onBack={props.onBack} onResume={props.onResume} onDrop={props.onDrop} />
       ) : (
@@ -286,7 +290,7 @@ export function ValeScreen(props: {
             onFlee={() => {
               setSel(w.at);
               map.current?.focus(w.at);
-              change(flee(c), t('vale.done.fled'), 'click');
+              change(flee(c), t(landKey('vale.done.fled', land)), 'click');
             }}
           />
         )

@@ -160,7 +160,7 @@ const ROPEWALK: QuestDef = {
   wanderer: 'teal_pouncer',
   triggers: [{ id: 'nest', when: { kind: 'round', n: 7 }, spawn: [{ type: 'teal_pouncer', x: 34, y: 8 }], message: 'msg.ropewalk.nest' }],
   prize: 'silkbound_rune',
-  reward: 200,
+  reward: 240,
 };
 
 /** Up the cliff from beach to beacon, one false lamp to a ledge. Each that is put out tells the next ledge who is coming. */
@@ -213,7 +213,7 @@ const WRECKERS: QuestDef = {
   ],
   chests: [
     { x: 22, y: 15, gold: 60, items: ['draught'] },
-    { x: 3, y: 8, gold: 60, kind: 'ornate', valuables: ['moonstone'], finds: ['tidefork'] },
+    { x: 3, y: 8, gold: 60, kind: 'ornate', valuables: ['moonstone'], finds: ['strake_pole'] },
     { x: 23, y: 2, gold: 50, items: ['holy_water', 'mana_vial'] },
     { x: 8, y: 1, gold: 45, trap: 1, kind: 'trapped' },
   ],
@@ -264,7 +264,7 @@ const WRECKERS: QuestDef = {
     { id: 'second', when: { kind: 'sealed', count: 2 }, spawn: [{ type: 'hatchet_orc', x: 15, y: 3 }, { type: 'mudcreek_goblin', x: 16, y: 3 }], message: 'msg.wreckers.second' },
   ],
   prize: 'wickfire_rune',
-  reward: 225,
+  reward: 300,
 };
 
 /** Shut in the chapel by the tide, on the night the drowned come to service. It has no doors left to bar. It is over when the water turns. */
@@ -356,7 +356,7 @@ const SALTCHAPEL: QuestDef = {
     { id: 'tide', when: { kind: 'every', n: 2, from: 4 }, spawn: [], flood: { spread: 9, chill: 1 }, message: 'msg.saltchapel.tide' },
   ],
   prize: 'sidelong_rune',
-  reward: 250,
+  reward: 380,
 };
 
 /** The drowned customs house: a strongroom inside a long room, a grille to each, and their two winches in opposite wings. */
@@ -428,7 +428,7 @@ const BRINEHALL: QuestDef = {
     { id: 'daybook_chest', x: 13, y: 11, gold: 110, relic: 'salvage_daybook' },
     { x: 1, y: 1, gold: 70, items: ['draught', 'mana_vial'] },
     { x: 26, y: 1, gold: 60, trap: 1, kind: 'trapped' },
-    { x: 19, y: 15, gold: 90, kind: 'strongbox', locked: true, valuables: ['jade_idol'], finds: ['twin_tide_staff'] },
+    { x: 19, y: 15, gold: 90, kind: 'strongbox', locked: true, valuables: ['jade_idol'], finds: ['dry_coat'] },
     { x: 15, y: 11, gold: 60, kind: 'ornate', valuables: ['coin_purse'] },
   ],
   furniture: [
@@ -479,7 +479,7 @@ const BRINEHALL: QuestDef = {
     { id: 'clerks', when: { kind: 'round', n: 9 }, spawn: [{ type: 'peatbound_dead', x: 1, y: 5 }, { type: 'peatbound_dead', x: 26, y: 5 }], message: 'msg.brinehall.clerks' },
   ],
   prize: 'driftreef_rune',
-  reward: 275,
+  reward: 430,
 };
 
 /** The hulk on her bank, stem to stern: eight cells along a gun deck, and the purser in the last of them. */
@@ -588,10 +588,11 @@ const HULK: QuestDef = {
   wanderer: 'gutter_rat',
   triggers: [
     { id: 'lift', when: { kind: 'every', n: 3, from: 6 }, spawn: [], flood: { spread: 6, chill: 1 }, message: 'msg.hulk.lift' },
-    { id: 'watch', when: { kind: 'round', n: 8 }, spawn: [{ type: 'strongroom_halberdier', x: 23, y: 4 }, { type: 'strongroom_arbalester', x: 23, y: 5 }, { type: 'hatchet_orc', x: 23, y: 3 }], message: 'msg.hulk.watch' },
+    // (the watch changes, whoever is on board)
+    { id: 'watch', when: { kind: 'every', n: 6, from: 6 }, spawn: [{ type: 'strongroom_halberdier', x: 23, y: 4, atk: 5 }, { type: 'strongroom_arbalester', x: 23, y: 5 }], message: 'msg.hulk.watch' },
   ],
   prize: 'orrery_rune',
-  reward: 325,
+  reward: 520,
 };
 
 /** Across the floor of the sea in the one hour it is bare, past every hull the coast has had. Then the hour is over. */
@@ -627,19 +628,15 @@ const KELPDEEP: QuestDef = {
   doors: [],
   monsters: [
     // she keeps the bell, as an octopus keeps a jar
-    { id: 'keeper', type: 'redmantle_kraken', name: 'boss.oldmany', boss: true, x: 18, y: 9, body: 6, atk: 5, def: 2, phase2At: 5, move2: 'nothingStands' },
+    { id: 'keeper', type: 'redmantle_kraken', name: 'boss.oldmany', boss: true, x: 18, y: 9, body: 6, atk: 5, def: 2, phase2At: 5 },
     { type: 'skeleton', x: 9, y: 3, band: 'a' },
     { type: 'orc', x: 10, y: 4, band: 'a' },
     { type: 'orc_crusher', x: 3, y: 10, band: 'b' },
     { type: 'ghoul', x: 4, y: 11, band: 'b' },
-    { type: 'skeleton', x: 11, y: 14, band: 'c' },
     { type: 'orc', x: 12, y: 15, band: 'c' },
     { type: 'orc_crusher', x: 19, y: 3, band: 'd' },
-    { type: 'orc', x: 20, y: 2, band: 'd' },
     { type: 'orc', x: 21, y: 14, band: 'e' },
-    { type: 'orc_crusher', x: 22, y: 15, band: 'e' },
     { type: 'orc', x: 29, y: 10, band: 'f' },
-    { type: 'orc', x: 28, y: 3, band: 'g' },
     { type: 'skeleton', x: 30, y: 4, band: 'g' },
     { type: 'skeleton', x: 30, y: 14, band: 'h' },
     { type: 'orc', x: 32, y: 13, band: 'h' },
@@ -697,10 +694,10 @@ const KELPDEEP: QuestDef = {
     { id: 'row', when: { kind: 'round', n: 9 }, spawn: [{ type: 'peatbound_dead', x: 28, y: 12 }, { type: 'peatbound_dead', x: 21, y: 11 }], message: 'msg.kelpdeep.row' },
   ],
   prize: 'glacierheart_rune',
-  reward: 400,
+  reward: 620,
 };
 
-/** Vane's flagship, held upright in the eye of the whirlpool by the noise of her bell. When it stops, so does she. */
+/** Fairlead's flagship, held upright in the eye of the whirlpool by the noise of her bell. When it stops, so does she. */
 const FATHOM: QuestDef = {
   id: 'fathom',
   order: 8,
@@ -739,21 +736,18 @@ const FATHOM: QuestDef = {
   exit: [11, 24],
   doors: [],
   monsters: [
-    { id: 'vane', type: 'rustblade_champion', name: 'boss.vane', boss: true, x: 11, y: 3, body: 8, atk: 6, def: 3, phase2At: 5, phase2Summon: ['barrowguard_wight', 'barrowguard_wight'], move: 'drownedBell', move2: 'highWater' },
+    { id: 'vane', type: 'rustblade_champion', name: 'boss.vane', boss: true, x: 11, y: 3, body: 11, atk: 6, def: 3, phase2At: 6, phase2Summon: ['barrowguard_wight', 'barrowguard_wight'] },
     { type: 'barrowguard_wight', x: 8, y: 4, fixed: true },
     { type: 'barrowguard_wight', x: 15, y: 4, fixed: true },
     { type: 'ghoul', x: 7, y: 19, band: 'a' },
-    { type: 'skeleton', x: 8, y: 20, band: 'a' },
     { type: 'skeleton', x: 17, y: 19, band: 'b' },
     { type: 'cultist', x: 16, y: 20, band: 'b' },
-    { type: 'ghoul', x: 5, y: 14, band: 'c' },
     { type: 'orc_crusher', x: 6, y: 13, band: 'c' },
-    { type: 'orc', x: 18, y: 14, band: 'd' },
-    { type: 'ghoul', x: 17, y: 13, band: 'd' },
     { type: 'orc_crusher', x: 6, y: 9, band: 'e' },
     { type: 'bone_archer', x: 7, y: 8, band: 'e' },
     { type: 'orc_crusher', x: 17, y: 9, band: 'f' },
     { type: 'bone_archer', x: 16, y: 8, band: 'f' },
+    { type: 'ghoul', x: 17, y: 13, band: 'd' },
   ],
   chests: [
     { x: 4, y: 12, gold: 110, items: ['draught', 'mana_vial'] },
@@ -811,8 +805,8 @@ const FATHOM: QuestDef = {
   objective: { kind: 'slayEscape', target: 'vane' },
   wanderer: 'rattling_bones',
   triggers: [
-    { id: 'muster', when: { kind: 'round', n: 5 }, spawn: [{ type: 'rattling_bones', x: 5, y: 10 }, { type: 'rattling_bones', x: 18, y: 10 }, { type: 'graveclaw_ghoul', x: 4, y: 9 }], message: 'msg.fathom.muster' },
-    { id: 'boarders', when: { kind: 'round', n: 9 }, spawn: [{ type: 'spinehook_impaler', x: 9, y: 20 }, { type: 'reefguard_merfolk', x: 14, y: 20 }], message: 'msg.fathom.boarders' },
+    { id: 'muster', when: { kind: 'round', n: 5 }, spawn: [{ type: 'rattling_bones', x: 5, y: 10 }, { type: 'rattling_bones', x: 18, y: 10 }], message: 'msg.fathom.muster' },
+    { id: 'boarders', when: { kind: 'round', n: 10 }, spawn: [{ type: 'spinehook_impaler', x: 9, y: 20 }, { type: 'reefguard_merfolk', x: 14, y: 20 }], message: 'msg.fathom.boarders' },
     { id: 'swell', when: { kind: 'every', n: 3, from: 6 }, spawn: [], flood: { spread: 6, chill: 1 }, message: 'msg.fathom.swell' },
   ],
   prize: 'voidglass_rune',

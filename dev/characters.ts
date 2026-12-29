@@ -1,4 +1,4 @@
-// Dev preview for the character rigs (dashboard: /dev/#/characters, or /dev/characters.html?only=goblin).
+// Dev preview for the character rigs (dashboard: /dev/#/characters, or /dev/characters.html?only=goblin, or the villagers of a land: ?only=coast).
 import { panel, query, readout } from './kit/page';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -11,6 +11,7 @@ import { floorMaterial } from '../src/render/materials';
 import { createCaptiveRig, createCompanionRig, createHeroRig, createMonsterRig, createTraderRig, createFolkRig, loadFigures } from '../src/render/models';
 import { TRADER_IDS } from '../src/content/traders';
 import { FOLK_IDS } from '../src/content/world/folk';
+import { REGION_LIST } from '../src/content/world/regions';
 import { HERO_ORDER, MONSTER_TYPES } from '../src/engine/types';
 import { CLIPS, FIGURE_IDS } from '../src/render/models/figureList';
 import type { Rig, RigAnim } from '../src/render/types';
@@ -85,7 +86,10 @@ const entries: Entry[] = [
   { name: 'hollow_king (boss)', make: () => createMonsterRig('hollow_king', { seed: seed++, quality, boss: true, reducedMotion }) },
   { name: 'orc (boss)', make: () => createMonsterRig('orc', { seed: seed++, quality, boss: true, reducedMotion }) },
 ];
-const list = only ? entries.filter((e) => only.split(',').includes(e.name.split(' ')[0])) : entries;
+/** The villagers of each land, to look at together: `only=<land>`. */
+const lands = REGION_LIST.map((r) => ({ id: r.id, folk: Object.keys(r.folkHome) }));
+const names = lands.find((l) => l.id === only)?.folk ?? only?.split(',');
+const list = names ? entries.filter((e) => names.includes(e.name.split(' ')[0])) : entries;
 const rigs: Rig[] = [];
 const cols = Math.min(list.length, 8);
 list.forEach((e, i) => {
@@ -105,7 +109,7 @@ const reload = (key: string, value: string | boolean | null) => {
 };
 const ui = panel('Characters');
 const figures = ui.section('Figures');
-figures.select('Show', ['all', ...new Set(entries.map((e) => e.name.split(' ')[0]))], only ?? 'all', (v) => reload('only', v === 'all' ? null : v));
+figures.select('Show', ['all', ...lands.map((l) => l.id), ...new Set(entries.map((e) => e.name.split(' ')[0]))], only ?? 'all', (v) => reload('only', v === 'all' ? null : v));
 qualitySelect(figures, quality, (q) => reload('q', q));
 figures.switch('Reduced motion', reducedMotion, (on) => reload('rm', on));
 const anim = ui.section('Animation');

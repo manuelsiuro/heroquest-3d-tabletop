@@ -20,7 +20,7 @@ NAMES = ('Varnhold Alderwick Ashgate Lastlight Harrow Thornwood Bellfield Aldith
          'Kaela Brannoc Sylwen Maelis Merrow Linnet Berin Marn Dray Corrie '
          'Abel Thole Juniper Wick Dorcas Reel Barnaby Knell Silas Punt Nan Strake Osbert Ballast Minnow Neve Plumb Jory Cullet Amity Dram Bram '
          'Yoke Caspar Longrein Aubrey Noke Ottoline Facet Anselm Stile Marta Hobb Jos Snell Hask Nibley Ivo Marl Tibb Runnel Nat Ottersby Elsbet '
-         'Wray Maud Garrow Kerf Nettie Sallow Tully Wilmet Combe Isaude Dabb Quince Medlar Liss Underbough Sousbranche').split()
+         'Wray Maud Brack Fairlead Pim Garrow Kerf Nettie Sallow Tully Wilmet Combe Isaude Dabb Quince Medlar Liss Underbough Sousbranche').split()
 
 
 @contextmanager

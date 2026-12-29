@@ -1,11 +1,13 @@
 // What waits for the company: the campaign's next chapter, and the promises it made.
-import { questById } from '../../content/quests';
-import { placeOf, PLACES, type PlaceId } from '../../content/world/places';
+import { placeQuest } from '../../content/world/quests';
+import { regionIn, regionOf } from '../../content/world/regions';
+import type { PlaceId } from '../../content/world/places';
+import { endingKey } from '../../content/world/regions/keys';
 import { ERRANDS } from '../../content/world/talks';
 import type { Campaign } from '../../engine/campaign';
 import { ledgerWaits } from '../../engine/ending';
 import type { Errand } from '../../engine/journey';
-import { t } from '../../i18n';
+import { landKey, t } from '../../i18n';
 import { Icon, type IconName } from '../forge/icons';
 import { TraderPortrait } from '../market/Trader';
 import { chapterName, questT } from '../text';
@@ -19,21 +21,20 @@ export const ERRAND_LOOK: Record<Errand['kind'], { icon: IconName; tint: string 
 /** Whom it is for, and where. */
 export function errandWords(e: Errand): string {
   const place = t(`place.${e.at}.name`);
-  if (e.kind === 'story') return `${chapterName(questById(e.quest).order)} · ${place}`;
+  if (e.kind === 'story') return `${chapterName(e.quest)} · ${place}`;
   const folk = t(`folk.${e.folk}.name`);
-  if (e.later) return t('vale.promise.later', { folk });
+  if (e.later) return t(landKey('vale.promise.later', regionOf(e.at).id), { folk });
   return e.kind === 'thanks' ? t('vale.promise.pay', { folk, place }) : `${t('vale.promise.open', { folk })} · ${place}`;
 }
 
-/** An errand by name: its own when it is only words, else its quest's (a chapter's own, or a place's of the vale). */
-export function errandTitle(quest: string): string {
-  if (ERRANDS[quest]) return t(`errand.${quest}`);
-  const at = placeOf(quest);
-  return questT(at && PLACES[at].story ? quest : `vale.${quest}`, 'title');
-}
+/** The id of a quest known by its name: a land's side quest (`flour`: `vale.flour`), or a chapter, which has no other. */
+export const questNamed = (name: string): string => placeQuest(name)?.id ?? name;
+
+/** An errand by name: its own when it is only words, else its quest's. */
+export const errandTitle = (quest: string): string => (ERRANDS[quest] ? t(`errand.${quest}`) : questT(questNamed(quest), 'title'));
 
 /** What the story says once its last chapter is won. */
-export const storyOver = (c: Campaign): string => t(ledgerWaits(c) ? 'ending.waits' : 'vale.story.over');
+export const storyOver = (c: Campaign): string => t(ledgerWaits(c) ? endingKey(regionIn(c), 'waits') : landKey('vale.story.over', c.region));
 
 function Row({ e, onPick }: { e: Errand; onPick(p: PlaceId): void }) {
   const { icon, tint } = ERRAND_LOOK[e.kind];
@@ -75,7 +76,7 @@ export function Errands({ all, at, over, heard, onPick }: { all: Errand[]; at: P
     <>
       {/* the chapter of the place where the company stands is told above */}
       {story[0]?.at !== at && <Section title={t('vale.story')} rows={story} none={over} onPick={onPick} />}
-      <Section title={t('vale.promises')} rows={all.filter((e) => e.kind !== 'story')} none={heard ? t('vale.promise.heard', { n: heard }) : t('vale.promise.none')} onPick={onPick} />
+      <Section title={t('vale.promises')} rows={all.filter((e) => e.kind !== 'story')} none={heard ? t('vale.promise.heard', { n: heard }) : t(landKey('vale.promise.none', regionOf(at).id))} onPick={onPick} />
     </>
   );
 }

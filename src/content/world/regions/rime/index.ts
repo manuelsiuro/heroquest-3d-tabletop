@@ -1,5 +1,6 @@
 // The White Marches: eleven years of winter, and the campaign of *The Winter That Was Kept*.
 
+import { LAND_RELICS } from '../../../finds/legends';
 import type { RegionDef } from '../../region';
 import { CHAPTERS } from './chapters';
 import { ECHOES } from './echoes';
@@ -62,5 +63,6 @@ export const RIME: RegionDef = {
     ],
     cards: CARDS,
   },
+  relics: LAND_RELICS.rime,
   opening: ['road', 'winter', 'four'],
 };

@@ -103,7 +103,7 @@ function raiseSpans(land: Land, keep: (g: THREE.BufferGeometry) => void) {
 }
 
 /** What is painted wears one material, which glows of itself once lamps are lit, where a piece's `shine` says so. */
-export function brushMaterial(u: Skylight): THREE.MeshStandardMaterial {
+function brushMaterial(u: Skylight): THREE.MeshStandardMaterial {
   const m = paintedMaterial();
   m.onBeforeCompile = (s) => {
     s.uniforms.uGlow = u.uGlow;

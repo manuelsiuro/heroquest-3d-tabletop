@@ -61,25 +61,37 @@ function inLine(m: At, to: At, x: number, y: number): boolean {
   return n > 0 && x === m.x + Math.round((k * (to.x - m.x)) / n) && y === m.y + Math.round((k * (to.y - m.y)) / n);
 }
 
-/** The marks that go with the heroes: they name no tiles of their own. */
-const FOLLOWS: ReadonlySet<MarkKind> = new Set(['lone', 'all']);
+/** Whether (x, y) lies on the side of m that `to` stands on: the nearer of the four ways it may be told by. */
+const sameSide = (m: At, to: At, x: number, y: number): boolean =>
+  Math.abs(to.x - m.x) > Math.abs(to.y - m.y) ? Math.sign(x - m.x) === Math.sign(to.x - m.x) : Math.sign(y - m.y) === Math.sign(to.y - m.y);
+
+/** The marks that go with the heroes: they name no tiles that harm. (`still` keeps those the heroes may stay on.) */
+type Following = 'lone' | 'apart' | 'together' | 'still' | 'all';
+const FOLLOWING: Record<Following, true> = { lone: true, apart: true, together: true, still: true, all: true };
+export const follows = (kind: MarkKind): kind is Following => kind in FOLLOWING;
 
 /** Whether a mark takes in the tile (x, y), which foe m sees within the move's range (`aimed`: the heroes it is aimed at). */
-const IN_MARK: Record<Exclude<MarkKind, 'under' | 'lone' | 'all'>, (s: GameState, b: Board, m: At, aimed: At[], x: number, y: number, n: number) => boolean> = {
+const IN_MARK: Record<Exclude<MarkKind, 'under' | Following>, (s: GameState, b: Board, m: At, aimed: At[], x: number, y: number, n: number) => boolean> = {
   round: (_s, _b, m, _aimed, x, y, n) => cheb(x, y, m.x, m.y) <= n,
   far: (_s, _b, m, _aimed, x, y, n) => cheb(x, y, m.x, m.y) > n,
   line: (_s, _b, m, aimed, x, y) => aimed.some((h) => inLine(m, h, x, y)),
   cross: (_s, _b, m, _aimed, x, y) => x === m.x || y === m.y,
   sight: () => true,
   open: (_s, b, _m, _aimed, x, y) => open(b, x, y),
+  walls: (_s, b, _m, _aimed, x, y) => !open(b, x, y),
   water: (s, b, _m, _aimed, x, y) => wet(s, b, x, y),
+  waves: (_s, _b, m, _aimed, x, y) => cheb(x, y, m.x, m.y) % 2 === 0,
+  star: (_s, _b, m, _aimed, x, y) => x === m.x || y === m.y || Math.abs(x - m.x) === Math.abs(y - m.y),
+  beam: (_s, _b, _m, aimed, _x, y) => aimed.some((h) => h.y === y),
+  side: (_s, _b, m, aimed, x, y) => sameSide(m, aimed[0], x, y),
 };
 
 /** The tiles a move of foe m's falls on, aimed at `aimed`; none for one that follows the heroes. */
 function markTiles(s: GameState, m: MonsterState, sg: Signature, aimed: HeroState[]): number[] {
   const [kind, n = 0] = sg.mark! as [MarkKind, number?];
-  if (kind === 'lone' || kind === 'all') return []; // (FOLLOWS)
   const b = boardOfState(s);
+  if (kind === 'still') return s.heroes.filter(onBoard).map((h) => h.y * b.w + h.x);
+  if (follows(kind)) return [];
   const seen = (from: At, x: number, y: number) => lineOfSight(b, s.doors, from.x, from.y, x, y);
   const out: number[] = [];
   for (let y = 0; y < b.h; y++)
@@ -92,10 +104,13 @@ function markTiles(s: GameState, m: MonsterState, sg: Signature, aimed: HeroStat
   return out;
 }
 
+/** Whether nobody stands beside hero h. */
+const friendless = (s: GameState, b: Board, h: HeroState): boolean => !s.heroes.some((o) => o !== h && onBoard(o) && cheb(o.x, o.y, h.x, h.y) <= 1 && lineOfSight(b, s.doors, o.x, o.y, h.x, h.y));
+
 /** Whether nobody stands beside hero h, whom foe m still sees within the move's range. */
 function alone(s: GameState, m: MonsterState, h: HeroState, range: number): boolean {
   const b = boardOfState(s);
-  return sees(s, b, m, h, range) && !s.heroes.some((o) => o !== h && onBoard(o) && cheb(o.x, o.y, h.x, h.y) <= 1 && lineOfSight(b, s.doors, o.x, o.y, h.x, h.y));
+  return sees(s, b, m, h, range) && friendless(s, b, h);
 }
 
 /** The heroes the move foe m prepares would catch, were it to fall now. */
@@ -103,18 +118,25 @@ export function omenHeroes(s: GameState, m: MonsterState): HeroState[] {
   const o = m.omen;
   const sg = o && moveOf(m);
   if (!sg?.mark) return [];
-  if (sg.mark[0] === 'all') return s.heroes.filter(onBoard);
-  if (sg.mark[0] === 'lone') return s.heroes.filter((h) => h.id === o!.hero && alone(s, m, h, sg.range));
-  const { w } = boardOfState(s);
-  return s.heroes.filter((h) => onBoard(h) && o!.tiles.includes(h.y * w + h.x));
+  const [kind] = sg.mark;
+  if (kind === 'all') return s.heroes.filter(onBoard);
+  if (kind === 'lone') return s.heroes.filter((h) => h.id === o!.hero && alone(s, m, h, sg.range));
+  const b = boardOfState(s);
+  const on = (h: HeroState) => o!.tiles.includes(h.y * b.w + h.x);
+  if (follows(kind)) return s.heroes.filter((h) => sees(s, b, m, h, sg.range) && (kind === 'still' ? !on(h) : friendless(s, b, h) === (kind === 'apart')));
+  return s.heroes.filter((h) => onBoard(h) && on(h));
 }
 
 /** The tiles the move foe m prepares falls on, as the board stands: a move that follows the heroes marks their own. */
 export function omenTiles(s: GameState, m: MonsterState): number[] {
   if (!m.omen) return [];
   const { w } = boardOfState(s);
-  return m.omen.tiles.length ? m.omen.tiles : omenHeroes(s, m).map((h) => h.y * w + h.x);
+  const kind = moveOf(m)?.mark?.[0];
+  return kind && !follows(kind) ? m.omen.tiles : omenHeroes(s, m).map((h) => h.y * w + h.x);
 }
+
+/** The tiles a hero may stay on, for a move that falls on whoever left them. */
+export const omenHavens = (m: MonsterState): number[] => (m.omen && moveOf(m)?.mark?.[0] === 'still' ? m.omen.tiles : []);
 
 /** The foes with a move announced, soonest first. */
 export const omens = (s: GameState): MonsterState[] => s.monsters.filter((m) => m.alive && m.omen).sort((a, c) => a.omen!.due - c.omen!.due);
@@ -126,10 +148,12 @@ export function plotOmen(ctx: Ctx, m: MonsterState, opening = false) {
   if (!m.alive || !sg?.mark || (s.phase !== 'enemies' && s.phase !== 'heroes')) return;
   const aimed = signatureTargets(s, m);
   if (!aimed) return;
+  const [kind] = sg.mark;
   const tiles = markTiles(s, m, sg, aimed);
-  if (!FOLLOWS.has(sg.mark[0]) && (opening ? !tiles.length : !s.heroes.some((h) => onBoard(h) && tiles.includes(h.y * b.w + h.x)))) return;
+  if (!follows(kind) && (opening ? !tiles.length : !s.heroes.some((h) => onBoard(h) && tiles.includes(h.y * b.w + h.x)))) return;
+  if ((kind === 'apart' || kind === 'together') && !opening && !aimed.some((h) => friendless(s, b, h) === (kind === 'apart'))) return;
   mark(m, 'signature', s.round);
-  m.omen = { due: s.round + (sg.wait ?? 1), tiles, left: breaksAt(sg, m.maxBody), ...(sg.mark[0] === 'lone' ? { hero: aimed[0].id } : {}) };
+  m.omen = { due: s.round + (sg.wait ?? 1), tiles, left: breaksAt(sg, m.maxBody), ...(kind === 'lone' ? { hero: aimed[0].id } : {}) };
   ctx.ev.push({ t: 'omen', id: m.id, stage: 'begin', move: moveKey(m)! });
 }
 

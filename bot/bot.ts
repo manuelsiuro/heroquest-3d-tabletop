@@ -21,7 +21,7 @@ import { unblockPrisoner, wayTo } from './doors';
 import { goalFor } from './goals';
 import kits from './kits.json';
 import { dirTo, hazardsOn } from './plan';
-import { dodge, markedNow } from './omens';
+import { dodge, markedNow, staysPut } from './omens';
 import { act, type BotRun, moveTo } from './run';
 import { heldExit, heldWarden, tideHighNow } from './sidequests';
 
@@ -217,7 +217,7 @@ export function heroTurn(run: BotRun) {
   for (let k = 0; k < 10 && run.state.phase === 'heroes'; k++) {
     let s = run.state;
     h = activeHero(s);
-    if (!onBoard(h) || h.turn.moveLeft <= 0) break;
+    if (!onBoard(h) || h.turn.moveLeft <= 0 || staysPut(s, h)) break;
     // fleeing a collapse, the hero does not stop to fight
     if (meleeTargets(s, h).length && !h.turn.acted && !s.collapse) break;
     const b0 = boardOfState(s);

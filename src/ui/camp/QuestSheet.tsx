@@ -28,13 +28,14 @@ export function QuestSheet({ campaign: c, quest: q, mark, sideways, onStart, onV
   const open = mark !== 'locked';
   const done = mark === 'done';
   const at = placeOf(q.id);
+  const byRoad = c.region !== undefined && open && !done;
   return (
     <article className="f-panel anim-rise pointer-events-auto flex min-h-0 flex-col [--fw:20px]">
       <div className="scroll-y flex min-h-0 flex-1 flex-col gap-3 px-5 pt-6 pb-2 sm:px-6 sm:pt-7 [@media(max-height:520px)]:gap-2 [@media(max-height:520px)]:pt-4">
         <EndingNote campaign={c} onEnding={onEnding} onAgain={onAgain} />
         <div>
           <p className="f-kicker flex flex-wrap items-center gap-2">
-            {chapterName(q.order)} <QuestStatus mark={mark} />
+            {chapterName(q.id)} <QuestStatus mark={mark} />
           </p>
           <h2 className={`f-title leading-tight ${sideways ? 'text-[1.25rem]' : 'text-[1.6rem] max-[400px]:text-[1.4rem]'}`}>{t(`quest.${q.id}.title`)}</h2>
         </div>
@@ -55,12 +56,19 @@ export function QuestSheet({ campaign: c, quest: q, mark, sideways, onStart, onV
         )}
       </div>
       <div className={`flex gap-1.5 px-5 pt-1.5 pb-5 sm:px-6 ${sideways ? '' : 'flex-col'}`}>
-        {/* (a quest won already asks for nothing: what glows is what waits) */}
-        <button className={`f-btn min-w-0 flex-1 ${done ? '' : 'f-btn-ember'} ${sideways ? '!min-h-12' : done ? '!min-h-11' : '!min-h-[3.25rem] text-[1.02rem]'}`} disabled={!open} onClick={() => onStart(q.id)}>
-          {!open && <Icon name="lock" size={16} />}
-          {done ? t('campaign.replay') : open ? t('campaign.start') : t('campaign.locked')}
-        </button>
-        {at && open && !done && c.completed.length > 0 && (
+        {/* (a quest won already asks for nothing: what glows is what waits; outside Harrow Vale a chapter is walked to, by the land's roads and rules) */}
+        {byRoad ? (
+          <button className={`f-btn f-btn-ember min-w-0 flex-1 ${sideways ? '!min-h-12' : '!min-h-[3.25rem] text-[1.02rem]'}`} onClick={() => onVale(at)}>
+            <Icon name="boots" size={18} />
+            {t('campaign.road')}
+          </button>
+        ) : (
+          <button className={`f-btn min-w-0 flex-1 ${done ? '' : 'f-btn-ember'} ${sideways ? '!min-h-12' : done ? '!min-h-11' : '!min-h-[3.25rem] text-[1.02rem]'}`} disabled={!open} onClick={() => onStart(q.id)}>
+            {!open && <Icon name="lock" size={16} />}
+            {done ? t('campaign.replay') : open ? t('campaign.start') : t('campaign.locked')}
+          </button>
+        )}
+        {at && open && !done && !byRoad && c.completed.length > 0 && (
           <button className={`f-btn ${sideways ? 'f-btn-icon !h-auto' : '!min-h-11'}`} onClick={() => onVale(at)} aria-label={t('campaign.travel')} title={t('campaign.travel')}>
             <Icon name="boots" size={16} />
             {!sideways && t('campaign.travel')}

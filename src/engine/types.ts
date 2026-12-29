@@ -373,6 +373,8 @@ export interface MonsterPlacement {
   /** When body drops to this value or below the first time, the boss enters phase 2. */
   phase2At?: number;
   phase2Summon?: MonsterType[];
+  /** Phase 2 begins elsewhere: it goes to ground and comes up near this tile. Text: `<name>.lair`. */
+  lair?: [number, number];
   /** The boss's move, and the one it changes to in phase 2 (none: its name's or its kind's, content/bosses.ts). */
   move?: MoveId;
   move2?: MoveId;
@@ -552,7 +554,8 @@ export interface QuestDef {
   props?: PropDef[];
   /** Terrain rectangles (w, h default 1). */
   terrain?: TerrainDef[];
-  companion?: { x: number; y: number };
+  /** `figure`: who they are to look at, when it is somebody else than the usual captive. */
+  companion?: { x: number; y: number; figure?: 'rootsinger' };
   objective: Objective;
   wanderer: MonsterType;
   triggers?: TriggerDef[];

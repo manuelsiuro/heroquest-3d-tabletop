@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { QUESTS } from '../../src/content/quests';
+import { CHAPTERS } from '../../src/content/quests';
 import { WORLD_QUESTS } from '../../src/content/world/quests';
 import { rng } from '../../src/lib/math';
 import { getBundledScenarios } from '../../src/scenario/bundled';
@@ -63,7 +63,7 @@ function fullQuest() {
 describe('scenario JSON', () => {
   it('reads back every quest the editor can hold', () => {
     const quests = [
-      ...QUESTS.map((q) => importCampaignQuest(q.id)!.quest),
+      ...[...CHAPTERS.keys()].map((id) => importCampaignQuest(id)!.quest),
       ...getBundledScenarios().flatMap((p) => p.chapters.map((c) => c.quest)),
       ...[...WORLD_QUESTS.keys()].map((id) => importCampaignQuest(id)!.quest),
       ...PLACE_TEMPLATES.map((p) => p.chapter.quest),

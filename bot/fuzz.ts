@@ -7,13 +7,14 @@ import { BOND, PAIR_IDS } from '../src/content/bonds';
 import { delveId, isDelve, type DelveSize } from '../src/content/delve/spec';
 import { FINDS, type FindId } from '../src/content/finds/finds';
 import { FIND_SLOTS } from '../src/content/finds/powers';
-import { QUESTS, questById } from '../src/content/quests';
+import { CHAPTERS, questById } from '../src/content/quests';
 import { SKILLS } from '../src/content/skills';
 import { SPELLS } from '../src/content/spells';
 import { BELT_TARGET } from '../src/content/items';
 import { HEROES } from '../src/content/heroes';
 import { placeQuestId, wildId, WILDS } from '../src/content/world/ids';
 import { WORLD_QUESTS } from '../src/content/world/quests';
+import { regionOfQuest } from '../src/content/world/regions';
 import { questBonds } from '../src/engine/bonds';
 import { CAMPAIGN, classTalents } from '../src/content/growth';
 import { OATH_IDS } from '../src/content/reckoning';
@@ -45,8 +46,8 @@ import { BELT_ITEMS, DELVE_MUTATORS, DIFFICULTIES, RISE_STATS, type Action, type
 import { rng } from '../src/lib/math';
 import { kitFor } from './bot';
 
-type Rand = () => number;
-const pick = <T>(r: Rand, list: readonly T[]): T => list[Math.floor(r() * list.length)];
+export type Rand = () => number;
+export const pick = <T>(r: Rand, list: readonly T[]): T => list[Math.floor(r() * list.length)];
 
 /** Every kind of thing the hero may do now, a few of each (the interface offers no others). */
 function legalActions(s: GameState, r: Rand): Action[][] {
@@ -129,9 +130,11 @@ export function randomAction(s: GameState, r: Rand): Action | null {
 
 /** The kinds of action the rules may refuse though the interface offers them (with a message). */
 const REFUSABLE = new Set(['travel', 'wearFind', 'shedFind', 'giveFind']);
+/** What a piece is offered for all the same, so that using it tells why not (queries.ts `PIECE_USE`). */
+const EXPLAINED = new Set(['err.onBridge', 'err.noDarkRoom', 'err.offeringGold', 'err.ladderBlocked']);
 
 /** Every number a real one, nothing undefined (a save would drop it). */
-function badValue(v: unknown, at: string): string | null {
+export function badValue(v: unknown, at: string): string | null {
   if (typeof v === 'number') return Number.isFinite(v) ? null : `${at} is ${v}`;
   if (v === null || typeof v !== 'object') return typeof v === 'function' ? `${at} is a function` : null;
   for (const k in v) {
@@ -218,7 +221,7 @@ function ghosts(before: GameState, events: readonly GameEvent[]): string[] {
   return out;
 }
 
-const freeze = <T>(v: T): T => {
+export const freeze = <T>(v: T): T => {
   if (v !== null && typeof v === 'object' && !Object.isFrozen(v)) {
     Object.freeze(v);
     for (const k in v) freeze(v[k]);
@@ -257,6 +260,16 @@ export interface FuzzResult {
   actions: Action[];
 }
 
+/** What a company may remember as it sets out: one of Harrow Vale's pasts, or anything that people say and echoes answer in another land. */
+function pastOf(questId: string, r: Rand): readonly string[] {
+  const vale = PASTS[pick(r, ['none', 'good', 'other'] as const)];
+  const land = regionOfQuest(questId);
+  if (!land || land.id === 'vale') return vale;
+  const said = Object.values(land.talks).flatMap((nodes) => nodes.flatMap((n) => n.replies.flatMap((x) => x.facts ?? [])));
+  const often = r();
+  return [...new Set([...said, ...land.echoes.flatMap((e) => e.when?.has ?? [])])].filter(() => r() < often);
+}
+
 /** The start of game `g`: the company, its goods and the rules in force all come from the seed. */
 function fuzzStart({ questId, seed }: FuzzGame): GameState {
   const r = rng(seed * 7127 + 11);
@@ -280,7 +293,7 @@ function fuzzStart({ questId, seed }: FuzzGame): GameState {
     ...(r() < 0.4 ? { blessing: pick(r, BLESSING_IDS) } : {}),
     ...(seed % 2 ? { bonds: questBonds({ points: Object.fromEntries(PAIR_IDS.map((p, i) => [p, BOND.ranks[(seed + i) % 3]])), told: {} }) } : {}),
     ...(cycle > 1 && !isDelve(questId) ? { cycle, oaths: OATH_IDS.filter(() => r() < 0.3) } : {}),
-    facts: PASTS[pick(r, ['none', 'good', 'other'] as const)],
+    facts: pastOf(questId, r),
     hunt: pick(r, [0, 2, TROPHY.quest]),
   });
   // a random player dies young: most companies are sturdier than they should be
@@ -289,11 +302,11 @@ function fuzzStart({ questId, seed }: FuzzGame): GameState {
 }
 
 /** What a value holds, whatever the order of its fields (one emptied and filled again keeps its place, but not through a save). */
-const content = (v: unknown) =>
+export const content = (v: unknown) =>
   JSON.stringify(v, (_, o: unknown) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1))) : o));
 
 /** The first place where two values differ, and how. */
-function unlike(a: unknown, b: unknown, at = ''): string | null {
+export function unlike(a: unknown, b: unknown, at = ''): string | null {
   if (content(a) === content(b)) return null;
   if (a && b && typeof a === 'object' && typeof b === 'object')
     for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
@@ -323,7 +336,7 @@ export function fuzz(g: FuzzGame, steps: number, load: (s: GameState) => GameSta
       return fail(`${said} throws ${(e as Error).stack}`);
     }
     if (next.error) {
-      if (!REFUSABLE.has(act.a) && next.error !== 'err.onBridge') return fail(`${said} is offered and refused: ${next.error}`);
+      if (!REFUSABLE.has(act.a) && !EXPLAINED.has(next.error)) return fail(`${said} is offered and refused: ${next.error}`);
       if (next.state !== s || next.events.length) return fail(`${said} is refused and changes something`);
     }
     res.done[act.a] = (res.done[act.a] ?? 0) + 1;
@@ -363,11 +376,11 @@ export function fuzz(g: FuzzGame, steps: number, load: (s: GameState) => GameSta
   return res;
 }
 
-/** Game number `n` of the fuzzer: every written quest, delve floor, place and ambush comes round. */
+/** Game number `n` of the fuzzer: every written quest of every land, delve floor, place and ambush comes round. */
 export function fuzzGame(n: number): FuzzGame {
   const r = rng(n * 31 + 5);
   const kind = n % 4;
-  if (kind === 0) return { questId: pick(r, QUESTS).id, seed: n };
+  if (kind === 0) return { questId: pick(r, [...CHAPTERS.keys()]), seed: n };
   if (kind === 1) {
     const floors = 1 + Math.floor(r() * 3);
     return { questId: delveId({ size: pick<DelveSize>(r, ['long', 'long', 'long', 'vast']), floors, floor: Math.floor(r() * floors), seed: 1 + Math.floor(n / 4) }), seed: n };

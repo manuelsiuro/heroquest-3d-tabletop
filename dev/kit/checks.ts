@@ -306,14 +306,14 @@ type Hash = { all: string; count: number; geo: string; mat: string; xf: string }
 const scene: Check = {
   id: 'scene',
   title: 'Scene fingerprint',
-  about: "Builds every quest's 3D world, the title scene and the menus' hall at high and low quality, and hashes geometry, materials, textures, lights and placement. The same hashes as the baseline mean the 3D world did not change.",
+  about: "Builds every chapter's 3D world, of all five lands, the title scene and the menus' hall at high and low quality, and hashes geometry, materials, textures, lights and placement. The same hashes as the baseline mean the 3D world did not change.",
   where: 'browser',
   async run(ctx) {
     const build = async (what: string) => {
       ctx.progress(what);
       const f = frame(ctx, '/dev/sceneHash.html', 800, 500, 240);
       try {
-        return (await message<{ hashes: Record<string, Hash> }>('scene-hashes', ctx.signal, 180_000)).hashes;
+        return (await message<{ hashes: Record<string, Hash> }>('scene-hashes', ctx.signal, 480_000)).hashes;
       } finally {
         f.dispose();
       }

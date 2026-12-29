@@ -2,6 +2,8 @@
 // left, the war table (menuTable.ts) off to the right.
 
 import * as THREE from 'three';
+import type { RegionId } from '../content/world/region';
+import { REGIONS } from '../content/world/regions';
 import type { HeroClass } from '../engine/types';
 import type { Quality } from './types';
 import { mergePlain, plain } from './geometry';
@@ -19,18 +21,20 @@ export interface MenuState {
   quest: number | null;
   /** One mark per quest, in campaign order. */
   marks: QuestMark[];
+  /** The land whose map lies on the war table. */
+  land: RegionId;
   /** Where the subject sits on screen, as a fraction from the centre (x right, y down). */
   shift: [number, number];
 }
 
-export const INITIAL_MENU_STATE: MenuState = { stage: 'gate', hero: null, quest: null, marks: [], shift: [0, 0] };
+export const INITIAL_MENU_STATE: MenuState = { stage: 'gate', hero: null, quest: null, marks: [], land: 'vale', shift: [0, 0] };
 
 /**
- * Map spots of the quests, in campaign order (u right, v down the sheet): a road winding down
+ * Map spots of Harrow Vale's quests, in campaign order (u right, v down the sheet): a road winding down
  * the sheet, right along the top, back left through the middle, right again along the foot.
  * One per quest (a test checks).
  */
-export const SITES: Array<[number, number]> = [
+export const SITES: ReadonlyArray<readonly [number, number]> = [
   [0.13, 0.24],
   [0.31, 0.31],
   [0.5, 0.22],
@@ -42,6 +46,16 @@ export const SITES: Array<[number, number]> = [
   [0.33, 0.84],
   [0.6, 0.8],
 ];
+
+/** A spot of a land on its sheet: its own map, inside the sheet's frame. */
+export function onSheet(land: RegionId, x: number, y: number): [number, number] {
+  const { w, h } = REGIONS[land].sheet;
+  return [0.07 + (x / w) * 0.86, 0.12 + (y / h) * 0.8];
+}
+
+/** Where a land's chapters lie on the war table. Down in Varnhold they have a drawing of their own; elsewhere, their places on the map. */
+export const sitesOf = (land: RegionId): ReadonlyArray<readonly [number, number]> =>
+  land === 'vale' ? SITES : REGIONS[land].chapters.map((q) => { const { x, y } = Object.values(REGIONS[land].places).find((p) => p.story === q.id)!; return onSheet(land, x, y); });
 
 export interface StageCtx {
   scene: THREE.Object3D;

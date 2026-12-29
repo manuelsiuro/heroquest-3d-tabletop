@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { OrderId } from '../../content/orders';
-import { QUESTS } from '../../content/quests';
 import { cycleOf } from '../../content/reckoning';
 import type { PlaceId } from '../../content/world/places';
+import { regionIn } from '../../content/world/regions';
 import { Campaign, unlockedQuests } from '../../engine/campaign';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
@@ -18,6 +18,7 @@ import { untried } from '../camp/untried';
 import { inFieldOrDialog, useWindowKeys } from '../components/hooks';
 import { Icon } from '../forge/icons';
 import { ScreenHeader } from '../forge/screen';
+import { landName, storyKicker, storyName } from '../lands';
 import { LogButton, type LogOpener } from '../log/LogButton';
 import { SpellBookButton } from '../market/SpellBook';
 import { PouchChip } from '../orders/PouchChip';
@@ -25,13 +26,13 @@ import { ReckoningButton } from '../reckoning/ReckoningButton';
 import { useMenuStage, useShort } from '../stage/menuStage';
 import { companyTitle } from '../text';
 
-/** The war table: the descent drawn on a map, one marker per quest. */
+/** The war table: the campaign's land drawn on a map, one marker per chapter. */
 export function CampaignScreen(props: {
   campaign: Campaign;
   onStart(id: string): void;
   /** `order`: to that order, at its trader. */
   onMarket(order?: OrderId): void;
-  /** Out of the vaults, onto the vale's map (`to`: looking at this place). */
+  /** Out onto the land's map (`to`: looking at this place). */
   onVale(to?: PlaceId): void;
   /** The last choice once the king has fallen, and the ending to read again. */
   onEnding(): void;
@@ -49,17 +50,18 @@ export function CampaignScreen(props: {
   useLang();
   const c = props.campaign;
   const fresh = untried(c);
+  const { id: land, chapters } = regionIn(c);
   const unlocked = unlockedQuests(c);
-  const firstOpen = QUESTS.find((q) => !c.completed.includes(q.id))?.id ?? QUESTS[QUESTS.length - 1].id;
+  const firstOpen = chapters.find((q) => !c.completed.includes(q.id))?.id ?? chapters[chapters.length - 1].id;
   const [sel, setSel] = useState(firstOpen);
-  const idx = QUESTS.findIndex((qq) => qq.id === sel);
-  const q = QUESTS[idx];
+  const idx = chapters.findIndex((qq) => qq.id === sel);
+  const q = chapters[idx];
   const mark = (id: string): QuestMark => (c.completed.includes(id) ? 'done' : unlocked.includes(id) ? 'open' : 'locked');
-  const tall = useMenuStage('map', { quest: idx, marks: QUESTS.map((qq) => mark(qq.id)), wide: [-0.04, 0.03], tall: [0, -0.3] });
+  const tall = useMenuStage('map', { quest: idx, marks: chapters.map((qq) => mark(qq.id)), land, wide: [-0.04, 0.03], tall: [0, -0.3] });
 
   const short = useShort();
   const sideways = short && !tall;
-  // ten quests: the chosen one scrolls into view in the side list (landscape phones show a few at a time)
+  // the chosen one scrolls into view in the side list (landscape phones show a few at a time)
   const listRef = useRef<HTMLOListElement>(null);
   useEffect(() => {
     listRef.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
@@ -74,12 +76,12 @@ export function CampaignScreen(props: {
     const d = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
     if (!d) return;
     e.preventDefault();
-    choose(QUESTS[Math.min(QUESTS.length - 1, Math.max(0, idx + d))].id);
+    choose(chapters[Math.min(chapters.length - 1, Math.max(0, idx + d))].id);
   });
 
   const tools = (
     // (a narrow phone has no room for all four beside the title: two by two)
-    <div className={`pointer-events-auto flex gap-2 ${sideways ? '' : 'max-[430px]:grid max-[430px]:grid-cols-2'}`} style={{ paddingTop: 'calc(var(--safe-top) + 12px)' }}>
+    <div className={`pointer-events-auto flex shrink-0 gap-2 ${sideways ? '' : 'max-[430px]:grid max-[430px]:grid-cols-2'}`} style={{ paddingTop: 'calc(var(--safe-top) + 12px)' }}>
       {sideways && !fresh && (
         <button className="f-btn" onClick={() => props.onMarket()}>
           <Icon name="coin" size={18} />
@@ -90,9 +92,9 @@ export function CampaignScreen(props: {
       {sideways && !fresh && <CampfireButton icon campaign={c} onChange={props.onCampaign} />}
       {!fresh && (
         <>
-          <button className={`f-btn ${sideways ? 'f-btn-icon' : 'max-sm:w-[2.875rem] max-sm:!px-0'}`} onClick={() => props.onVale()} aria-label={t('vale.camp')} title={t('vale.camp')}>
+          <button className={`f-btn ${sideways ? 'f-btn-icon' : 'max-sm:w-[2.875rem] max-sm:!px-0'}`} onClick={() => props.onVale()} aria-label={landName(land)} title={landName(land)}>
             <Icon name="boots" size={18} />
-            {!sideways && <span className="max-sm:hidden">{t('vale.camp')}</span>}
+            {!sideways && <span className="max-sm:hidden">{landName(land)}</span>}
           </button>
           <LogButton {...props.log} />
         </>
@@ -132,15 +134,15 @@ export function CampaignScreen(props: {
         <div className="f-wash-b absolute inset-x-0 bottom-0 h-[74%]" />
         <div className="relative flex items-start justify-between gap-2 px-4">
           {/* what rests on the company hangs under the title: the bottom is full */}
-          <div className="flex min-w-0 flex-col items-start gap-2">
-            <ScreenHeader kicker={t('menu.campaign')} title={t('campaign.title')} onBack={props.onBack} />
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+            <ScreenHeader kicker={storyKicker(land)} title={storyName(land)} onBack={props.onBack} />
             <div className="flex flex-wrap gap-2">{carried}</div>
           </div>
           {tools}
         </div>
         <div className="flex-1" />
         <div className="relative flex max-h-[74%] flex-col gap-2 px-3" style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)' }}>
-          <QuestChips sel={sel} mark={mark} onPick={choose} />
+          <QuestChips chapters={chapters} label={storyName(land)} sel={sel} mark={mark} onPick={choose} />
           {detail}
           {waits && waiting}
           <div className="flex justify-center">{company}</div>
@@ -156,8 +158,8 @@ export function CampaignScreen(props: {
         className={`absolute top-0 bottom-0 left-0 flex flex-col pl-6 ${short ? 'w-[min(20.625rem,33%)] gap-1' : 'w-[min(20.625rem,28%)] gap-4'}`}
         style={{ paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}
       >
-        <ScreenHeader kicker={companyTitle(cycleOf(c)) ?? t('menu.campaign')} title={t('campaign.title')} onBack={props.onBack} />
-        <div className="scroll-y min-h-0 flex-1"><QuestList list={listRef} sel={sel} mark={mark} short={short} onPick={choose} /></div>
+        <ScreenHeader kicker={companyTitle(cycleOf(c)) ?? storyKicker(land)} title={storyName(land)} onBack={props.onBack} />
+        <div className="scroll-y min-h-0 flex-1"><QuestList chapters={chapters} label={storyName(land)} list={listRef} sel={sel} mark={mark} short={short} onPick={choose} /></div>
       </div>
       {short && carried && <div className="absolute left-[35%] flex gap-2" style={{ bottom: 'calc(var(--safe-bottom) + 10px)' }}>{carried}</div>}
       {!short && (

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { QUESTS } from '../../src/content/quests';
+import { CHAPTERS } from '../../src/content/quests';
+import { REGION_LIST } from '../../src/content/world/regions';
 import { validateQuest } from '../../src/engine/validate';
 import { playQuest } from '../../bot/bot';
 import { BUNDLED_SCENARIOS, getBundledScenarios } from '../../src/scenario/bundled';
@@ -18,9 +19,8 @@ describe('the bundled scenarios', () => {
     expect(french.filter((s) => /\b(vous|votre|vos)\b|[a-z]{2}ez\b/i.test(s))).toEqual([]);
   });
 
-  it('provides 10 unique scenario packs covering all 10 biomes under ground and all 6 objectives', () => {
-    expect(BUNDLED_SCENARIOS).toHaveLength(10);
-    const campaignIds = new Set(QUESTS.map((q) => q.id));
+  it('provides unique scenario packs covering all 10 biomes under ground, the lands beyond the vale and all 7 objectives', () => {
+    expect(BUNDLED_SCENARIOS).toHaveLength(14);
     const packIds = new Set<string>();
     const questIds = new Set<string>();
     const biomes = new Set<string>();
@@ -31,7 +31,7 @@ describe('the bundled scenarios', () => {
       packIds.add(pack.id);
       const q = pack.chapters[0].quest;
       expect(questIds.has(q.id)).toBe(false);
-      expect(campaignIds.has(q.id)).toBe(false);
+      expect(CHAPTERS.has(q.id)).toBe(false);
       questIds.add(q.id);
       biomes.add(q.biome);
       objectives.add(q.objective.kind);
@@ -40,7 +40,8 @@ describe('the bundled scenarios', () => {
     for (const b of ALL_BIOMES.filter((b) => !isOpenAir(b))) {
       expect(biomes.has(b)).toBe(true);
     }
-    for (const obj of ['escape', 'retrieve', 'slayEscape', 'seal', 'rescue', 'slay']) {
+    for (const { id, lands } of REGION_LIST) if (id !== 'vale') expect(lands.some((l) => biomes.has(l)), id).toBe(true);
+    for (const obj of ['escape', 'retrieve', 'slayEscape', 'seal', 'rescue', 'slay', 'hold']) {
       expect(objectives.has(obj)).toBe(true);
     }
   });
@@ -69,7 +70,7 @@ describe('the bundled scenarios', () => {
     expect(failures, failures.join('\n')).toEqual([]);
   });
 
-  it('achieves healthy AI-bot balance across all 10 scenarios (5 seeds each)', () => {
+  it('achieves healthy AI-bot balance across all the scenarios (5 seeds each)', () => {
     const summary: string[] = [];
     const low: string[] = [];
     for (const pack of getBundledScenarios()) {

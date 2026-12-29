@@ -1,10 +1,10 @@
 // What the bot makes of a boss's announced move (engine/traits/omens.ts): it leaves the tiles, or
-// stands by the one friend the move is aimed at. Breaking one is among its actions (actions.ts).
+// stands by the one friend the move is aimed at, or stays where it is. Breaking one is among its actions (actions.ts).
 
 import { cheb } from '../src/engine/board';
 import { lineOfSight } from '../src/engine/los';
 import { activeHero, boardOfState, onBoard, reachable, steady } from '../src/engine/queries';
-import { omenHeroes, omens } from '../src/engine/traits/omens';
+import { omenHavens, omenHeroes, omens } from '../src/engine/traits/omens';
 import type { GameState, HeroState, MonsterState } from '../src/engine/types';
 import { hazardsOn } from './plan';
 import { act, type BotRun, moveTo } from './run';
@@ -13,7 +13,13 @@ import { act, type BotRun, moveTo } from './run';
 const falling = (s: GameState): MonsterState[] => omens(s).filter((m) => m.omen!.due <= s.round);
 
 /** The tiles marked to be struck at the end of this round. */
-export const markedNow = (s: GameState): Set<number> => new Set(falling(s).flatMap((m) => m.omen!.tiles));
+export const markedNow = (s: GameState): Set<number> => new Set(falling(s).flatMap((m) => (omenHavens(m).length ? [] : m.omen!.tiles)));
+
+/** The hero stands where a move about to fall spares only those who have not left their tile. */
+export function staysPut(s: GameState, h: HeroState): boolean {
+  const i = h.y * boardOfState(s).w + h.x;
+  return onBoard(h) && falling(s).some((m) => omenHavens(m).includes(i));
+}
 
 /** A hold does something for the company there: any foe but a boss, or a boss with a move to lose. */
 export const worthHolding = (s: GameState, m: MonsterState): boolean => !m.boss || (m.omen !== undefined && !steady(s, m));

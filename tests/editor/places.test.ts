@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { QUESTS } from '../../src/content/quests';
+import { CHAPTERS } from '../../src/content/quests';
 import { WORLD_QUESTS } from '../../src/content/world/quests';
 import { bandOf } from '../../src/engine/casting';
 import { folkOf } from '../../src/engine/queries';
@@ -13,7 +13,7 @@ import { copyOf, parseFragment } from '../../editor/core/fragment';
 import { duplicate, lay, misfit } from '../../editor/core/laying';
 import { countObjects, shiftBy } from '../../editor/core/objects';
 import { autoCropMap, createBlankChapter, createBlankQuest, createBlankScenario, isRoomChar, resizeMap, shiftMap } from '../../editor/core/grid';
-import { entitiesAtTile, eraseAtTile, moveDoor, moveTriggerSpawn, placeMonster, updateTriggerSpawn } from '../../editor/core/ops';
+import { entitiesAtTile, eraseAtTile, moveCompanion, moveDoor, moveTriggerSpawn, placeMonster, updateTriggerSpawn } from '../../editor/core/ops';
 import { badScenery, moveFolk, moveScenery, placeFolk, placeScenery, removeScenery, rotateScenery, setPeaceful, updateFolk, updateScenery } from '../../editor/core/places';
 import { moveObjects, objectsIn, removeSelected, turnArea } from '../../editor/core/selecting';
 import { PLACE_TEMPLATES } from '../../editor/core/placeTemplates';
@@ -90,7 +90,7 @@ describe('villagers on the map', () => {
     expect(here()).toEqual(['innkeeper']);
     reg.dispose();
     // a chapter keeps them only where its board answers to them (content/world/echoes.ts)
-    for (const q of QUESTS) {
+    for (const q of CHAPTERS.values()) {
       const s = createGame(q, freshParty(), 1, { facts: ['a'] });
       expect(s.facts).toEqual(s.echoes ? ['a'] : undefined);
     }
@@ -222,7 +222,14 @@ describe('settings, templates and files', () => {
     }
   });
 
-  it('opens the places of the vale as scenarios of their own, in both languages', () => {
+  it('keeps the villager a companion is when they are moved', () => {
+    const { quest } = importCampaignQuest('weepingwood')!;
+    const { x, y, figure } = quest.companion!;
+    expect(figure).toBe('rootsinger');
+    expect(moveCompanion(quest, x, y)).toEqual(quest);
+  });
+
+  it('opens the places of every land as scenarios of their own, in both languages', () => {
     for (const id of WORLD_QUESTS.keys()) {
       const ch = importCampaignQuest(id)!;
       expect(ch.quest).not.toHaveProperty('world');
@@ -233,7 +240,7 @@ describe('settings, templates and files', () => {
   });
 
   it('exports a quest to TypeScript without losing any of it', () => {
-    const all = [...QUESTS, ...WORLD_QUESTS.values(), ...PLACE_TEMPLATES.map((p) => p.chapter.quest)];
+    const all = [...CHAPTERS.values(), ...WORLD_QUESTS.values(), ...PLACE_TEMPLATES.map((p) => p.chapter.quest)];
     for (const q of all) expect(evaluated(q), q.id).toEqual(JSON.parse(JSON.stringify(q)));
   });
 });

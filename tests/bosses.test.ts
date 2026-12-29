@@ -7,11 +7,11 @@ import { runEnemyPhase } from '../src/engine/ai';
 import { previewAttack, previewSpell } from '../src/engine/combatPreview';
 import { damageMonster, resolveAttack } from '../src/engine/combat';
 import { hold, pin } from '../src/engine/hold';
-import { beltTargets, boardOfState, canUse, pinned, steady } from '../src/engine/queries';
+import { beltTargets, boardOfState, canUse, isFree, pinned, steady } from '../src/engine/queries';
 import { spellTargets } from '../src/engine/spells';
 import { omenHeroes, omenTiles, plotOmen } from '../src/engine/traits/omens';
 import { terrainCode } from '../src/engine/queries';
-import type { GameState, MonsterState } from '../src/engine/types';
+import type { GameState, HeroClass, MonsterState } from '../src/engine/types';
 import { mendGame } from '../src/game/saveCheck';
 import { hasKey } from '../src/i18n';
 import { ASHGATE, THRONE } from './fixtures/quests';
@@ -144,6 +144,62 @@ describe('an announced move', () => {
     expect(of(foesAct(s), 'signature')).toHaveLength(0);
     const ev = foesAct(s);
     expect(of(ev, 'damage').filter((e) => e.to.kind === 'hero').length).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe('the lands’ bosses', () => {
+  const announced = (move: MoveId, ...at: Array<[HeroClass, number, number]>) => {
+    const { s, m } = arena(move);
+    for (const [id, x, y] of at) place(s, id, x, y);
+    announce(s, m);
+    return { s, m, has: (x: number, y: number) => omenTiles(s, m).includes(tile(s, x, y)), caught: () => omenHeroes(s, m).map((h) => h.id).sort() };
+  };
+
+  it('mark rings, stars, rows, a side, or the foot of the walls', () => {
+    const waves = announced('bellRings', ['sellsword', 13, 5]);
+    expect([waves.has(13, 5), waves.has(15, 3), waves.has(13, 4), waves.has(13, 6)]).toEqual([true, true, false, false]);
+    const star = announced('eightArms', ['sellsword', 15, 5]);
+    expect([star.has(15, 5), star.has(13, 6), star.has(14, 5)]).toEqual([true, true, false]);
+    const beam = announced('lightCrosses', ['sellsword', 15, 5], ['ranger', 13, 6]);
+    expect([beam.has(11, 5), beam.has(13, 6), beam.has(13, 4)]).toEqual([true, true, false]);
+    const side = announced('dialTurns', ['sellsword', 13, 5]);
+    expect([side.has(13, 5), side.has(15, 4), side.has(15, 3), side.has(13, 2)]).toEqual([true, true, false, false]);
+    // (what falls along the walls spares just what the open floor's moves take)
+    const { s, m } = arena('letsGo');
+    place(s, 'sellsword', 13, 4);
+    announce(s, m);
+    const out = omenTiles(s, m);
+    Object.assign(m, { move: 'inTheWood', omen: undefined, did: {} });
+    s.round += 9;
+    const nook = s.explored.findIndex((_, i) => !out.includes(i) && isFree(s, boardOfState(s), i % boardOfState(s).w, Math.floor(i / boardOfState(s).w)) && Math.abs((i % boardOfState(s).w) - 13) + Math.abs(Math.floor(i / boardOfState(s).w) - 3) < 5);
+    place(s, 'ranger', nook % boardOfState(s).w, Math.floor(nook / boardOfState(s).w));
+    announce(s, m);
+    expect(omenTiles(s, m)).toContain(nook);
+    expect(omenTiles(s, m).filter((i) => out.includes(i))).toEqual([]);
+  });
+
+  it('strike those who stand alone, or those who stand together, as they stand when it falls', () => {
+    const apart = announced('coldComesIn', ['sellsword', 13, 5], ['ranger', 14, 5], ['runesmith', 11, 4]);
+    expect(apart.caught()).toEqual(['runesmith']);
+    place(apart.s, 'runesmith', 12, 4);
+    expect(apart.caught()).toEqual([]);
+    const together = announced('noWhispering', ['sellsword', 13, 5], ['ranger', 14, 5], ['runesmith', 11, 3]);
+    expect(together.caught()).toEqual(['ranger', 'sellsword']);
+    place(together.s, 'ranger', 15, 5);
+    expect(together.caught()).toEqual([]);
+    // nobody stands together: nothing to announce
+    expect(announced('noWhispering', ['sellsword', 13, 5]).m.omen).toBeUndefined();
+  });
+
+  it('spare whoever has not left their tile, or is back on it, and the save keeps it', () => {
+    const { s, m, caught } = announced('nothingStirs', ['sellsword', 13, 5], ['ranger', 15, 5]);
+    expect([caught(), omenTiles(s, m)]).toEqual([[], []]);
+    place(s, 'sellsword', 13, 4);
+    expect(caught()).toEqual(['sellsword']);
+    expect(omenTiles(s, m)).toEqual([tile(s, 13, 4)]);
+    expect(mendGame(structuredClone(s))!.monsters.find((x) => x.id === m.id)!.omen).toEqual(m.omen);
+    place(s, 'sellsword', 13, 5);
+    expect(caught()).toEqual([]);
   });
 });
 

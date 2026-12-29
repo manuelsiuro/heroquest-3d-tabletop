@@ -1,8 +1,10 @@
-// The war table: a drawn map of the descent with a marker per quest, lit by candles.
+// The war table: a drawn map of the campaign's land with a marker per chapter, lit by candles.
 import * as THREE from 'three';
+import { makeCanvas } from './canvas';
 import { glowMaterial, metalMaterial, paintMaterial, woodMaterial } from './materials';
 import { drawMap, MAP_D, MAP_W } from './menuMapSheet';
-import { mergeAll, type QuestMark, SITES, type Stage, type StageCtx } from './menuStages';
+import { mergeAll, type QuestMark, SITES, sitesOf, type Stage, type StageCtx } from './menuStages';
+import type { RegionId } from '../content/world/region';
 
 /** Where it stands in the title scene's world. */
 const TABLE = new THREE.Vector3(20, 0, 9.5);
@@ -14,11 +16,11 @@ export function buildMap(ctx: StageCtx): Stage {
   group.name = 'war-table';
   ctx.scene.add(group);
   addTable(ctx, group);
-  addSheet(ctx, group);
+  const drawSheet = addSheet(ctx, group);
   addCandles(ctx, group);
 
   // a marker per quest: dark iron token (locked), glowing ember stone (open), red wax seal (done)
-  const siteWorld = SITES.map(([u, v]) => new THREE.Vector3(TABLE.x + (u - 0.5) * MAP_W, TABLE_H, TABLE.z + (v - 0.5) * MAP_D));
+  const siteWorld = SITES.map(() => new THREE.Vector3());
   const tokenGeo = own(new THREE.CylinderGeometry(0.1, 0.11, 0.05, 14));
   const gemGeo = own(new THREE.OctahedronGeometry(0.1, 0));
   const sealGeo = own(new THREE.CylinderGeometry(0.14, 0.15, 0.035, 16));
@@ -30,6 +32,7 @@ export function buildMap(ctx: StageCtx): Stage {
   const markers = siteWorld.map((p) => {
     const g = new THREE.Group();
     g.position.copy(p);
+    g.visible = false;
     const token = new THREE.Mesh(tokenGeo, tokenMat);
     token.position.y = 0.025;
     const gem = new THREE.Mesh(gemGeo, gemMat);
@@ -42,8 +45,22 @@ export function buildMap(ctx: StageCtx): Stage {
     for (const m of [token, gem, seal]) m.castShadow = true;
     g.add(token, gem, seal, ring);
     group.add(g);
-    return { token, gem, seal, ring };
+    return { g, token, gem, seal, ring };
   });
+  /** The land on the table (null: none yet). No land has more chapters than there are markers. */
+  let land: RegionId | null = null;
+  const lay = (next: RegionId) => {
+    if (land === next) return;
+    land = next;
+    drawSheet(next);
+    const sites = sitesOf(next);
+    markers.forEach((m, i) => {
+      m.g.visible = i < sites.length;
+      if (!sites[i]) return;
+      const [u, v] = sites[i];
+      m.g.position.copy(siteWorld[i].set(TABLE.x + (u - 0.5) * MAP_W, TABLE_H, TABLE.z + (v - 0.5) * MAP_D));
+    });
+  };
   let focusIdx: number | null = null;
   const setMarks = (marks: QuestMark[], focus: number | null) => {
     focusIdx = focus;
@@ -71,7 +88,10 @@ export function buildMap(ctx: StageCtx): Stage {
       }
       return { pos, look };
     },
-    apply: (s) => setMarks(s.marks, s.quest),
+    apply(s) {
+      lay(s.land);
+      setMarks(s.marks, s.quest);
+    },
     update(_dt, t) {
       markers.forEach((m, i) => {
         if (m.gem.visible) {
@@ -116,9 +136,9 @@ function addTable({ own, quality }: StageCtx, group: THREE.Group) {
   group.add(m);
 }
 
-/** The map on the table, its ends rolled. */
-function addSheet({ own }: StageCtx, group: THREE.Group) {
-  const tex = own(new THREE.CanvasTexture(drawMap()));
+/** The map on the table, its ends rolled; gives what draws a land on it. */
+function addSheet({ own }: StageCtx, group: THREE.Group): (land: RegionId) => void {
+  const tex = own(new THREE.CanvasTexture(makeCanvas(2, 2)[0]));
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   const sheet = new THREE.Mesh(own(new THREE.PlaneGeometry(MAP_W, MAP_D).rotateX(-Math.PI / 2)), own(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92 })));
@@ -134,6 +154,12 @@ function addSheet({ own }: StageCtx, group: THREE.Group) {
     m.castShadow = true;
     group.add(m);
   }
+  return (land) => {
+    // (the first sheet is another size than the empty one: made anew on the card)
+    tex.dispose();
+    tex.image = drawMap(land);
+    tex.needsUpdate = true;
+  };
 }
 
 /** Candles at three corners, a dagger pinning the sheet, and the light they give. */

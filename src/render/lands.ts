@@ -269,7 +269,7 @@ export const LAND_DEFS: Record<Land, BiomeDef> = {
       trail: 'stepstone',
       land: { bank: 0.2, hill: 1.1, low: '#44542e', high: '#626c38', steep: '#54442f' },
       dress: 'greendeep',
-      trees: { treefern: 0.3, bigfern: 0.5, sprouts: 0.3 },
+      trees: { treefern: 0.24, bigfern: 0.42, sprouts: 0.24 },
       small: [{ kind: 'sprouts', share: 0.4, size: [0.7, 1.3] }, { kind: 'bigfern', share: 0.1, size: [0.45, 0.7] }, { kind: 'glowcap', share: 0.16, size: [0.8, 1.5], glow: true }],
       hours: {
         0: { background: 0xa8b48c, fog: 0xa8b48c, sky: 0xdce4b8, key: 0xffe0a0 },
@@ -306,7 +306,7 @@ export const LAND_DEFS: Record<Land, BiomeDef> = {
       trail: 'logs',
       land: { form: 'sunk', bank: 0.42, hill: 0.95, low: '#36442a', high: '#566238', steep: '#3a3426', water: { level: -0.12, where: 'under', shallow: '#22382c', deep: '#08120f', foam: 0 } },
       dress: 'mire',
-      trees: { lily: 0.62, reed: 0.42, bigfern: 0.08 },
+      trees: { lily: 0.55, reed: 0.3, bigfern: 0.08 },
       small: [{ kind: 'reed', share: 0.07, size: [0.5, 0.75] }, { kind: 'glowcap', share: 0.2, size: [0.8, 1.7], glow: true }, { kind: 'sprouts', share: 0.2, size: [0.7, 1.1] }],
       hours: {
         0: { background: 0x9ca48c, fog: 0x9ca48c, sky: 0xccd4b4, key: 0xffdca4 },

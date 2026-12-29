@@ -5,9 +5,12 @@ import type { FindId } from '../src/content/finds/finds';
 import { gradeOf } from '../src/content/finds/grades';
 import { RELICS } from '../src/content/finds/legends';
 import { OATH_IDS } from '../src/content/reckoning';
-import { QUESTS } from '../src/content/quests';
+import { REGION_IDS, type RegionId } from '../src/content/world/region';
+import { chaptersOf, REGIONS } from '../src/content/world/regions';
+import { endingKey } from '../src/content/world/regions/keys';
 import { fittingsOf } from '../src/content/trophies';
 import { devBridge } from '../src/dev/bridge';
+import { atChapter } from '../src/dev/lands';
 import { boardOfState } from '../src/engine/queries';
 import { newCampaign, risen, type Campaign } from '../src/engine/campaign';
 import type { Ctx } from '../src/engine/ctx';
@@ -30,7 +33,9 @@ const FINDS: Record<HeroClass, FindId[]> = {
   arcanist: ['worldheart_orb', 'acolytes_robe', 'scholars_ring', 'scribes_well', 'twin_tide_staff'],
 };
 
-/** A company with `won` chapters behind it, much told and much carried. */
+const VALE_CHAPTERS = REGIONS.vale.chapters;
+
+/** A company of Harrow Vale with `won` chapters behind it, much told and much carried. */
 function company(won: number): Campaign {
   const c = newCampaign();
   return risen(
@@ -38,7 +43,7 @@ function company(won: number): Campaign {
       campaignBonds(
         {
           ...c,
-          completed: QUESTS.slice(0, won).map((q) => q.id),
+          completed: VALE_CHAPTERS.slice(0, won).map((q) => q.id),
           world: { ...newWorld(), day: 47, facts: ['met:reeve', 'met:keeper', 'met:innkeeper', 'won:wolves', 'won:crown', 'stone:given', 'aldith:truth', 'wendle:told', 'built:palisade', 'built:roof'] },
           party: c.party.map((h, i) => ({ ...h, gold: 900 + i, finds: { ...h.finds, spare: FINDS[h.cls], deeds: i % 2 ? {} : { yewsong: RELICS.yewsong.n } } })),
         },
@@ -86,7 +91,7 @@ async function levels(audit: Audit) {
 
 /** The logbook's three pages, begun and full. */
 async function logbook(audit: Audit) {
-  for (const [name, c] of [['new', risen({ ...newCampaign(), completed: [QUESTS[0].id] })], ['full', company(8)]] as const) {
+  for (const [name, c] of [['new', risen({ ...newCampaign(), completed: [VALE_CHAPTERS[0].id] })], ['full', company(8)]] as const) {
     await camp(c);
     await later();
     await press(t('logbook.title'), 700);
@@ -177,23 +182,28 @@ async function journal(audit: Audit) {
   await toTitle();
 }
 
-/** The last choice, the epilogue, the closing page, and setting out again. */
-async function ending(audit: Audit) {
-  await camp(company(QUESTS.length));
-  await later();
-  await audit('camp: the story won');
+/** The last choice, the epilogue and the closing page, from the camp of a company that has won all. */
+async function lastPages(audit: Audit, land: RegionId) {
+  await audit(`camp, ${land}: the story won`);
   await press(t('ending.decideNow'), 2000);
-  await audit('last choice');
+  await audit(`last choice, ${land}: ${endingKey(REGIONS[land], 'open')}`);
   document.querySelectorAll<HTMLElement>('[role=radio]')[1].click();
   await wait(300);
-  await audit('last choice, chosen');
+  await audit(`last choice, ${land}: chosen`);
   await press(t('ending.decide'), 2500);
   for (let i = 0; i < 30 && !find(t('ending.on.camp')); i++) {
-    await audit(`epilogue: page ${i}`);
+    await audit(`epilogue, ${land}: page ${i}`);
     await press(find(t('ending.next')) ? t('ending.next') : t('ending.toCredits'), 900);
   }
   await wait(1200);
-  await audit('closing page');
+  await audit(`closing page, ${land}`);
+}
+
+/** The end of Harrow Vale's story, and setting out again. */
+async function ending(audit: Audit) {
+  await camp(company(VALE_CHAPTERS.length));
+  await later();
+  await lastPages(audit, 'vale');
   await press(t('ending.on.again'), 1500);
   for (const oath of document.querySelectorAll<HTMLElement>('fieldset button')) oath.click();
   await wait(300);
@@ -211,7 +221,7 @@ async function ending(audit: Audit) {
 
 /** The camp of a company that has begun again. */
 async function reckoning(audit: Audit) {
-  await camp(beginAgain(settleLedger(company(QUESTS.length), 'read'), OATH_IDS, 1766000000000));
+  await camp(beginAgain(settleLedger(company(VALE_CHAPTERS.length), 'read'), OATH_IDS, 1766000000000));
   await audit('camp: a Reckoning');
   await press(reckoningName(2));
   await readDown(audit, 'reckoning: its oaths');
@@ -223,7 +233,7 @@ async function vale(audit: Audit) {
   const c = company(6);
   devBridge.app!.setCampaign(c);
   await wait(400);
-  await press(t('vale.camp'), 5000);
+  await press(t('region.vale.name'), 5000);
   await later();
   if (dialog()) {
     await audit('vale: how the map works');
@@ -234,6 +244,41 @@ async function vale(audit: Audit) {
   await readDown(audit, 'vale: the company');
   await closeDialog();
   await toTitle();
+}
+
+/** Every other land: its map at the first chapters, its camp, its logbook and the end of its story. */
+async function otherLands(audit: Audit) {
+  for (const land of REGION_IDS.filter((id) => id !== 'vale')) {
+    for (const n of [0, 3]) {
+      devBridge.app!.go('vale', atChapter(company(2), land, n));
+      await wait(6000);
+      await later();
+      await audit(`${land}: its map, chapter ${n}`);
+      for (const p of document.querySelectorAll<HTMLElement>('button[data-place]')) {
+        p.click();
+        await wait(350);
+        await audit(`${land}: ${p.dataset.place}, chapter ${n}`);
+      }
+      await press(t('logbook.title'), 700);
+      await audit(`${land}: logbook, chapter ${n}`);
+      await closeDialog();
+    }
+    await toTitle();
+    await audit(`title: a company of ${land}`);
+    await camp(atChapter(company(2), land, 3));
+    await later();
+    for (const [i, q] of chaptersOf({ region: land }).entries()) {
+      document.querySelectorAll<HTMLElement>('ol .f-menu-item, [role=tablist] [role=tab]')[i]?.click();
+      await wait(300);
+      await audit(`camp, ${land}: ${q.id}`);
+    }
+    await toTitle();
+    await camp(atChapter(company(2), land, 99));
+    await later();
+    await lastPages(audit, land);
+    await toTitle();
+    await toTitle();
+  }
 }
 
 /** The boss alone with the company, its next move announced and part of the floor marked. */
@@ -309,5 +354,6 @@ export const STORY_LOOKS: Look[] = [
   ['ending', ending],
   ['reckoning', reckoning],
   ['vale', vale],
+  ['other lands', otherLands],
   ['boss', boss],
 ];

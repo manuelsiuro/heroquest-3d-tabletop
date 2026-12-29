@@ -102,7 +102,8 @@ export function gameFigures(s: GameState): string[] {
 
 // The figures of a quest are loaded before its world is built (FigureGate): these throw if one is not.
 export const createHeroRig = (cls: HeroClass, opts: RigOptions): Rig => createGltfRig(cls, opts, 'hero');
-export const createCompanionRig = (opts: RigOptions): Rig => createGltfRig('companion', opts, 'companion');
+/** The one a quest's company brings home, in the figure of `companionFigure`. */
+export const createCompanionRig = (opts: RigOptions, figure: ReturnType<typeof companionFigure> = 'companion'): Rig => (figure === 'captive' ? createCaptiveRig(opts) : createGltfRig(figure, opts, 'companion'));
 /** A Deep Vaults rescue's captive: a figure of its own, an old prisoner in rags and broken shackles (the written quest's companion is createCompanionRig). */
 export const createCaptiveRig = (opts: RigOptions): Rig => createGltfRig('captive', { ...opts, look: CAPTIVE_LOOK }, 'companion');
 export const createTraderRig = (id: TraderId, opts: RigOptions): Rig => createGltfRig(id, opts, 'companion');

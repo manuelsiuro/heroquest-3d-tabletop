@@ -32,7 +32,7 @@ const ROOTFAST: QuestDef = {
     '############################',
   ],
   themes: {  },
-  biome: 'village',
+  biome: 'greendeep',
   start: [[9, 16], [11, 16], [9, 17], [11, 17]],
   exit: [10, 18],
   doors: [],
@@ -104,7 +104,7 @@ const HIGHBOUGH: QuestDef = {
     '############################',
   ],
   themes: {  },
-  biome: 'village',
+  biome: 'greendeep',
   start: [[13, 17], [15, 17], [13, 18], [15, 18]],
   exit: [14, 19],
   doors: [],
@@ -252,6 +252,7 @@ const MOTHFIELD: QuestDef = {
   ],
   objective: { kind: 'slay', target: 'vesper' },
   wanderer: 'mourning_moth',
+  prize: 'vespers_veil',
   reward: 0,
 };
 

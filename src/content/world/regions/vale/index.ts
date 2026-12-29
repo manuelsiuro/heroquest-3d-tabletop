@@ -1,7 +1,7 @@
 // Harrow Vale, and fallen Varnhold east of it: the first land, and the campaign of the Hollow King.
 
 import { EPILOGUE, LEDGER_VOICE, LEDGER_WAYS, OPENING } from '../../../ending';
-import { RELIC_IDS } from '../../../finds/legends';
+import { LAND_RELICS } from '../../../finds/legends';
 import { ASHGATE } from '../../../quests/ashgate';
 import { LANTERNS } from '../../../quests/lanterns';
 import { CARTOGRAPHER } from '../../../quests/cartographer';
@@ -58,6 +58,6 @@ export const VALE: RegionDef = {
   tales: TALES,
   leads: LEADS,
   ending: { chapter: 'throne', fact: 'ledger', ways: LEDGER_WAYS.map((id) => ({ id, voice: LEDGER_VOICE[id] })), cards: EPILOGUE },
-  relics: RELIC_IDS,
+  relics: LAND_RELICS.vale,
   opening: OPENING,
 };

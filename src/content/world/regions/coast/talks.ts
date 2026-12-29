@@ -7,7 +7,7 @@
 // Nobody here lies. They stop talking a little too soon.
 
 import type { FolkId } from '../../folk';
-import { about, ahead, asIt, BYE, byOne, errand, favour, heardOf, hints, need, news } from '../../talkKit';
+import { about, ahead, asIt, BYE, byOne, errand, favour, heardOf, hints, legends, need, news, relic } from '../../talkKit';
 import type { Reply, TalkNode } from '../../talks';
 import { COAST_CHAPTERS, type COAST_FOLK } from './ids';
 
@@ -63,13 +63,14 @@ export const TALKS: Record<(typeof COAST_FOLK)[number], TalkNode[]> = {
     news('lampwright', 'green', ['won:wreckers'], ['won:brinehall']),
     news('lampwright', 'wick', ['won:lampfall'], ['won:wreckers']),
     heardOf('lampwright', 'lit', { has: ['lit:lampfall'] }),
-    ...errand('foglight', 200, { when: { has: ['won:ropewalk'] }, items: ['lantern_oil', 'mana_vial'], chat: ahead('lampwright', COAST_CHAPTERS, 'lampfall') }),
+    ...errand('foglight', 200, { when: { has: ['won:ropewalk'] }, items: ['lantern_oil', 'mana_vial'], chat: [...ahead('lampwright', COAST_CHAPTERS, 'lampfall'), relic('bottled_fog', ['won:ropewalk'])] }),
     ...favour('wicks', 40, ['lantern_oil', 'lantern_oil']),
     {
       id: 'idle',
-      replies: [...ahead('lampwright', COAST_CHAPTERS, 'lampfall'), ...need('wicks'), ...asIt('thole', 'key', ['asked', 'returned']), byOne('arcanist', 'lens', ['won:wreckers'], 'lens:told'), BYE],
+      replies: [...ahead('lampwright', COAST_CHAPTERS, 'lampfall'), ...need('wicks'), relic('bottled_fog', ['won:ropewalk']), ...asIt('thole', 'key', ['asked', 'returned']), byOne('arcanist', 'lens', ['won:wreckers'], 'lens:told'), BYE],
     },
     ...about('thole.asked', 'thole.returned', 'lens'),
+    ...legends('bottled_fog'),
     ...hints(COAST_CHAPTERS, 'lampfall'),
   ],
   netwife: [
@@ -128,8 +129,9 @@ export const TALKS: Record<(typeof COAST_FOLK)[number], TalkNode[]> = {
       replies: [{ id: 'named', facts: ['strake:named'], to: 'named' }, { id: 'covered', facts: ['strake:covered'], to: 'covered' }, THINK],
     },
     ...aside('named', 'covered'),
-    { id: 'idle', replies: [{ id: 'trade', to: 'trade' }, byOne('sellsword', 'headland', [], 'headland:told'), BYE] },
+    { id: 'idle', replies: [{ id: 'trade', to: 'trade' }, relic('strake_pole', ['won:ropewalk']), byOne('sellsword', 'headland', [], 'headland:told'), BYE] },
     ...about('trade', 'headland'),
+    ...legends('strake_pole'),
   ],
   chandler: [
     hello('chandler', 'shop'),
@@ -140,9 +142,10 @@ export const TALKS: Record<(typeof COAST_FOLK)[number], TalkNode[]> = {
     heardOf('chandler', 'read', { has: ['daybook:read'] }),
     news('chandler', 'bread', ['won:hulk'], END),
     news('chandler', 'rope', ['won:ropewalk'], ['won:brinehall']),
-    ...errand('smugglers', 110, { when: { has: ['won:ropewalk'] }, items: ['fire_flask', 'smoke_bomb'], asks: [BOOK], chat: [BOOK, askFor('boot')] }),
-    { id: 'idle', replies: [BOOK, askFor('boot'), { id: 'wet', to: 'wet' }, ...asIt('thole', 'key', ['asked', 'returned']), BYE] },
+    ...errand('smugglers', 110, { when: { has: ['won:ropewalk'] }, items: ['fire_flask', 'smoke_bomb'], asks: [BOOK], chat: [BOOK, askFor('boot'), relic('dry_coat', ['won:saltchapel'])] }),
+    { id: 'idle', replies: [BOOK, askFor('boot'), relic('dry_coat', ['won:saltchapel']), { id: 'wet', to: 'wet' }, ...asIt('thole', 'key', ['asked', 'returned']), BYE] },
     ...about('boot', 'wet', 'thole.asked', 'thole.returned'),
+    ...legends('dry_coat'),
   ],
   saltchild: [
     hello('saltchild', 'bottle'),

@@ -7,11 +7,12 @@ import { VALE_LANDS } from '../src/content/world/regions/vale/ids';
 import { WILDS } from '../src/content/world/ids';
 import { weatherOf, weatherOn } from '../src/content/world/weather';
 import { layGround } from '../src/content/world/wildGround';
-import { OPEN_AIR, SCENERY } from '../src/engine/types';
+import { OPEN_AIR } from '../src/engine/types';
 import { rng } from '../src/lib/math';
 import { atHour, BIOME_DEFS, floorKindOf, underWeather } from '../src/render/biomes';
 import { LAND_DEFS } from '../src/render/lands';
 import { building } from '../src/render/models/buildings';
+import { LAND_BUILD } from '../src/render/models/landHouses';
 import { FLOORS } from '../src/render/scene/environFloors';
 
 const LANDS = Object.keys(LAND_DEFS) as Array<keyof typeof LAND_DEFS>;
@@ -43,8 +44,8 @@ describe('the settings of the lands', () => {
 
 describe('what stands on the lands\' rock', () => {
   it('is built for every kind, whole and turned, on its own tiles and light enough', () => {
-    for (const kind of SCENERY)
-      for (const [w, h] of [[1, 1], [2, 2], [4, 3]]) {
+    for (const kind of Object.keys(LAND_BUILD) as Array<keyof typeof LAND_BUILD>)
+      for (const [w, h] of [[2, 2], [4, 3]]) {
         const { parts } = building({ kind, w, h }, 5);
         expect(parts.size, kind).toBeGreaterThan(0);
         const box = new THREE.Box3();

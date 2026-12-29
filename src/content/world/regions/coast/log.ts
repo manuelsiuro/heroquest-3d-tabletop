@@ -2,6 +2,7 @@
 
 import type { Condition, FolkId } from '../../folk';
 import type { Lead, TaleKind } from '../../log';
+import { relicLeads } from '../../logKit';
 import type { PlaceId } from '../../places';
 import { COAST_CHAPTERS } from './ids';
 
@@ -86,4 +87,6 @@ export const LEADS: readonly Lead[] = [
   secret('whalefall'),
   ...ahead('lampwright', 'lampfall'),
   ...ahead('ferryman', 'wreckers'),
+  // where the relics lie
+  ...relicLeads('coast'),
 ];

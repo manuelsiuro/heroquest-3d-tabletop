@@ -118,7 +118,7 @@ describe('the people', () => {
     const truth: Array<[RegExp, string]> = [
       [/went round with a key|cover a number/, 'won:kelpdeep'],
       [/the day before each wreck|page nineteen/, 'won:brinehall'],
-      [/\b(forty-one|Minnow Vane)\b/, 'won:hulk'],
+      [/\b(forty-one|Minnow Fairlead)\b/, 'won:hulk'],
       [/I held the lamp/, 'bell:told'],
     ];
     const lines = Object.entries(en).filter(([k]) => k.startsWith('talk.'));

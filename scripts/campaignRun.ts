@@ -17,7 +17,7 @@ import { MONSTERS } from '../src/content/monsters';
 import { REGION_IDS } from '../src/content/world/region';
 import { chaptersOf, regionIn } from '../src/content/world/regions';
 import { OATH_IDS } from '../src/content/reckoning';
-import { finishQuest, newCampaign, pendingOffer, type Campaign } from '../src/engine/campaign';
+import { companyLevel, finishQuest, newCampaign, pendingOffer, type Campaign } from '../src/engine/campaign';
 import { castQuest } from '../src/engine/casting';
 import { questBonds } from '../src/engine/bonds';
 import { settleLedger } from '../src/engine/ending';
@@ -60,6 +60,8 @@ interface Played extends CampLog {
   /** The mean ordinary foe, and the boss (none: 0). */
   foe: { n: number; body: number; atk: number };
   boss: { body: number; atk: number };
+  /** The company's level as it sets out. */
+  level: number;
   holding: Holding;
   found: number;
   earned: number;
@@ -107,7 +109,7 @@ function play(c: Campaign, k: number, cycle: number, into: Played[]): { campaign
       return { n: foes.length, body: mean(foes.map((m) => m.body ?? MONSTERS[m.type].body)), atk: mean(foes.map((m) => m.atk ?? MONSTERS[m.type].atk)) };
     };
     const log = noLog();
-    const row: Played = { cycle, quest, won: false, tries: 0, rounds: 0, deaths: 0, chests: 0, chestsOf: 0, casts: 0, foe: numbers((m) => !m.boss), boss: numbers((m) => Boolean(m.boss)), holding: holdingOf(c.party), found: 0, earned: 0, trophies: {}, ...log };
+    const row: Played = { cycle, quest, won: false, tries: 0, rounds: 0, deaths: 0, chests: 0, chestsOf: 0, casts: 0, foe: numbers((m) => !m.boss), boss: numbers((m) => Boolean(m.boss)), level: companyLevel(c), holding: holdingOf(c.party), found: 0, earned: 0, trophies: {}, ...log };
     into.push(row);
     for (let attempt = 1; attempt <= TRIES; attempt++) {
       const { state: end, actions } = playQuest(q.id, c.party, k * 100 + attempt, 60, c.blessing, past(c, q.id));
@@ -192,10 +194,10 @@ function print({ played, ended }: Report, cycle: number) {
     const boss = all.filter((r) => r.boss.body);
     console.log(`${id} ${(100 * share).toFixed(0).padStart(4)}% ±${error.toFixed(1).padStart(4)}  ${f(all.map((r) => r.tries), 2)} ${String(median(won.map((r) => r.rounds))).padStart(6)} ${f(all.map((r) => r.deaths), 2, 6)} ${f(all.map((r) => r.casts), 1)} | ${f(all.map((r) => r.foe.n), 0, 4)} ${f(all.map((r) => r.foe.body), 1)} ${f(all.map((r) => r.foe.atk), 1)} ${f(boss.map((r) => r.boss.body), 1, 12)} ${f(boss.map((r) => r.boss.atk), 1, 4)}`);
   }
-  console.log('\nquest         sets out with: purse finds worn  tiers 1/2/3/4/5        | brings: gold finds chests | camp: sold  gear finds supplies');
+  console.log('\nquest         sets out with: level purse finds worn  tiers 1/2/3/4/5        | brings: gold finds chests | camp: sold  gear finds supplies');
   for (const { id, all } of rows)
-    console.log(`${id} ${' '.repeat(14)}${held(all.map((r) => r.holding))} | ${f(all.map((r) => r.earned), 0, 11)} ${f(all.map((r) => r.found), 1)} ${f(all.map((r) => r.chests), 1, 4)}/${f(all.map((r) => r.chestsOf), 0, 1)} | ${f(all.map((r) => r.sold), 0, 10)} ${f(all.map((r) => r.gear))} ${f(all.map((r) => r.finds))} ${f(all.map((r) => r.supplies), 0, 8)}`);
-  console.log(`${'(after)'.padEnd(27)} ${held(ends.map((e) => e.holding))}`);
+    console.log(`${id} ${' '.repeat(15)}${f(all.map((r) => r.level), 1)}${held(all.map((r) => r.holding))} | ${f(all.map((r) => r.earned), 0, 11)} ${f(all.map((r) => r.found), 1)} ${f(all.map((r) => r.chests), 1, 4)}/${f(all.map((r) => r.chestsOf), 0, 1)} | ${f(all.map((r) => r.sold), 0, 10)} ${f(all.map((r) => r.gear))} ${f(all.map((r) => r.finds))} ${f(all.map((r) => r.supplies), 0, 8)}`);
+  console.log(`${'(after)'.padEnd(33)} ${held(ends.map((e) => e.holding))}`);
   const given = ended.filter((e) => e.cycle === cycle && e.given).length;
   if (given) console.log(`${given} campaigns given up after ${TRIES} tries at a quest`);
 

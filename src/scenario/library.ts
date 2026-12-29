@@ -8,7 +8,7 @@ import { parseScenarioObject } from './parseScenario';
 export const LIBRARY_KEYS = { library: 'asheneditor.library', seeded: 'asheneditor.seeded' } as const;
 
 /** Bump it when the bundled scenarios change: the library's copies nobody edited are replaced. */
-const SEED = 'v2';
+const SEED = 'v3';
 
 export function getStore(): Storage | null {
   try {

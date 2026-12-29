@@ -8,8 +8,11 @@ import { DREAD } from '../content/dread';
 import { EVENT_CARDS } from '../content/events';
 import { CONSUMABLES } from '../content/items';
 import { CAMPAIGN } from '../content/growth';
-import { QUESTS, questById } from '../content/quests';
+import { questById } from '../content/quests';
+import { REGION_IDS } from '../content/world/region';
+import { chaptersOf, REGIONS } from '../content/world/regions';
 import { PASTS } from '../content/world/echoes';
+import type { RegionId } from '../content/world/region';
 import type { Campaign } from '../engine/campaign';
 import * as dev from '../engine/devOps';
 import { beginAgain } from '../engine/reckoning';
@@ -21,6 +24,7 @@ import { t } from '../i18n';
 import type { World } from '../render/scene/world';
 import { monsterName, tr } from '../ui/text';
 import { Btn, GearRows, heroName, itemName, Row, Section, SeedInput, selectCls, TrinketSelect } from './controls';
+import { atChapter } from './lands';
 import { frameWholeMap, XRAY_COLORS } from './xray';
 
 /** A piece of drawer state and its setter, as useState returns them. */
@@ -390,9 +394,10 @@ export function CampaignSection(props: {
   camp(f: (c: Campaign) => Campaign): void;
   seed: State<string>;
   startQuest(id: string): void;
-  newCampaign(): void;
+  newCampaign(region?: RegionId): void;
+  go(to: 'camp' | 'vale' | 'ending', c?: Campaign): void;
 }) {
-  const { campaign, sel, camp, startQuest, newCampaign } = props;
+  const { campaign, sel, camp, startQuest, newCampaign, go } = props;
   const [seed, setSeed] = props.seed;
   const hpart = campaign?.party.find((p) => p.cls === sel) ?? null;
   return (
@@ -446,22 +451,32 @@ export function CampaignSection(props: {
             <Btn onClick={() => camp(dev.endStory)}>End the story</Btn>
             <Btn onClick={() => camp((c) => beginAgain(dev.endStory(c), c.oaths ?? [], Date.now()))}>Next Reckoning</Btn>
           </Row>
-          <Row label="Done in the vale">
-            {Object.entries(PASTS).map(([name, facts]) => (
-              <Btn key={name} onClick={() => camp((c) => dev.campaignPast(c, facts))}>
-                {name}
-              </Btn>
-            ))}
+          <Row label="Go to">
+            <Btn onClick={() => go('camp')}>The camp</Btn>
+            <Btn onClick={() => go('vale')}>The map</Btn>
+            <Btn onClick={() => go('ending', atChapter(campaign, campaign.region ?? 'vale', 99))}>The last choice</Btn>
           </Row>
+          {!campaign.region && (
+            <Row label="Done in the vale">
+              {Object.entries(PASTS).map(([name, facts]) => (
+                <Btn key={name} onClick={() => camp((c) => dev.campaignPast(c, facts))}>
+                  {name}
+                </Btn>
+              ))}
+            </Row>
+          )}
           <Row label="Seed">
             <SeedInput value={seed} onChange={setSeed} />
           </Row>
           <ul className="flex flex-col gap-1">
-            {QUESTS.map((q, i) => (
+            {chaptersOf(campaign).map((q, i) => (
               <li key={q.id} className="flex items-center gap-1.5 text-[0.8rem]">
                 <span className="min-w-0 flex-1 truncate">
                   {i + 1}. {t(`quest.${q.id}.title`)}
                 </span>
+                <Btn onClick={() => go('vale', atChapter(campaign, campaign.region ?? 'vale', i))} title="On the map, at its place, the chapters before it won">
+                  Before it
+                </Btn>
                 <Btn onClick={() => startQuest(q.id)}>
                   Start
                 </Btn>
@@ -472,10 +487,19 @@ export function CampaignSection(props: {
       ) : (
         <p className="text-[0.8rem] text-[#8f8068]">No campaign yet.</p>
       )}
-      <Row>
-        <Btn danger onClick={newCampaign}>
-          New sandbox campaign
-        </Btn>
+      <Row label="New sandbox campaign">
+        {REGION_IDS.map((id) => (
+          <Btn key={id} danger={id === (campaign?.region ?? 'vale')} onClick={() => newCampaign(id)}>
+            {t(`region.${id}.name`)}
+          </Btn>
+        ))}
+      </Row>
+      <Row label="This company, on the map of">
+        {REGION_IDS.map((id) => (
+          <Btn key={id} on={id === (campaign?.region ?? 'vale')} onClick={() => go('vale', atChapter(campaign, id, 0))} title={`${REGIONS[id].chapters.length} chapters`}>
+            {t(`region.${id}.name`)}
+          </Btn>
+        ))}
       </Row>
     </Section>
   );

@@ -7,4 +7,4 @@ export const DEEP_SIDES = ['mothfield', 'toadmere', 'vinebridge', 'leechfen'] as
 export const DEEP_FOLK = ['sawyer', 'herbwife', 'forgetter', 'beekeeper', 'boughwarden', 'grafter', 'toadcatcher', 'rootsinger'] as const;
 export const DEEP_LANDS = ['greendeep', 'mire'] as const;
 /** Who is met on this land's roads (./meetings.ts), in the order they are drawn from: once shipped, add at the end only. */
-export const DEEP_MEETINGS = ['nightwalker', 'nightwalker_home', 'snailpost', 'snailpost_2', 'snailpost_3', 'tine', 'tine_sour', 'porter', 'porter_back', 'beeswarm', 'echoer', 'mothlamp', 'toadchoir', 'glowpool', 'oldnest', 'firstseed'] as const;
+export const DEEP_MEETINGS = ['nightwalker', 'nightwalker_home', 'snailhouse', 'snailhouse_2', 'snailhouse_3', 'tine', 'tine_sour', 'porter', 'porter_back', 'beeswarm', 'echoer', 'mothlamp', 'toadchoir', 'glowpool', 'oldnest', 'firstseed'] as const;

@@ -1,5 +1,6 @@
 // What a Reckoning brings, in numbers: how much harder its foes are, what it pays, and its levels.
 import type { ReactNode } from 'react';
+import type { RegionId } from '../../content/world/region';
 import { levelEvery } from '../../engine/campaign';
 import { CAMPAIGN } from '../../content/growth';
 import { RECKONING, answerOf, cyclePay, cycleOf, stepsHarder, type Again } from '../../content/reckoning';
@@ -12,7 +13,8 @@ export const Part = ({ title, children }: { title: string; children: ReactNode }
   </section>
 );
 
-export function Answers({ again }: { again: Again }) {
+/** `land`: the levels come faster where there are fewer chapters. */
+export function Answers({ again, land }: { again: Again; land?: RegionId }) {
   const answer = answerOf(again);
   if (!answer) return null;
   return (
@@ -23,7 +25,7 @@ export function Answers({ again }: { again: Again }) {
       </Part>
       <Part title={t('reckoning.pays')}>
         <p>{t('reckoning.pays.text', { pay: Math.round(cyclePay(again) * 100), luck: Math.round(stepsHarder(again) * RECKONING.luck * 100) })}</p>
-        {cycleOf(again) <= RECKONING.hardest && <p>{t('reckoning.levels', { n: levelEvery({}), max: CAMPAIGN.maxLevel })}</p>}
+        {cycleOf(again) <= RECKONING.hardest && <p>{t('reckoning.levels', { n: levelEvery({ region: land }), max: CAMPAIGN.maxLevel })}</p>}
       </Part>
     </div>
   );

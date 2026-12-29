@@ -7,7 +7,7 @@
 // tower: `noon:broken|veiled|turned` (./ending.ts).
 
 import type { FolkId } from '../../folk';
-import { about, ahead, asIt, BYE, byOne, errand, favour, heardOf, hints, need, news } from '../../talkKit';
+import { about, ahead, asIt, BYE, byOne, errand, favour, heardOf, hints, legends, need, news, relic } from '../../talkKit';
 import type { Reply, TalkNode } from '../../talks';
 import { DUNES_CHAPTERS, type DUNES_FOLK } from './ids';
 
@@ -34,9 +34,9 @@ const NEVE: Reply[] = [
 ];
 const JORY: Reply[] = [{ id: 'hands', to: 'hands' }, { id: 'tib', when: { has: ['won:glasskiln'] }, to: 'tib' }, BYE];
 const AMITY: Reply[] = [{ id: 'price', to: 'price' }, { id: 'house', when: { has: ['won:glasskiln'] }, to: 'house' }, BYE];
-const BRAM: Reply[] = [byOne('ranger', 'step', ['take:ninecups'], 'step:heard'), { id: 'feet', to: 'feet' }, BYE];
-const CASPAR: Reply[] = [...ahead('caravaner', CHAPTERS, 'sandgate'), byOne('sellsword', 'ford', ['won:ninecups'], 'ford:owned'), ...asIt('bram', 'yoke', ['truth', 'kind']), { id: 'goats', to: 'goats' }, BYE];
-const NOKE: Reply[] = [...need('smokeglass'), byOne('arcanist', 'sum', ['won:bonemarket'], 'sum:checked'), { id: 'noon', to: 'noon' }, { id: 'work', when: { has: ['won:sandgate'] }, to: 'work' }, BYE];
+const BRAM: Reply[] = [byOne('ranger', 'step', ['take:ninecups'], 'step:heard'), relic('salters_soles', ['won:drywell']), { id: 'feet', to: 'feet' }, BYE];
+const CASPAR: Reply[] = [...ahead('caravaner', CHAPTERS, 'sandgate'), relic('gate_parasol', ['won:glasskiln']), byOne('sellsword', 'ford', ['won:ninecups'], 'ford:owned'), ...asIt('bram', 'yoke', ['truth', 'kind']), { id: 'goats', to: 'goats' }, BYE];
+const NOKE: Reply[] = [...need('smokeglass'), relic('kept_night', ['won:sandgate']), byOne('arcanist', 'sum', ['won:bonemarket'], 'sum:checked'), { id: 'noon', to: 'noon' }, { id: 'work', when: { has: ['won:sandgate'] }, to: 'work' }, BYE];
 const OTTOLINE: Reply[] = [{ id: 'girl', to: 'girl' }, ...asIt('cullet', 'cullet', ['told', 'kept']), { id: 'eyes', to: 'eyes' }, BYE];
 const ANSELM: Reply[] = [...ahead('exile', CHAPTERS, 'mirrorfield'), ...need('signature'), { id: 'regent', to: 'regent' }, { id: 'ione', when: { has: ['won:stilltomb'] }, to: 'ione' }, { id: 'mask', to: 'mask' }, BYE];
 
@@ -68,7 +68,7 @@ export const TALKS: Record<(typeof DUNES_FOLK)[number], TalkNode[]> = {
     ...hints(WEST, 'drywell'),
   ],
   glasswright: [
-    hello('glasswright', ['buy'], ['look']),
+    hello('glasswright', ['buy', 'mirrors'], ['look']),
     news('glasswright', 'end', ['won:noonthrone']),
     // his mark is on the crates in the kilns: what the guild had him make, and what it held of his
     {
@@ -88,10 +88,10 @@ export const TALKS: Record<(typeof DUNES_FOLK)[number], TalkNode[]> = {
     { id: 'idle.told', when: { has: ['cullet:told'] }, replies: JORY },
     { id: 'idle.kept', when: { has: ['cullet:kept'] }, replies: JORY },
     { id: 'idle', replies: JORY },
-    ...about('hands', 'tib'),
+    ...about('mirrors', 'hands', 'tib'),
   ],
   waterseller: [
-    hello('waterseller', ['drink'], ['how']),
+    hello('waterseller', ['drink'], ['how', 'source']),
     news('waterseller', 'end', ['won:noonthrone']),
     ...noonNews('waterseller'),
     // the measure from the dry well, with the house's own stamp under it
@@ -112,10 +112,10 @@ export const TALKS: Record<(typeof DUNES_FOLK)[number], TalkNode[]> = {
     { id: 'idle.shown', when: { has: ['cup:shown'] }, replies: AMITY },
     { id: 'idle.sold', when: { has: ['cup:sold'] }, replies: AMITY },
     { id: 'idle', replies: AMITY },
-    ...about('price', 'house'),
+    ...about('source', 'price', 'house'),
   ],
   porter: [
-    hello('porter', ['lift'], ['jars']),
+    hello('porter', ['lift'], ['jars', 'far']),
     news('porter', 'end', ['won:noonthrone']),
     // nine people on a cart that gave water away, and who sold its road
     {
@@ -137,7 +137,8 @@ export const TALKS: Record<(typeof DUNES_FOLK)[number], TalkNode[]> = {
     { id: 'name.truth', when: { has: ['yoke:truth'] }, replies: BRAM },
     { id: 'name.kind', when: { has: ['yoke:kind'] }, replies: BRAM },
     { id: 'idle', replies: BRAM },
-    ...about('feet', 'step'),
+    ...about('far', 'feet', 'step'),
+    ...legends('salters_soles'),
   ],
 
   // ---- Lanternhalt: those who live on the road, and those who came out of Dial since
@@ -156,10 +157,11 @@ export const TALKS: Record<(typeof DUNES_FOLK)[number], TalkNode[]> = {
     ...errand('wyrmtrack', 150, { when: { has: ['won:bonemarket'] }, chat: CASPAR.slice(0, -1) }),
     { id: 'idle', replies: CASPAR },
     ...about('goats', 'ford', 'bram.truth', 'bram.kind'),
+    ...legends('gate_parasol'),
     ...hints(CHAPTERS, 'sandgate'),
   ],
   astronomer: [
-    hello('astronomer', ['stars'], ['light', 'noon']),
+    hello('astronomer', ['stars', 'gone'], ['light', 'noon']),
     news('astronomer', 'end', ['won:noonthrone']),
     ...noonNews('astronomer'),
     news('astronomer', 'dusk', ['won:stilltomb'], ['won:noonthrone']),
@@ -167,7 +169,8 @@ export const TALKS: Record<(typeof DUNES_FOLK)[number], TalkNode[]> = {
     ...errand('stargazer', 190, { when: { has: ['won:glasskiln'] }, items: ['mana_vial'], chat: NOKE.slice(0, -1) }),
     ...favour('smokeglass', 60, ['glare_powder', 'mana_vial']),
     { id: 'idle', replies: NOKE },
-    ...about('noon', 'work', 'sum'),
+    ...about('gone', 'noon', 'work', 'sum'),
+    ...legends('kept_night'),
   ],
   mirrorer: [
     hello('mirrorer', ['safe'], ['visor']),
@@ -179,7 +182,7 @@ export const TALKS: Record<(typeof DUNES_FOLK)[number], TalkNode[]> = {
     ...about('girl', 'cullet.told', 'cullet.kept', 'eyes'),
   ],
   exile: [
-    hello('exile', ['sit'], ['title']),
+    hello('exile', ['sit'], ['title', 'now']),
     news('exile', 'end', ['won:noonthrone']),
     ...noonNews('exile'),
     news('exile', 'nurse', ['won:stilltomb'], ['won:noonthrone']),
@@ -187,7 +190,7 @@ export const TALKS: Record<(typeof DUNES_FOLK)[number], TalkNode[]> = {
     ...favour('signature', 90, ['mana_vial', 'holy_water']),
     heardOf('exile', 'steps', { has: ['paid:signature'] }, ['know:cistern']),
     { id: 'idle', replies: ANSELM },
-    ...about('regent', 'ione', 'mask'),
+    ...about('now', 'regent', 'ione', 'mask'),
     ...hints(CHAPTERS, 'mirrorfield'),
   ],
 };

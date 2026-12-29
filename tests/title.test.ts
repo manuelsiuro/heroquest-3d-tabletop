@@ -30,7 +30,7 @@ describe('Title menu', () => {
     setLang(lang);
     for (const [campaign, locked] of [[null, true], [newCampaign(), false]] as const) {
       const buttons = menu(campaign);
-      for (const key of ['vale.title', 'delve.title', 'daily.title'] as const) {
+      for (const key of ['region.vale.name', 'delve.title', 'daily.title'] as const) {
         const b = of(buttons, t(key));
         expect(b, key).toBeDefined();
         expect(b!.includes('aria-disabled="true"'), key).toBe(locked);

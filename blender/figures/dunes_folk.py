@@ -171,7 +171,7 @@ def porter():
 def caravaner():
     """A house of the caravans, on two legs: amber silk over cream, a pointed beard, a fringed shade carried over his own
     head, and the little scales on which a cup of water is weighed against coin."""
-    f = waster('caravaner', 0.8, 0.36, skin='#a87450', broad=1.12, tall=1.16, portrait=(0.76, 0.66, -16), armR=(-0.6, 0.5), foreR=(-1.75, 0.18), armL=(-0.7, 0.4), foreL=(-1.65, 0.05), greeting=greet('L', 0.24, 0.1))
+    f = waster('caravaner', 0.8, 0.36, skin='#a87450', broad=1.12, tall=1.16, portrait=(0.68, 0.58, -16), armR=(-0.6, 0.5), foreR=(-1.75, 0.18), armL=(-0.7, 0.4), foreL=(-1.65, 0.05), greeting=greet('L', 0.24, 0.1))
     J, k = f.J, f.k
     f.hands('fist', 'fist', 0.98)
     face(f, '#3a2414', age=0.4, jaw=1.02, chin=1.0, nose=1.45, nose_w=1.0, cheek=1.05, brows='#2a2220')
@@ -280,7 +280,7 @@ def mirrorer():
     turn = (0, 0.32, 0)
     pv = (h[0], c[1], h[2])
     oval = lambda m: [(math.sin(a) * W * 0.5 * m, math.cos(a) * H * 0.5 * (1 - (1 - m) * W / H)) for a in [i / 40 * TAU for i in range(40)]]
-    glassy = kit.plate(oval(0.9), 0.012 * k, at=c)
+    glassy = kit.plate(oval(0.97), 0.012 * k, at=c)
     edge = [add(c, (x, y, 0)) for x, y in oval(1.0)]
     frame = kit.join([tube(edge + [edge[0]], 0.0125 * k, seg=9, samples=1)] + [box((c[0] + q * 0.03 * k, 0.012 * k, c[2] + z * k), (0.014 * k, 0.024 * k, 0.05 * k), bevel=0.003 * k) for q, z in ((-1, 0.0), (1, 0.0))], 'frame')
     back = kit.plate(oval(0.97), 0.008 * k, at=add(c, (0, 0, -0.01 * k)))
@@ -290,7 +290,7 @@ def mirrorer():
     s = J['handR']
     f.fig.add(limb(add(s, (0, -0.06 * k, 0)), add(s, (0, 0.08 * k, 0.012 * k)), 0.0085 * k, 0.0075 * k, seg=9), paint('#8a5a34', 'wood'), 'itemR', detail=0.6)
     q = add(s, (0, 0.13 * k, 0.018 * k))
-    f.fig.add(ring(q, 0.046 * k, 0.0062 * k, rot=(HALF - 0.1, 0, 0), seg=26, rseg=7), paint(COPPER, 'metal', rough=0.3), 'itemR', detail=0.9)
+    f.fig.add(ring(q, 0.047 * k, 0.0085 * k, rot=(HALF - 0.1, 0, 0), seg=30, rseg=8), paint(COPPER, 'metal', rough=0.3), 'itemR', detail=1.8)
     f.fig.add(lathe([(0, 0.004 * k), (0.045 * k, 0.003 * k), (0.045 * k, -0.003 * k), (0, -0.004 * k)], c=q, rot=(HALF - 0.1, 0, 0), seg=24), paint('#ffd880', 'glow', emit=1.1), 'itemR', detail=0.6)
     f.done()
 

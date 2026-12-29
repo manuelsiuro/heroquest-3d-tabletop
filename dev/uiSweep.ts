@@ -6,10 +6,11 @@
 // browser profile whose save does not matter (the Checks page copies the save and puts it back).
 // From a first visit (no campaign yet) it makes one first.
 
-import { OPENING } from '../src/content/ending';
+import type { RegionId } from '../src/content/world/region';
+import { REGIONS } from '../src/content/world/regions';
 import { t } from '../src/i18n';
 import { type Finding, uiAudit } from './uiAudit';
-import { type Audit, button, closeDialog, dialog, find, type Look, norm, wait } from './uiSteps';
+import { type Audit, button, closeDialog, dialog, find, type Look, norm, press, wait } from './uiSteps';
 import { STORY_LOOKS } from './uiStory';
 
 declare global {
@@ -25,18 +26,37 @@ async function firstVisit(audit: Audit) {
   await audit('title (first visit)');
   button(t('menu.pressStart')).click();
   await wait(2500);
+  await lands(audit, 'vale');
   button(t('party.begin')).click();
   await wait(2500);
-  await opening(audit);
+  await opening(audit, 'vale');
   button(t('menu.back')).click();
   await wait(2000);
 }
 
-/** The pages before a new campaign's first camp. */
-async function opening(audit: Audit) {
-  for (let i = 0; i < OPENING.length; i++) {
-    await audit(`opening: page ${i}`);
-    button(t(i < OPENING.length - 1 ? 'ending.next' : 'opening.begin')).click();
+/** Every land to choose from, then on with one of them. */
+async function lands(audit: Audit, land: RegionId) {
+  const all = () => [...document.querySelectorAll<HTMLElement>('[role=radio]')];
+  for (let i = 0; i < all().length; i++) {
+    all()[i].click();
+    await wait(600);
+    await audit(`lands: ${i}`);
+  }
+  if (find(t('lands.slot.change'))) {
+    await press(t('lands.slot.change'));
+    await audit('lands: the slots');
+    await closeDialog();
+  }
+  all()[Object.keys(REGIONS).indexOf(land)].click();
+  await press(t('lands.next'), 2500);
+}
+
+/** The pages before a new campaign's first camp, or its first map. */
+async function opening(audit: Audit, land: RegionId) {
+  for (const [i] of REGIONS[land].opening.entries()) {
+    await audit(`opening, ${land}: page ${i}`);
+    const last = i === REGIONS[land].opening.length - 1;
+    button(t(!last ? 'ending.next' : land === 'vale' ? 'opening.begin' : 'opening.road')).click();
     await wait(1500);
   }
 }
@@ -61,14 +81,6 @@ async function help(audit: Audit) {
     await audit(`help: ${tab.textContent?.trim()}`);
   }
   await closeDialog();
-}
-
-async function newCampaignConfirm(audit: Audit) {
-  button(t('menu.newCampaign')).click();
-  await wait(600);
-  await audit('new campaign confirm');
-  button(t('menu.cancel'), dialog()!).click();
-  await wait(500);
 }
 
 async function campaign(audit: Audit) {
@@ -178,9 +190,8 @@ async function quest(audit: Audit) {
 
 async function partySetup(audit: Audit) {
   button(t('menu.newCampaign')).click();
-  await wait(600);
-  button(t('menu.confirm'), dialog()!).click();
-  await wait(2500);
+  await wait(1500);
+  await lands(audit, 'vale');
   const tabs = () => [...document.querySelectorAll<HTMLElement>('[role=tab]')];
   for (let i = 0; i < tabs().length; i++) {
     tabs()[i].click();
@@ -189,7 +200,7 @@ async function partySetup(audit: Audit) {
   }
   button(t('party.begin')).click();
   await wait(2500);
-  await opening(audit);
+  await opening(audit, 'vale');
 }
 
 /** The new campaign's first quest, with the coach; it is abandoned. */
@@ -223,7 +234,6 @@ const SCREENS: Look[] = [
   ['title', (audit) => audit('title')],
   ['settings', settings],
   ['help', help],
-  ['new campaign confirm', newCampaignConfirm],
   ['campaign', campaign],
   ['market', market],
   ['quest', quest],

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { QUESTS } from '../../src/content/quests';
+import { CHAPTERS } from '../../src/content/quests';
 import { validateQuest } from '../../src/engine/validate';
 import { exportAsciiOverview, exportI18nSnippets, exportQuestTs, importCampaignQuest, importGeneratedDelve, serializeScenario } from '../../editor/core/codec';
 import { parseScenario } from '../../src/scenario/parseScenario';
 import { createBlankScenario } from '../../editor/core/grid';
 
 describe('editor/core/codec', () => {
-  it('imports every official campaign quest with valid data and real EN/FR text', () => {
-    for (const q of QUESTS) {
+  it('imports every land’s campaign quests with valid data and real EN/FR text', () => {
+    for (const q of CHAPTERS.values()) {
       const ch = importCampaignQuest(q.id);
       expect(ch).not.toBeNull();
       expect(validateQuest(ch!.quest)).toEqual([]);

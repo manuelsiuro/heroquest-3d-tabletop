@@ -1,4 +1,4 @@
-// Scene fingerprint: builds every quest's 3D world, the title scene and the menus' hall, at high and low quality,
+// Scene fingerprint: builds every chapter's 3D world, of every land, the title scene and the menus' hall, at high and low quality,
 // with a seeded Math.random, and hashes geometry, materials, textures, lights and transforms.
 // The same hashes before and after a change prove the 3D world did not move. The Checks page
 // (/dev/#/checks) runs it in a frame and compares the result with its saved baseline; on its own
@@ -14,7 +14,7 @@ Math.random = () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 const THREE = await import('three');
-const { QUESTS } = await import('../src/content/quests');
+const { CHAPTERS } = await import('../src/content/quests');
 const { newCampaign } = await import('../src/engine/campaign');
 const { createGame } = await import('../src/engine/state');
 const { loadFigures, gameFigures } = await import('../src/render/models');
@@ -156,10 +156,11 @@ function sceneHash(root: any, key = ''): { all: string; count: number; geo: stri
 const out: Record<string, unknown> = {};
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const party = newCampaign().party;
+const chapters = [...CHAPTERS.values()];
 for (const quality of ['high', 'low'] as const) {
-  for (let qi = 0; qi < QUESTS.length; qi++) {
+  for (let qi = 0; qi < chapters.length; qi++) {
     seed = 1000 + qi;
-    const quest = QUESTS[qi];
+    const quest = chapters[qi];
     const s = createGame(quest, party, 7);
     await loadFigures(gameFigures(s));
     seed = 2000 + qi;

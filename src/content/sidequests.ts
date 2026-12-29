@@ -75,8 +75,8 @@ export const captiveKey = (q: Pick<QuestDef, 'sidequests'> & { id?: string }): s
   return q.id === 'cartographer' ? 'companion.name' : 'side.prisoner.name';
 };
 
-/** The figure a quest's companion wears: a delve floor's (one with side quests) is a rescue's captive, a written quest's the companion. */
-export const companionFigure = (q: Pick<QuestDef, 'sidequests'>): 'captive' | 'companion' => (q.sidequests?.length ? 'captive' : 'companion');
+/** The figure a quest's companion wears: a delve floor's (one with side quests) is a rescue's captive, a written quest's the companion, or somebody of its own. */
+export const companionFigure = (q: Pick<QuestDef, 'sidequests' | 'companion'>): 'captive' | 'companion' | 'rootsinger' => q.companion?.figure ?? (q.sidequests?.length ? 'captive' : 'companion');
 
 /** Named champions (texts `champion.<id>`). */
 export const CHAMPIONS = ['varnok', 'silt_mother', 'cinderjaw', 'hask', 'gorrum', 'pale_tithe', 'sorrel', 'ulm'] as const;

@@ -293,6 +293,19 @@ const RULES = {
   orrery_rune: rune({ recall: 1, eyes: 1 }),
   wickfire_rune: rune({ brink: 2 }),
   voidglass_rune: rune({ ward: 1 }),
+  // ---------------------------------------------------------------- the relics of the four lands
+  strake_pole: light({ atk: 2, reach: true, gang: 1 }),
+  dry_coat: armour({ def: 2, proof: ['slow'], mind: 1 }),
+  bottled_fog: talisman({ slip: 8, mana: 2 }),
+  gate_parasol: shield({ def: 1, guard: 1, proof: ['burn'] }),
+  kept_night: orb({ spell: 1, hush: 1 }),
+  salters_soles: garb({ move: 1, proof: ['slow'] }),
+  long_patience: blade({ shot: 4, solo: 1 }),
+  unburnt_staff: light({ atk: 1, reach: true, school: ['ember', 1], regen: 5 }),
+  last_door: shield({ def: 2, spikes: 1, move: -1 }),
+  thirteenth_step: talisman({ grit: 1, free: true }),
+  twelfth_axe: heavy({ atk: 3, gang: 1 }),
+  vespers_veil: garb({ slip: 5, proof: ['poison'] }),
 } satisfies Record<string, FindRule>;
 
 export type FindId = keyof typeof RULES;

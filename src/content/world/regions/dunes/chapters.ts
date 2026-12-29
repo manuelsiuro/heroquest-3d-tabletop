@@ -177,7 +177,7 @@ const BONEMARKET: QuestDef = {
   // asks nobody where they got it, and answers nobody who asks him
   traders: [{ trader: 'peddler', x: 4, y: 5 }],
   prize: 'random',
-  reward: 180,
+  reward: 230,
 };
 
 /** The kilns that have not cooled for nine years. One goes round the furnace; the way out is through the annealing hall. */
@@ -287,7 +287,7 @@ const GLASSKILN: QuestDef = {
   wanderer: 'cinnabar_imp',
   triggers: [{ id: 'shift', when: { kind: 'round', n: 9 }, spawn: [{ type: 'mudcreek_goblin', x: 1, y: 6 }, { type: 'hatchet_orc', x: 1, y: 7 }], message: 'msg.glasskiln.shift' }],
   prize: 'random',
-  reward: 225,
+  reward: 290,
 };
 
 /** Two bronze gates in a canyon, and a winch for each. The plank bridges are the short way over the old river, and anybody can cut them. */
@@ -353,7 +353,7 @@ const SANDGATE: QuestDef = {
     { type: 'goblin', x: 19, y: 8 },
   ],
   chests: [
-    { x: 20, y: 6, gold: 70, items: ['draught'], finds: ['sentrys_bill'] },
+    { x: 20, y: 6, gold: 70, items: ['draught'], finds: ['gate_parasol'] },
     { x: 20, y: 9, gold: 60, trap: 1, kind: 'trapped' },
     { x: 1, y: 19, gold: 60, items: ['mana_vial'], bounty: true },
     { x: 19, y: 16, gold: 50, kind: 'ornate', valuables: ['moonstone'] },
@@ -404,7 +404,7 @@ const SANDGATE: QuestDef = {
   wanderer: 'mudcreek_goblin',
   triggers: [{ id: 'relief', when: { kind: 'round', n: 9 }, spawn: [{ type: 'strongroom_halberdier', x: 8, y: 23 }, { type: 'strongroom_halberdier', x: 7, y: 21 }], message: 'msg.sandgate.relief' }],
   prize: 'random',
-  reward: 260,
+  reward: 390,
 };
 
 /** Rows of mirrors on posts. The lines between them burn: one goes from shade to shade, and turns three pivots down. */
@@ -457,7 +457,7 @@ const MIRRORFIELD: QuestDef = {
     { type: 'glass_phantom', x: 13, y: 3, fixed: true },
   ],
   chests: [
-    { x: 2, y: 1, gold: 70, items: ['draught'], finds: ['turnabout_mirror'] },
+    { x: 2, y: 1, gold: 70, items: ['draught'], finds: ['kept_night'] },
     { x: 24, y: 1, gold: 70, items: ['mana_vial'], bounty: true },
     { x: 13, y: 1, gold: 60, trap: 1, kind: 'trapped', valuables: ['jade_idol'] },
   ],
@@ -512,7 +512,7 @@ const MIRRORFIELD: QuestDef = {
     { id: 'wardens', when: { kind: 'sealed', count: 2 }, spawn: [{ type: 'gaugeeye_inspector', x: 13, y: 18 }, { type: 'glass_phantom', x: 9, y: 9 }], message: 'msg.mirrorfield.wardens' },
   ],
   prize: 'random',
-  reward: 300,
+  reward: 450,
 };
 
 /** A small tomb with a ring walk round it, where somebody keeps it always dusk. Once its keeper stops, the sand comes in. */
@@ -560,7 +560,7 @@ const STILLTOMB: QuestDef = {
   ],
   monsters: [
     // the nurse of stone, who was told to let nobody wake the child
-    { id: 'nurse', type: 'alabaster_oracle', name: 'boss.nurse', boss: true, x: 11, y: 9, body: 7, atk: 4, def: 3, phase2At: 4, phase2Summon: ['linen_walker', 'linen_walker'], move: 'hollowHush', move2: 'lidCloses' },
+    { id: 'nurse', type: 'alabaster_oracle', name: 'boss.nurse', boss: true, x: 11, y: 9, body: 7, atk: 4, def: 3, phase2At: 4, phase2Summon: ['linen_walker', 'linen_walker'] },
     { type: 'revenant', x: 9, y: 11 },
     { type: 'skeleton', x: 13, y: 11 },
     { type: 'skeleton', x: 5, y: 9 },
@@ -624,7 +624,7 @@ const STILLTOMB: QuestDef = {
   wanderer: 'rattling_bones',
   triggers: [{ id: 'bell', when: { kind: 'round', n: 9 }, spawn: [{ type: 'linen_walker', x: 7, y: 17 }, { type: 'linen_walker', x: 15, y: 17 }], message: 'msg.stilltomb.bell' }],
   prize: 'random',
-  reward: 350,
+  reward: 530,
 };
 
 /** The court of Dial, built as a sundial. Its shadow goes round, and the gate it points at opens. */
@@ -733,7 +733,7 @@ const DIALCOURT: QuestDef = {
     { id: 'noon', when: { kind: 'round', n: 8 }, spawn: [{ type: 'sunburst_hierarch', x: 13, y: 1 }, { type: 'glass_phantom', x: 24, y: 11 }, { type: 'glass_phantom', x: 2, y: 13 }], message: 'msg.dialcourt.noon' },
   ],
   prize: 'random',
-  reward: 420,
+  reward: 640,
 };
 
 /** The top of the tower of Dial, where it has been noon for nine years. */
@@ -790,32 +790,23 @@ const NOONTHRONE: QuestDef = {
       def: 5,
       phase2At: 11,
       phase2Summon: ['glass_phantom', 'dawnfire_heron', 'glass_phantom'],
-      move: 'underGaze',
-      move2: 'singledOut',
     },
     { type: 'revenant', x: 8, y: 4 },
     { type: 'revenant', x: 16, y: 4 },
     { type: 'cultist', x: 5, y: 2 },
     { type: 'cultist', x: 19, y: 2 },
     { type: 'orc', x: 10, y: 11 },
-    { type: 'orc', x: 15, y: 12 },
     { type: 'skeleton', x: 12, y: 8 },
     { type: 'orc', x: 18, y: 10 },
     { type: 'cultist', x: 20, y: 11 },
     { type: 'orc', x: 4, y: 17 },
     { type: 'orc', x: 18, y: 17 },
     { type: 'orc', x: 1, y: 11 },
-    { type: 'orc', x: 23, y: 11 },
-    { type: 'orc', x: 14, y: 9 },
-    { type: 'orc', x: 9, y: 15 },
     { type: 'cultist', x: 15, y: 16 },
     { type: 'revenant', x: 5, y: 5 },
     { type: 'revenant', x: 19, y: 5 },
     { type: 'skeleton', x: 10, y: 6 },
-    { type: 'revenant', x: 14, y: 6 },
     { type: 'cultist', x: 9, y: 3 },
-    { type: 'cultist', x: 15, y: 3 },
-    { type: 'orc', x: 20, y: 16 },
     // what is left of a lullaby
     { type: 'glass_phantom', x: 6, y: 11, fixed: true },
   ],

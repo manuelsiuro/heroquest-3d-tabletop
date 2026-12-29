@@ -69,8 +69,8 @@ export function createClouds(scene: THREE.Scene, land: Land, wool: THREE.Texture
   for (let y = 0; y < sheet.h + 1; y += 2.7)
     for (let x = (Math.round(y / 2.7) % 2) * 1.6; x < sheet.w + 1; x += 3.1) {
       const [px, py] = [x + (r() - 0.5) * 1.5, y + (r() - 0.5) * 1.1];
-      // over the highest ground near it, so that no peak shows through
-      const top = Math.max(...[-2, 0, 2].flatMap((dx) => [-2, 0, 2].map((dy) => land.surface(px + dx, py + dy))));
+      // over the highest ground near it, so that no peak shows through; before a cliff it comes down in steps, or the rock would show between
+      const top = Math.max(...[-2, 0, 2].flatMap((dx) => [-2, 0, 2].map((dy) => land.surface(px + dx, py + dy))), land.surface(px, py - 4) - 0.24, land.surface(px, py - 6) - 0.55);
       const [wx, wz] = land.toWorld(px, py);
       spots.push({ x: px, y: py, at: new THREE.Vector3(wx, top + 0.16 + vnoise(px * 0.16, py * 0.16, 6) * 0.35 + r() * 0.1, wz), size: 0.6 + vnoise(px * 0.16, py * 0.16, 6) ** 2 * 0.6 + r() * 0.12 + land.mountain(px, py) * 0.25 });
     }

@@ -10,6 +10,7 @@ import type { ScenarioChapter } from '../../src/scenario/pack';
 import { hasFrenchTypographyIssue } from '../../editor/core/french';
 import { diagnoseChapter } from '../../editor/core/validate';
 import { FOLK_IDS } from '../../src/content/world/folk';
+import { REGION_IDS } from '../../src/content/world/region';
 import { type TalkNode, TALKS } from '../../src/content/world/talks';
 import { holds } from '../../src/engine/folk';
 import { storyPack } from '../fixtures/storyPack';
@@ -138,7 +139,7 @@ describe('facts', () => {
 describe('what is wrong with a talk', () => {
   const faults = (...nodes: TalkNode[]) => talkFaults(nodes).map((f) => `${f.node ?? ''}: ${f.message}`);
 
-  it('nothing, with those of the vale, the templates and the sample', () => {
+  it('nothing, with those of the lands, the templates and the sample', () => {
     for (const folk of FOLK_IDS) expect(talkFaults(TALKS[folk]), folk).toEqual([]);
     for (const x of TALK_TEMPLATES) expect(talkFaults(x.make('pell').nodes), x.id).toEqual([]);
     const pack = storyPack();
@@ -183,11 +184,15 @@ describe('what is wrong with a talk', () => {
 });
 
 describe('a talk brought from elsewhere', () => {
-  it('each template comes whole, in both languages, and beside another without a clash', () => {
+  it('each template comes whole, in both languages and every land’s voice, and beside another without a clash', () => {
     let c = createBlankChapter();
     c.quest.folk = [{ id: 'odo', x: 1, y: 1 }];
-    for (const x of TALK_TEMPLATES) {
-      const one = applyDraft(c, 'odo', x.make('odo'), 'replace');
+    for (const x of TALK_TEMPLATES) for (const voice of REGION_IDS) {
+      const draft = x.make('odo', voice);
+      // a voice changes words of the template: it adds none that nobody says
+      expect(Object.keys(draft.texts).sort(), `${x.id} ${voice}`).toEqual(Object.keys(x.make('odo').texts).sort());
+      if (voice !== 'vale') expect(draft.nodes.filter((n) => draft.texts[n.id].en === x.make('odo').texts[n.id].en), `${x.id} ${voice}`).toEqual([]);
+      const one = applyDraft(c, 'odo', draft, 'replace');
       expect(diagnoseTalks(one), x.id).toEqual([]);
       for (const v of Object.values(one.i18n.talks!)) expect(hasFrenchTypographyIssue(v.fr.replaceAll(' ?', '')), v.fr).toBe(false);
     }
@@ -199,7 +204,7 @@ describe('a talk brought from elsewhere', () => {
     expect(talkText(c, 'talk.odo.who_2').fr).toBeTruthy();
   });
 
-  it.each(FOLK_IDS)('what %s says in the vale, without the vale’s story, is whole', (folk) => {
+  it.each(FOLK_IDS)('what %s says at home, without the story of their land, is whole', (folk) => {
     const base = createBlankChapter();
     base.quest.folk = [{ id: folk, x: 1, y: 1 }];
     const c = applyDraft(base, folk, withoutUnmet(ownDraft(folk), []), 'replace');

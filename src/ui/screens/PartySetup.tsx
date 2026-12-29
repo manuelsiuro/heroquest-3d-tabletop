@@ -2,6 +2,7 @@ import { CSSProperties, useState } from 'react';
 import { HEROES } from '../../content/heroes';
 import { SCHOOLS, spellsOfSchool } from '../../content/spells';
 import { Campaign, newCampaign } from '../../engine/campaign';
+import type { RegionId } from '../../content/world/region';
 import { Difficulty, HERO_ORDER, HeroClass, School } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
@@ -14,6 +15,7 @@ import { FramedPortrait } from '../forge/parts';
 import { SpellArt } from '../forge/spellArt';
 import { ManaCost } from '../hud/Mana';
 import { ScreenHeader, StatSocket } from '../forge/screen';
+import { landName } from '../lands';
 import { heroBaseStats } from '../forge/stats';
 import { useMenuStage, useShort } from '../stage/menuStage';
 
@@ -21,7 +23,7 @@ import { useMenuStage, useShort } from '../stage/menuStage';
 const CASTERS = HERO_ORDER.filter((c) => HEROES[c].schools > 0);
 
 /** The company stands on plinths in the vault; one hero at a time is in the light. */
-export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Campaign): void }) {
+export function PartySetup({ region, onBack, onBegin }: { region: RegionId; onBack(): void; onBegin(c: Campaign): void }) {
   useLang();
   const [focus, setFocus] = useState<HeroClass>('sellsword');
   const [difficulty, setDifficulty] = useState<Difficulty>('standard');
@@ -82,7 +84,7 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
       disabled={!ready}
       onClick={() => {
         audio.play('select');
-        onBegin(newCampaign(schools, difficulty));
+        onBegin(newCampaign(schools, difficulty, region));
       }}
     >
       {t('party.begin')}
@@ -138,7 +140,7 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
       <div className="forge-ui pointer-events-none relative flex h-full w-full flex-col">
         <div className="f-wash-b absolute inset-x-0 bottom-0 h-[70%]" />
         <div className="relative px-4">
-          <ScreenHeader kicker={t('menu.newCampaign')} title={t('party.title')} onBack={onBack} />
+          <ScreenHeader kicker={landName(region)} title={t('party.title')} onBack={onBack} />
         </div>
         <div className="flex-1" />
         <div className="relative flex max-h-[68%] flex-col gap-2 px-3" style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)' }}>
@@ -152,7 +154,7 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
     <div className="forge-ui pointer-events-none relative h-full w-full">
       <div className="f-wash-r absolute inset-y-0 right-0 w-[48%]" />
       <div className="absolute top-0 left-0 px-6">
-        <ScreenHeader kicker={t('menu.newCampaign')} title={t('party.title')} onBack={onBack} />
+        <ScreenHeader kicker={landName(region)} title={t('party.title')} onBack={onBack} />
         <p className="mt-2 max-w-md text-[0.98rem] text-[#cdbb98] [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:hidden">{t('party.intro')}</p>
       </div>
       <div className={`absolute bottom-0 left-0 ${short ? 'w-[38%] px-2' : 'w-[58%] px-6'}`} style={{ paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}>

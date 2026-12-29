@@ -17,7 +17,7 @@ beforeEach(() => {
 
 describe('editor/core/storage', () => {
   it('seeds the library once, and restores deleted starter packs beside the user’s', () => {
-    expect(loadLibrary()).toHaveLength(10);
+    expect(loadLibrary()).toHaveLength(getBundledScenarios().length);
     upsertLibraryPack({ ...createBlankScenario(), id: 'mine' });
     deleteLibraryPack('pack_watchfire_gate');
     const ids = loadLibrary().map((p) => p.id);
@@ -26,7 +26,7 @@ describe('editor/core/storage', () => {
 
     const restored = restoreBundledLibrary();
     expect(restored.added).toBe(1);
-    expect(restored.packs).toHaveLength(11);
+    expect(restored.packs).toHaveLength(getBundledScenarios().length + 1);
     expect(restoreBundledLibrary().added).toBe(0);
   });
 
@@ -41,7 +41,7 @@ describe('editor/core/storage', () => {
     expect(inGame.find((p) => p.id === a.id)!.title.en).toBe(a.title.en);
     expect(inGame.find((p) => p.id === b.id)!.title.en).toBe('Mine');
     const lib = loadLibrary();
-    expect(lib).toHaveLength(10);
+    expect(lib).toHaveLength(getBundledScenarios().length);
     expect(lib.find((p) => p.id === a.id)!.title.en).toBe(a.title.en);
     expect(lib.find((p) => p.id === b.id)!.title.en).toBe('Mine');
   });
@@ -65,7 +65,7 @@ describe('editor/core/storage', () => {
     full = true;
     const res = upsertLibraryPack({ ...createBlankScenario(), id: 'mine' });
     expect(res.ok).toBe(false);
-    expect(res.packs).toHaveLength(10);
+    expect(res.packs).toHaveLength(getBundledScenarios().length);
   });
 
   it('offers the player no unfinished scenario', () => {

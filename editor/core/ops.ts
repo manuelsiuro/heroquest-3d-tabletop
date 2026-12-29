@@ -395,7 +395,7 @@ export const moveExit = (q: QuestDef, x: number, y: number): QuestDef => (isVali
 export function moveCompanion(q: QuestDef, x: number, y: number): QuestDef {
   if (!isValidFloorTile(q, x, y)) return q;
   const sidequests = q.sidequests?.map((sq) => (sq.kind === 'rescue' ? { ...sq, x, y } : sq));
-  return { ...q, companion: { x, y }, ...(sidequests ? { sidequests } : {}) };
+  return { ...q, companion: { ...q.companion, x, y }, ...(sidequests ? { sidequests } : {}) };
 }
 
 /** Places the exit, or removes it when it is there already. */

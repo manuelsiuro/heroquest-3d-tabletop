@@ -7,7 +7,7 @@ import { gradeOf } from '../../content/finds/grades';
 import { isAwake } from '../../content/finds/sum';
 import { MONSTERS } from '../../content/monsters';
 import { leavesAlways, trophyOf } from '../../content/trophies';
-import { QUESTS } from '../../content/quests';
+import { REGION_LIST } from '../../content/world/regions';
 import type { MonsterType, PartyHero } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { kindsIn, loadBook, slainIn, type Book } from '../../game/book';
@@ -22,6 +22,7 @@ import { FindArt, PartArt } from '../forge/itemArt';
 import { partName } from '../orders/parts';
 import { ScreenHeader, StatSocket } from '../forge/screen';
 import { FindLines } from '../finds/FindLines';
+import { landName, storyName } from '../lands';
 import { RelicShelf, SetShelf } from './journal/shelves';
 import { useMenuStage, useShort } from '../stage/menuStage';
 import { cap, questT } from '../text';
@@ -256,25 +257,30 @@ function Records({ book }: { book: Book }) {
         <StatSocket label={t('journal.bosses')} value={book.bosses} />
         <StatSocket label={t('journal.delves')} value={delves} />
       </dl>
-      <h2 className="f-kicker mb-1.5">{t('campaign.title')}</h2>
-      <ul className="mb-4 grid gap-1.5 sm:grid-cols-2">
-        {QUESTS.map((q) => {
-          const r = book.quests[q.id];
-          return (
-            <li key={q.id} className={`f-socket flex items-center gap-2 px-3 py-2 text-[0.84rem] ${r ? '' : 'opacity-75'}`}>
-              <span className="min-w-0 flex-1 font-display leading-tight font-bold text-[#f0dcb4]">{questT(q.id, 'title')}</span>
-              {r ? (
-                <span className="f-num flex shrink-0 gap-3 text-[#d6c4a1]">
-                  <span title={t('journal.bestRounds')} className="flex items-center gap-1"><Icon name="hourglass" size={12} label={t('journal.bestRounds')} />{r.rounds}</span>
-                  <span title={t('journal.bestFalls')} className="flex items-center gap-1"><Icon name="heart" size={12} label={t('journal.bestFalls')} />{r.falls}</span>
-                </span>
-              ) : (
-                <span className="text-[#a8977a]">—</span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      {/* each land's story: Harrow Vale's always, another's once something of it is won */}
+      {REGION_LIST.filter((r) => r.id === 'vale' || r.chapters.some((q) => book.quests[q.id])).map(({ id, chapters }) => (
+        <section key={id}>
+        <h2 className="f-kicker mb-1.5">{id === 'vale' ? t('campaign.title') : `${landName(id)} · ${storyName(id)}`}</h2>
+        <ul className="mb-4 grid gap-1.5 sm:grid-cols-2">
+          {chapters.map((q) => {
+            const r = book.quests[q.id];
+            return (
+              <li key={q.id} className={`f-socket flex items-center gap-2 px-3 py-2 text-[0.84rem] ${r ? '' : 'opacity-75'}`}>
+                <span className="min-w-0 flex-1 font-display leading-tight font-bold text-[#f0dcb4]">{questT(q.id, 'title')}</span>
+                {r ? (
+                  <span className="f-num flex shrink-0 gap-3 text-[#d6c4a1]">
+                    <span title={t('journal.bestRounds')} className="flex items-center gap-1"><Icon name="hourglass" size={12} label={t('journal.bestRounds')} />{r.rounds}</span>
+                    <span title={t('journal.bestFalls')} className="flex items-center gap-1"><Icon name="heart" size={12} label={t('journal.bestFalls')} />{r.falls}</span>
+                  </span>
+                ) : (
+                  <span className="text-[#a8977a]">—</span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        </section>
+      ))}
       <h2 className="f-kicker mb-1.5">{t('daily.title')}</h2>
       {days.length ? (
         <ul className="grid gap-1.5 sm:grid-cols-2">

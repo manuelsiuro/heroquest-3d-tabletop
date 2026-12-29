@@ -6,6 +6,7 @@ import { CREATURE_IDS, type CreatureId } from '../src/content/bestiary/creatures
 import { HABITATS, HABITAT_IDS, LORD_IDS, LORDS, NAMED, type Habitat } from '../src/content/bestiary/habitats';
 import { threatOf } from '../src/content/bestiary/threat';
 import { companyOf, HAUNT, tierOf, tierWeight } from '../src/content/bestiary/haunting';
+import { NEVER_DRAWN } from '../src/content/finds/legends';
 import { FIND_LOOT, findTable, runeInChest } from '../src/content/finds/placing';
 import { DELVE_BOSSES, delveId } from '../src/content/delve/spec';
 import { FINDS, FIND_IDS } from '../src/content/finds/finds';
@@ -79,7 +80,8 @@ describe('finds on the floors', () => {
     const met = new Set([0, 1, 2].flatMap((d) => findTable(d).map(([id]) => id)));
     for (const { q } of FLOORS) if (q.rune) met.add(q.rune);
     for (let seed = 25; seed < 80; seed++) met.add(floorOf(0, seed).rune!);
-    expect(FIND_IDS.filter((id) => !met.has(id))).toEqual([]);
+    // (but the relics of the lands, which lie in one place each)
+    expect(FIND_IDS.filter((id) => !met.has(id) && !NEVER_DRAWN.has(id))).toEqual([]);
   });
 
   it('lie in chests, none twice on a floor; a rune on every floor but the last', () => {

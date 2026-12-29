@@ -28,6 +28,7 @@ import { CACHE_GOLD, CARDS } from '../../../content/treasure';
 import { TRINKET } from '../../../content/trinkets';
 import { fittingsOf, PART_IDS, TROPHY } from '../../../content/trophies';
 import { VALE } from '../../../content/world/places';
+import { REGION_IDS } from '../../../content/world/region';
 import { MASTER_TROPHIES } from '../../../engine/gear';
 import { BELT_ITEMS, type Biome, ELITE_TRAITS, HERO_ORDER, MONSTER_TYPES, PIECE_TYPES, type PieceType, type Terrain, TERRAINS, TOOL_TYPES, TRAP_TYPES, TRINKETS } from '../../../engine/types';
 import { useSettings } from '../../../game/settings';
@@ -38,12 +39,14 @@ import { TalentList } from '../../camp/Talents';
 import { RuneFace, SchoolIcon } from '../../components/art';
 import { beltRule, eliteRule, eventIsGood, heroAbility, percent, pieceRule, placeRule, roomRule, skillDesc, spellDesc, terrainRule, trapRule, trinketRule } from '../../contentText';
 import { GradeTag } from '../../forge/grade';
+import { Icon } from '../../forge/icons';
 import { PartArt } from '../../forge/itemArt';
 import { FramedPortrait } from '../../forge/parts';
 import { SpellArt } from '../../forge/spellArt';
 import { heroBaseStats, StatIcon } from '../../forge/stats';
 import { KEYS, type KeyId } from '../../hud/keys';
 import { ManaCost } from '../../hud/Mana';
+import { LAND_LOOK, landName } from '../../lands';
 import { TraderPortrait, tradesOf } from '../../market/Trader';
 import { partName } from '../../orders/parts';
 import { OathWords } from '../../reckoning/oaths';
@@ -458,6 +461,21 @@ function Places() {
     <>
       <Topic title={t('help.vale.title')} body={t('help.vale.body', { watches: VALE.watches })} />
       <Topic title={t('help.vale.peopleTitle')} body={t('help.vale.people')} />
+      <Topic title={t('help.lands.title')} body={t('help.lands.body')}>
+        <ul className="mt-2 flex flex-col gap-2">
+          {REGION_IDS.map((id) => (
+            <li key={id} data-entry className="f-socket flex items-start gap-3 px-3 py-2.5">
+              <span className="mt-0.5" style={{ color: LAND_LOOK[id].tint }}>
+                <Icon name={LAND_LOOK[id].icon} size={24} />
+              </span>
+              <span className="min-w-0 text-[0.92rem] leading-snug text-[#cdbb98]">
+                <b className="block font-display text-[#f0dcb4]">{landName(id)}</b>
+                {t(`region.${id}.rule`)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Topic>
       <Topic title={t('help.places.title')} body={t('help.places.body')} />
       {PLACES.map((k) => {
         const quest = QUESTS.find((q) => q.biome === k);

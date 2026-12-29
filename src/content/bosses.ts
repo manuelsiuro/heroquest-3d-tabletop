@@ -1,4 +1,4 @@
-// The moves of the bosses: the campaign's, the vale's, the Deep Vaults' four wardens, each its own,
+// The moves of the bosses: the campaign's, the vale's, the four lands', the Deep Vaults' four wardens, each its own,
 // and those the lords (bestiary/habitats.ts) turn to when hard pressed. A boss has two acts: at
 // `phase2At` Body it changes, and so does its move. A move with a `mark` is announced a round
 // ahead: its tiles show on the board, and it falls on whoever still stands there, unless enough
@@ -58,6 +58,22 @@ export const MOVES = {
   whenCalled: move('Collected When Called', 'Perçu à l’appel', 3, 8, 'farthest', ['line'], [['strike', 5], ['push']]),
   barrowCold: move('Barrow Cold', 'Le froid du tertre', 3, 4, 'all', ['round', 2], [['ail', 'weak', 1, 2], ['hurt', 1]]),
   lidCloses: move('The Lid Closes', 'Le couvercle se referme', 3, 7, 'all', ['sight'], [['root'], ['hurt', 1]]),
+  // the coast's: the bell goes out in rings, then the wreck fills and turns round him; and eight arms, straight out
+  bellRings: move('The Bell Goes Out', 'La cloche au large', 3, 9, 'all', ['waves'], [['hurt', 2], ['mind', 1]]),
+  underTow: move('The Eddy', 'Le tourbillon', 3, 8, 'all', ['open'], [['pull'], ['strike', 4]]),
+  eightArms: move('Eight Arms', 'Huit bras', 3, 7, 'all', ['star'], [['strike', 4], ['pull']]),
+  // the dunes': the light goes from mirror to mirror, then the dial turns; and the nurse hates a whisper
+  lightCrosses: move('Light Crosses the Hall', 'La lumière traverse', 3, 12, 'all', ['beam'], [['hurt', 2], ['ail', 'burn', 1, 2]]),
+  dialTurns: move('The Dial Turns', 'Le cadran tourne', 3, 12, 'nearest', ['side'], [['strip'], ['hurt', 3]]),
+  noWhispering: move('No Whispering', 'On ne chuchote pas', 3, 7, 'all', ['together'], [['hurt', 1], ['root']]),
+  // the Marches': the cold comes for those who stand alone, then nothing may stir; and a look that turns
+  coldComesIn: move('The Cold Comes In', 'Le froid entre', 3, 9, 'all', ['apart'], [['hurt', 2], ['ail', 'slow', 2, 1]]),
+  nothingStirs: move('Let Nothing Stir', 'Que rien ne bouge', 3, 9, 'all', ['still'], [['strike', 5], ['root']]),
+  whereHeLooks: move('Where He Looks', 'Là où il regarde', 3, 10, 'farthest', ['side'], [['hurt', 1], ['ail', 'weak', 1, 2]]),
+  // the Greendeep's: the roots run straight out from her tree, then the dead remember; and jaws at work in the walls
+  rootsRise: move('The Roots Come Up', 'Les racines remontent', 3, 8, 'all', ['star'], [['root'], ['strike', 3]]),
+  sharedMemory: move('They Remember You', 'Ils se souviennent de vous', 3, 8, 'all', ['together'], [['hurt', 2], ['heal', 1], ['call', 'peatbound_dead', 1]]),
+  inTheWood: move('Something in the Wood', 'Quelque chose dans le bois', 3, 6, 'all', ['walls'], [['strike', 4], ['ground', 'rubble']]),
   // the Deep Vaults' four
   graveToll: move('Grave Toll', 'Le péage des tombes', 4, 6, 'weakest', ['under', 0], [['strike', 4], ['heal', 1]]),
   gravesOpen: move('Every Grave Opens', 'Toutes les tombes s’ouvrent', 3, 7, 'all', ['open'], [['strike', 4], ['root']]),
@@ -93,6 +109,15 @@ export const BOSS_ACTS: Record<string, { first?: MoveId; second: MoveId }> = {
   // (he calls his wolves first, as every warlord of the mantle does)
   'boss.mantle': { second: 'whenCalled' },
   'boss.thane': { first: 'barrowCold', second: 'lidCloses' },
+  // (Old Many does first as every kraken does)
+  'boss.oldmany': { second: 'eightArms' },
+  'boss.vane': { first: 'bellRings', second: 'underTow' },
+  'boss.nurse': { first: 'noWhispering', second: 'lidCloses' },
+  'boss.regent': { first: 'lightCrosses', second: 'dialTurns' },
+  'boss.watchman': { first: 'whereHeLooks', second: 'stormEye' },
+  'boss.ysolt': { first: 'coldComesIn', second: 'nothingStirs' },
+  'boss.weevil': { first: 'inTheWood', second: 'nothingStands' },
+  'boss.osmerelda': { first: 'rootsRise', second: 'sharedMemory' },
   'boss.deepWarden': { first: 'graveToll', second: 'gravesOpen' },
   'boss.ashTyrant': { first: 'ashStorm', second: 'stormEye' },
   'boss.boneSovereign': { first: 'splinterRain', second: 'marrowLances' },

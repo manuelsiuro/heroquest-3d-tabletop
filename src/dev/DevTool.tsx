@@ -218,9 +218,14 @@ export default function DevTool() {
                 startQuest(id);
                 setOpen(false);
               }}
-              newCampaign={() => {
+              newCampaign={(region) => {
                 enterSandbox();
-                b.app?.newCampaign();
+                b.app?.newCampaign(region);
+              }}
+              go={(to, c) => {
+                if (c) enterSandbox();
+                b.app?.go(to, c);
+                setOpen(false);
               }}
             />
           )}

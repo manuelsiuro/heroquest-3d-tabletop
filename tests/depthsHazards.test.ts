@@ -4,12 +4,13 @@ import { describe, expect, it } from 'vitest';
 import { TOOL } from '../src/content/pieces';
 import { TRAP } from '../src/content/traps';
 import { TERRAIN } from '../src/content/terrain';
-import { registerCustomQuest, QUESTS } from '../src/content/quests';
+import { questById, registerCustomQuest, QUESTS } from '../src/content/quests';
 import { generateFloor } from '../src/content/delve/generate';
 import { cloneState } from '../src/engine/clone';
 import { igniteBarrels } from '../src/engine/combat';
-import { boardOfState, interactables, monsterVisible, reachable, terrainAt, visibleOf } from '../src/engine/queries';
+import { boardOfState, interactables, monsterVisible, reachable, standable, terrainAt, visibleOf } from '../src/engine/queries';
 import { step } from '../src/engine/reducer';
+import { createGame, freshParty } from '../src/engine/state';
 import { TERRAINS, TOOL_TYPES, TRAP_TYPES, type Action, type GameState, type QuestDef, type Terrain, type ToolType, type TrapType } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
 import { mirrorEvent } from '../src/render/anim/mirror';
@@ -228,6 +229,21 @@ describe('tools of the depths', () => {
     expect(state.explored[3 * w + 15]).toBe(1);
     const s = by('bookstand');
     expect(work(s).state.dread).toBe(s.dread + TOOL.bookTide);
+  });
+  it('a mirror in the open shows the nearest ground nobody has seen, until all of it is', () => {
+    for (const id of ['mirrorfield', 'dunes.stargazer@3']) {
+      const s = createGame(questById(id), freshParty(), 1);
+      const at = s.pieces.findIndex((p) => p.type === 'mirror');
+      const { x, y } = s.pieces[at];
+      const [dx, dy] = [[0, 1], [0, -1], [1, 0], [-1, 0]].find(([a, b]) => standable(s, boardOfState(s), (y + b) * boardOfState(s).w + x + a))!;
+      place(s, 'sellsword', x + dx, y + dy, 0);
+      const seen = (g: GameState) => g.explored.filter(Boolean).length;
+      const turned = step(s, { a: 'interact', id: s.pieces[at].id });
+      expect(turned.error, id).toBeUndefined();
+      expect(seen(turned.state) - seen(s), id).toBeGreaterThanOrEqual(TOOL.mirrorTiles);
+      s.explored.fill(1);
+      expect(step(s, { a: 'interact', id: s.pieces[at].id }).error).toBe('err.noDarkRoom');
+    }
   });
   it('a mirror with nothing left to show is not used up', () => {
     const s = by('mirror', (o) => void o.explored.fill(1));

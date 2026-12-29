@@ -273,7 +273,7 @@ const TROLLBRIDGE: QuestDef = {
   objective: { kind: 'retrieve', relic: 'lead_bell' },
   wanderer: 'mudcreek_goblin',
   triggers: [{ id: 'cousins', when: { kind: 'round', n: 6 }, spawn: [{ type: 'hatchet_orc', x: 3, y: 14 }, { type: 'mudcreek_goblin', x: 6, y: 15 }], message: 'msg.trollbridge.cousins' }],
-  prize: 'random',
+  prize: 'last_door',
   reward: 60,
 };
 

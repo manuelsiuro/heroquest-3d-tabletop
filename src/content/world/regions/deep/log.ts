@@ -2,6 +2,7 @@
 
 import type { Condition, FolkId } from '../../folk';
 import type { Lead, TaleKind } from '../../log';
+import { relicLeads } from '../../logKit';
 import { ECHOES } from './echoes';
 import { DEEP_CHAPTERS, DEEP_FOLK, DEEP_MEETINGS, DEEP_SIDES } from './ids';
 import { WORKS } from './places';
@@ -45,4 +46,6 @@ export const LEADS: readonly Lead[] = [
   ...(['glowpool', 'oldnest', 'firstseed'] as const).map((at): Lead => ({ id: at, heard: fact(`know:${at}`), done: [`meet:${at}`], at })),
   ...ahead('sawyer', 0),
   ...ahead('boughwarden', DEEP_CHAPTERS.indexOf('sporehall')),
+  // where the relics lie
+  ...relicLeads('deep'),
 ];

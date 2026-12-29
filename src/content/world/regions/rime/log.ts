@@ -2,6 +2,7 @@
 
 import type { Condition, FolkId } from '../../folk';
 import type { Lead, TaleKind } from '../../log';
+import { relicLeads } from '../../logKit';
 import type { PlaceId } from '../../places';
 
 export const TALES: ReadonlyArray<readonly [fact: string, kind: TaleKind]> = [
@@ -105,4 +106,6 @@ export const LEADS: readonly Lead[] = [
   ...ahead('trapper', 'snowgate', 'stillmill', 'wolfpass'),
   ...ahead('sledder', 'icenave', 'sleepers', 'skywatch', 'frozenfleet', 'winterkeep'),
   ...ahead('housecarl', 'frozenfleet', 'winterkeep'),
+  // where the relics lie
+  ...relicLeads('rime'),
 ];

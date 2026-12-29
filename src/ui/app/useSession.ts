@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { delveId, isDelve, parseDelveId } from '../../content/delve/spec';
 import { questById } from '../../content/quests';
 import type { PlaceId } from '../../content/world/places';
+import type { RegionId } from '../../content/world/region';
 import { devBridge } from '../../dev/bridge';
 import type { OrderId } from '../../content/orders';
 import { questBonds } from '../../engine/bonds';
@@ -23,10 +24,18 @@ import type { QuestEnd } from '../screens/game/useQuestPlay';
 import type { ScenarioView } from '../screens/ScenarioPlay';
 import { questSeed } from './questSeed';
 
+/** Where a new campaign is played, and the slot that holds it. */
+export interface NewCampaign {
+  region: RegionId;
+  slot: number;
+}
+
 export type Screen =
   | { id: 'title' }
-  | { id: 'party' }
-  /** A new campaign's first pages. */
+  /** A new campaign: its land and the slot it is kept in (as they were chosen, coming back), then its company. */
+  | { id: 'lands'; chosen?: NewCampaign }
+  | { id: 'party'; for: NewCampaign }
+  /** Its first pages. */
   | { id: 'opening' }
   | { id: 'camp' }
   /** `back`: where the traders stand, if not at the camp: a village on the map. */
@@ -120,18 +129,18 @@ export function useSession() {
     return () => setScreen({ id: 'descend', questId: delveId({ ...d, floor: d.floor + 1 }), mutators: end.state.mutators });
   };
 
-  /** A new company takes the slot. */
-  const begin = (c: Campaign) => {
-    clearQuest();
-    updateCampaign(c);
-    setScreen({ id: 'camp' });
-  };
-
   const selectSlot = (n: number) => {
     const next = setActiveSlot(n);
     setSlot(next);
     setCampaign(loadCampaign(next));
     setLevelsLater(false);
+  };
+  /** A new company takes a slot, the one in use if none is said, and the pages its campaign opens on come up. */
+  const begin = (c: Campaign, into = slot) => {
+    if (into !== slot) selectSlot(into);
+    clearQuest();
+    updateCampaign(c);
+    setScreen({ id: 'opening' });
   };
   const deleteSlot = (n: number) => {
     deleteSaveSlot(n);
@@ -166,7 +175,11 @@ export function useSession() {
         devBridge.nextSeed = seed ?? null;
         startQuest(id);
       },
-      newCampaign: () => begin(newCampaign()),
+      newCampaign: (region) => begin(newCampaign(undefined, undefined, region)),
+      go: (id, c) => {
+        if (c) updateCampaign(c);
+        setScreen({ id });
+      },
     };
     devBridge.changed();
   });
@@ -174,7 +187,7 @@ export function useSession() {
   // the campaign screen without a campaign (none yet, or progress just reset): a new company first
   const campless = screen.id === 'camp' && !campaign;
   useEffect(() => {
-    if (campless) setScreen({ id: 'party' });
+    if (campless) setScreen({ id: 'lands' });
   }, [campless]);
 
   return {

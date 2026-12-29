@@ -1,5 +1,6 @@
 // The Greendeep: a forest as tall as towers, whose trees keep what people remember.
 
+import { LAND_RELICS } from '../../../finds/legends';
 import type { RegionDef } from '../../region';
 import { CHAPTERS } from './chapters';
 import { ECHOES } from './echoes';
@@ -42,5 +43,6 @@ export const DEEP: RegionDef = {
   tales: TALES,
   leads: LEADS,
   ending: ENDING,
+  relics: LAND_RELICS.deep,
   opening: ['spoons', 'sawdust', 'four'],
 };

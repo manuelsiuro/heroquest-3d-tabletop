@@ -43,7 +43,7 @@ export function Doing(props: DoingProps & { main?: boolean; button?: Ref<HTMLBut
 
 export const DEED_ICON: Record<DeedEffect[0], IconName> = { food: 'bag', purse: 'coin', item: 'flask', find: 'search', blessing: 'candle', scout: 'eye', rune: 'rune', fact: 'flame' };
 
-const brings = (c: Campaign, e: DeedEffect): string => {
+const brings = (c: Campaign, p: PlaceId, e: DeedEffect): string => {
   switch (e[0]) {
     case 'food': return t('vale.gives.food', { n: e[1] });
     case 'purse': return t('road.gain.gold', { n: e[1] });
@@ -51,7 +51,7 @@ const brings = (c: Campaign, e: DeedEffect): string => {
     case 'find': return t('road.gain.find');
     case 'blessing': return `${t(`blessing.${e[1]}`)}: ${blessingRule(e[1])}`;
     case 'scout': return t('vale.gives.scout', { n: e[1] });
-    case 'fact': return t('vale.gives.fact');
+    case 'fact': return t(`vale.gives.fact.${p}`);
     case 'rune': {
       const hero = runeFor(c);
       return hero ? t('vale.gives.rune', { hero: t(`hero.${hero}.name`) }) : t('vale.noRune');
@@ -63,7 +63,7 @@ const brings = (c: Campaign, e: DeedEffect): string => {
 export function deedNote(c: Campaign, p: PlaceId, deed: PlaceDeed): string {
   const w = worldOf(c);
   if (!deedReady(w, p)) return deed.days ? t('vale.deed.wait', { n: deed.days - (w.day - w.deeds[p]!) }) : t('vale.deed.over');
-  const what = brings(c, deed.gives);
+  const what = brings(c, p, deed.gives);
   return deed.watches ? `${what} · ${t('vale.gives.time', { n: deed.watches })}` : what;
 }
 

@@ -8,7 +8,7 @@
 // The last choice, once the jarl has sat down: `winter:opened|kept|shared` (./ending.ts).
 
 import type { FolkId } from '../../folk';
-import { about, ahead, asIt, BYE, byOne, errand, favour, heardOf, hints, need, news } from '../../talkKit';
+import { about, ahead, asIt, BYE, byOne, errand, favour, heardOf, hints, legends, need, news, relic } from '../../talkKit';
 import type { Reply, TalkNode } from '../../talks';
 import { WAYS } from './ending';
 import { RIME_CHAPTERS, type RIME_FOLK } from './ids';
@@ -20,9 +20,10 @@ const winterNews = (folk: FolkId): TalkNode[] => WAYS.map((way) => news(folk, `w
 const SOUTH = RIME_CHAPTERS.slice(0, 3);
 const NORTH = RIME_CHAPTERS.slice(2);
 
-const MARTA: Reply[] = [{ id: 'jarl', to: 'jarl' }, { id: 'bar', when: { has: ['won:snowgate'] }, to: 'bar' }, ...asIt('stag', 'stag', ['spared', 'hunted']), BYE];
+const MARTA: Reply[] = [{ id: 'jarl', to: 'jarl' }, relic('unburnt_staff', ['won:wolfpass']), { id: 'bar', when: { has: ['won:snowgate'] }, to: 'bar' }, ...asIt('stag', 'stag', ['spared', 'hunted']), BYE];
 const JOS: Reply[] = [
   ...ahead('trapper', SOUTH, 'snowgate'),
+  relic('long_patience', ['won:stillmill']),
   byOne('ranger', 'tracks', ['won:wolfpass'], 'tracks:read'),
   { id: 'pine', when: { has: ['won:wolfpass'] }, facts: ['know:lastpine'], to: 'pine' },
   ...asIt('beds', 'beds', ['burned', 'left']),
@@ -33,6 +34,7 @@ const IVO: Reply[] = [...need('tune'), byOne('arcanist', 'count', [], 'verse:cou
 const TIBB: Reply[] = [
   ...ahead('sledder', NORTH, 'icenave'),
   ...need('runners'),
+  relic('last_door'),
   byOne('sellsword', 'fare', ['won:sleepers'], 'fare:paid'),
   { id: 'dogs', to: 'dogs' },
   ...asIt('stag', 'stag', ['spared', 'hunted']),
@@ -76,6 +78,7 @@ export const TALKS: Record<(typeof RIME_FOLK)[number], TalkNode[]> = {
     { id: 'idle.left', when: { has: ['beds:left'] }, replies: MARTA },
     { id: 'idle', replies: MARTA },
     ...about('jarl', 'bar', 'stag.spared', 'stag.hunted'),
+    ...legends('unburnt_staff'),
   ],
   trapper: [
     { id: 'hello', when: { not: ['met:trapper'] }, replies: [{ id: 'on', facts: ['met:trapper'] }] },
@@ -95,11 +98,12 @@ export const TALKS: Record<(typeof RIME_FOLK)[number], TalkNode[]> = {
     { id: 'hunted', sub: true, replies: [BYE] },
     { id: 'runners', when: { has: ['take:runners'], not: ['won:runners'] }, replies: [{ id: 'fat', facts: ['won:runners'] }] },
     heardOf('trapper', 'bear', { has: ['road:bear'] }, ['know:denhollow']),
-    ...errand('whitestag', 60, { chat: ahead('trapper', SOUTH, 'snowgate') }).filter((n) => n.id !== 'whitestag.done'),
+    ...errand('whitestag', 60, { chat: [...ahead('trapper', SOUTH, 'snowgate'), relic('long_patience', ['won:stillmill'])] }).filter((n) => n.id !== 'whitestag.done'),
     { id: 'end.idle', when: { has: ['won:winterkeep'] }, replies: JOS },
     { id: 'idle.told', when: { has: ['tracks:read'] }, replies: JOS },
     { id: 'idle', replies: JOS },
     ...about('tracks', 'pine', 'beds.burned', 'beds.left'),
+    ...legends('long_patience'),
     ...hints(SOUTH, 'snowgate'),
   ],
   runecarver: [
@@ -138,21 +142,22 @@ export const TALKS: Record<(typeof RIME_FOLK)[number], TalkNode[]> = {
     ...about('count', 'jarl', 'letter.given', 'letter.burned'),
   ],
   sledder: [
-    { id: 'hello', when: { not: ['met:sledder'] }, replies: [{ id: 'on', facts: ['met:sledder'] }] },
+    { id: 'hello', when: { not: ['met:sledder'] }, replies: [{ id: 'north', facts: ['met:sledder'], to: 'dogs' }, { id: 'on', facts: ['met:sledder'] }] },
     ...winterNews('sledder'),
     news('sledder', 'end', ['won:winterkeep']),
     news('sledder', 'lantern', ['won:sleepers'], ['won:winterkeep']),
-    ...errand('trollbridge', 130, { items: ['poultice'], chat: ahead('sledder', NORTH, 'icenave') }),
+    ...errand('trollbridge', 130, { items: ['poultice'], chat: [...ahead('sledder', NORTH, 'icenave'), relic('last_door')] }),
     ...favour('runners', 70, ['poultice', 'lantern_oil']),
     heardOf('sledder', 'post', { has: ['road:post'] }),
     { id: 'end.idle', when: { has: ['won:winterkeep'] }, replies: TIBB },
     { id: 'idle.runners', when: { has: ['paid:runners'] }, replies: TIBB },
     { id: 'idle', replies: TIBB },
     ...about('fare', 'dogs', 'stag.spared', 'stag.hunted'),
+    ...legends('last_door'),
     ...hints(NORTH, 'icenave'),
   ],
   icefisher: [
-    { id: 'hello', when: { not: ['met:icefisher'] }, replies: [{ id: 'on', facts: ['met:icefisher'] }] },
+    { id: 'hello', when: { not: ['met:icefisher'] }, replies: [{ id: 'bucket', facts: ['met:icefisher'], to: 'bucket' }, { id: 'on', facts: ['met:icefisher'] }] },
     news('icefisher', 'end', ['won:winterkeep']),
     { id: 'tune', when: { has: ['take:tune'], not: ['won:tune'] }, replies: [{ id: 'hum', facts: ['won:tune'] }] },
     news('icefisher', 'warm', ['won:icenave'], ['won:frozenfleet']),
@@ -160,17 +165,17 @@ export const TALKS: Record<(typeof RIME_FOLK)[number], TalkNode[]> = {
     heardOf('icefisher', 'flowers', { has: ['won:frozenfleet'] }, ['know:amberlake']),
     { id: 'end.idle', when: { has: ['won:winterkeep'] }, replies: NAT },
     { id: 'idle', replies: NAT },
-    ...about('catch', 'water', 'verse.sung', 'verse.hushed'),
+    ...about('bucket', 'catch', 'water', 'verse.sung', 'verse.hushed'),
   ],
   mourner: [
-    { id: 'hello', when: { not: ['met:mourner'] }, replies: [{ id: 'on', facts: ['met:mourner'] }] },
+    { id: 'hello', when: { not: ['met:mourner'] }, replies: [{ id: 'live', facts: ['met:mourner'], to: 'lived' }, { id: 'on', facts: ['met:mourner'] }] },
     ...winterNews('mourner'),
     news('mourner', 'end', ['won:winterkeep']),
     { id: 'stones', when: { has: ['take:stones'], not: ['won:stones'] }, replies: [{ id: 'blankets', facts: ['won:stones'] }] },
     news('mourner', 'ships', ['won:frozenfleet'], ['won:winterkeep']),
     { id: 'end.idle', when: { has: ['won:winterkeep'] }, replies: ELSBET },
     { id: 'idle', replies: ELSBET },
-    ...about('cord', 'under', 'beds.burned', 'beds.left', 'letter.given', 'letter.burned'),
+    ...about('lived', 'cord', 'under', 'beds.burned', 'beds.left', 'letter.given', 'letter.burned'),
   ],
   housecarl: [
     { id: 'hello', when: { not: ['met:housecarl'] }, replies: [{ id: 'on', facts: ['met:housecarl'] }] },

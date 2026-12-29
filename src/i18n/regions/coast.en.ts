@@ -7,7 +7,7 @@ export default {
   'opening.coast.autumn': 'This autumn',
   'opening.coast.autumn.text': 'One Monday, the first light was out. A week later the second was, and so on round the bay, one at a time. Now all seven are dark, and the tide has begun to come in and not quite go out again.\nAt night a bell rings, far from land. It is slow. It sounds like somebody waiting for an answer.',
   'opening.coast.strangers': 'Four strangers',
-  'opening.coast.strangers.text': 'The harbour has hired four people from inland. Kaela asked what it paid. Brannoc asked who had built the towers. Sylwen wanted to know why nobody in the street would look at the sea. Maelis asked what the seventh light had been for.\nThe road ends on a quay. The lowest step has water on it.',
+  'opening.coast.strangers.text': 'The harbour has hired four people from inland, and did not haggle, which Kaela finds suspicious. Brannoc says that whoever built those towers knew his trade. Maelis has asked twice about the wrecks, and has twice been offered tea. Sylwen has noticed that nobody in the street looks at the sea.\nThe road ends on a quay. The lowest step has water on it.',
 
   // ---- the chapters
   'quest.lampfall.title': 'Lampfall',
@@ -577,7 +577,7 @@ export default {
   'vale.deed.sweetwater': 'Drink from the spring',
   'vale.done.sweetwater': 'It is so cold that it hurts your teeth. Nobody says anything for a while, and nobody needs to.',
   'vale.deed.corks': 'Gather the empty bottles',
-  'vale.done.corks': 'Only the ones without a letter. Osbert pays {n} gold for them, and asks no questions.',
+  'vale.done.corks': 'Only the ones without a letter. Osbert pays {n} gold for them, and does not ask whose they were.',
   'vale.deed.ribs': 'Fish between the ribs',
   'vale.done.ribs': 'The fish like it in there. It has been a whale, and it does not hold it against them.',
 
@@ -868,7 +868,7 @@ export default {
   'epilogue.coast_roads.coat': 'Silas went out to the skerry with a parcel, and came back without it. He rows as he always did, but he looks at people now. On some evenings there is a grey head beside the boat, on the left, and he talks to it.\nHe says that she remembers everything. He says that it takes the whole crossing.',
   'epilogue.coast_roads.water': 'Twice a day the sea leaves the sandbars, and twice a day it comes back, and it is always on time. Silas has thrown away his slate.\nHe rows people over, and he looks at each of them. It is a bad habit, he says. He has got it from you.',
   'epilogue.coast_roads.fog': 'The Fog Light has one note, and it is flat. Last winter nine boats came home by it. All along the coast, children do the note.',
-  'epilogue.coast_roads.lifeboat': 'The red boat has been out four times. The fifth time it was for a cow. They wrote her name on the board as well.',
+  'epilogue.coast_roads.lifeboat': 'The red boat has been out five times, four times for people and once for a cow. There is a board with the names of all who were brought home. Hers is on it.',
   'epilogue.coast_roads.cart': 'The man with the chairs has set one down at every crossroads, for people who are tired. They are always there again in the morning.',
   'epilogue.coast_roads.pilfered': 'There is a man on the sands with a cart, and one chair. When strangers offer to push, he thanks them, and sits on his cash box.',
   'epilogue.coast_heroes': 'Four names',
@@ -887,4 +887,19 @@ export default {
   'epilogue.coast_heroes.maelis_told': 'Maelis wrote down the names as they were read, all of them, and made a second copy, and a third. The third one is in the next town. She has learned not to leave a thing in one place.',
   'epilogue.coast_heroes.maelis_silenced': 'Maelis has written it all down, sealed it, and put it into a bottle. She has not thrown the bottle in. She takes it out sometimes, and looks at the sea, and puts it back.',
   'epilogue.coast_heroes.maelis_given': 'Maelis taught the last school lesson in Saltmere, with water round the desks. She left the slate on the wall. Somebody has corrected her spelling since, in a very old hand.',
+
+  // ---- its relics (content/finds/legends.ts)
+  'legend.strake_pole': 'Three women of one family hung a light on it, on nights when no light should have been there. It is long enough to reach a man in the water. Nobody had tried.',
+  'tale.woke.strake_pole': 'Nobody hangs anything on the Strake Pole now. It has pulled so many of us upright that it has got the habit.',
+  'lead.relic.strake_pole': 'The pole that three Strakes hung their lanterns on is in a chest at the wreckers’ cove. Nan would like to see it used for something else.',
+  'talk.wrecker.relic.strake_pole': 'My grandmother’s pole. Ash wood, with a hook. It is in a chest up at the cove, I could not bring myself to burn it.\nYou can get hold of a collar with that hook, at three paces. I worked that out much too late.',
+  'legend.dry_coat': 'A customs officer’s, with all its buttons. It has been sold three times on this coast as the coat of a man who died in his bed. Twice it was true.',
+  'tale.woke.dry_coat': 'The Dry Coat has been hit so often that it has stopped taking it personally. So has whoever is inside.',
+  'lead.relic.dry_coat': 'Osbert Ballast sold the same coat three times. It lies in the strongbox at the customs house, still dry.',
+  'talk.chandler.relic.dry_coat': 'There is one coat on this coast that has never been wet. I sold it three times, and three times it came back to me, dry, without the gentleman.\nThe customs men have it now, in their strongbox. I do not say that it is lucky. I say that it is a very good coat.',
+  'legend.bottled_fog': 'The first keeper of the Fog Light caught it on his first night, to show his wife what he had to work with. It is the same fog. It has not lifted.',
+  'tale.woke.bottled_fog': 'We have talked to the Bottled Fog so much that it has begun to answer. It says one note.',
+  'lead.relic.bottled_fog': 'The first keeper of the Fog Light kept a piece of the fog in a bottle. Whoever has the horn has it now.',
+  'talk.lampwright.relic.bottled_fog': 'The first keeper up there bottled some, for his wife. She had asked what he did all night. It stood on the shelf by the horn for ninety years, and it was always a little thicker before bad weather.\nShe that blows the horn now will have it. Do not take the cork out. I did, once. I found my way back to the door by Tuesday.',
+  'boss.nipper.lair': 'Then it sits down again. The sand closes over it, and a good way off another rock opens its eyes.',
 } as const;

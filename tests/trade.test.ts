@@ -6,6 +6,7 @@ import { tierOf } from '../src/content/bestiary/haunting';
 import { findTable } from '../src/content/finds/placing';
 import { FINDS, FIND_IDS, type FindId } from '../src/content/finds/finds';
 import { ITEMS } from '../src/content/items';
+import { NEVER_DRAWN } from '../src/content/finds/legends';
 import { BARGAIN, TRADE, tradable, tradeOf, tradeOfFind, TRADERS, TRADER_IDS, type TraderId } from '../src/content/traders';
 import { TRINKET } from '../src/content/trinkets';
 import { finishQuest, newCampaign, type Campaign } from '../src/engine/campaign';
@@ -59,7 +60,8 @@ describe('what the traders sell', () => {
     const met = new Set<FindId>();
     for (const trader of TRADER_IDS) for (const depth of DEPTHS) for (let seed = 1; seed <= 400; seed++) findsIn(stock(trader, depth, seed)).forEach((id) => met.add(id));
     for (const id of met) expect(FINDS[id].kind, id).not.toBe('rune');
-    const wares = FIND_IDS.filter(tradable);
+    // (the relics of the lands lie in one place each: content/finds/legends.ts)
+    const wares = FIND_IDS.filter((id) => tradable(id) && !NEVER_DRAWN.has(id));
     for (const id of wares) expect(TRADER_IDS.some((t) => TRADERS[t].trades.includes(tradeOfFind(id)) && DEPTHS.some((d) => findTable(d).some(([x]) => x === id))), id).toBe(true);
     expect(met.size).toBeGreaterThan(wares.length * 0.9);
   });

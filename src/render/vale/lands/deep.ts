@@ -108,7 +108,7 @@ function furnish(on: Scenery): (x: number, y: number) => boolean {
   bough(M.villageSprout, -7, -2.5, { scale: 1, turn: 0.06, r: 2.4 });
   bough(M.villageSprout, 7, -2.7, { scale: 1, turn: 3.2, seed: 9, r: 2.4 });
   bough(M.slipHouse, 3.3, 1.9, { turn: -0.3, scale: 1.1, when: '+built:sliphouse', r: 1.8 });
-  for (const [dx, dy, up] of [[-2.4, -2, 0.5], [2.3, -2.2, 0.5], [0, -1, 0.42], [-1.6, -2.4, 0.95], [1.7, -2.6, 0.95], [0, -2.2, 1.3], [-7, -2, 0.65], [7, -2.2, 0.65]]) glow(P.highbough.x + dx, P.highbough.y + dy, { color: '#ffb860', size: 0.3, up });
+  for (const [dx, dy, up] of [[-2.4, -2, 0.5], [2.3, -2.2, 0.5], [0, -1, 0.42], [-1.6, -2.4, 0.95], [1.7, -2.6, 0.95], [0, -2.2, 1.3], [-7, -2, 0.65], [7, -2.2, 0.65]]) glow(P.highbough.x + dx, P.highbough.y + dy, { color: '#a8682c', size: 0.34, up });
 
   // ---- the chapters
   for (const [kind, when] of [[M.sawPits, '-won:sawpit'], [M.greenPits, '+won:sawpit']] as const) at('sawpit')(kind, 0.4, -2.5, { turn: 0.12, scale: 1.05, when, r: 2.9 });
@@ -129,12 +129,14 @@ function furnish(on: Scenery): (x: number, y: number) => boolean {
     take(x, y, 1.6);
   }
   for (let i = 0; i < 12; i++) {
-    const [x, y] = [P.idolway.x - 5.4 + (i % 6) * 2.05, P.idolway.y - 2.9 + Math.floor(i / 6) * 4.7 + (i % 6) * 0.12];
-    if (land.road(x, y) < 0.8) continue;
-    const turn = i < 6 ? 0 : 0.2;
-    put(i % 4 ? M.sittingIdol : M.standingIdol, x, y, { turn, when: '-won:idolway' });
-    put(M.sittingIdol, x, y, { turn, when: '+won:idolway' });
-    take(x, y, 1);
+    const [x, row] = [P.idolway.x - 5.4 + (i % 6) * 2.05, P.idolway.y - 2.9 + Math.floor(i / 6) * 4.7 + (i % 6) * 0.12];
+    // (a road that runs through the row pushes one of them out of it)
+    const y = [0, 1, -1, 1.8, -1.8, 2.6].map((d) => row + d).find((at) => land.road(x, at) > 0.95 && land.wet(x, at) < -0.02);
+    if (y === undefined) continue;
+    const on = { turn: i < 6 ? 0 : 0.2, scale: 1.25 };
+    put(i % 4 ? M.sittingIdol : M.standingIdol, x, y, { ...on, when: '-won:idolway' });
+    put(M.sittingIdol, x, y, { ...on, when: '+won:idolway' });
+    take(x, y, 1.9);
   }
   const mound = at('seedvault');
   for (const [kind, when] of [[M.shutVault, '-won:seedvault'], [M.openVault, '+won:seedvault']] as const) mound(kind, 0, -3, { when, scale: 1.02, r: 3.5 });
@@ -166,10 +168,10 @@ function furnish(on: Scenery): (x: number, y: number) => boolean {
   at('ringstump')(M.flowers, 0, -2.3, { scale: 1.05, when: '+slip:read', r: 0 });
   at('honeycomb')(M.honeyTree, 0, -2, { scale: 1.1, r: 2.6 });
   glow(P.honeycomb.x + 0.2, P.honeycomb.y - 1, { color: '#ffb830', size: 0.5, up: 0.2, day: 0.12 });
-  at('mossgiant')(M.mossGiant, 0.2, -2, { scale: 1.08, turn: 0.08, r: 3 });
-  for (const dx of [-3.4, 3.4]) take(P.mossgiant.x + dx, P.mossgiant.y - 2, 2);
+  at('mossgiant')(M.mossGiant, 0.2, -2, { scale: 1.35, turn: 0.08, r: 3.6 });
+  for (const dx of [-3.4, 3.4]) take(P.mossgiant.x + dx, P.mossgiant.y - 1.6, 3);
   at('oldnest')(M.greatNest, 0, -1.8, { scale: 1.05, r: 2.4 });
-  at('firstseed')(M.appleTree, 0, -1.4, { scale: 1.15, r: 1.6 });
+  at('firstseed')(M.appleTree, 0, -1.6, { scale: 1.9, r: 2.6 });
   glow(P.glowpool.x + 0.2, P.glowpool.y - 2, { color: '#2f9c90', size: 1.3, up: 0.05, day: 0.12 });
   for (const [x, y, nth] of [[88.6, 49.8, 1], [104.6, 28, 2], [86, 10.4, 3], [58, 26.6, 4], [71.6, 49.6, 5], [23.6, 42.4, 6], [102.6, 20.4, 7]]) {
     if (land.road(x, y) < 1) continue;
@@ -291,6 +293,7 @@ export const DEEP_LAND: LandRecipe = {
       ['#74883f', (_l, x, y) => smoothstep(0.62, 0.8, vnoise(x * 0.26, y * 0.26 + 7, 36)) * 0.7],
       ['#c4cf94', (_l, x, y, n) => near(P.mothfield, x, y, 8, 0.6) * (0.6 + n * 0.4)],
       ['#8fc050', (_l, x, y) => near(P.firstseed, x, y, 4.6, 0.85) * 0.9],
+      ['#8a8e78', (_l, x, y, n) => near({ x: P.idolway.x, y: P.idolway.y - 0.6 }, x, y, 7.5, 0.75) * smoothstep(0.3, 0.5, n) * 0.75],
       ['#a08a5c', (_l, x, y, n) => Math.max(near(P.rootfast, x, y, 9, 0.3) * 0.55, near(P.sawpit, x, y, 6) * 0.8) * (0.5 + n * 0.6)],
       ['#3a4a2a', (l, x, y) => smoothstep(-0.05, 0.02, l.wet(x, y)) * 0.8],
       ['#1f2c1c', (l, x, y) => smoothstep(0.03, 0.1, l.wet(x, y)) * 0.85],
@@ -352,7 +355,7 @@ export const DEEP_LAND: LandRecipe = {
     { key: '#ffa468', keyI: 2.2, sky: '#8a9cc4', ground: '#4c5a54', hemi: 1.5, from: [-7.5, 3.8, 4.4], room: '#0f0f16', glow: 0.95, awake: 0.8 },
     { key: '#9cd4f0', keyI: 1.5, sky: '#3a6a88', ground: '#1f403c', hemi: 1.75, from: [4.5, 7.5, 2.4], room: '#03080a', glow: 1, awake: 0 },
   ],
-  skies: { clear: { snow: 0, mist: 0.3, shade: 0.35 }, mist: { snow: 0 }, snow: { sun: 0.72, hemi: 1.08, grey: 0.4, snow: 0, mist: 1 }, rain: { snow: 0, rain: 0.45, mist: 0.55, sun: 0.6, hemi: 1.1, grey: 0.5 } },
+  skies: { clear: { snow: 0, mist: 0.3, shade: 0.35 }, mist: { snow: 0 }, snow: { sun: 0.72, hemi: 1.08, grey: 0.4, snow: 0, mist: 1 }, rain: { snow: 0, rain: 0.9, mist: 0.7, sun: 0.5, hemi: 1.1, grey: 0.5 } },
   wool: { bank: '#c8dcc4', mist: '#cfe4cc' },
   sight: (seen) => (seen.includes('rootthrone') ? NINE.map(({ x, y }): Pt => [x, y]) : []),
   table: { layers: [[0, '#4c5c30'], [0.07, '#4a3c24'], [0.35, '#3a2e1e'], [0.6, '#2c2a20'], [1, '#1c1c16']], frame: 'dark' },

@@ -89,7 +89,7 @@ export interface LandRecipe {
   mountain(x: number, y: number): number;
   /** The two numbers the ground's skin goes by (`vNature`); rockiness and nothing, when left out. */
   nature?(x: number, y: number): Pt;
-  /** Its ground has sharp crests that run aslant (dunes, ice). */
+  /** Its ground lies in smooth drifts with sharp crests that run aslant (sand, snow); only its rock is faceted (`nature`, the first). */
   crests?: true;
   streams?: readonly Stream[];
   pools?: readonly Pool[];

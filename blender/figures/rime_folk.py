@@ -139,7 +139,7 @@ def hearthkeeper():
 def runecarver():
     """Broad and slow, a red-grey beard in two plaits, stone dust to the elbows: hammer, chisel, and on his back the slab
     he has not finished, its first signs already awake."""
-    f = marcher('runecarver', 0.78, 0.38, skin='#c98c70', broad=1.3, legs=0.94, portrait=(0.8, 0.68, -18), tall=0.98, stance=0.025, armR=(-0.5, 0.48), foreR=(-1.9, 0.12), armL=(-0.55, 0.42), foreL=(-1.55, -0.3), greeting=greet('L', 0.12, 0.3), motion=dict(heavy=0.6, attack='hammer'))
+    f = marcher('runecarver', 0.78, 0.38, skin='#c98c70', broad=1.3, legs=0.94, portrait=(0.72, 0.62, -18), tall=0.98, stance=0.025, armR=(-0.5, 0.48), foreR=(-1.9, 0.12), armL=(-0.55, 0.42), foreL=(-1.55, -0.3), greeting=greet('L', 0.12, 0.3), motion=dict(heavy=0.6, attack='hammer'))
     J, k = f.J, f.k
     f.body(arm=1.25, leg=1.1, belly=1.08, muscle=0.8, neck=1.2, legs=False, hands=('fist', 'fist'), hand=1.12)
     face(f, '#5a7a8a', r=0.073, age=0.65, jaw=1.08, chin=1.0, nose=1.4, nose_w=1.35, brow=1.25, cheek=1.05, brows='#a05a34')

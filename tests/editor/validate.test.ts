@@ -34,6 +34,14 @@ describe('editor/core/validate & runtime registry', () => {
     expect(hasFrenchTypographyIssue(repaired.i18n.goal.fr)).toBe(false);
   });
 
+  it('warns of an id that is some land’s chapter', () => {
+    for (const id of ['ashgate', 'lampfall', 'noonthrone', 'icenave', 'sawpit']) {
+      const ch = createBlankChapter();
+      ch.quest.id = id;
+      expect(diagnoseChapter(ch).some((i) => i.message.includes('matches an official campaign quest')), id).toBe(true);
+    }
+  });
+
   it('applies quick fixes for unused themes and missing start tiles', () => {
     const ch = createBlankChapter();
     ch.quest.themes.Z = 'forge';

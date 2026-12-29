@@ -3,6 +3,7 @@
 // last (dice of its own, STREAM.finds); a written quest's are, game by game, in engine/casting.ts.
 
 import { FINDS, FIND_IDS, type FindId } from './finds';
+import { NEVER_DRAWN } from './legends';
 import type { ChestKind, QuestDef } from '../../engine/types';
 import { tierOf, tierWeight } from '../bestiary/haunting';
 import { delveObjective, floorRand, isLastFloor, STREAM, type DelveSpec } from '../delve/spec';
@@ -49,12 +50,12 @@ const FAVOURS: Record<ChestKind | 'any', Record<Group, number>> = {
   rack: { arms: 3, jewels: 0, used: 0.3, gem: 0 },
 };
 
-/** The finds of a depth with their whole-number weights (the seeded draws take integers). No runes: those are a floor's prize. */
+/** The finds of a depth with their whole-number weights (the seeded draws take integers). No runes: those are a floor's prize; nor the relics of the lands, which lie in one place each. */
 export function findTable(depth: number, from: ChestKind | 'any' = 'any'): Array<[FindId, number]> {
   const out: Array<[FindId, number]> = [];
   for (const id of FIND_IDS) {
     const g = groupOf(id);
-    if (g === 'rune') continue;
+    if (g === 'rune' || NEVER_DRAWN.has(id)) continue;
     const w = Math.round(tierWeight(tierOf(id), depth) * FAVOURS[from][g] * 10);
     if (w > 0) out.push([id, w]);
   }

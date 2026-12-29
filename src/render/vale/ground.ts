@@ -29,18 +29,19 @@ export function extend<M extends THREE.MeshStandardMaterial>(m: M, land: Land, u
  * a little so that no pattern runs along the sheet). `veil`: how thick the cloud lies over each spot (clouds.ts).
  */
 export function landMaterial(land: Land, map: THREE.Texture, u: Skylight, veil: THREE.Texture): THREE.MeshStandardMaterial {
-  const { skin, shine } = land.recipe;
+  const { skin, shine, crests } = land.recipe;
   return extend(
     new THREE.MeshStandardMaterial({ map, roughness: 0.96, flatShading: true }),
     land,
     { uVeil: { value: veil }, uTime: u.uTime, uShade: u.uShade, uSnow: u.uSnow, uRain: u.uRain, uGlow: u.uGlow, uNight: u.uNight, uSea: u.uSea, uMood: u.uMood, uSunCol: u.uSunCol, uSkyCol: u.uSkyCol },
-    'attribute vec2 nature;\nvarying vec2 vNature;\nvarying float vRise;\nuniform sampler2D uVeil;\nuniform float uTime, uShade, uSnow, uRain, uGlow, uNight, uSea;\nuniform vec2 uMood;\nuniform vec3 uSunCol, uSkyCol;\nfloat gHid;',
-    'vNature = nature;\nvRise = normal.y;',
+    'attribute vec2 nature;\nvarying vec2 vNature;\nvarying float vRise;\nvarying vec3 vSwell;\nuniform sampler2D uVeil;\nuniform float uTime, uShade, uSnow, uRain, uGlow, uNight, uSea;\nuniform vec2 uMood;\nuniform vec3 uSunCol, uSkyCol;\nfloat gHid;',
+    'vNature = nature;\nvRise = normal.y;\nvSwell = normalMatrix * normal;',
     [
       [
         'normal_fragment_maps',
         /* glsl */ `
       {
+${crests ? '// sand and snow lie smooth, rock is broken\nnormal = normalize(mix(normalize(vSwell), normal, smoothstep(0.25, 0.6, vNature.x)));' : ''}
         // half the facet's own slope, half the hill's
         float up = mix(vRise, (vec4(normal, 0.0) * viewMatrix).y, 0.35);
         vec2 at = mat2(0.8, 0.6, -0.6, 0.8) * vAt.xz;

@@ -168,6 +168,7 @@ def bellringer():
     face(f, '#5a7a8a', r=0.075, age=0.5, jaw=1.15, chin=1.2, nose=1.5, nose_w=1.4, brow=1.3, cheek=1.15, mouth=0.9, brows='#4a3a30')
     P, r = f.P, f.r
     f.hair('#5a4a3e', 'short', 0.55)
+    f.beard('#6a5a4e', 0.75, width=1.1)
     band_ = wool('#8a9aa0')
     f.fig.add(kit.join([ring(P(0, 0.0, z), r * 1.02, r * 0.16, rot=(HALF + t, 0, 0), sq=1.16, seg=40, flat=1.7) for z, t in ((-0.02, 0.08), (0.12, -0.14))] + [ball(P(q * 0.98, 0.02, 0.05), r * 0.36, sq=(0.55, 1, 1), sub=2) for q in (-1, 1)], 'muffler'), band_, 'head', detail=1.3)
     f.trousers('#4a443c')
@@ -300,10 +301,10 @@ def chandler():
 def saltchild():
     """Ten or so, barefoot, in a hat and an oilskin that somebody bigger has left her: she holds out a green bottle with a
     paper rolled in it."""
-    f = coaster('saltchild', 0.56, 0.28, skin='#dba684', pose='pray', broad=0.88, portrait=(0.8, 0.78, -14), armR=(-0.65, 0.34), foreR=(-1.45, -0.35), armL=(-0.65, 0.34), foreL=(-1.45, -0.35), greeting=greet('L', 0.2, 0.0), motion=dict(cadence=2.2, twitch=0.3))
+    f = coaster('saltchild', 0.56, 0.28, skin='#dba684', broad=0.88, portrait=(0.8, 0.78, -14), armR=(-0.75, 0.4), foreR=(-1.95, -0.1), armL=(-0.5, 0.4), foreL=(-1.2, -0.2), greeting=greet('L', 0.2, 0.0), motion=dict(cadence=2.2, twitch=0.3))
     J, k = f.J, f.k
-    f.body(arm=0.9, leg=0.85, belly=0.9, muscle=0.2, hands=('open', 'open'), feet='bare', chest=0.8)
-    soft_face(f, '#3a7a86', r=0.061, age=0.0, jaw=0.98, chin=0.6, nose=0.45, brow=0.2, cheek=0.8, eye=1.4, lid=0.08, skull=(0.96, 1.0, 1.0), brows='#b0884e', lips='#c0705c')
+    f.body(arm=0.9, leg=0.85, belly=0.9, muscle=0.2, hands=('fist', 'open'), feet='bare', chest=0.8)
+    soft_face(f, '#3a7a86', r=0.061, age=0.0, jaw=0.98, chin=0.6, nose=0.45, brow=0.2, cheek=0.8, eye=1.45, lid=0.09, skull=(1.0, 1.0, 1.0), brows='#b0884e', lips='#c0705c')
     P, r = f.P, f.r
     f.hair('#d9b870', 'long', 0.75, seed=8)
     f.fig.add(kit.join([ball(P(q * x, y, z), r * 0.03, sub=1) for q in (-1, 1) for x, y, z in ((0.34, -0.2, 0.93), (0.48, -0.26, 0.86), (0.58, -0.16, 0.8), (0.44, -0.35, 0.85))], 'freckles'), paint('#b06a40', 'paint'), 'head', detail=0.4)
@@ -315,8 +316,8 @@ def saltchild():
         f.fig.add(band(J['elbow' + s], J['hand' + s], 0.62, 0.92, 0.05 * k, 0.054 * k, seg=20), oilskin('#8a6a34'), 'fore' + s, detail=0.7)
     f.belt('#c4a970', None, w=1.24)
     f.beads('#efe2cc', n=9, r=0.013, drop=0.06, kind='bone')
-    # the bottle, between both hands
-    c = add(mul(add(J['handL'], J['handR']), 0.5), (0, -0.045 * k, 0.026 * k))
+    # the bottle, held up by its neck
+    c = add(J['handR'], (0, -0.138 * k, 0.008 * k))
     f.fig.add(lathe([(0, 0), (0.034 * k, 0.0), (0.038 * k, 0.008 * k), (0.038 * k, 0.085 * k), (0.028 * k, 0.108 * k), (0.0135 * k, 0.125 * k), (0.0125 * k, 0.16 * k), (0.016 * k, 0.163 * k), (0.0155 * k, 0.172 * k), (0, 0.172 * k)], c=c, seg=22), glass('#3f9a78', 0.3), 'itemR', detail=1.4)
     f.fig.add(box(add(c, (0, 0.05 * k, 0.034 * k)), (0.036 * k, 0.06 * k, 0.01 * k), bevel=0.003 * k), paint('#efe2c0', 'cloth', wash=0.5), 'itemR', detail=0.4)
     f.fig.add(limb(add(c, (0, 0.168 * k, 0)), add(c, (0, 0.188 * k, 0)), 0.0125 * k, 0.0145 * k, seg=10, rings=2), paint(CORK, 'wood'), 'itemR', detail=0.4)

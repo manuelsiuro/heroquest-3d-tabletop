@@ -1,10 +1,10 @@
 // The chapters to choose from: a list beside the war table, a grid of chips on a phone.
-import type { Ref } from 'react';
-import { QUESTS } from '../../content/quests';
+import type { CSSProperties, Ref } from 'react';
+import type { QuestDef } from '../../engine/types';
 import { t } from '../../i18n';
 import type { QuestMark } from '../../render/title';
 import { Icon } from '../forge/icons';
-import { chapterName } from '../text';
+import { chapterName, chapterNo } from '../text';
 
 /** Won, next, or still locked. */
 export function QuestStatus({ mark: m }: { mark: QuestMark }) {
@@ -18,15 +18,18 @@ export function QuestStatus({ mark: m }: { mark: QuestMark }) {
 }
 
 interface Picker {
+  chapters: readonly QuestDef[];
+  /** What the story is called. */
+  label: string;
   sel: string;
   mark(id: string): QuestMark;
   onPick(id: string): void;
 }
 
-export function QuestList({ list, sel, mark, short, onPick }: Picker & { list: Ref<HTMLOListElement>; short: boolean }) {
+export function QuestList({ chapters, label, list, sel, mark, short, onPick }: Picker & { list: Ref<HTMLOListElement>; short: boolean }) {
   return (
-    <ol ref={list} className="pointer-events-auto flex flex-col" aria-label={t('campaign.title')}>
-      {QUESTS.map((qq) => (
+    <ol ref={list} className="pointer-events-auto flex flex-col" aria-label={label}>
+      {chapters.map((qq) => (
         <li key={qq.id}>
           <button
             className={`f-menu-item !py-1 !text-[0.95rem] ${short ? '!min-h-[2.75rem]' : '!min-h-[3.25rem]'} ${mark(qq.id) === 'locked' ? 'opacity-80' : ''}`}
@@ -34,7 +37,7 @@ export function QuestList({ list, sel, mark, short, onPick }: Picker & { list: R
             onClick={() => onPick(qq.id)}
           >
             <span className="flex min-w-0 flex-1 flex-col leading-tight">
-              <span className="f-kicker !text-[0.66rem] !tracking-[0.16em]">{chapterName(qq.order)}</span>
+              <span className="f-kicker !text-[0.66rem] !tracking-[0.16em]">{chapterName(qq.id)}</span>
               <span>{t(`quest.${qq.id}.title`)}</span>
             </span>
             <QuestStatus mark={mark(qq.id)} />
@@ -45,11 +48,11 @@ export function QuestList({ list, sel, mark, short, onPick }: Picker & { list: R
   );
 }
 
-/** Two rows of five on narrow phones, so every chip is a comfortable tap target. */
-export function QuestChips({ sel, mark, onPick }: Picker) {
+/** Two rows on narrow phones, so every chip is a comfortable tap target. */
+export function QuestChips({ chapters, label, sel, mark, onPick }: Picker) {
   return (
-    <div className="pointer-events-auto mx-auto grid w-full max-w-[30rem] grid-cols-5 gap-1 sm:grid-cols-10" role="tablist" aria-label={t('campaign.title')}>
-      {QUESTS.map((qq) => (
+    <div className="pointer-events-auto mx-auto grid w-full max-w-[30rem] grid-cols-[repeat(var(--half),minmax(0,1fr))] gap-1 sm:grid-cols-[repeat(calc(2*var(--half)),minmax(0,1fr))]" style={{ '--half': Math.ceil(chapters.length / 2) } as CSSProperties} role="tablist" aria-label={label}>
+      {chapters.map((qq) => (
         <button
           key={qq.id}
           role="tab"
@@ -58,7 +61,7 @@ export function QuestChips({ sel, mark, onPick }: Picker) {
           className={`f-choice flex h-11 min-w-0 items-center justify-center [--fw:8px] ${qq.id === sel ? 'is-on' : ''}`}
           onClick={() => onPick(qq.id)}
         >
-          {mark(qq.id) === 'locked' ? <QuestStatus mark={mark(qq.id)} /> : qq.order === 0 ? <Icon name="door" size={16} /> : <span className="f-num text-[1rem]">{qq.order}</span>}
+          {mark(qq.id) === 'locked' ? <QuestStatus mark={mark(qq.id)} /> : chapterNo(qq.id) === 0 ? <Icon name="door" size={16} /> : <span className="f-num text-[1rem]">{chapterNo(qq.id)}</span>}
         </button>
       ))}
     </div>

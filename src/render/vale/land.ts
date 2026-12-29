@@ -23,13 +23,6 @@ export function ridges(x: number, y: number, f = 0.075, seed = 11, octaves = 4) 
   for (let o = 0; o < octaves; o++, f *= 2, amp *= 0.46) ridge += amp * (1 - Math.abs(2 * vnoise(x * f, y * f, seed + o) - 1)) ** 2;
   return ridge;
 }
-/** Tiles to a line of points. */
-export const farFrom = (line: readonly Pt[], x: number, y: number) => {
-  let d = Infinity;
-  for (const [px, py] of line) d = Math.min(d, Math.hypot(px - x, py - y));
-  return d;
-};
-
 /** A road as points a third of a tile apart, from `a` to `b`, bending a little on the way (or by the recipe's own points). */
 function trackLine({ places, via }: LandRecipe, t: Track): Pt[] {
   const [a, b] = [places[t.a], places[t.b]];
@@ -48,7 +41,7 @@ function trackLine({ places, via }: LandRecipe, t: Track): Pt[] {
 // ---- the fields, read off a grid two points to a tile
 const N = 2;
 /** A stream's or pool's surface, under the level it was carved to. */
-export const WATERLINE = 0.03;
+const WATERLINE = 0.03;
 
 /** What stands on water by day and hour: how high a sea is now (sea.ts moves it with the watch). */
 export interface Tide {

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { bestWear, useless } from '../bot/botCamp';
 import { FINDS, FIND_IDS, type FindId } from '../src/content/finds/finds';
 import { gradeOf } from '../src/content/finds/grades';
-import { RELIC_IDS, RELICS, isRelic, relicIn, type Relic } from '../src/content/finds/legends';
+import { LAND_RELICS, RELIC_IDS, RELICS, isRelic, relicIn, type Relic } from '../src/content/finds/legends';
 import { FIND_LOOT, findTable, tableFor } from '../src/content/finds/placing';
 import { slotOf, type Powers } from '../src/content/finds/powers';
 import { SET_IDS, setOf, setRule } from '../src/content/finds/sets';
@@ -27,13 +27,16 @@ import { createGame, freshParty } from '../src/engine/state';
 import type { GameEvent, GameState, HeroClass, PartyHero } from '../src/engine/types';
 import { cycleOf } from '../src/content/reckoning';
 import { beginAgain } from '../src/engine/reckoning';
+import type { TalkNode } from '../src/content/world/talks';
 import { replies, talkFacts } from '../src/engine/talk';
 import { LANGS, t } from '../src/i18n';
 import type { Ctx } from '../src/engine/ctx';
 import { calm, ctxOf, hero, of, place, revive, run } from './helpers';
+import { REGIONS } from '../src/content/world/regions';
+import { REGION_IDS } from '../src/content/world/region';
 import { TALKS } from '../src/content/world/regions/vale/talks';
 
-const HOMES: Array<[string, FindId]> = RELIC_IDS.map((id) => [RELICS[id].home.startsWith('vale.') ? `${RELICS[id].home}@3` : RELICS[id].home, id]);
+const HOMES: Array<[string, FindId]> = RELIC_IDS.map((id) => [RELICS[id].home.includes('.') ? `${RELICS[id].home}@3` : RELICS[id].home, id]);
 /** The game's own board (the shared fixtures stand in for some). */
 const written = (quest: string) => QUESTS.find((q) => q.id === quest) ?? questById(quest);
 const cast = (quest: string, party: PartyHero[], seed: number) => castQuest(written(quest), party, seed);
@@ -108,8 +111,9 @@ describe('where they lie', () => {
     expect(relicIn(quest)).toBe(id);
     for (const seed of [1, 2, 3]) expect(lies(cast(quest, freshParty(), seed), id)).toBe(true);
     const { teller } = RELICS[id as keyof typeof RELICS];
-    expect(TALKS[teller].some((n) => n.replies.some((r) => r.facts?.includes(`heard:${teller}.relic.${id}`)))).toBe(true);
-    expect(TALKS[teller].some((n) => n.id === `relic.${id}`)).toBe(true);
+    const said = REGIONS[REGION_IDS.find((r) => (LAND_RELICS[r] as readonly string[]).includes(id))!].talks as Partial<Record<string, TalkNode[]>>;
+    expect(said[teller]!.some((n) => n.replies.some((r) => r.facts?.includes(`heard:${teller}.relic.${id}`)))).toBe(true);
+    expect(said[teller]!.some((n) => n.id === `relic.${id}`)).toBe(true);
   });
 
   it.each(HOMES)('%s holds something else for a company that has %s', (quest, id) => {
@@ -131,6 +135,13 @@ describe('where they lie', () => {
     for (let visit = 0; visit < 40; visit++)
       for (const trader of ['smith', 'jeweller', 'scribe', 'peddler'] as const)
         for (const o of campStock({ ...c, market: { visit, sold: [] } }, trader, 5)) expect('find' in o.goods && o.goods.find in RELICS).toBe(false);
+  });
+
+  it('the lands’ own lie in one place each: no draw gives even the first', () => {
+    const own = RELIC_IDS.filter((id) => !LAND_RELICS.vale.includes(id));
+    expect(own).toHaveLength(12);
+    for (let d = 0; d <= 9; d++) expect(findTable(d).filter(([id]) => (own as string[]).includes(id))).toEqual([]);
+    for (const r of REGION_IDS) expect(REGIONS[r].leads.filter((l) => l.id.startsWith('relic.')).map((l) => l.id.slice(6)), r).toEqual(LAND_RELICS[r]);
   });
 
   it('a clue stands in the logbook until the relic is in the bags', () => {

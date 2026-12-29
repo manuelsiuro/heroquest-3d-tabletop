@@ -2,8 +2,10 @@
 
 import { BIOMES, type Biome } from '../../engine/types';
 
-export type Ambience = 'title' | 'vale' | Biome;
-export const AMBIENCES: Ambience[] = ['title', 'vale', ...BIOMES];
+/** The maps of the other lands (Harrow Vale's is `vale`). */
+const MAPS = ['coastmap', 'dunesmap', 'rimemap', 'deepmap'] as const;
+export type Ambience = 'title' | 'vale' | (typeof MAPS)[number] | Biome;
+export const AMBIENCES: Ambience[] = ['title', 'vale', ...MAPS, ...BIOMES];
 
 export type Extra = 'whisper' | 'chain' | 'fire' | 'water' | 'choir' | 'gust' | 'toll' | 'echo' | 'lap' | 'creak' | 'drowned' | 'settle' | 'surf' | 'gulls' | 'sand' | 'ice' | 'night';
 
@@ -41,6 +43,11 @@ export const PRESETS: Record<Ambience, Preset> = {
   ruin: { root: 22, wind: 0.65, windFreq: 210, rumble: 0.85, unease: 0.45, drip: null, groan: [11, 22], metal: [40, 72], motif: [28, 50], extras: ['settle', 'gust'] },
   // the travel map: the open country, under its road song
   vale: { root: 31, wind: 0.7, windFreq: 400, rumble: 0.1, unease: 0, drip: null, groan: [90, 160], metal: null, motif: [30, 54], extras: ['gust'] },
+  // the other lands seen from above: each its own air, quieter than on its boards
+  coastmap: { root: 29, wind: 0.8, windFreq: 420, rumble: 0.1, unease: 0, drip: null, groan: [90, 160], metal: null, motif: [30, 54], extras: ['surf', 'gulls'] },
+  dunesmap: { root: 28, wind: 0.8, windFreq: 500, rumble: 0.1, unease: 0.05, drip: null, groan: [90, 160], metal: null, motif: [32, 58], extras: ['gust', 'sand'] },
+  rimemap: { root: 27, wind: 1.05, windFreq: 360, rumble: 0.15, unease: 0.05, drip: null, groan: [90, 160], metal: null, motif: [32, 58], extras: ['gust'] },
+  deepmap: { root: 28, wind: 0.35, windFreq: 300, rumble: 0.2, unease: 0.08, drip: [4, 10], groan: [80, 140], metal: null, motif: [30, 54], extras: ['creak', 'night'] },
   // the vale, by day: a light wind and hardly any drone; the high pass howls
   village: { root: 31, wind: 0.5, windFreq: 420, rumble: 0.1, unease: 0, drip: null, groan: [90, 160], metal: null, motif: [26, 46], extras: ['gust'] },
   forest: { root: 29, wind: 0.8, windFreq: 380, rumble: 0.2, unease: 0.08, drip: null, groan: [50, 90], metal: null, motif: [28, 50], extras: ['gust', 'creak'] },

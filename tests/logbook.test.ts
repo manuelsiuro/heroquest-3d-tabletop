@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { PAIR_IDS } from '../src/content/bonds';
 import { LEDGER_WAYS } from '../src/content/ending';
-import { RELIC_IDS } from '../src/content/finds/legends';
+import { LAND_RELICS, RELIC_IDS } from '../src/content/finds/legends';
 import { TALES as ALL_TALES } from '../src/content/world/log';
 import { MEETINGS } from '../src/content/world/meetings';
 import { PLACES } from '../src/content/world/places';
@@ -63,7 +63,8 @@ function allFacts(): string[] {
       ...WORKS.map((w) => `built:${w.id}`),
       ...LEDGER_WAYS.map((w) => `ledger:${w}`),
       ...MEETING_IDS.map((id) => `meet:${id}`),
-      ...RELIC_IDS.flatMap((id) => [`relic:${id}`, `woke:${id}`]),
+      ...LAND_RELICS.vale.map((id) => `relic:${id}`),
+      ...RELIC_IDS.map((id) => `woke:${id}`),
       ...ECHOES.filter((e) => e.when).map((e) => `echo:${e.id}`),
       ...PAIR_IDS.map((p) => `bond:${p}`),
     ]),

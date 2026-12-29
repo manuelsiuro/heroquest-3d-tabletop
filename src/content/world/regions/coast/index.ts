@@ -4,6 +4,7 @@
 // the hulls before the king's assessor had counted them. He held the lamp the night the *Patience* was lost, and pulled
 // one child out of the water: the captain's own. The captain rings the bell for every sailor whose name nobody has said.
 
+import { LAND_RELICS } from '../../../finds/legends';
 import type { RegionDef } from '../../region';
 import { COAST_CHAPTERS } from './chapters';
 import { ECHOES } from './echoes';
@@ -57,5 +58,6 @@ export const COAST: RegionDef = {
   tales: TALES,
   leads: LEADS,
   ending: ENDING,
+  relics: LAND_RELICS.coast,
   opening: ['lights', 'autumn', 'strangers'],
 };

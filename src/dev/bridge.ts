@@ -3,6 +3,7 @@
 // so the production build drops this module with them.
 
 import { useSyncExternalStore } from 'react';
+import type { RegionId } from '../content/world/region';
 import type { Campaign } from '../engine/campaign';
 import type { Ctx } from '../engine/ctx';
 import type { GameState, HeroClass } from '../engine/types';
@@ -23,7 +24,10 @@ export interface AppLink {
   campaign(): Campaign | null;
   setCampaign(c: Campaign): void;
   startQuest(id: string, seed?: number): void;
-  newCampaign(): void;
+  /** A new company in a land (Harrow Vale when left out), as from the title. */
+  newCampaign(region?: RegionId): void;
+  /** To the camp, the land's map or the last choice, with this campaign. */
+  go(to: 'camp' | 'vale' | 'ending', c?: Campaign): void;
 }
 
 let version = 0;

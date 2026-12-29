@@ -11,7 +11,7 @@
 // The last choice, once the gardener has let go: `grove:forgotten|grafted|written`.
 
 import type { FolkId } from '../../folk';
-import { about, ahead, asIt, BYE, byOne, errand, favour, heardOf, hints, need, news } from '../../talkKit';
+import { about, ahead, asIt, BYE, byOne, errand, favour, heardOf, hints, legends, need, news, relic } from '../../talkKit';
 import type { Reply, TalkNode } from '../../talks';
 import { DEEP_CHAPTERS, type DEEP_FOLK } from './ids';
 
@@ -21,11 +21,11 @@ export const GROVE_WAYS = ['forgotten', 'grafted', 'written'] as const;
 const groveNews = (folk: FolkId): TalkNode[] => GROVE_WAYS.map((way) => news(folk, `word.${way}`, [`grove:${way}`]));
 const groveIs = (id: string): Reply[] => asIt(id, 'grove', [...GROVE_WAYS]);
 
-const KERF: Reply[] = [...ahead('sawyer', DEEP_CHAPTERS, 'sawpit'), { id: 'trees', to: 'trees' }, ...asIt('marn', 'slip', ['read', 'burned']), byOne('sellsword', 'wages', ['won:sawpit'], 'wages:said'), BYE];
+const KERF: Reply[] = [...ahead('sawyer', DEEP_CHAPTERS, 'sawpit'), relic('twelfth_axe', ['won:weepingwood']), { id: 'trees', to: 'trees' }, ...asIt('marn', 'slip', ['read', 'burned']), byOne('sellsword', 'wages', ['won:sawpit'], 'wages:said'), BYE];
 const NETTIE: Reply[] = [{ id: 'tea', to: 'tea' }, ...asIt('kerf', 'log', ['pillows', 'returned']), byOne('arcanist', 'list', ['take:days'], 'list:told'), BYE];
 const MARN: Reply[] = [...need('pins'), { id: 'slips', to: 'slips' }, byOne('runesmith', 'shoe', [], 'shoe:told'), BYE];
-const CORRIE: Reply[] = [{ id: 'toads', to: 'toads' }, ...asIt('father', 'slip', ['read', 'burned']), byOne('ranger', 'heel', ['paid:toadmere'], 'stump:told'), BYE];
-const WILMET: Reply[] = [...need('dust'), { id: 'honey', to: 'honey' }, { id: 'spoon', cost: 10, facts: ['bless:calm'], to: 'spoon' }, ...asIt('grain', 'seed', ['sown', 'sealed']), BYE];
+const CORRIE: Reply[] = [{ id: 'toads', to: 'toads' }, relic('thirteenth_step', ['won:sawpit']), ...asIt('father', 'slip', ['read', 'burned']), byOne('ranger', 'heel', ['paid:toadmere'], 'stump:told'), BYE];
+const WILMET: Reply[] = [...need('dust'), relic('vespers_veil'), { id: 'honey', to: 'honey' }, { id: 'spoon', cost: 10, facts: ['bless:calm'], to: 'spoon' }, ...asIt('grain', 'seed', ['sown', 'sealed']), BYE];
 const ISAUDE: Reply[] = [...ahead('boughwarden', DEEP_CHAPTERS, 'sporehall'), { id: 'fall', when: { not: ['lit:lanternfall'] }, facts: ['heard:boughwarden.fall'], to: 'fall' }, { id: 'sister', when: { has: ['won:pins'] }, to: 'sister' }, ...asIt('marn', 'slip', ['read', 'burned']), BYE];
 const QUINCE: Reply[] = [{ id: 'arm', to: 'arm' }, { id: 'brother', to: 'brother' }, ...asIt('boards', 'log', ['pillows', 'returned']), BYE];
 const LISS: Reply[] = [...need('verse'), { id: 'age', when: { not: ['won:rootthrone'] }, to: 'age' }, ...groveIs('age'), ...asIt('grain', 'seed', ['sown', 'sealed']), BYE];
@@ -60,11 +60,12 @@ export const TALKS: Record<(typeof DEEP_FOLK)[number], TalkNode[]> = {
     { id: 'planting', when: { has: ['won:heartwood'] }, replies: KERF },
     { id: 'idle', replies: KERF },
     ...about('trees', 'marn.read', 'marn.burned', 'wages'),
+    ...legends('twelfth_axe'),
     ...hints(DEEP_CHAPTERS, 'sawpit'),
   ],
   herbwife: [
     { id: 'hello', when: { not: ['met:herbwife'] }, replies: [{ id: 'who', facts: ['met:herbwife'], to: 'doses' }] },
-    { id: 'doses', sub: true, replies: [{ id: 'more' }, BYE] },
+    { id: 'doses', sub: true, replies: [{ id: 'more', to: 'door' }, BYE] },
     news('herbwife', 'end', ['won:rootthrone']),
     ...groveNews('herbwife'),
     news('herbwife', 'sleepers', ['won:weepingwood'], ['won:heartwood']),
@@ -86,11 +87,11 @@ export const TALKS: Record<(typeof DEEP_FOLK)[number], TalkNode[]> = {
     ...errand('days', 0, { when: { has: ['won:weepingwood', 'paid:leechfen'] }, chat: [byOne('arcanist', 'list', [], 'list:told')] }).filter((n) => n.id !== 'days.done'),
     { id: 'grove', when: { has: ['won:heartwood'] }, replies: NETTIE },
     { id: 'idle', replies: NETTIE },
-    ...about('tea', 'kerf.pillows', 'kerf.returned', 'list'),
+    ...about('door', 'tea', 'kerf.pillows', 'kerf.returned', 'list'),
   ],
   forgetter: [
     { id: 'hello', when: { not: ['met:forgetter'] }, replies: [{ id: 'name', facts: ['met:forgetter'], to: 'coat' }] },
-    { id: 'coat', sub: true, replies: [{ id: 'more' }, BYE] },
+    { id: 'coat', sub: true, replies: [{ id: 'more', to: 'child' }, BYE] },
     news('forgetter', 'end', ['won:rootthrone']),
     ...groveNews('forgetter'),
     { id: 'days', when: { has: ['days:book'], not: ['days:slips'] }, replies: [{ id: 'try', facts: ['days:slips'], to: 'days.read' }] },
@@ -105,7 +106,7 @@ export const TALKS: Record<(typeof DEEP_FOLK)[number], TalkNode[]> = {
     { id: 'idle.read', when: { has: ['slip:read'] }, replies: MARN },
     { id: 'idle.burned', when: { has: ['slip:burned'] }, replies: MARN },
     { id: 'idle', replies: MARN },
-    ...about('slips', 'shoe'),
+    ...about('child', 'slips', 'shoe'),
   ],
   toadcatcher: [
     { id: 'hello', when: { not: ['met:toadcatcher'] }, replies: [{ id: 'hat', facts: ['met:toadcatcher'], to: 'names' }] },
@@ -113,13 +114,14 @@ export const TALKS: Record<(typeof DEEP_FOLK)[number], TalkNode[]> = {
     news('toadcatcher', 'end', ['won:rootthrone']),
     ...groveNews('toadcatcher'),
     news('toadcatcher', 'steps', ['won:drownedsteps'], ['won:sporehall']),
-    ...errand('toadmere', 45, { items: ['lantern_oil', 'smoke_bomb'] }),
+    ...errand('toadmere', 45, { items: ['lantern_oil', 'smoke_bomb'], chat: [relic('thirteenth_step', ['won:sawpit'])] }),
     heardOf('toadcatcher', 'pool', { has: ['paid:toadmere'] }, ['know:glowpool']),
     // whom he showed the way, three years ago
     news('toadcatcher', 'stump', ['paid:toadmere', 'won:weepingwood']),
     { id: 'tall', when: { has: ['won:heartwood'] }, replies: CORRIE },
     { id: 'idle', replies: CORRIE },
     ...about('toads', 'father.read', 'father.burned', 'heel'),
+    ...legends('thirteenth_step'),
   ],
 
   // ---- Highbough, where nobody may cut so much as a twig
@@ -129,12 +131,13 @@ export const TALKS: Record<(typeof DEEP_FOLK)[number], TalkNode[]> = {
     news('beekeeper', 'end', ['won:rootthrone']),
     ...groveNews('beekeeper'),
     news('beekeeper', 'caps', ['won:sporehall'], ['won:heartwood']),
-    ...errand('mothfield', 110, { items: ['mana_vial', 'draught'] }),
+    ...errand('mothfield', 110, { items: ['mana_vial', 'draught'], chat: [relic('vespers_veil')] }),
     ...favour('dust', 40, ['smoke_bomb', 'smoke_bomb']),
     heardOf('beekeeper', 'apple', { has: ['paid:mothfield'] }, ['know:firstseed']),
     { id: 'hum', when: { has: ['won:heartwood'] }, replies: WILMET },
     { id: 'idle', replies: WILMET },
     ...about('honey', 'spoon', 'grain.sown', 'grain.sealed'),
+    ...legends('vespers_veil'),
   ],
   boughwarden: [
     { id: 'hello', when: { not: ['met:boughwarden'] }, replies: [{ id: 'who', facts: ['met:boughwarden'], to: 'rule' }, { id: 'steel', facts: ['met:boughwarden'], to: 'steel' }] },
@@ -155,7 +158,7 @@ export const TALKS: Record<(typeof DEEP_FOLK)[number], TalkNode[]> = {
   // (out of the spore hall)
   grafter: [
     { id: 'hello', when: { not: ['met:grafter'] }, replies: [{ id: 'pot', facts: ['met:grafter'], to: 'pot' }] },
-    { id: 'pot', sub: true, replies: [{ id: 'more' }, BYE] },
+    { id: 'pot', sub: true, replies: [{ id: 'more', to: 'twig' }, BYE] },
     news('grafter', 'end', ['won:rootthrone']),
     ...groveNews('grafter'),
     // the old people's grain, a life in each: put in the ground, or left shut
@@ -165,12 +168,12 @@ export const TALKS: Record<(typeof DEEP_FOLK)[number], TalkNode[]> = {
     news('grafter', 'crown', ['won:heartwood'], ['won:rootthrone']),
     { id: 'chair', when: { has: ['won:heartwood'] }, replies: QUINCE },
     { id: 'idle', replies: QUINCE },
-    ...about('arm', 'brother', 'boards.pillows', 'boards.returned'),
+    ...about('twig', 'arm', 'brother', 'boards.pillows', 'boards.returned'),
   ],
   // (from under the weeping trees)
   rootsinger: [
     { id: 'hello', when: { not: ['met:rootsinger'] }, replies: [{ id: 'well', facts: ['met:rootsinger'], to: 'found' }] },
-    { id: 'found', sub: true, replies: [{ id: 'more' }, BYE] },
+    { id: 'found', sub: true, replies: [{ id: 'more', to: 'left' }, BYE] },
     news('rootsinger', 'end', ['won:rootthrone']),
     ...groveNews('rootsinger'),
     ...favour('verse', 50, ['holy_water', 'mana_vial']),
@@ -178,6 +181,6 @@ export const TALKS: Record<(typeof DEEP_FOLK)[number], TalkNode[]> = {
     { id: 'near', when: { has: ['won:heartwood'] }, replies: LISS },
     { id: 'song', when: { has: ['paid:verse'] }, replies: LISS },
     { id: 'idle', replies: LISS },
-    ...about('age', ...GROVE_WAYS.map((way) => `age.${way}`), 'grain.sown', 'grain.sealed'),
+    ...about('left', 'age', ...GROVE_WAYS.map((way) => `age.${way}`), 'grain.sown', 'grain.sealed'),
   ],
 };

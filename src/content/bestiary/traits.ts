@@ -148,11 +148,16 @@ export type SigStep =
  * The tiles a move announced a round ahead will strike. Each asks for its own answer: step off
  * them (`under` each aimed hero and `n` tiles round; a `line` through one; the foe's rows and
  * columns, `cross`), step away from the foe (`round`, n tiles) or close to it (`far`, all beyond n),
- * break its line of `sight`, stand by a wall or a pillar (`open`), leave the `water` and its edge.
- * Two follow the heroes instead: `lone` strikes the aimed hero unless a friend stands beside them,
- * `all` strikes everybody wherever they are, so only breaking the move answers it.
+ * break its line of `sight`, stand by a wall or a pillar (`open`) or away from both (`walls`), leave
+ * the `water` and its edge, step a tile in or out (`waves`, every second ring round the foe), stand a
+ * knight's move off its rows, columns and diagonals (`star`), leave the row an aimed hero stands in
+ * (`beam`), pass to the foe's other side (`side`, the half of the board its target stands on).
+ * Others follow the heroes: `lone` strikes the aimed hero unless a friend stands beside them, `apart`
+ * every hero with nobody beside them, `together` every hero with somebody beside them, `still` whoever
+ * has left the tile they stood on; `all` strikes everybody wherever they are, so only breaking the
+ * move answers it.
  */
-export type Mark = ['under', number] | ['round', number] | ['far', number] | ['line'] | ['cross'] | ['sight'] | ['open'] | ['water'] | ['lone'] | ['all'];
+export type Mark = ['under', number] | ['round', number] | ['far', number] | ['line'] | ['cross'] | ['sight'] | ['open'] | ['walls'] | ['water'] | ['waves'] | ['star'] | ['beam'] | ['side'] | ['lone'] | ['apart'] | ['together'] | ['still'] | ['all'];
 export type MarkKind = Mark[0];
 
 /** Whom a signature reaches: every hero in sight within range, or one of them. */

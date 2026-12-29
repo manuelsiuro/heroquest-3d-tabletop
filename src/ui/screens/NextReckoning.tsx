@@ -1,14 +1,16 @@
-// Setting out again, harder: what goes along and what starts afresh, what waits below, and the oaths.
+// Setting out again, harder: in which land, what goes along and what starts afresh, what waits below, and the oaths.
 // The campaign in the slot is replaced, so a copy may be saved first and the last word is asked for.
 import { useState } from 'react';
 import { OATH_IDS, RECKONING, cycleOf, type OathId } from '../../content/reckoning';
+import type { RegionId } from '../../content/world/region';
 import type { Campaign } from '../../engine/campaign';
 import { goldLeft } from '../../engine/reckoning';
 import { audio } from '../../game/audio';
-import { t, useLang } from '../../i18n';
+import { landKey, t, useLang } from '../../i18n';
 import { Confirm } from '../components/Modal';
 import { Icon } from '../forge/icons';
 import { ScreenHeader } from '../forge/screen';
+import { LandChoice } from '../reckoning/LandChoice';
 import { Answers, Part } from '../reckoning/Answers';
 import { OathWords, oathSum } from '../reckoning/oaths';
 import { downloadSave } from '../saveFile';
@@ -19,12 +21,13 @@ export function NextReckoning({ campaign: c, away, onBegin, onMarket, onBack }: 
   campaign: Campaign;
   /** A quest is still under way: it would be lost. */
   away: boolean;
-  onBegin(oaths: OathId[]): void;
+  onBegin(oaths: OathId[], region: RegionId): void;
   onMarket(): void;
   onBack(): void;
 }) {
   useLang();
   useMenuStage('company', { wide: [0, 0], tall: [0, -0.3] });
+  const [land, setLand] = useState<RegionId>(c.region ?? 'vale');
   const [oaths, setOaths] = useState<OathId[]>([]);
   const [saved, setSaved] = useState(false);
   const [asked, setAsked] = useState(false);
@@ -45,7 +48,7 @@ export function NextReckoning({ campaign: c, away, onBegin, onMarket, onBack }: 
       <div className="relative flex min-h-0 flex-1 items-center justify-center px-3 pt-2" style={{ paddingBottom: 'calc(var(--safe-bottom) + 12px)' }}>
         <article className="f-panel anim-rise pointer-events-auto flex max-h-full min-h-0 w-full max-w-5xl flex-col [--fw:20px]">
           <div className="scroll-y flex min-h-0 flex-1 flex-col gap-2 px-4 pt-6 pb-2 sm:px-7 [@media(max-height:520px)]:pt-4">
-            <p className="f-sheet px-4 py-3 text-[1rem] leading-relaxed sm:px-5 [@media(max-height:520px)]:py-2 [@media(max-height:520px)]:text-[0.88rem] [@media(max-height:520px)]:leading-snug">{t('reckoning.text')}</p>
+            <p className="f-sheet px-4 py-3 text-[1rem] leading-relaxed sm:px-5 [@media(max-height:520px)]:py-2 [@media(max-height:520px)]:text-[0.88rem] [@media(max-height:520px)]:leading-snug">{t(landKey('reckoning.text', c.region))}</p>
             <div className="grid gap-2 md:grid-cols-2">
               <Part title={t('reckoning.kept')}>
                 <p>{t('reckoning.kept.text', { n: RECKONING.purse })}</p>
@@ -60,14 +63,15 @@ export function NextReckoning({ campaign: c, away, onBegin, onMarket, onBack }: 
                 )}
               </Part>
               <Part title={t('reckoning.afresh')}>
-                <p>{t('reckoning.afresh.text')}</p>
+                <p>{t(landKey('reckoning.afresh.text', c.region))}</p>
                 <p className="text-[#cdbb98]">{t('reckoning.written', { name })}</p>
               </Part>
             </div>
-            <Answers again={{ cycle }} />
+            <LandChoice land={land} here={c.region ?? 'vale'} onPick={setLand} />
+            <Answers again={{ cycle }} land={land} />
             <fieldset>
               <legend className="f-kicker mt-2 mb-1">{t('oath.title')}</legend>
-              <p className="mb-2 text-[0.9rem] leading-snug text-[#cdbb98]">{t('oath.intro')}</p>
+              <p className="mb-2 text-[0.9rem] leading-snug text-[#cdbb98]">{t(landKey('oath.intro', land))}</p>
               <div className="grid gap-1.5 md:grid-cols-2">
                 {OATH_IDS.map((id) => {
                   const on = oaths.includes(id);
@@ -108,12 +112,12 @@ export function NextReckoning({ campaign: c, away, onBegin, onMarket, onBack }: 
       {asked && (
         <Confirm
           title={t('reckoning.sure', { name })}
-          text={[t('reckoning.sure.text', { n: RECKONING.purse }), away ? t('reckoning.sure.away') : '', oathSum(oaths)].filter(Boolean).join(' ')}
+          text={[t(landKey('reckoning.sure.text', c.region), { n: RECKONING.purse }), away ? t('reckoning.sure.away') : '', oathSum(oaths)].filter(Boolean).join(' ')}
           yes={t('reckoning.go')}
           onNo={() => setAsked(false)}
           onYes={() => {
             audio.play('bell');
-            onBegin(oaths);
+            onBegin(oaths, land);
           }}
         />
       )}

@@ -1,10 +1,11 @@
 // The ready pieces: those that come with the editor and the author's own, to take in hand, name and share.
 
-import { useEffect, useRef, useState } from 'react';
-import type { Fragment } from '../core/fragment';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import type { Fragment as Piece } from '../core/fragment';
 import { mapSize } from '../core/grid';
 import { allPrefabs, deletePrefab, exportPrefabs, importPrefabs, ownPrefabs, renamePrefab, savePrefab } from '../core/prefabs';
-import type { Prefab } from '../core/readyPieces';
+import { byLand, landOfBiome } from '../core/lands';
+import { type Prefab, READY_PIECES } from '../core/readyPieces';
 import { pieceSummary } from '../core/fragment';
 import { EdIcon } from './icons';
 import { Dialog } from './Dialog';
@@ -13,8 +14,12 @@ import { downloadText } from './download';
 
 const STORAGE_FULL = 'Not saved: the browser’s storage is full or blocked.';
 
+const landOfPiece = (p: Prefab) => landOfBiome(p.fragment.quest.biome);
+/** The editor's own: those for under ground, then each land's. */
+const BUILT_IN = [{ label: 'Underground', items: READY_PIECES.filter((p) => !landOfPiece(p)) }, ...byLand(READY_PIECES, landOfPiece)];
+
 /** A small plan of a piece. */
-function PiecePicture({ fragment }: { fragment: Fragment }) {
+function PiecePicture({ fragment }: { fragment: Piece }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current!;
@@ -34,8 +39,8 @@ function PiecePicture({ fragment }: { fragment: Fragment }) {
 
 export function PiecesDialog({ saving, onTake, onToast, onClose }: {
   /** A selection to keep: the dialog opens by asking its name. */
-  saving: Fragment | null;
-  onTake(f: Fragment): void;
+  saving: Piece | null;
+  onTake(f: Piece): void;
   onToast(msg: string): void;
   onClose(): void;
 }) {
@@ -139,8 +144,12 @@ export function PiecesDialog({ saving, onTake, onToast, onClose }: {
       {error && <div className="ed-hint" role="alert" style={{ color: 'var(--ed-fail)' }}>{error}</div>}
       {own.length > 0 && <div className="ed-section-label">Mine</div>}
       {own.length > 0 && <div className="ed-pieces">{own.map(card)}</div>}
-      <div className="ed-section-label">Built In</div>
-      <div className="ed-pieces">{list.filter((p) => !isOwn(p)).map(card)}</div>
+      {BUILT_IN.map((g) => (
+        <Fragment key={g.label}>
+          <div className="ed-section-label">Built In · {g.label}</div>
+          <div className="ed-pieces">{g.items.map(card)}</div>
+        </Fragment>
+      ))}
       <div className="ed-hint">Take one, then put it on the map: it brings its rooms, doors and foes, and a corridor is dug to it. To make your own, select an area, a room or some objects and save it as a piece.</div>
     </Dialog>
   );

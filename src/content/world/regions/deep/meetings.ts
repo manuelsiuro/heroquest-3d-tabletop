@@ -9,10 +9,10 @@ export const MEETINGS: Record<DeepMeeting, Meeting> = {
   // one of Rootfast's, asleep on her feet, on her way to the trees
   nightwalker: { who: 'captive', only: 'night', when: { has: ['won:drownedsteps'], not: ['won:rootthrone'] }, a: { watches: 1, ok: [['mark', 'sleeper']] }, b: { ok: [['blessing', 'mercy']] } },
   nightwalker_home: { who: 'captive', when: { has: ['road:sleeper'] }, a: { ok: [['food', 3], ['rest']] }, b: { ok: [['place', 'firstseed'], ['blessing', 'calm']] } },
-  // the post, which is in no hurry
-  snailpost: { who: 'bestiary/drowsy_snail', size: 1.4, a: { meals: 1, ok: [['scout', 3]] }, b: { watches: 1, ok: [['find']] } },
-  snailpost_2: { who: 'bestiary/drowsy_snail', size: 1.4, a: { ok: [['place', 'oldnest'], ['food', 1]] }, b: { gold: 10, ok: [['blessing', 'fortune']] } },
-  snailpost_3: { who: 'bestiary/drowsy_snail', size: 1.4, a: { ok: [['gold', 35]] }, b: { watches: 1, ok: [['blessing', 'calm'], ['scout', 2]] } },
+  // a house, and the old woman in it, who has forgotten where it goes
+  snailhouse: { who: 'bestiary/drowsy_snail', size: 1.4, a: { meals: 1, ok: [['scout', 3]] }, b: { watches: 1, ok: [['find']] } },
+  snailhouse_2: { who: 'bestiary/drowsy_snail', size: 1.4, a: { ok: [['place', 'oldnest'], ['food', 1]] }, b: { gold: 10, ok: [['blessing', 'fortune']] } },
+  snailhouse_3: { who: 'bestiary/drowsy_snail', size: 1.4, a: { ok: [['gold', 35]] }, b: { watches: 1, ok: [['blessing', 'calm'], ['scout', 2]] } },
   // Ambrose Tine, before he has a crown of rope and forty men (./chapters.ts `heartwood`)
   tine: { who: 'bestiary/leatherapron_slaver', land: ['greendeep'], when: { has: ['won:sawpit'], not: ['won:heartwood'] }, a: { watches: 1, ok: [['gold', 40], ['mark', 'tine']] }, b: { ok: [['item', 'lantern_oil', 1], ['mark', 'bogged']] } },
   tine_sour: { who: 'bestiary/leatherapron_slaver', held: true, when: { has: ['road:bogged'], not: ['won:heartwood'] }, a: { gold: 40, ok: [['blessing', 'calm'], ['mark', 'settled']] }, b: { ok: [['blessing', 'omen']] } },
@@ -30,4 +30,4 @@ export const MEETINGS: Record<DeepMeeting, Meeting> = {
   firstseed: { at: 'firstseed', a: { ok: [['food', 3], ['blessing', 'vigour']] }, b: { ok: [['rest'], ['blessing', 'fortune']] } },
 };
 
-export const SERIES: ReadonlyArray<readonly DeepMeeting[]> = [['snailpost', 'snailpost_2', 'snailpost_3']];
+export const SERIES: ReadonlyArray<readonly DeepMeeting[]> = [['snailhouse', 'snailhouse_2', 'snailhouse_3']];

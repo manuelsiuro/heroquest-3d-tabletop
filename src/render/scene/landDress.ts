@@ -112,7 +112,7 @@ function stiltTree(m: Mason, size: number) {
   m.paint('bark', limb([[0, lift - 0.1, 0], [lean * 0.4, h * 0.6, 0.05], [lean, h, 0]], (t) => r * (1.25 - t * 0.6), 9, 8), bark, low, 0.1, 0.8);
   const crown = (x: number, y: number, z: number, s: number) => {
     m.paint('paint', lumpy(new THREE.IcosahedronGeometry(s, s > 0.6 ? 2 : 1), 0.24, 1 + Math.floor(m.r() * 99)).scale(1.2, 0.5, 1.2).translate(x, y, z), '#55663a', '#1f2c1a', 0.1);
-    for (let k = 0; k < 7; k++) {
+    for (let k = 0; k < 6; k++) {
       const [a, d, len] = [m.r() * TAU, s * (0.6 + m.r() * 0.55), (0.35 + m.r() * 0.7) * size];
       m.paint('paint', new THREE.ConeGeometry(0.05 * size, len, 3).rotateX(Math.PI).translate(x + Math.cos(a) * d, y - len * 0.45, z + Math.sin(a) * d), '#5c7044', '#8c9c64');
     }
@@ -131,10 +131,10 @@ function giant(m: Mason, size: number) {
   const [bark, low] = [['#a08460', '#4c3e2c'], ['#8c7a60', '#443a2c'], ['#a48858', '#544230']][Math.floor(m.r() * 3)];
   const [r, h] = [0.62 * size, 13];
   trunk(m, r, h, bark, low);
-  roots(m, 8, r, 0.95 * size, bark, low, 1.15 * size);
+  roots(m, 7, r, 0.95 * size, bark, low, 1.15 * size);
   for (let i = 0; i < 7; i++) {
     const [a, y] = [m.r() * TAU, 0.3 + m.r() * 2.6];
-    m.paint('paint', lumpy(new THREE.OctahedronGeometry(0.22 * size, 1), 0.3, i + 2).scale(1, 1.7, 1).translate(Math.cos(a) * r * 0.92, y, Math.sin(a) * r * 0.92), '#7c9444', '#3c5228', 0.18);
+    m.paint('paint', lumpy(new THREE.OctahedronGeometry(0.22 * size, 1), 0.3, i + 2).scale(1, 1.7, 1).translate(Math.cos(a) * r * 0.82, y, Math.sin(a) * r * 0.82), '#5c7036', '#34481f', 0.18);
   }
   for (let i = 0; i < 5; i++) {
     const [a, y, s] = [m.r() * TAU, 0.8 + i * 0.32 + m.r() * 0.2, (0.16 + m.r() * 0.16) * size];
@@ -349,8 +349,8 @@ const THINGS: Record<LandDress, Thing[]> = {
     },
   ],
   greendeep: [
-    { per100: 12, clear: 1.45, reach: 11, build: (m, s) => giant(m, 1.05 * s) },
-    { per100: 8, clear: 0.75, reach: 9, build: (m, s) => giant(m, 0.52 * s) },
+    { per100: 10, clear: 1.45, reach: 11, build: (m, s) => giant(m, 1.05 * s) },
+    { per100: 6, clear: 0.75, reach: 9, build: (m, s) => giant(m, 0.52 * s) },
     {
       per100: 4, clear: 0.8,
       build: (m, s) => {
@@ -371,9 +371,9 @@ const THINGS: Record<LandDress, Thing[]> = {
     },
   ],
   mire: [
-    { per100: 13, clear: 0.95, reach: 2.5, build: (m, s) => stiltTree(m, 1.1 * s) },
+    { per100: 10, clear: 0.95, reach: 2.5, build: (m, s) => stiltTree(m, 1.1 * s) },
     {
-      per100: 10, clear: 0.6, reach: 0.4,
+      per100: 8, clear: 0.6, reach: 0.4,
       build: (m, s) => {
         const amber = m.r() < 0.4;
         const [c, e, g] = amber ? (['#b87c3c', '#7c4a28', 'window'] as const) : (['#3c7c9c', '#24506c', 'gleam'] as const);
@@ -396,6 +396,9 @@ const THINGS: Record<LandDress, Thing[]> = {
   ],
 };
 
+/** How many of each thing are built. */
+const SHAPES = 4;
+
 /** Each land's things in their places, the big ones first; the same board always the same. `share`: 0..1, how much beyond the board. */
 export function dressLand(land: LandDress, { w, h, isFloor, isPlot, heightAt, water }: DressGround, beyond: number, share: number, seed: number): Raised[] {
   const r = rng(seed + 6151);
@@ -417,6 +420,8 @@ export function dressLand(land: LandDress, { w, h, isFloor, isPlot, heightAt, wa
     }
   const taken: Array<{ x: number; y: number; clear: number }> = [];
   for (const thing of THINGS[land]) {
+    // a few of each are built and stand about turned: nobody sees it, and a phone builds the board in half the time
+    const built: Array<ReturnType<Mason['done']>['parts']> = [];
     for (const s of spots) {
       // near the floor a thing may stand closer than its full room, never on it
       if (r() * 100 >= thing.per100 || s.free < thing.clear * 0.62) continue;
@@ -424,11 +429,14 @@ export function dressLand(land: LandDress, { w, h, isFloor, isPlot, heightAt, wa
       if (thing.on && wet !== (thing.on === 'water')) continue;
       if (taken.some((t) => Math.hypot(t.x - s.x, t.y - s.y) < (t.clear + thing.clear) * 0.62)) continue;
       taken.push({ x: s.x, y: s.y, clear: thing.clear });
-      const m = new Mason(Math.floor(r() * 1e6));
-      thing.build(m, 0.85 + r() * 0.35);
+      const nth = taken.length % SHAPES;
+      if (!built[nth]) {
+        const m = new Mason(Math.floor(r() * 1e6));
+        thing.build(m, 0.85 + r() * 0.35);
+        built[nth] = m.done().parts;
+      }
       const turn = r() * TAU;
-      const parts = m.done().parts;
-      for (const g of parts.values()) g.rotateY(turn);
+      const parts = new Map([...built[nth]].map(([mat, g]) => [mat, g.clone().rotateY(turn)]));
       out.push({ parts, x: s.x, y: s.y, reach: thing.reach });
     }
   }

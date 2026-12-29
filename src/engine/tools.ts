@@ -30,8 +30,16 @@ function show(ctx: Ctx, tiles: number[]) {
   for (const m of ctx.s.monsters) if (m.alive && m.lurking && lit.has(m.y * ctx.b.w + m.x)) m.lurking = false;
 }
 
-/** The room nearest a tile that the company has not seen, or 0. */
-function darkRoom({ s, b }: Ctx, p: PieceState): number {
+/** What a mirror's light falls on: the nearest room the company has not seen whole; in the open, where there are none, the nearest ground it has not seen. Empty: nothing is left. */
+function darkGround(ctx: Ctx, p: PieceState): number[] {
+  const { s, b } = ctx;
+  if (!b.roomTiles.some((tiles) => tiles.length)) {
+    const steps = stepsFrom(ctx, [p], true);
+    return [...steps.keys()]
+      .filter((i) => steps[i] >= 0 && !s.explored[i])
+      .sort((a, c) => steps[a] - steps[c] || a - c)
+      .slice(0, TOOL.mirrorTiles);
+  }
   let best = 0;
   let near = Infinity;
   b.roomTiles.forEach((tiles, room) => {
@@ -41,7 +49,7 @@ function darkRoom({ s, b }: Ctx, p: PieceState): number {
     near = d;
     best = room;
   });
-  return best;
+  return best ? b.roomTiles[best] : [];
 }
 
 const WORK: Record<ToolType, Work> = {
@@ -64,9 +72,8 @@ const WORK: Record<ToolType, Work> = {
     return null;
   },
   mirror: (ctx, _h, p, tell) => {
-    const room = darkRoom(ctx, p);
-    if (!room) return 'err.noDarkRoom';
-    const tiles = ctx.b.roomTiles[room];
+    const tiles = darkGround(ctx, p);
+    if (!tiles.length) return 'err.noDarkRoom';
     show(ctx, tiles);
     tell({ tiles });
     return null;

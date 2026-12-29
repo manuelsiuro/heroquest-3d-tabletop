@@ -1,6 +1,7 @@
 // Pickers for the long lists: 300 monsters, 243 finds. Only the rows on screen are built, and so
 // only their pictures are loaded.
 
+import { itemPath } from '../../src/content/catalogue';
 import { GradePips } from '../../src/ui/forge/grade';
 import { uiScale } from '../../src/ui/forge/rem';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -37,7 +38,7 @@ export function CreaturePicture({ type, size = 32 }: { type: MonsterType; size?:
 }
 
 export function FindPicture({ id, size = 32 }: { id: FindId; size?: number }) {
-  return <img className="ed-picture" src={catalogueUrl(`relics/${id}.webp`)} alt="" width={size} height={size} draggable={false} style={{ borderColor: GRADE_COLOR[gradeOf(id)], borderWidth: 2 }} />;
+  return <img className="ed-picture" src={catalogueUrl(`${itemPath(id)}.webp`)} alt="" width={size} height={size} draggable={false} style={{ borderColor: GRADE_COLOR[gradeOf(id)], borderWidth: 2 }} />;
 }
 
 export function TierBadge({ tier }: { tier: number }) {

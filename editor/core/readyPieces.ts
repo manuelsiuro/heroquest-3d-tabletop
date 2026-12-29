@@ -158,4 +158,81 @@ export const READY_PIECES: readonly Prefab[] = [
     monsters: [{ type: 'goblin', x: 1, y: 3 }, { type: 'goblin', x: 5, y: 3 }, { type: 'orc', x: 3, y: 4 }],
     chests: [{ x: 3, y: 0, gold: 40 }],
   }),
+  // ---- the coast
+  ready('tide-pool', 'Tide pool', 'What the sea left behind it, and those who came for it', ['.......', '.......', '.......', '.......', '.......'], {}, {
+    biome: 'shore',
+    terrain: [{ type: 'water', x: 2, y: 1, w: 3, h: 2 }, { type: 'grass', x: 0, y: 0, w: 2 }],
+    monsters: [{ type: 'goblin', x: 1, y: 3, band: 'pool' }, { type: 'ghoul', x: 3, y: 2, band: 'pool' }],
+    chests: [{ x: 5, y: 1, gold: 40, bounty: true }],
+  }),
+  ready('lamp-house', 'Lamp house', 'A lighthouse and its yard, with a path to the door', ['.......', '..###..', '..###..', '..###..', '...,...', '...,...'], {}, {
+    biome: 'skerries',
+    scenery: [{ kind: 'lighthouse', x: 2, y: 1, w: 3, h: 3 }],
+    furniture: [{ type: 'crate_stack', x: 5, y: 4 }, { type: 'brazier', x: 1, y: 4 }],
+  }),
+  ready('hull', 'Wreck on the sand', 'Half a ship, its last watch, and what was in the hold', ['.......', '.####..', '.####..', '.......', '.......'], {}, {
+    biome: 'shore',
+    scenery: [{ kind: 'hull', x: 1, y: 1, w: 4, h: 2 }],
+    monsters: [{ type: 'skeleton', x: 2, y: 3, band: 'crew' }, { type: 'skeleton', x: 5, y: 2, band: 'crew' }, { type: 'bone_archer', x: 1, y: 0, band: 'crew' }],
+    chests: [{ x: 3, y: 0, gold: 60 }],
+  }),
+  // ---- the waste
+  ready('slot-ledge', 'Slot canyon ledge', 'A drop on one side, an archer at the end, and loose stone for those who wait', ['.........', '.........', '.........', '.........'], {}, {
+    biome: 'canyon',
+    terrain: [{ type: 'chasm', x: 2, y: 1, w: 5, h: 2 }, { type: 'rubble', x: 3, y: 3, w: 3 }],
+    traps: [{ x: 4, y: 0, type: 'boulder' }],
+    monsters: [{ type: 'bone_archer', x: 8, y: 1, band: 'ledge' }, { type: 'orc', x: 7, y: 0, band: 'ledge' }],
+    chests: [{ x: 8, y: 3, gold: 50, bounty: true }],
+  }),
+  ready('oasis', 'Oasis', 'A clear spring, long grass and an awning to sit under', ['.......', '.##....', '.##....', '.......', '.......'], {}, {
+    biome: 'dunes',
+    scenery: [{ kind: 'awning', x: 1, y: 1, w: 2, h: 2 }],
+    pieces: [{ type: 'spring', x: 5, y: 2 }],
+    terrain: [{ type: 'grass', x: 4, y: 1, w: 3 }, { type: 'grass', x: 4, y: 3, w: 2 }],
+  }),
+  ready('mirrors', 'Row of mirrors', 'Three great mirrors, and those paid to keep them turned', ['.......', '.#.#.#.', '.......', '.......'], {}, {
+    biome: 'dunes',
+    scenery: [{ kind: 'mirror', x: 1, y: 1 }, { kind: 'mirror', x: 3, y: 1 }, { kind: 'mirror', x: 5, y: 1 }],
+    monsters: [{ type: 'cultist', x: 2, y: 2, band: 'keepers' }, { type: 'orc', x: 4, y: 2, band: 'keepers' }],
+    traps: [{ x: 3, y: 2, type: 'glyph' }],
+  }),
+  // ---- the marches
+  ready('crevasse', 'Crevasse bridge', 'Blue ice split from side to side, and boards over it', ['.........', '.........', '.........', '.........', '.........'], {}, {
+    biome: 'glacier',
+    terrain: [{ type: 'chasm', x: 4, y: 0, w: 2, h: 2 }, { type: 'chasm', x: 4, y: 3, w: 2, h: 2 }, { type: 'ice', x: 1, y: 1, w: 2, h: 2 }],
+    pieces: [{ type: 'bridge', x: 4, y: 2, tiles: [[4, 2], [5, 2]] }],
+    monsters: [{ type: 'skeleton', x: 6, y: 2, band: 'far side' }, { type: 'bone_archer', x: 8, y: 1, band: 'far side' }],
+    chests: [{ x: 8, y: 4, gold: 60 }],
+  }),
+  ready('longhouse', 'Longhouse', 'A hall under the snow, with firewood by the door', ['.......', '.#####.', '.#####.', '.#####.', '...,...', '...,...'], {}, {
+    biome: 'tundra',
+    scenery: [{ kind: 'longhouse', x: 1, y: 1, w: 5, h: 3 }],
+    furniture: [{ type: 'crate_stack', x: 5, y: 4 }, { type: 'brazier', x: 1, y: 5 }],
+  }),
+  ready('pond', 'Frozen pond', 'A chest in the middle, and no way to it that does not slide', ['.......', '.......', '.......', '.......', '.......'], {}, {
+    biome: 'tundra',
+    terrain: [{ type: 'ice', x: 1, y: 1, w: 5 }, { type: 'ice', x: 1, y: 2, w: 2 }, { type: 'ice', x: 4, y: 2, w: 2 }, { type: 'ice', x: 1, y: 3, w: 5 }],
+    monsters: [{ type: 'hound', x: 0, y: 4, band: 'pack' }, { type: 'hound', x: 6, y: 0, band: 'pack' }],
+    chests: [{ x: 3, y: 2, gold: 60, bounty: true }],
+  }),
+  // ---- the great wood
+  ready('root-bridge', 'Root bridge', 'One root over the drop, as broad as a cart, and a web at the end of it', ['.........', '.........', '.........', '.........', '.........'], {}, {
+    biome: 'greendeep',
+    terrain: [{ type: 'chasm', x: 3, y: 0, w: 3, h: 2 }, { type: 'chasm', x: 3, y: 3, w: 3, h: 2 }, { type: 'web', x: 6, y: 2 }, { type: 'brambles', x: 1, y: 4 }],
+    pieces: [{ type: 'bridge', x: 3, y: 2, tiles: [[3, 2], [4, 2], [5, 2]] }],
+    monsters: [{ type: 'goblin_hexer', x: 8, y: 2, band: 'far roots' }, { type: 'hound', x: 7, y: 1, band: 'far roots' }],
+    chests: [{ x: 8, y: 4, gold: 60 }],
+  }),
+  ready('mushroom-ring', 'Mushroom ring', 'Four glowing caps about a crystal that hums', ['..#..', '.....', '#...#', '.....', '..#..'], {}, {
+    biome: 'mire',
+    scenery: [{ kind: 'giantcap', x: 2, y: 0 }, { kind: 'giantcap', x: 0, y: 2 }, { kind: 'giantcap', x: 4, y: 2 }, { kind: 'giantcap', x: 2, y: 4 }],
+    pieces: [{ type: 'mana_crystal', x: 2, y: 2 }],
+    terrain: [{ type: 'mud', x: 1, y: 3 }, { type: 'mud', x: 3, y: 1 }],
+  }),
+  ready('idol', 'Forgotten idol', 'A stone face under moss, and a place to leave it something', ['......', '..##..', '..##..', '......', '......'], {}, {
+    biome: 'greendeep',
+    scenery: [{ kind: 'idol', x: 2, y: 1, w: 2, h: 2 }],
+    furniture: [{ type: 'candelabrum', x: 1, y: 2 }, { type: 'candelabrum', x: 4, y: 2 }],
+    pieces: [{ type: 'offering', x: 2, y: 3 }],
+  }),
 ];

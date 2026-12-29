@@ -2,6 +2,7 @@
 // what they want shown; the scene, when it exists, follows. The state outlives the scene, so
 // a scene created later (or rebuilt for a new quality) starts on the right shot.
 import { useEffect } from 'react';
+import type { RegionId } from '../../content/world/region';
 import type { HeroClass } from '../../engine/types';
 import { INITIAL_MENU_STATE, type MenuStage, type MenuState, type QuestMark, type TitleScene } from '../../render/title';
 import type { RigAnim } from '../../render/types';
@@ -33,17 +34,17 @@ const useTall = () => useViewport((w, h) => w / Math.max(1, h) < 0.9);
 /** Short screens (phones on their side): less chrome around the scene. */
 export const useShort = () => useViewport((_, h) => h < 520);
 
-/** Show a stage while the calling screen is up. `wide`/`tall`: where the subject sits for each layout. */
+/** Show a stage while the calling screen is up. `wide`/`tall`: where the subject sits for each layout; `land`: whose map lies on the war table (none: the one that lay there). */
 export function useMenuStage(
   stage: MenuStage,
-  opts: { hero?: HeroClass | null; quest?: number | null; marks?: QuestMark[]; wide?: [number, number]; tall?: [number, number] } = {}
+  opts: { hero?: HeroClass | null; quest?: number | null; marks?: QuestMark[]; land?: RegionId; wide?: [number, number]; tall?: [number, number] } = {}
 ) {
   const tall = useTall();
   const shift = (tall ? opts.tall : opts.wide) ?? [0, 0];
   const marks = opts.marks ?? [];
-  const key = `${stage}|${opts.hero ?? ''}|${opts.quest ?? ''}|${marks.join(',')}|${shift.join(',')}`;
+  const key = `${stage}|${opts.hero ?? ''}|${opts.quest ?? ''}|${marks.join(',')}|${opts.land ?? ''}|${shift.join(',')}`;
   useEffect(() => {
-    menuStage.set({ stage, hero: opts.hero ?? null, quest: opts.quest ?? null, marks, shift });
+    menuStage.set({ stage, hero: opts.hero ?? null, quest: opts.quest ?? null, marks, ...(opts.land && { land: opts.land }), shift });
     // the key holds every input
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);

@@ -14,7 +14,7 @@ import { meshAdder, type Own } from './stage';
 import { cutLand } from './woods';
 
 /** How far below the land's zero its cut edge reaches. */
-const FOOT = -0.75;
+export const FOOT = -0.75;
 
 export function layTable(scene: THREE.Scene, land: Land, quality: Quality, light: Skylight, veil: THREE.Texture, own: Own): { sea: Wonder } {
   const mesh = meshAdder(scene, own);
