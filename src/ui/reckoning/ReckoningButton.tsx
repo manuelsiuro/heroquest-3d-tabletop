@@ -12,7 +12,7 @@ import { getLang, landKey, t } from '../../i18n';
 import { Confirm, Modal } from '../components/Modal';
 import { Icon } from '../forge/icons';
 import { landName } from '../lands';
-import { companyTitle, reckoningName } from '../text';
+import { companyTitle, pair, reckoningName } from '../text';
 import { Answers } from './Answers';
 import { OathWords, oathSum } from './oaths';
 
@@ -38,7 +38,7 @@ export function ReckoningButton({ campaign: c, onCampaign, onStory }: { campaign
               {oaths.map((id) => (
                 <li key={id} className="f-socket flex flex-col gap-2 px-3 py-2.5">
                   <OathWords id={id} />
-                  <button className="f-btn !min-h-11 self-end !px-3 !text-[0.82rem]" aria-label={`${t('oath.layDown')}: ${t(`oath.${id}`)}`} onClick={() => setAsked(id)}>
+                  <button className="f-btn !min-h-11 self-end !px-3 !text-[0.82rem]" aria-label={pair(t('oath.layDown'), t(`oath.${id}`))} onClick={() => setAsked(id)}>
                     {t('oath.layDown')}
                   </button>
                 </li>

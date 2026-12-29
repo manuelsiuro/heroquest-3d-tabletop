@@ -12,6 +12,8 @@ export const KEYS = {
   activeSlot: `${PREFIX}slot`,
   campaign: `${PREFIX}campaign`,
   quest: `${PREFIX}quest`,
+  /** How many quests a hero has opened with a word (ui/barks.ts): whose turn it is next. */
+  starts: `${PREFIX}starts`,
   /** The company's book (game/book.ts) and today's vault under way: one for all the slots. */
   book: `${PREFIX}book`,
   daily: `${PREFIX}daily`,

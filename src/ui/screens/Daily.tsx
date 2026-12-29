@@ -12,6 +12,7 @@ import { FindArt } from '../forge/itemArt';
 import { FramedPortrait } from '../forge/parts';
 import { ScreenHeader, StatSocket } from '../forge/screen';
 import { useMenuStage } from '../stage/menuStage';
+import { pair } from '../text';
 
 export function DailyScreen({ onPlay, onResume, onBack }: { onPlay(day: string): void; onResume(day: string): void; onBack(): void }) {
   useLang();
@@ -50,7 +51,7 @@ export function DailyScreen({ onPlay, onResume, onBack }: { onPlay(day: string):
                     </p>
                     <p className="mt-1 flex flex-wrap gap-1">
                       {Object.values(h.finds.worn).map((id) => (
-                        <span key={id} title={`${t(`item.${id}.name`)}: ${findText(id)}`}>
+                        <span key={id} title={pair(t(`item.${id}.name`), findText(id))}>
                           <FindArt id={id} size={34} />
                         </span>
                       ))}

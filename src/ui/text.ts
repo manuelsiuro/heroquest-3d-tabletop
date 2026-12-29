@@ -40,6 +40,9 @@ export const chapterAnd = (id: string, name: string, shown: string): string => (
 export const reckoningName = (cycle: number): string => (cycle <= RECKONING.hardest ? t(`reckoning.name.${cycle}`) : t('reckoning.name.more', { n: cycle }));
 export const companyTitle = (cycle: number): string | null => (cycle > 1 ? t(`reckoning.title.${Math.min(cycle, RECKONING.hardest)}`) : null);
 
+/** A thing and what it is ("Gold: 40"), as the language writes its colon. */
+export const pair = (a: string, b: string | number): string => t('label.pair', { a, b });
+
 export const heroName = (id: string): TextRef => ref(`hero.${id}.name`);
 
 /** Two heroes, by their names. */

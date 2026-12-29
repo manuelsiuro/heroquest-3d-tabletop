@@ -15,6 +15,7 @@ import { updateSettings, useSettings } from '../../game/settings';
 import { omenSigns } from '../../render/scene/omenMarks';
 import { t, useLang } from '../../i18n';
 import type { CameraView, PickResult } from '../../render/scene/world';
+import { takeStart } from '../barks';
 import { ActionBar } from '../hud/ActionBar';
 import type { Menu } from '../hud/heroButtons';
 import { Banner } from '../hud/Banner';
@@ -398,7 +399,7 @@ export function Game(props: {
           state={s}
           onBegin={() => {
             panels.setIntro(false);
-            feedback.speak('start', s.active);
+            feedback.speak('start', ...takeStart(s.heroes.map((x) => x.id)));
             audio.play('select');
           }}
         />

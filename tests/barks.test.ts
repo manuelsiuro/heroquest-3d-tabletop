@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { damageHero } from '../src/engine/combat';
 import { HERO_ORDER } from '../src/engine/types';
-import { BARKS, barkMoment, bossesInSight, createBarker, type Bark, type BarkMoment } from '../src/ui/barks';
+import { BARKS, barkMoment, bossesInSight, createBarker, startTurn, type Bark, type BarkMoment } from '../src/ui/barks';
 import { en } from '../src/i18n/en';
 import { ASHGATE, THRONE } from './fixtures/quests';
 import { ctxOf, hero, sandbox } from './helpers';
@@ -16,6 +16,16 @@ describe('barks', () => {
           expect(line, `${m} ${c} ${n}`).toBeDefined();
           expect(line.length).toBeLessThan(64);
         }
+  });
+
+  it('at the start the heroes take turns, and every line is heard before one comes again', () => {
+    const said = Array.from({ length: 9 }, (_, n) => startTurn(n, HERO_ORDER).join('.'));
+    expect(new Set(said.slice(0, 4).map((x) => x.split('.')[0])).size).toBe(4);
+    expect(new Set(said.slice(0, 8)).size).toBe(8);
+    expect(said[8]).toBe(said[0]);
+    const heard: string[] = [];
+    createBarker((b) => heard.push(b.key), () => 0, () => 0).speak('start', ...startTurn(5, HERO_ORDER));
+    expect(heard).toEqual([`bark.start.${HERO_ORDER[1]}.2`]);
   });
 
   it('a friend calls out when a hero goes down, never the one who fell', () => {

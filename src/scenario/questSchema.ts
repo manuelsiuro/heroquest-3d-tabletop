@@ -253,7 +253,7 @@ function questError(q: Raw, strays: Stray[]): string | null {
     traps: list(fields({ ...at, type: among(ALL_TRAPS), look: optional(look) } satisfies Shape<TrapDef>), 'trap'),
     props: optional(list(fields({ ...at, id: name, type: among(ALL_PROPS) } satisfies Shape<PropDef>), 'prop')),
     terrain: optional(list(fields({ ...at, ...size, type: among(TERRAINS) }), 'terrain')),
-    companion: optional(fields({ ...at, figure: optional(among(['rootsinger'] as const)) } satisfies Shape<NonNullable<QuestDef['companion']>>)),
+    companion: optional(fields({ ...at, figure: optional(among([...FOLK_IDS, 'captive', 'lad'] as const)) } satisfies Shape<NonNullable<QuestDef['companion']>>)),
     objective: optional(byKind(OBJECTIVES)),
     wanderer: optional(monsterKind),
     triggers: optional(list(fields({

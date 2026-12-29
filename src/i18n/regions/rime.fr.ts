@@ -271,9 +271,9 @@ const rime = {
 
   // ---- les chapitres
   'quest.snowgate.title': 'La Porte des neiges',
-  'quest.snowgate.brief': 'La route qui monte à la porte est fermée depuis onze ans, par la neige, par la peur, et depuis peu par des pillards. Vous pouvez prendre la route, là où ils regardent, ou le ruisseau gelé qui la longe, où vous n’aurez contre vous que la glace.',
-  'quest.snowgate.goal': 'Faites passer la compagnie par la porte des neiges.',
-  'result.snowgate.spoken': 'Vous poussez la porte de l’épaule, et elle ne bouge pas, puisqu’elle est barrée. Il vous faut un moment pour voir ce que cela a d’étrange. La barre est de votre côté.',
+  'quest.snowgate.brief': 'La route qui monte à la porte est fermée depuis onze ans, par la neige, par la peur, et depuis peu par des pillards. Vous pouvez prendre la route, là où ils regardent, ou le ruisseau gelé qui la longe, où vous n’aurez contre vous que la glace. Mais le treuil est dans la cabane du portier, et la cabane est sur la route.',
+  'quest.snowgate.goal': 'Levez la barre depuis la cabane du portier, puis passez la porte des neiges.',
+  'result.snowgate.spoken': 'La barre se lève, la porte s’ouvre, et de l’autre côté personne ne la tenait fermée. Il vous faut un moment pour voir ce que cela a d’étrange. Le treuil, la cabane et la barre sont tous de votre côté.',
   'quest.stillmill.title': 'Le Moulin arrêté',
   'quest.stillmill.brief': 'Un village meurt de faim à une heure d’un moulin plein de farine. Marta Hobb a rougi quand vous avez demandé pourquoi. Rapportez le livre du meunier : on y saura ce qu’il y avait là. Le meunier pourrait s’y opposer. On le dit debout, et blanc de la tête aux pieds.',
   'quest.stillmill.goal': 'Prenez le livre du meunier et rapportez-le à la réserve de sacs.',
@@ -811,5 +811,8 @@ const rime = {
   'tale.woke.last_door': 'Nous sommes depuis si longtemps derrière la Trente et unième porte que nous savons qui frappe, rien qu’à l’oreille.',
   'lead.relic.last_door': 'Sous le pont, derrière les trente portes, il y en a une de plus. Tibb Runnel est presque sûre d’avoir bien compté.',
   'talk.sledder.relic.last_door': 'Trente portes, tout le monde dit trente ! Je les ai comptées, je compte tout, c’est à cause des chiens. Trente et une. Il y en a une petite, au fond, en chêne ferré, et la troll se met devant pour la cacher.\nPourquoi cacher une porte ? Elle a une poignée à l’intérieur. On pourrait la porter ! On pourrait se mettre derrière ! Moi, je le ferais.',
+  'msg.snowgate.barred': 'Une barre ferme la porte, épaisse comme un homme. Une chaîne en part le long du mur, jusqu’à la cabane, à l’est.',
+  'msg.snowgate.horn': 'Un cor, en bas, sur la route derrière vous. Les pillards ont trouvé vos traces.',
+  'msg.winterkeep.chain': 'Une chaîne court au plafond depuis la grille de la salle. Elle va vers l’ouest, monte l’escalier, et entre au-dessus de la porte de la chambre des enfants.',
 };
 export default rime;

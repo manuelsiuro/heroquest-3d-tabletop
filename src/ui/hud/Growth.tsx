@@ -10,6 +10,7 @@ import { gainName, gainRule, isTalent } from '../contentText';
 import { Icon } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';
 import { StatIcon, type Stat } from '../forge/stats';
+import { pair } from '../text';
 
 const STAT_OF: Record<GrowthStat, Stat> = { atk: 'attack', def: 'defence', mind: 'mind', move: 'speed' };
 
@@ -114,7 +115,7 @@ export function LevelUpChoice({ hero: h, onPick, onLater }: { hero: HeroState; o
             <button
               className="f-socket f-slot h-full w-full !flex-row !items-start !justify-start !gap-2.5 px-3 py-2.5 text-left [@media(max-height:520px)]:py-1.5"
               onClick={() => onPick(gain)}
-              aria-label={`${gainName(gain)}: ${gainRule(gain)}`}
+              aria-label={pair(gainName(gain), gainRule(gain))}
               data-autofocus={i === 0 ? true : undefined}
             >
               <span className="mt-0.5">

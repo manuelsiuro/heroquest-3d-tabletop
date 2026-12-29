@@ -11,6 +11,8 @@ export interface PlaceMark {
   /** The colour of its sign: something waits there. */
   tint?: string;
   rank: number;
+  /** Never lost from sight: at the edge of the view when its place is not in it. */
+  keep?: boolean;
 }
 
 export interface NamesHandle {
@@ -44,14 +46,16 @@ export function PlaceNames({ marks, sel, list, onPick, measure, handle }: {
   const lay = () => {
     waiting.current = false;
     if (list || !room.current) return;
-    const names = marks.flatMap(({ id, rank }) => {
+    const names = marks.flatMap(({ id, rank, keep }) => {
       const spot = spots.current.get(id);
-      return spot ? [{ id, x: spot[0], y: spot[1], w: widths.current.get(id) ?? 0, rank }] : [];
+      return spot ? [{ id, x: spot[0], y: spot[1], w: widths.current.get(id) ?? 0, rank, keep }] : [];
     });
-    for (const [id, { show, x, y }] of layNames(names, room.current.free, room.current.over)) {
+    for (const [id, { show, x, y, away }] of layNames(names, room.current.free, room.current.over)) {
       const el = items.current.get(id);
       if (!el) continue;
       el.dataset.show = show;
+      el.toggleAttribute('data-away', away !== undefined);
+      el.style.setProperty('--way', `${away ?? 0}deg`);
       el.style.transform = `translate(calc(${x.toFixed(1)}px - 50%), ${y.toFixed(1)}px)`;
     }
   };
@@ -84,6 +88,7 @@ export function PlaceNames({ marks, sel, list, onPick, measure, handle }: {
     all.current!.removeAttribute('style');
     for (const [id, el] of items.current) {
       el.dataset.show = 'full';
+      el.removeAttribute('data-away');
       widths.current.set(id, el.offsetWidth);
       if (!spots.current.has(id)) el.dataset.show = 'none';
     }
@@ -104,7 +109,7 @@ export function PlaceNames({ marks, sel, list, onPick, measure, handle }: {
             if (el) items.current.set(id, el);
             else items.current.delete(id);
           }}
-          className={list ? '' : `group absolute top-0 left-0 will-change-transform data-[show=none]:invisible ${id === sel ? 'z-10' : ''}`}
+          className={list ? '' : `group absolute top-0 left-0 will-change-transform data-[show=none]:invisible data-away:z-10 ${id === sel ? 'z-10' : ''}`}
         >
           <button
             className={`f-plate is-small pointer-events-auto flex items-center justify-center gap-1.5 px-2.5 text-[0.78rem] whitespace-nowrap group-data-[show=sign]:w-[32px] group-data-[show=sign]:px-0 ${id === sel ? '!text-[#ffe2ac] ring-1 ring-[#ffb35c]' : 'text-[#d9c8a4]'}`}
@@ -119,6 +124,7 @@ export function PlaceNames({ marks, sel, list, onPick, measure, handle }: {
             <span className="absolute inset-x-0 -inset-y-1.5" aria-hidden="true" />
             <Icon name={icon} size={13} className={tint ?? 'hidden text-[#a8977a] group-data-[show=sign]:block'} />
             <span className="group-data-[show=sign]:hidden">{t(`place.${id}.name`)}</span>
+            <Icon name="forward" size={14} className="hidden rotate-(--way) group-data-away:block" />
           </button>
         </li>
       ))}

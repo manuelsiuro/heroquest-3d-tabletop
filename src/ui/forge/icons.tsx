@@ -239,6 +239,21 @@ const ICONS = {
       />
     </>
   ),
+  // the weather over the lands' maps (snow has the snowflake below)
+  sun: (
+    <>
+      <path d={circle(12, 12, 4.8)} />
+      <path d="M12 1.5 V4.6 M12 19.4 V22.5 M1.5 12 H4.6 M19.4 12 H22.5 M4.6 4.6 L6.8 6.8 M17.2 17.2 L19.4 19.4 M4.6 19.4 L6.8 17.2 M17.2 6.8 L19.4 4.6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+    </>
+  ),
+  mist: <path d="M5 6 H19 M2 10.5 H16 M7 15 H22 M4 19.5 H15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />,
+  rain: (
+    <>
+      <path d="M7 14 C3.6 14 1.8 12 1.8 9.6 C1.8 7.3 3.6 5.6 5.9 5.5 C7 3.2 9.2 1.9 11.8 1.9 C15.3 1.9 18 4.2 18.4 7.2 C20.7 7.4 22.3 8.8 22.3 10.8 C22.3 12.7 20.8 14 18.6 14 Z" />
+      <path d="M8 17 L6.6 21.6 M13 17 L11.6 21.6 M18 17 L16.6 21.6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+    </>
+  ),
+  wind: <path d="M2 9 H14.5 C17 9 18.4 7.6 18.4 5.8 C18.4 4.2 17.2 3 15.6 3 C14.3 3 13.3 3.7 12.8 4.8 M2 13.5 H19 C21 13.5 22 14.7 22 16.2 C22 17.8 20.8 18.8 19.4 18.8 M2 18 H11.5 C13 18 13.9 18.9 13.9 20 C13.9 21.2 13 22 11.8 22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />,
   // the emblems of the five lands: a gatehouse, a lighthouse over the sea, the sun on a dune, a snowflake, a tree with its roots
   landVale: <path d="M3.5 21.5 V9 H6 V6 H8.5 V9 H10.5 V3 H13.5 V9 H15.5 V6 H18 V9 H20.5 V21.5 H15.2 V17 A3.2 3.2 0 0 0 8.8 17 V21.5 Z" />,
   landCoast: (

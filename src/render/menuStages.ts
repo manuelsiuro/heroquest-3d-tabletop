@@ -21,7 +21,7 @@ export interface MenuState {
   quest: number | null;
   /** One mark per quest, in campaign order. */
   marks: QuestMark[];
-  /** The land whose map lies on the war table. */
+  /** The land whose map lies on the war table, and where the company stands. */
   land: RegionId;
   /** Where the subject sits on screen, as a fraction from the centre (x right, y down). */
   shift: [number, number];

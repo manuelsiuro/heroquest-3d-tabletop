@@ -391,13 +391,11 @@ const IDOLWAY: QuestDef = {
   start: [[11, 9], [13, 9], [11, 11], [13, 11]],
   doors: [],
   monsters: [
-    // those who swept the road, and still would
-    { type: 'rattling_bones', x: 2, y: 9, awake: true },
-    { type: 'rattling_bones', x: 24, y: 9, awake: true },
-    { type: 'rattling_bones', x: 3, y: 10, awake: true },
-    { type: 'rattling_bones', x: 23, y: 10, awake: true },
-    { type: 'rattling_bones', x: 2, y: 11, awake: true },
-    { type: 'rattling_bones', x: 24, y: 11, awake: true },
+    // the first four, already at work
+    { type: 'faience_servant', x: 2, y: 9, awake: true, atk: 5 },
+    { type: 'faience_servant', x: 24, y: 9, awake: true, atk: 5 },
+    { type: 'faience_servant', x: 2, y: 11, awake: true, atk: 5 },
+    { type: 'faience_servant', x: 24, y: 11, awake: true, atk: 5 },
   ],
   chests: [
     { x: 1, y: 16, gold: 90, items: ['draught'], kind: 'ornate', valuables: ['garnet'] },
@@ -441,11 +439,11 @@ const IDOLWAY: QuestDef = {
     { type: 'grindstone', x: 16, y: 13 },
   ],
   objective: { kind: 'hold', rounds: 8 },
-  wanderer: 'rattling_bones',
+  wanderer: 'mudcreek_goblin',
   triggers: [
-    { id: 'second', when: { kind: 'round', n: 2 }, message: 'msg.idolway.second', spawn: [{ type: 'faience_servant', x: 12, y: 1 }, { type: 'faience_servant', x: 13, y: 1 }, { type: 'faience_servant', x: 12, y: 19 }, { type: 'faience_servant', x: 13, y: 19 }] },
-    { id: 'fourth', when: { kind: 'round', n: 4 }, message: 'msg.idolway.fourth', spawn: [{ type: 'faience_servant', x: 2, y: 4, atk: 5 }, { type: 'faience_servant', x: 24, y: 4, atk: 5 }, { type: 'faience_servant', x: 1, y: 10 }, { type: 'faience_servant', x: 25, y: 10 }] },
-    { id: 'sixth', when: { kind: 'round', n: 6 }, message: 'msg.idolway.sixth', spawn: [{ type: 'faience_servant', x: 4, y: 3, atk: 5 }, { type: 'faience_servant', x: 22, y: 3, atk: 5 }, { type: 'rattling_bones', x: 3, y: 17 }, { type: 'rattling_bones', x: 4, y: 17 }, { type: 'rattling_bones', x: 22, y: 17 }, { type: 'rattling_bones', x: 23, y: 17 }] },
+    { id: 'second', when: { kind: 'round', n: 2 }, message: 'msg.idolway.second', spawn: [{ type: 'faience_servant', x: 12, y: 1, atk: 5 }, { type: 'faience_servant', x: 13, y: 19, atk: 5 }] },
+    { id: 'fourth', when: { kind: 'round', n: 4 }, message: 'msg.idolway.fourth', spawn: [{ type: 'faience_servant', x: 2, y: 4, atk: 5 }, { type: 'faience_servant', x: 24, y: 4, atk: 5 }] },
+    { id: 'sixth', when: { kind: 'round', n: 6 }, message: 'msg.idolway.sixth', spawn: [{ type: 'faience_servant', x: 4, y: 3, atk: 5 }, { type: 'faience_servant', x: 22, y: 3, atk: 5 }] },
     // the two who carry the others home, and whoever is in the way
     { id: 'bearers', when: { kind: 'round', n: 6 }, message: 'msg.idolway.bearers', spawn: [{ type: 'faience_servant', x: 12, y: 1, atk: 6, body: 7 }, { type: 'faience_servant', x: 13, y: 19, atk: 6, body: 7 }] },
   ],

@@ -908,4 +908,5 @@ export default {
   'lead.relic.bottled_fog': 'Le premier gardien de la Corne de Brume gardait un peu de brume dans un flacon. Celui qui tient la corne à présent l’a sûrement aussi.',
   'talk.lampwright.relic.bottled_fog': 'Le premier gardien, là-haut, en a mis en flacon, pour sa femme. Elle demandait ce qu’il faisait de ses nuits. Il y a quatre-vingt-dix ans que le flacon est sur l’étagère. Il se trouble avant le mauvais temps.\nQui souffle dans la corne aujourd’hui doit l’avoir. Ne le débouchez pas. Je l’ai fait, une fois. J’ai retrouvé la porte le mardi.',
   'boss.nipper.lair': 'Puis il se rassoit. Le sable se referme sur lui, et assez loin de là un autre rocher ouvre les yeux.',
+  'msg.lampfall.prints': 'Des traces de bottes suivent la langue de sable jusqu’à la tour, puis reviennent vers le port. Celui qui les a laissées n’était pas pressé.',
 } as const;

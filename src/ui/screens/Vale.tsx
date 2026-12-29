@@ -7,10 +7,10 @@ import { questById } from '../../content/quests';
 import { MEETINGS } from '../../content/world/meetings';
 import { PLACES, type PlaceId } from '../../content/world/places';
 import { regionIn } from '../../content/world/regions';
-import { weatherOf } from '../../content/world/weather';
 import type { Campaign } from '../../engine/campaign';
 import { talksWaiting } from '../../engine/fireside';
-import { boardId, explained, flee, nextErrand, questHere, returnBoard, worldOf } from '../../engine/journey';
+import { boardId, explained, flee, questHere, returnBoard, worldOf } from '../../engine/journey';
+import { logbookOf } from '../../engine/logbook';
 import type { GameState } from '../../engine/types';
 import { tripOf, wayTo, wonAt } from '../../engine/vale';
 import { audio } from '../../game/audio';
@@ -32,11 +32,13 @@ import { Company } from '../vale/Company';
 import { Ambush, Away, Hint } from '../vale/dialogs';
 import { doingsAt } from '../vale/doings';
 import { ERRAND_LOOK } from '../vale/Errands';
+import { whyGo } from '../vale/guide';
 import { Meeting } from '../vale/Meeting';
 import { placeMarks } from '../vale/placeMarks';
 import { PlaceNames, type NamesHandle } from '../vale/PlaceNames';
 import { PlaceSheet } from '../vale/PlaceSheet';
 import { Status } from '../vale/Status';
+import { mapSky } from '../vale/today';
 import { useJourney } from '../vale/useJourney';
 import { useValeMap } from '../vale/useValeMap';
 
@@ -98,7 +100,7 @@ export function ValeScreen(props: {
   useEffect(() => {
     lay();
     map.current?.show({
-      at: seen.at, seen: seen.seen, watch: seen.watch, weather: weatherOf(seen.day), facts: done, way: walking || met ? [] : way,
+      at: seen.at, seen: seen.seen, watch: seen.watch, weather: mapSky(seen), facts: done, way: walking || met ? [] : way,
       barred: seen.ambush?.to ?? (seen.meeting && !MEETINGS[seen.meeting.id].at ? seen.meeting.to : undefined),
       met: meeting && { who: MEETINGS[meeting.id].who, size: MEETINGS[meeting.id].size },
     });
@@ -149,10 +151,11 @@ export function ValeScreen(props: {
   useVoice(meeting ? null : words, { once: true });
   const quest = again ? questById(again) : won ? null : place.story ? questById(place.story) : place.quest ? questById(boardId(c, place.quest)) : null;
   const trip = way.length ? tripOf(w, way, c.started) : null;
-  const next = nextErrand(c);
+  const { story, aside, leads } = useMemo(() => logbookOf(c), [c]);
+  const why = story && whyGo(story, leads);
   const talks = talksWaiting(c).length;
   const board = here ? questHere(c) ?? again : null;
-  const doings = doingsAt(c, sel, { here, walking, trip, again, board }, { setOut: moveOn, play: props.onPlay, trade: props.onMarket, change, sleep });
+  const doings = doingsAt(c, sel, { here, walking, trip, again, board, onward: story && why && story.at !== sel ? { at: story.at, why } : null }, { look: pick, setOut: moveOn, play: props.onPlay, trade: props.onMarket, change, sleep });
 
   useWindowKeys((e) => {
     if (inFieldOrDialog(e) || document.querySelector('[role=dialog]') || walking || meeting) return;
@@ -197,12 +200,17 @@ export function ValeScreen(props: {
           onBack={walking ? undefined : props.onBack}
         />
         <Status campaign={c} brief={tall} />
-        {next && !w.ambush && !meeting && (
-          <button className="f-plate pointer-events-auto flex min-h-11 items-center gap-2 px-3 text-left text-[0.86rem] leading-tight text-[#ffe2ac]" onClick={() => pick(next.at)} disabled={walking}>
-            <Icon name={ERRAND_LOOK[next.kind].icon} size={15} className={`shrink-0 ${ERRAND_LOOK[next.kind].tint}`} />
-            {t(`vale.next.${next.kind}`, { place: t(`place.${next.at}.name`) })}
+        {/* the next chapter always; beside it, a promise or thanks nearer by (on a narrow phone the sheet lists those) */}
+        {!w.ambush && !meeting && [story, tall && story ? null : aside].map((e) => e && (
+          <button key={e.kind} className="f-plate pointer-events-auto flex min-h-11 max-w-[30rem] items-center gap-2 px-3 py-1 text-left text-[0.86rem] leading-tight text-[#ffe2ac]" onClick={() => pick(e.at)} disabled={walking}>
+            <Icon name={ERRAND_LOOK[e.kind].icon} size={15} className={`shrink-0 ${ERRAND_LOOK[e.kind].tint}`} />
+            <span className="min-w-0">
+              {t(`vale.next.${e.kind}`, { place: t(`place.${e.at}.name`) })}
+              {/* (where the company stands, the sheet's button says why) */}
+              {e === story && !here && !tall && !short && <span className="mt-0.5 line-clamp-2 text-[0.8rem] text-[#d9c8a4]">{why}</span>}
+            </span>
           </button>
-        )}
+        ))}
         {note && (
           <p className="f-plate anim-rise flex w-fit max-w-[26rem] items-center gap-3 px-4 py-2 text-[0.92rem] text-[#eadbbf]" role="status">
             {note.find && <FindArt id={note.find} size={40} />}
@@ -255,6 +263,7 @@ export function ValeScreen(props: {
           <PlaceSheet
             key={sel}
             campaign={c}
+            leads={leads}
             sel={sel}
             here={here}
             walking={walking}

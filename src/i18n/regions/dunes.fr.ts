@@ -464,7 +464,7 @@ const dunes = {
 
   'quest.dunes.jackals.title': 'La charrette de nuit',
   'quest.dunes.jackals.brief': 'Une charrette pleine d’eau, une roue en moins, dans un creux où l’on entre par trois côtés. Deux hommes avec des marteaux vous prient de ne pas les regarder, eux, mais la crête.',
-  'quest.dunes.jackals.goal': 'Défendez la charrette jusqu’à ce que la roue soit remise.',
+  'quest.dunes.jackals.goal': 'Tenez bon pendant huit manches, le temps qu’on remette la roue.',
   'result.dunes.jackals.spoken': 'La roue est en place. La charrette s’en va sans un mot ni une lampe. Un moment après, l’un des hommes revient en courant, pour vous donner à chacun un gobelet d’eau, plein à ras bord.',
   'msg.jackals.west': 'Des pierres roulent à l’ouest. Ils attendaient seulement que vous ayez le soleil dans les yeux.',
   'msg.jackals.east': 'Des yeux sur la crête de l’est, et une paire plus haut placée que celle d’un chacal.',

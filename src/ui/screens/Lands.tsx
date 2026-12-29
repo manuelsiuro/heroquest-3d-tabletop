@@ -14,6 +14,7 @@ import { ScreenHeader } from '../forge/screen';
 import { LAND_LOOK, landName, landPicture } from '../lands';
 import { freeSlot, landToTry, occupied, slotWords } from '../slots';
 import { useMenuStage } from '../stage/menuStage';
+import { pair } from '../text';
 
 export function LandsScreen({ active, chosen, onNext, onBack }: {
   /** The slot in use. */
@@ -76,7 +77,7 @@ export function LandsScreen({ active, chosen, onNext, onBack }: {
               type="button"
               role="radio"
               aria-checked={on}
-              aria-label={`${landName(id)}: ${t(`region.${id}.kicker`)}`}
+              aria-label={pair(landName(id), t(`region.${id}.kicker`))}
               aria-describedby={on ? 'land-told' : undefined}
               tabIndex={on ? 0 : -1}
               className={`land ${on ? 'is-on' : ''}`}

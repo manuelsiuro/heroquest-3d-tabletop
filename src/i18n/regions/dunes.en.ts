@@ -464,7 +464,7 @@ const dunes = {
 
   'quest.dunes.jackals.title': 'The Night Cart',
   'quest.dunes.jackals.brief': 'A cart full of water, with one wheel off, in a hollow with three ways in. Two men with hammers ask you not to look at them, but at the ridge.',
-  'quest.dunes.jackals.goal': 'Hold the cart until the wheel is on.',
+  'quest.dunes.jackals.goal': 'Stand your ground for eight rounds, until the wheel is on.',
   'result.dunes.jackals.spoken': 'The wheel is on. The cart rolls off without a word or a lamp. A moment later one of the men comes running back, to give you a cup of water each, full to the brim.',
   'msg.jackals.west': 'Stones roll in the west. They were only waiting for the sun to be in your eyes.',
   'msg.jackals.east': 'Eyes on the eastern ridge, and one pair is higher up than a jackal’s.',

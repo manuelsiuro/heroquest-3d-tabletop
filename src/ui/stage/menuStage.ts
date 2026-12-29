@@ -34,7 +34,7 @@ const useTall = () => useViewport((w, h) => w / Math.max(1, h) < 0.9);
 /** Short screens (phones on their side): less chrome around the scene. */
 export const useShort = () => useViewport((_, h) => h < 520);
 
-/** Show a stage while the calling screen is up. `wide`/`tall`: where the subject sits for each layout; `land`: whose map lies on the war table (none: the one that lay there). */
+/** Show a stage while the calling screen is up. `wide`/`tall`: where the subject sits for each layout; `land`: the company's, whose map lies on the war table and behind the heroes (left out: Harrow Vale and its hall). */
 export function useMenuStage(
   stage: MenuStage,
   opts: { hero?: HeroClass | null; quest?: number | null; marks?: QuestMark[]; land?: RegionId; wide?: [number, number]; tall?: [number, number] } = {}
@@ -42,9 +42,11 @@ export function useMenuStage(
   const tall = useTall();
   const shift = (tall ? opts.tall : opts.wide) ?? [0, 0];
   const marks = opts.marks ?? [];
-  const key = `${stage}|${opts.hero ?? ''}|${opts.quest ?? ''}|${marks.join(',')}|${opts.land ?? ''}|${shift.join(',')}`;
+  // (the title's own view has no land: the one before it stays, or its map would be drawn again for nothing)
+  const land = opts.land ?? (stage === 'gate' ? undefined : 'vale');
+  const key = `${stage}|${opts.hero ?? ''}|${opts.quest ?? ''}|${marks.join(',')}|${land ?? ''}|${shift.join(',')}`;
   useEffect(() => {
-    menuStage.set({ stage, hero: opts.hero ?? null, quest: opts.quest ?? null, marks, ...(opts.land && { land: opts.land }), shift });
+    menuStage.set({ stage, hero: opts.hero ?? null, quest: opts.quest ?? null, marks, ...(land && { land }), shift });
     // the key holds every input
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);

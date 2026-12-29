@@ -8,6 +8,7 @@ import { t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
 import { gainName, gainRule } from '../contentText';
 import { Icon, type IconName } from '../forge/icons';
+import { pair } from '../text';
 
 export const TALENT_ICON: Record<TalentId, IconName> = {
   blood_rush: 'droplet', first_blood: 'swords', hard_edge: 'forward', reaping: 'skull',
@@ -62,7 +63,7 @@ export function TalentPaths({ h, choosing, column, best, sel, onSel }: { h: Tale
                     <button
                       className={`f-socket f-slot is-pick h-full ${column ? 'min-h-11 !py-1' : 'min-h-13'} w-full !flex-row !items-center !justify-start !gap-2 !px-2 py-1.5 text-left sm:!px-3 [@media(max-height:520px)]:min-h-11 [@media(max-height:520px)]:!py-1 ${box}`}
                       aria-pressed={id === sel}
-                      aria-label={`${gainName(id)}, ${t(`talents.${state}`)}${id === best ? `, ${t('rise.advised')}` : ''}: ${gainRule(id)}`}
+                      aria-label={pair(`${gainName(id)}, ${t(`talents.${state}`)}${id === best ? `, ${t('rise.advised')}` : ''}`, gainRule(id))}
                       onClick={() => onSel(id)}
                     >
                       <Icon name={TALENT_ICON[id]} size={20} className={`shrink-0 ${tone}`} />

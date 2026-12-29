@@ -33,7 +33,7 @@ export function PartySetup({ region, onBack, onBegin }: { region: RegionId; onBa
     ranger: HEROES.ranger.defaultSchools.slice(),
     arcanist: HEROES.arcanist.defaultSchools.slice(),
   }));
-  const tall = useMenuStage('company', { hero: focus, wide: [-0.2, 0], tall: [0, -0.24] });
+  const tall = useMenuStage('company', { hero: focus, land: region, wide: [-0.2, 0], tall: [0, -0.24] });
 
   // a phone on its side: the hero on the left of the sheet, the start on its right
   const short = useShort() && !tall;
@@ -138,6 +138,7 @@ export function PartySetup({ region, onBack, onBegin }: { region: RegionId; onBa
   if (tall)
     return (
       <div className="forge-ui pointer-events-none relative flex h-full w-full flex-col">
+        <div className="f-wash-b absolute inset-x-0 top-0 h-36 rotate-180" />
         <div className="f-wash-b absolute inset-x-0 bottom-0 h-[70%]" />
         <div className="relative px-4">
           <ScreenHeader kicker={landName(region)} title={t('party.title')} onBack={onBack} />
@@ -152,6 +153,7 @@ export function PartySetup({ region, onBack, onBegin }: { region: RegionId; onBa
 
   return (
     <div className="forge-ui pointer-events-none relative h-full w-full">
+      <div className="f-wash-b absolute inset-x-0 top-0 h-36 rotate-180" />
       <div className="f-wash-r absolute inset-y-0 right-0 w-[48%]" />
       <div className="absolute top-0 left-0 px-6">
         <ScreenHeader kicker={landName(region)} title={t('party.title')} onBack={onBack} />

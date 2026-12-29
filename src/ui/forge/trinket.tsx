@@ -3,6 +3,7 @@ import type { TrinketId } from '../../engine/types';
 import { t } from '../../i18n';
 import { trinketRule } from '../contentText';
 import { itemPicture } from './itemArt';
+import { pair } from '../text';
 
 /** Sits in a `relative` box (the portrait's wrapper), at its lower right corner. */
 export function TrinketBadge({ id, size = 24 }: { id: TrinketId; size?: number }) {
@@ -13,7 +14,7 @@ export function TrinketBadge({ id, size = 24 }: { id: TrinketId; size?: number }
       style={{ width: size, height: size }}
       title={`${name} · ${trinketRule(id)}`}
       role="img"
-      aria-label={`${t('trinket.slot')}: ${name}`}
+      aria-label={pair(t('trinket.slot'), name)}
     >
       <img src={itemPicture(id)} alt="" width={size - 4} height={size - 4} loading="lazy" decoding="async" draggable={false} className="pointer-events-none select-none" />
     </span>

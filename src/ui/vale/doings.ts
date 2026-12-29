@@ -7,6 +7,7 @@ import { deedOpen, deedReady, type Trip } from '../../engine/vale';
 import { voice } from '../../game/voice';
 import { t } from '../../i18n';
 import { DEED_ICON, deedNote, deedWords, type DoingProps } from './Doing';
+import { newsIn } from './guide';
 
 export function doingsAt(
   c: Campaign,
@@ -20,8 +21,11 @@ export function doingsAt(
     /** The quest that brings the company back to a place won, and the one to play here. */
     again: string | null;
     board: string | null;
+    /** Where the next chapter lies and why go there, if it is somewhere else. */
+    onward: { at: PlaceId; why: string } | null;
   },
   act: {
+    look(p: PlaceId): void;
     setOut(): void;
     play(questId: string): void;
     trade(): void;
@@ -31,7 +35,7 @@ export function doingsAt(
     sleep(next: Campaign, words: string): void;
   }
 ): DoingProps[] {
-  const { here, walking, trip, again, board } = o;
+  const { here, walking, trip, again, board, onward } = o;
   const w = worldOf(c);
   const gold = companyGold(c);
   const { deed, village } = PLACES[sel];
@@ -76,6 +80,9 @@ export function doingsAt(
       if (doings[0]?.disabled) doings.unshift(rest);
       else doings.push(rest);
     }
+    // what one came here for goes first: a board not won yet, somebody with something to say; then the story
+    const fresh = village ? newsIn(c, sel) : board !== null && !again;
+    if (onward) doings.splice(fresh ? 1 : 0, 0, { icon: 'flame', label: t('vale.onward', { place: t(`place.${onward.at}.name`) }), note: onward.why, onClick: () => act.look(onward.at) });
   }
   return doings;
 }

@@ -909,4 +909,5 @@ export default {
   'lead.relic.bottled_fog': 'The first keeper of the Fog Light kept a piece of the fog in a bottle. Whoever has the horn has it now.',
   'talk.lampwright.relic.bottled_fog': 'The first keeper up there bottled some, for his wife. She had asked what he did all night. It has stood on the shelf by the horn for ninety years, and it thickens before bad weather.\nWhoever is blowing the horn now will have it. Do not take the cork out. I did, once. I found my way back to the door by Tuesday.',
   'boss.nipper.lair': 'Then it sits down again. The sand closes over it, and a good way off another rock opens its eyes.',
+  'msg.lampfall.prints': 'Boot prints run out along the spit to the tower, and back again towards the harbour. Whoever made them was in no hurry.',
 } as const;

@@ -1,5 +1,5 @@
 import { memo, useRef } from 'react';
-import { questT } from '../text';
+import { pair, questT } from '../text';
 import { newFinds } from '../../engine/finds/carry';
 import { questOf } from '../../engine/queries';
 import type { GameState } from '../../engine/types';
@@ -108,7 +108,7 @@ export const TopBar = memo(function TopBar(props: {
           <button className="f-btn f-btn-icon max-[420px]:!h-9 max-[420px]:!w-9" onClick={props.onMap} aria-label={t('map.title')} title={`${t('map.title')} (${keyLabel(keyOf('map'))})`}>
             <Icon name="map" size={19} />
           </button>
-          <button className="f-btn f-btn-icon max-[420px]:!h-9 max-[420px]:!w-9" onClick={props.onView} aria-label={`${t('hud.camera')}: ${t(`hud.cam.${props.view}`)}`} title={`${t('hud.camera')}: ${t(`hud.cam.${props.view}`)}`}>
+          <button className="f-btn f-btn-icon max-[420px]:!h-9 max-[420px]:!w-9" onClick={props.onView} aria-label={pair(t('hud.camera'), t(`hud.cam.${props.view}`))} title={pair(t('hud.camera'), t(`hud.cam.${props.view}`))}>
             <Icon name="eye" size={20} />
           </button>
           <button

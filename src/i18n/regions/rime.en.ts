@@ -271,9 +271,9 @@ const rime = {
 
   // ---- the chapters
   'quest.snowgate.title': 'The Snow Gate',
-  'quest.snowgate.brief': 'The road up to the gate has been shut for eleven years, by snow, by fear, and lately by raiders. You can go by the road, where they are looking, or up the frozen brook beside it, where only the ice is against you.',
-  'quest.snowgate.goal': 'Get the company through the snow gate.',
-  'result.snowgate.spoken': 'You put your shoulders to the gate, and it does not move, because it is barred. It takes you a while to see what is odd about that. The bar is on your side.',
+  'quest.snowgate.brief': 'The road up to the gate has been shut for eleven years, by snow, by fear, and lately by raiders. You can go by the road, where they are looking, or up the frozen brook beside it, where only the ice is against you. But the winch is in the gatekeeper’s hut, and the hut is on the road.',
+  'quest.snowgate.goal': 'Wind up the bar in the gatekeeper’s hut, then go through the snow gate.',
+  'result.snowgate.spoken': 'The bar goes up, the gate opens, and nobody on the other side has kept it shut. It takes you a while to see what is odd about that. The winch, the hut and the bar are all on your side.',
   'quest.stillmill.title': 'The Still Mill',
   'quest.stillmill.brief': 'A village is starving an hour’s walk from a mill full of flour. Marta Hobb went red when you asked her why. Bring back the miller’s book: it should say what was in there. The miller may object. He is up, they say, and about, and white from head to foot.',
   'quest.stillmill.goal': 'Take the miller’s book and carry it back to the sack store.',
@@ -811,5 +811,8 @@ const rime = {
   'tale.woke.last_door': 'We have been behind the Thirty-first Door so long that we know everybody’s knock.',
   'lead.relic.last_door': 'Under the bridge, behind the thirty doors, there is one more. Tibb Runnel is almost sure that she counted right.',
   'talk.sledder.relic.last_door': 'Thirty doors, everybody says thirty! I counted them, I count everything, it is the dogs. Thirty-one. There is a small one at the back, oak, with iron on it, and she stands in front of it so that you do not see.\nWhy would you hide a door? From whom? It has a handle on the inside. You could carry it! You could hide behind it! I would.',
+  'msg.snowgate.barred': 'There is a bar across the gate, as thick as a man. A chain runs from it along the wall, to the hut in the east.',
+  'msg.snowgate.horn': 'A horn, down on the road behind you. The raiders have found your tracks.',
+  'msg.winterkeep.chain': 'A chain runs along the ceiling from the grille of the hall. It goes west, up the stairs, and in over the door of the children’s room.',
 } as const;
 export default rime;

@@ -69,14 +69,14 @@ function Section({ title, rows, none, onPick }: { title: string; rows: Errand[];
   );
 }
 
-/** `over`: what the story says when no chapter is left. `heard`: how many things the company was told of and has not looked into. */
-export function Errands({ all, at, over, heard, onPick }: { all: Errand[]; at: PlaceId; over: string; heard: number; onPick(p: PlaceId): void }) {
-  const story = all.filter((e) => e.kind === 'story');
+/** `over`: what the story says when no chapter is left. `heard`: how many things the company was told of and has not looked into. `news`: somebody in a village still has something to say. */
+export function Errands({ all, at, over, heard, news, onPick }: { all: Errand[]; at: PlaceId; over: string; heard: number; news: boolean; onPick(p: PlaceId): void }) {
+  const none = heard ? t('vale.promise.heard', { n: heard }) : t(news ? landKey('vale.promise.none', regionOf(at).id) : 'vale.promise.quiet');
   return (
     <>
-      {/* the chapter of the place where the company stands is told above */}
-      {story[0]?.at !== at && <Section title={t('vale.story')} rows={story} none={over} onPick={onPick} />}
-      <Section title={t('vale.promises')} rows={all.filter((e) => e.kind !== 'story')} none={heard ? t('vale.promise.heard', { n: heard }) : t(landKey('vale.promise.none', regionOf(at).id))} onPick={onPick} />
+      {/* (the next chapter has its button above) */}
+      {!all.some((e) => e.kind === 'story') && <Section title={t('vale.story')} rows={[]} none={over} onPick={onPick} />}
+      <Section title={t('vale.promises')} rows={all.filter((e) => e.kind !== 'story')} none={none} onPick={onPick} />
     </>
   );
 }

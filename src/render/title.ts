@@ -1,5 +1,6 @@
 // The 3D scene behind the menus. The title looks over the gulf at dead Varnhold (titleVista.ts);
-// the company and the war table stand in a hall (titleHall.ts), made the first time it is asked for.
+// the company and the war table stand in a hall (titleHall.ts), made the first time it is asked for, the company
+// of another land out in its own country (titleLands.ts).
 // Going from one to the other the picture goes dark for a moment; between the stages of the hall the
 // camera glides. No text is drawn here: the logo and menu are HTML on top. What matters in the title's
 // view sits centre and right, so the left ~40% stays calm for the menu.
@@ -15,6 +16,7 @@ import { createPost, type PostProfile } from './post';
 import { TitleCamera } from './titleCamera';
 import { createFires } from './titleFires';
 import { addHall } from './titleHall';
+import { addLand, landFog, type FarLand } from './titleLands';
 import type { TitleKit } from './titleKit';
 import { addVista } from './titleVista';
 
@@ -48,6 +50,10 @@ const STILL_TIME = 9; // shader time used for the reduced-motion still
 /** How long the picture takes to go dark, and as long to come back, in seconds. */
 const FADE = 0.22;
 const HALL_FOG = new THREE.FogExp2('#08070a', 0.022);
+
+/** Where a stage stands: over the gulf, in the hall, or out in a land. Between two of them the picture goes dark. */
+type Place = 'gate' | 'hall' | FarLand;
+const placeOf = ({ stage, land }: Pick<MenuState, 'stage' | 'land'>): Place => (stage === 'gate' ? 'gate' : stage === 'company' && land !== 'vale' ? land : 'hall');
 
 export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOptions): TitleScene {
   const q = opts.quality;
@@ -90,12 +96,14 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
   const buildHall = () => {
     const root = new THREE.Group();
     scene.add(root);
+    const walls = new THREE.Group();
+    root.add(walls);
     const kit = kitFor(root);
-    addHall(kit, scaleU);
+    addHall(kitFor(walls), scaleU);
     const ctx = { scene: root, quality: q, reducedMotion: reduced, own, addFlame: createFires(kit).addFlame };
     const company = buildCompany(ctx);
     const stages: Record<Exclude<MenuStage, 'gate'>, Stage> = { company, map: buildMap(ctx) };
-    return { root, company, stages };
+    return { root, walls, company, stages, lands: new Map<FarLand, THREE.Group>() };
   };
   let hall: ReturnType<typeof buildHall> | null = null;
   const eachStage = (f: (s: Stage) => void) => hall && Object.values(hall.stages).forEach(f);
@@ -103,28 +111,43 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
   const post = createPost(renderer, scene, camera, q, POST);
 
   let state: MenuState = INITIAL_MENU_STATE;
-  /** The stage on show: while the picture goes dark, still the one before. */
+  /** The stage on show, and the place it is in: while the picture goes dark, still the one before. */
   let shown: MenuStage = 'gate';
+  let place: Place = 'gate';
   const view = new TitleCamera(camera, () => (shown === 'gate' || !hall ? null : hall.stages[shown].shot(state)));
-  const showNow = (stage: MenuStage) => {
-    const cut = (stage === 'gate') !== (shown === 'gate');
+  const showNow = ({ stage, land }: MenuState) => {
+    const to = placeOf({ stage, land });
+    const cut = to !== place;
     shown = stage;
     if (!cut) return;
+    place = to;
     if (stage !== 'gate' && !hall) {
       hall = buildHall();
       eachStage((s) => s.apply?.(state, INITIAL_MENU_STATE));
     }
     vista.visible = stage === 'gate';
     if (hall) hall.root.visible = stage !== 'gate';
-    scene.fog = stage === 'gate' ? null : HALL_FOG;
+    const out = to === 'gate' || to === 'hall' ? null : to;
+    if (hall) {
+      if (out && !hall.lands.has(out)) {
+        const set = new THREE.Group();
+        hall.root.add(set);
+        addLand(kitFor(set), out);
+        hall.lands.set(out, set);
+      }
+      hall.lands.forEach((set, id) => (set.visible = id === out));
+      hall.walls.visible = !out;
+      hall.company.setIndoors(!out);
+    }
+    scene.fog = stage === 'gate' ? null : out ? landFog(out) : HALL_FOG;
     view.cut();
   };
   /** 1: the picture is dark. */
   let dark = 0;
   const fade = (dt: number) => {
-    const cut = (state.stage === 'gate') !== (shown === 'gate');
+    const cut = placeOf(state) !== place;
     dark = THREE.MathUtils.clamp(dark + ((cut ? 1 : -1) * dt) / FADE, 0, 1);
-    if (cut && dark === 1) showNow(state.stage);
+    if (cut && dark === 1) showNow(state);
     canvas.style.opacity = String(1 - dark);
   };
 
@@ -143,7 +166,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
     post.render(0);
   };
   const renderStill = () => {
-    showNow(state.stage);
+    showNow(state);
     canvas.style.opacity = '1';
     draw(STILL_TIME, 0, 0, true);
   };
@@ -182,7 +205,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
       state = next;
       view.setShift(next.shift);
       eachStage((s) => s.apply?.(next, prev));
-      if ((next.stage === 'gate') === (shown === 'gate')) shown = next.stage;
+      if (placeOf(next) === place) shown = next.stage;
       if (reduced) renderStill();
     },
     play(cls: HeroClass, anim: RigAnim) {

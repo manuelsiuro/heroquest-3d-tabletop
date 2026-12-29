@@ -1,6 +1,7 @@
 // What the heroes (and a quest's master, once) say at the big moments: one short line over the speaker's head, never two at once
 // and never often. Words: `bark.<moment>.<class>.<n>` texts.
 import { monsterVisible, visibleOf } from '../engine/queries';
+import { KEYS, readJSON, writeJSON } from '../game/storage';
 import { masterLine } from './text';
 import type { GameEvent, GameState, HeroClass, HeroState } from '../engine/types';
 
@@ -31,6 +32,16 @@ export const barkMs = (words: string) => Math.max(3600, 1500 + words.length * 70
 
 /** Quiet after a line, in ms. */
 const QUIET = 9000;
+
+/** Who opens a quest with a word, and with which line, the `n`th time: each hero in turn, then each with their next line. */
+export const startTurn = (n: number, heroes: readonly HeroClass[]): [HeroClass, line: number] => [heroes[n % heroes.length], 1 + (Math.floor(n / heroes.length) % BARKS.start.lines)];
+
+/** The turn that comes now; it is taken. */
+export function takeStart(heroes: readonly HeroClass[]): [HeroClass, line: number] {
+  const n = readJSON<number>(KEYS.starts, 0) || 0;
+  writeJSON(KEYS.starts, n + 1);
+  return startTurn(n, heroes);
+}
 
 /** Who has something to say about an event, and at which moment. `s`: the state after the step. */
 export function barkMoment(e: GameEvent, s: GameState, met: ReadonlySet<string>): { moment: BarkMoment; hero: HeroClass } | null {
@@ -78,11 +89,12 @@ export function createBarker(say: (b: Bark) => void, clock: () => number = () =>
   let last = -Infinity;
   let id = 0;
   const met = new Set(greeted);
-  const speak = (moment: BarkMoment, hero: HeroClass) => {
+  /** `line`: which of the hero's lines; left out, any. */
+  const speak = (moment: BarkMoment, hero: HeroClass, line?: number) => {
     const rule: { lines: number; chance: number; urgent?: boolean } = BARKS[moment];
     if ((!rule.urgent && clock() - last < QUIET) || chance() >= rule.chance) return;
     last = clock();
-    say({ id: ++id, hero, key: `bark.${moment}.${hero}.${1 + Math.floor(chance() * rule.lines)}` });
+    say({ id: ++id, hero, key: `bark.${moment}.${hero}.${line ?? 1 + Math.floor(chance() * rule.lines)}` });
   };
   return {
     speak,

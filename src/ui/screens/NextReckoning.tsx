@@ -16,6 +16,7 @@ import { OathWords, oathSum } from '../reckoning/oaths';
 import { downloadSave } from '../saveFile';
 import { useMenuStage } from '../stage/menuStage';
 import { reckoningName } from '../text';
+import { landName } from '../lands';
 
 export function NextReckoning({ campaign: c, away, onBegin, onMarket, onBack }: {
   campaign: Campaign;
@@ -26,8 +27,8 @@ export function NextReckoning({ campaign: c, away, onBegin, onMarket, onBack }: 
   onBack(): void;
 }) {
   useLang();
-  useMenuStage('company', { wide: [0, 0], tall: [0, -0.3] });
   const [land, setLand] = useState<RegionId>(c.region ?? 'vale');
+  useMenuStage('company', { land, wide: [0, 0], tall: [0, -0.3] });
   const [oaths, setOaths] = useState<OathId[]>([]);
   const [saved, setSaved] = useState(false);
   const [asked, setAsked] = useState(false);
@@ -41,7 +42,7 @@ export function NextReckoning({ campaign: c, away, onBegin, onMarket, onBack }: 
 
   return (
     <div className="forge-ui pointer-events-none relative flex h-full w-full flex-col">
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_40%,rgba(8,6,5,0.35)_20%,rgba(8,6,5,0.85)_80%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_40%,rgba(8,6,5,0.2)_20%,rgba(8,6,5,0.65)_85%)]" />
       <div className="relative px-4 sm:px-6">
         <ScreenHeader kicker={t('reckoning.kicker')} title={name} onBack={onBack} />
       </div>
@@ -111,7 +112,7 @@ export function NextReckoning({ campaign: c, away, onBegin, onMarket, onBack }: 
       </div>
       {asked && (
         <Confirm
-          title={t('reckoning.sure', { name })}
+          title={t('reckoning.sure', { name, land: landName(land) })}
           text={[t(landKey('reckoning.sure.text', c.region), { n: RECKONING.purse }), away ? t('reckoning.sure.away') : '', oathSum(oaths)].filter(Boolean).join(' ')}
           yes={t('reckoning.go')}
           onNo={() => setAsked(false)}

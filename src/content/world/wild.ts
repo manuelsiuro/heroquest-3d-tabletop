@@ -22,6 +22,8 @@ interface Raiders {
   wanderer: MonsterType;
   /** Added to EDGE: the dead rise again and strike hard as they are. */
   edge?: number;
+  /** The same, only at levels 1 and 2, when a company has little to answer a pack with. */
+  early?: number;
 }
 
 const RAIDERS: Record<Wild, Raiders> = {
@@ -87,6 +89,7 @@ const RAIDERS: Record<Wild, Raiders> = {
     wanderer: 'brindle_hound',
     // (hounds and wolves hunt as packs)
     edge: -0.5,
+    early: -0.7,
   },
   glacier: {
     homes: ['icehalls', 'snowfields'],
@@ -94,6 +97,7 @@ const RAIDERS: Record<Wild, Raiders> = {
     later: [['rattling_bones', 'hollowcore_eddy'], ['barrowguard_wight', 'glacier_beast'], ['ice_effigy', 'barrowguard_wight']],
     leaders: ['barrowguard_wight', 'hoarfrost_drake', 'icicleshoulder_fiend'],
     wanderer: 'rattling_bones',
+    early: -0.7,
   },
   // the great wood: the old wood's people and spinners, and what the black water breeds
   greendeep: {
@@ -286,9 +290,9 @@ function guarded(s: Scene, met: number, place: At) {
 function draft(id: string, land: Wild, level: number, kind: WildKind, attempt: number): QuestDef {
   const r = rng(hashStr(`${id}:${attempt}`));
   const int: Dice = (a, b) => a + Math.floor(r() * (b - a + 1));
-  const { homes, wanderer, edge = 0, ranks, later, leaders } = RAIDERS[land];
+  const { homes, wanderer, edge = 0, early = 0, ranks, later, leaders } = RAIDERS[land];
   const depth = questDepth({ id, order: level });
-  const dice = EDGE[kind][level - 1] + edge;
+  const dice = EDGE[kind][level - 1] + edge + (level < 3 ? early : 0);
   const on = layGround(land, int);
   const s = new Scene(on, int, kind, level, depth, ranks[depth], leaders[depth]);
   const { monsters, chests, traps, exit } = s;

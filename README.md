@@ -716,7 +716,7 @@ fewer pictures a second (`CALM`), and none under a dialog. `tests/landMaps.test.
 that reach their banks, looks that go by facts the story can give.
 
 **The weather** (`content/world/weather.ts`) goes by the day alone, and changes no rule but the Marches' (`slow`): `weatherOf(day)` for the
-map, `weatherOn(day, ground)` for a board (`MET`: rain is snow in the peaks and the Marches, blown sand in the waste, a warm drizzle in the Greendeep), given to the `World` as its `weather`
+map, `weatherOn(day, ground)` for a board (`MET`: rain is snow in the peaks and the Marches, where one clear day in five is too (`FROST`), blown sand in the waste, a warm drizzle in the Greendeep), given to the `World` as its `weather`
 option (`underWeather` in `biomes.ts`). See any: `/dev/environments.html?quest=wild.streets@4.77&hour=2&weather=rain`.
 
 **An open-air board** stands in its setting's land (`open` in its `BiomeDef`): the shape round it (`scene/landForms.ts`, `outdoors.ts`), what stands and

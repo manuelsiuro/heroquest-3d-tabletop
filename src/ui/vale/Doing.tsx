@@ -7,6 +7,7 @@ import { deedReady } from '../../engine/vale';
 import { t } from '../../i18n';
 import { blessingRule } from '../camp/Road';
 import { Icon, type IconName } from '../forge/icons';
+import { pair } from '../text';
 
 export interface DoingProps {
   icon: IconName;
@@ -49,7 +50,7 @@ const brings = (c: Campaign, p: PlaceId, e: DeedEffect): string => {
     case 'purse': return t('road.gain.gold', { n: e[1] });
     case 'item': return t('road.gain.item', { n: e[2], item: t(`item.${e[1]}.name`) });
     case 'find': return t('road.gain.find');
-    case 'blessing': return `${t(`blessing.${e[1]}`)}: ${blessingRule(e[1])}`;
+    case 'blessing': return pair(t(`blessing.${e[1]}`), blessingRule(e[1]));
     case 'scout': return t('vale.gives.scout', { n: e[1] });
     case 'fact': return t(`vale.gives.fact.${p}`);
     case 'rune': {

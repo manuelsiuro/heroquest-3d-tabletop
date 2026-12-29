@@ -20,6 +20,6 @@ export function placeMarks(c: Campaign, sel: PlaceId): PlaceMark[] {
         : done
           ? { icon: 'check', tint: 'text-[#d9a35a]' }
           : { icon: PLACES[p].village ? 'door' : toWin ? 'swords' : 'search' };
-    return { id: p, ...sign, rank: p === sel ? 0 : p === w.at ? 1 : errand ? 2 : PLACES[p].village ? 3 : toWin ? 4 : done ? 6 : 5 };
+    return { id: p, ...sign, rank: p === sel ? 0 : p === w.at ? 1 : errand ? 2 : PLACES[p].village ? 3 : toWin ? 4 : done ? 6 : 5, keep: p === w.at || errand?.kind === 'story' };
   });
 }

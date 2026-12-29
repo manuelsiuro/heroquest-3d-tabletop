@@ -27,7 +27,7 @@ export function Market({ campaign, away, depth = campDepth(campaign), order, onC
   const [trader, setTrader] = useState<TraderId>(() => (order ? ORDERS[order].trader : null) ?? CAMP.find((id) => campStock(campaign, id, depth).some((o) => bargainOf(o) > 0)) ?? 'smith');
   const [pack, setPack] = useState(false);
   const h = campaign.party.find((x) => x.cls === who)!;
-  const tall = useMenuStage('company', { hero: who, wide: [-0.22, 0], tall: [0, -0.3] });
+  const tall = useMenuStage('company', { hero: who, land: campaign.region, wide: [-0.22, 0], tall: [0, -0.3] });
   // a phone on its side: the trader on the left of the board, their goods on the right
   const short = useShort() && !tall;
   const change = (c: Campaign) => {
@@ -61,6 +61,7 @@ export function Market({ campaign, away, depth = campDepth(campaign), order, onC
   if (tall)
     return (
       <div className="forge-ui pointer-events-none relative flex h-full w-full flex-col">
+        <div className="f-wash-b absolute inset-x-0 top-0 h-36 rotate-180" />
         <div className="f-wash-b absolute inset-x-0 bottom-0 h-[84%]" />
         <div className="relative px-4">
           <ScreenHeader kicker={t('campaign.party')} title={t('campaign.market')} onBack={onDone} />
@@ -76,6 +77,7 @@ export function Market({ campaign, away, depth = campDepth(campaign), order, onC
 
   return (
     <div className="forge-ui pointer-events-none relative h-full w-full">
+      <div className="f-wash-b absolute inset-x-0 top-0 h-36 rotate-180" />
       <div className="f-wash-r absolute inset-y-0 right-0 w-[50%]" />
       <div className="absolute top-0 left-0 px-6">
         <ScreenHeader kicker={t('campaign.party')} title={t('campaign.market')} onBack={onDone} />

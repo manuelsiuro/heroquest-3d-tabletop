@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { questT } from '../text';
+import { pair, questT } from '../text';
 import { questById } from '../../content/quests';
 import { chaptersOf } from '../../content/world/regions';
 import type { Campaign } from '../../engine/campaign';
@@ -43,7 +43,7 @@ function SaveSlots({ slots, active: current, onSelect, onDelete }: { slots: read
                 type="button"
                 className="flex w-full items-center gap-2 text-left before:absolute before:inset-0"
                 aria-pressed={active}
-                aria-label={`${t('slots.slot', { n: sl.slot + 1 })}: ${slotWords(sl)}`}
+                aria-label={pair(t('slots.slot', { n: sl.slot + 1 }), slotWords(sl))}
                 onClick={() => onSelect(sl.slot)}
               >
                 <Icon name={c ? LAND_LOOK[land].icon : 'quill'} size={19} className="shrink-0 text-[#d9a35a]" />
@@ -133,7 +133,7 @@ export function Title(props: {
   useMenuStage('gate');
   /** The company's land. */
   const land = campaign?.region ?? 'vale';
-  const story = t(landKey('menu.campaignSub', land), { n: chaptersOf({ region: land }).length });
+  const story = t(landKey('menu.campaignSub', land), { land: landName(land), n: chaptersOf({ region: land }).length });
   /** The quest to go on with. */
   const underWay = campaign && save ? save.state : null;
   const main = useRef<HTMLButtonElement>(null);
@@ -204,7 +204,8 @@ export function Title(props: {
           </button>
           <div className="title-ways">
             {underWay && <Way icon="flame" title={t('menu.campaign')} sub={story} locked={false} onClick={click(props.onCampaign)} />}
-            <Way icon="map" title={landName(land)} sub={t('vale.menuSub')} locked={!campaign} onClick={way(props.onVale)} />
+            {/* (another land's campaign is played on its map: the button above leads there) */}
+            {land === 'vale' && <Way icon="map" title={landName(land)} sub={t('vale.menuSub')} locked={!campaign} onClick={way(props.onVale)} />}
             {/* (without a campaign the ember button is this very thing) */}
             {campaign && <Way icon="quill" title={t('menu.newCampaign')} sub={t(slots.some((sl) => sl.campaign?.region) ? 'menu.landsSub' : 'menu.newLands')} locked={false} onClick={click(props.onNew)} />}
             <Way icon="door" title={t('delve.title')} sub={t('delve.menuSub')} locked={!campaign} onClick={way(props.onDelve)} />

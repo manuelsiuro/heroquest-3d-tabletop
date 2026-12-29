@@ -99,7 +99,7 @@ export function Results({
   const reward = questPay(q.reward, end.state);
   // what of it the Reckoning and its oaths brought
   const more = [['result.reckoning', cyclePay(end.state)], ['result.oaths', oathPay(end.state.oaths)]] as const;
-  const tall = useMenuStage(reading ? 'gate' : 'company', reading ? {} : { hero: null, wide: [0, -0.12], tall: [0, -0.3] });
+  const tall = useMenuStage(reading ? 'gate' : 'company', reading ? {} : { hero: null, land: custom ? undefined : campaign.region, wide: [0, -0.12], tall: [0, -0.3] });
   const short = useShort();
   useEffect(() => {
     audio.setIntensity(0);

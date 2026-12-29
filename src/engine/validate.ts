@@ -1,3 +1,4 @@
+import { sceneryPiece } from '../content/scenery';
 import { FINDS } from '../content/finds/finds';
 import { HABITATS } from '../content/bestiary/habitats';
 import { MAX_DEPTH } from '../content/depth';
@@ -78,9 +79,25 @@ export function validateQuest(q: QuestDef): string[] {
   q.pieces?.forEach((p, i) => {
     if ((p.type === 'lever' || p.type === 'statue') && !touches(b, p.x, p.y, to.all)) errs.push(`piece s${i + 1} ${p.type} cannot be reached`);
   });
+  checkDecor(c);
   checkDoorWorks(c, blocked, to);
   checkSidequests(c, to);
   return errs;
+}
+
+/** What is for the eye only is a known model: a solid one on rock, in nobody's way, anything else on open floor. */
+function checkDecor({ q, b, errs }: Check) {
+  for (const { look, x, y, rot = 0 } of q.decor ?? []) {
+    const m = sceneryPiece(look);
+    if (!m) {
+      errs.push(`unknown decor ${look}`);
+      continue;
+    }
+    const solid = m.place === 'solid';
+    const [w, h] = !solid ? [1, 1] : rot % 2 ? [m.d ?? 1, m.w ?? 1] : [m.w ?? 1, m.d ?? 1];
+    for (let ty = y; ty < y + h; ty++)
+      for (let tx = x; tx < x + w; tx++) if (!inside(b, tx, ty) || onFloor(b, tx, ty) === solid) errs.push(`decor ${look} at (${tx},${ty}) is not on ${solid ? 'rock' : 'the floor'}`);
+  }
 }
 
 /** Whether all tiles of room `r` hang together. */

@@ -68,7 +68,11 @@ const LAMPFALL: QuestDef = {
   objective: { kind: 'escape' },
   wanderer: 'gutter_rat',
   triggers: [
-    { id: 'tide', when: { kind: 'every', n: 3, from: 4 }, spawn: [], flood: { spread: 5 }, message: 'msg.lampfall.tide' },
+    { id: 'tide', when: { kind: 'every', n: 3, from: 4 }, spawn: [], flood: { spread: 5 } },
+    // (said once: after that, everybody can see it)
+    { id: 'behind', when: { kind: 'round', n: 4 }, spawn: [], message: 'msg.lampfall.tide' },
+    // whoever locked the lamp up walked home
+    { id: 'prints', when: { kind: 'round', n: 2 }, spawn: [], message: 'msg.lampfall.prints' },
     { id: 'wade', when: { kind: 'round', n: 7 }, spawn: [{ type: 'rattling_bones', x: 7, y: 5 }], message: 'msg.lampfall.wade' },
   ],
   reward: 100,
@@ -397,8 +401,8 @@ const BRINEHALL: QuestDef = {
     { x: 13, y: 9, d: 'N', portcullis: true },
     { x: 6, y: 8, d: 'E' },
     { x: 21, y: 8, d: 'W' },
-    { x: 4, y: 12, d: 'N' },
-    { x: 23, y: 12, d: 'N' },
+    { x: 6, y: 13, d: 'E' },
+    { x: 21, y: 14, d: 'W' },
     { x: 13, y: 13, d: 'N' },
     { x: 9, y: 11, d: 'S', secret: true },
     { x: 3, y: 4, d: 'S' },
@@ -409,10 +413,8 @@ const BRINEHALL: QuestDef = {
     { id: 'comptroller', type: 'drowned_armory', name: 'boss.comptroller', boss: true, x: 14, y: 10, body: 5, atk: 5, def: 3, phase2At: 3, move: 'vaultChain', move2: 'highWater' },
     { type: 'orc', x: 10, y: 7 },
     { type: 'ghoul', x: 17, y: 7 },
-    { type: 'skeleton', x: 10, y: 10 },
     { type: 'skeleton', x: 4, y: 7 },
     { type: 'cultist', x: 5, y: 9 },
-    { type: 'orc', x: 23, y: 7 },
     { type: 'orc', x: 24, y: 9 },
     { type: 'ghoul', x: 4, y: 14 },
     { type: 'orc', x: 23, y: 14 },
@@ -421,7 +423,6 @@ const BRINEHALL: QuestDef = {
     { type: 'ghoul', x: 16, y: 14 },
     { type: 'skeleton', x: 3, y: 2 },
     { type: 'ghoul', x: 24, y: 2 },
-    { type: 'skeleton', x: 7, y: 11 },
     { type: 'skeleton', x: 26, y: 10 },
   ],
   chests: [
@@ -463,10 +464,10 @@ const BRINEHALL: QuestDef = {
     { type: 'dark', x: 21, y: 9, w: 2, h: 2 },
     { type: 'mud', x: 2, y: 12, w: 2 },
   ],
-  // each winch lifts one grille, and they stand as far apart as the king's money could put them
+  // each winch lifts one grille, and they stand on either side of the house, just inside their doors
   pieces: [
-    { type: 'lever', x: 2, y: 15, door: 'd4' },
-    { type: 'lever', x: 25, y: 15, door: 'd5' },
+    { type: 'lever', x: 5, y: 13, door: 'd4' },
+    { type: 'lever', x: 22, y: 14, door: 'd5' },
     { type: 'valve', x: 11, y: 15 },
     { type: 'chandelier', x: 14, y: 7 },
     { type: 'mirror', x: 25, y: 8 },
@@ -475,7 +476,9 @@ const BRINEHALL: QuestDef = {
   objective: { kind: 'retrieve', relic: 'salvage_daybook' },
   wanderer: 'rattling_bones',
   triggers: [
-    { id: 'rising', when: { kind: 'every', n: 3, from: 5 }, spawn: [], flood: { spread: 6, chill: 1 }, message: 'msg.brinehall.rising' },
+    { id: 'rising', when: { kind: 'every', n: 3, from: 5 }, spawn: [], flood: { spread: 6, chill: 1 } },
+    // (said once: after that, everybody can see it)
+    { id: 'wet', when: { kind: 'round', n: 5 }, spawn: [], message: 'msg.brinehall.rising' },
     { id: 'clerks', when: { kind: 'round', n: 9 }, spawn: [{ type: 'peatbound_dead', x: 1, y: 5 }, { type: 'peatbound_dead', x: 26, y: 5 }], message: 'msg.brinehall.clerks' },
   ],
   prize: 'driftreef_rune',

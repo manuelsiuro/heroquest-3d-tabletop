@@ -1,4 +1,5 @@
-// The company: the four heroes as large miniatures on stone plinths, before two banners.
+// The company: the four heroes as large miniatures on stone plinths, before two banners in the hall; out in
+// another land (titleLands.ts) only they and the lights on them stay.
 import * as THREE from 'three';
 import { HERO_ORDER, type HeroClass } from '../engine/types';
 import { clamp01, rng } from '../lib/math';
@@ -9,13 +10,15 @@ import { createHeroRig, loadFigures } from './models';
 import type { Rig, RigAnim } from './types';
 
 /** Where it stands in the title scene's world. */
-const COMPANY = new THREE.Vector3(-19, 0, 9.5);
+export const COMPANY = new THREE.Vector3(-19, 0, 9.5);
 /** The miniatures are shown large, as on a collector's shelf. */
 const FIG_SCALE = 2.7;
 const PLINTH_H = 1.0;
 
 export interface CompanyStage extends Stage {
   play(cls: HeroClass, anim: RigAnim): void;
+  /** In the hall, or out in a land. */
+  setIndoors(v: boolean): void;
 }
 
 export function buildCompany(ctx: StageCtx): CompanyStage {
@@ -36,7 +39,9 @@ export function buildCompany(ctx: StageCtx): CompanyStage {
     return { cls, base, holder, rig: null as Rig | null };
   });
   addPlinths(ctx, group, slots.map((s) => s.base));
-  addBanners(ctx, group);
+  const hall = new THREE.Group();
+  group.add(hall);
+  addBanners(ctx, hall);
 
   // a low warm glow behind the company rims the figures (its source stays out of sight;
   // visible fires this close to the camera blinded the shots)
@@ -48,7 +53,7 @@ export function buildCompany(ctx: StageCtx): CompanyStage {
     const wash = new THREE.SpotLight('#ffa05c', 120, 16, 0.85, 1, 1.5);
     wash.position.set(COMPANY.x + side * 5, 0.4, COMPANY.z - 5.4);
     wash.target.position.set(COMPANY.x + side * 4, 5, 1.2);
-    group.add(wash, wash.target);
+    hall.add(wash, wash.target);
   }
   const cool = new THREE.DirectionalLight('#8fa9ff', 0.55);
   cool.position.set(COMPANY.x - 9, 7, COMPANY.z + 5);
@@ -98,6 +103,9 @@ export function buildCompany(ctx: StageCtx): CompanyStage {
       if (s.stage === 'company' && s.hero && s.hero !== prev.hero && !reduced) play(s.hero, 'cheer');
     },
     play,
+    setIndoors(v) {
+      hall.visible = v;
+    },
     setReducedMotion(v) {
       reduced = v;
       for (const s of slots) s.rig?.setReducedMotion(v);

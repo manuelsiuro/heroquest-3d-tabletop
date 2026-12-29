@@ -11,6 +11,9 @@ export type Weather = 'clear' | 'mist' | 'rain' | 'snow';
 /** How often each comes; `snow` falls on the heights, and leaves the lowland cold and grey. */
 const ODDS: ReadonlyArray<[Weather, number]> = [['clear', 0.5], ['mist', 0.2], ['rain', 0.18], ['snow', 0.12]];
 
+/** A share of a day's clear skies that are snow in the frost marches. */
+const FROST = 0.2;
+
 export function weatherOf(day: number): Weather {
   // a company sets out in the sun
   if (day <= 1) return 'clear';
@@ -31,6 +34,7 @@ const MET: Partial<Record<Biome, Partial<Record<Weather, BoardWeather>>>> = { pe
 /** The day's weather as it is met on one kind of land: rain is snow in the peaks, and snow never comes down to the city. */
 export function weatherOn(day: number, land: Biome): BoardWeather {
   const w = weatherOf(day);
+  if (w === 'clear' && day > 1 && (land === 'tundra' || land === 'glacier') && rng(hashStr(`frost:${day}`))() < FROST) return 'snow';
   return (MET[land] ?? { snow: 'mist' as const })[w] ?? w;
 }
 
