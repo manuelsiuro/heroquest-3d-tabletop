@@ -302,7 +302,8 @@ function toLair(ctx: Ctx, m: MonsterState) {
   const at = lair && nearestFree(ctx, ...lair, true, (i) => !hazardous(ctx.s, i));
   if (!at) return;
   [m.x, m.y] = at;
-  ctx.ev.push({ t: 'blink', id: m.id, x: m.x, y: m.y }, { t: 'message', key: `${m.name}.lair` });
+  ctx.ev.push({ t: 'blink', id: m.id, x: m.x, y: m.y });
+  if (m.name) ctx.ev.push({ t: 'message', key: `${m.name}.lair` });
 }
 
 /**

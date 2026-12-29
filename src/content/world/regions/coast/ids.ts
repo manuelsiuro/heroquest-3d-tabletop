@@ -3,7 +3,6 @@
 
 export const COAST_PLACES = ['saltmere', 'gullrest', 'lampfall', 'ropewalk', 'wreckers', 'saltchapel', 'brinehall', 'hulk', 'kelpdeep', 'fathom', 'sealskin', 'smugglers', 'clawpit', 'foglight', 'marram', 'teeth', 'gibbet', 'ferrystage', 'grotto', 'bottle', 'whalefall'] as const;
 export const COAST_CHAPTERS = ['lampfall', 'ropewalk', 'wreckers', 'saltchapel', 'brinehall', 'hulk', 'kelpdeep', 'fathom'] as const;
-export const COAST_SIDES = ['sealskin', 'smugglers', 'clawpit', 'foglight'] as const;
 export const COAST_FOLK = ['harbourmaster', 'lampwright', 'netwife', 'bellringer', 'ferryman', 'wrecker', 'chandler', 'saltchild'] as const;
 export const COAST_LANDS = ['shore', 'skerries'] as const;
 /** Who is met on its roads (./meetings.ts); the last three wait at the secret place of their name. */

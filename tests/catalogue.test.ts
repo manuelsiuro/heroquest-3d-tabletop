@@ -33,6 +33,9 @@ async function textureUsed(buf: Uint8Array): Promise<number> {
   return used;
 }
 
+/** Those with a model of their own; the others borrow one of these (`as`). */
+const OWN = CATALOGUE.filter((e) => !e.as);
+
 describe('catalogue', () => {
   it('reads all 526 prompts, each once', () => {
     expect(PROMPTS).toHaveLength(526);
@@ -41,8 +44,12 @@ describe('catalogue', () => {
 
   it('links every entry to one prompt of its kind', () => {
     const kinds = new Map(PROMPTS.map((p) => [p.id, p.kind]));
-    expect(Object.values(ENTRY_OF).sort()).toEqual(CATALOGUE.map((e) => e.id).sort());
+    expect(Object.values(ENTRY_OF).sort()).toEqual(OWN.map((e) => e.id).sort());
     for (const [prompt, id] of Object.entries(ENTRY_OF)) expect(kinds.get(prompt), prompt).toBe(CATALOGUE.find((e) => e.id === id)!.kind);
+  });
+
+  it('borrows models only from entries of the same kind that have one', () => {
+    for (const e of CATALOGUE.filter((e) => e.as)) expect(OWN.find((o) => o.id === e.as)?.kind, e.id).toBe(e.kind);
   });
 
   it('has its own ids and names, in both languages', () => {
@@ -59,7 +66,7 @@ describe('catalogue', () => {
 
   it('ships one file per entry, and nothing else', () => {
     const list = (dir: string, ext: string) => readdirSync(join(pub, dir)).filter((f) => f.endsWith(ext)).map((f) => f.slice(0, -ext.length)).sort();
-    const ids = (kind: string) => CATALOGUE.filter((e) => e.kind === kind).map((e) => e.id).sort();
+    const ids = (kind: string) => OWN.filter((e) => e.kind === kind).map((e) => e.id).sort();
     expect(list('bestiary', '.glb')).toEqual(ids('creature'));
     expect(list('relics', '.glb')).toEqual(ids('item'));
     expect(list('relics', '.webp')).toEqual(ids('item'));

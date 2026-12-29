@@ -900,6 +900,6 @@ export default {
   'legend.bottled_fog': 'The first keeper of the Fog Light caught it on his first night, to show his wife what he had to work with. It is the same fog. It has not lifted.',
   'tale.woke.bottled_fog': 'We have talked to the Bottled Fog so much that it has begun to answer. It says one note.',
   'lead.relic.bottled_fog': 'The first keeper of the Fog Light kept a piece of the fog in a bottle. Whoever has the horn has it now.',
-  'talk.lampwright.relic.bottled_fog': 'The first keeper up there bottled some, for his wife. She had asked what he did all night. It stood on the shelf by the horn for ninety years, and it was always a little thicker before bad weather.\nShe that blows the horn now will have it. Do not take the cork out. I did, once. I found my way back to the door by Tuesday.',
+  'talk.lampwright.relic.bottled_fog': 'The first keeper up there bottled some, for his wife. She had asked what he did all night. It has stood on the shelf by the horn for ninety years, and it thickens before bad weather.\nWhoever is blowing the horn now will have it. Do not take the cork out. I did, once. I found my way back to the door by Tuesday.',
   'boss.nipper.lair': 'Then it sits down again. The sand closes over it, and a good way off another rock opens its eyes.',
 } as const;

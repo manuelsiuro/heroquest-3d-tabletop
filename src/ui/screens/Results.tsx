@@ -145,7 +145,7 @@ export function Results({
             <div className="f-sheet w-full px-5 py-3 text-left">
               {story && <h2 className="mb-1 font-display text-[0.78rem] font-bold tracking-[0.06em] text-[#7d2c0c] uppercase">{t('result.story')}</h2>}
               <p className={`text-[1rem] leading-relaxed [@media(max-height:520px)]:text-[0.92rem] [@media(max-height:520px)]:leading-snug ${story ? '' : 'text-center text-balance'}`}>{t(words, { n: reward })}</p>
-              {story && <p className="mt-1.5 border-t border-[#7d2c0c]/30 pt-1.5 text-[0.9rem] font-bold text-[#6b2a10]">{t(custom ? 'result.customWon' : 'result.share', { n: reward })}</p>}
+              {story && reward > 0 && <p className="mt-1.5 border-t border-[#7d2c0c]/30 pt-1.5 text-[0.9rem] font-bold text-[#6b2a10]">{t(custom ? 'result.customWon' : 'result.share', { n: reward })}</p>}
               {!end.won && lessons > (before.lessons ?? 0) && <p className="mt-1.5 border-t border-[#7d2c0c]/30 pt-1.5 text-[0.9rem] font-bold text-[#6b2a10]">{t('result.lesson', { n: lessons, max: LESSONS.most, ease: Math.round(lessons * LESSONS.ease * 100) })}</p>}
               {end.won && !custom && more.map(([key, share]) => share > 0 && (
                 <p key={key} className="text-[0.86rem] text-[#6b2a10]">{t(key, { n: Math.round(q.reward * share), name: reckoningName(cycleOf(end.state)) })}</p>

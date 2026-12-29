@@ -798,8 +798,6 @@ const NOONTHRONE: QuestDef = {
     { type: 'orc', x: 10, y: 11 },
     { type: 'skeleton', x: 12, y: 8 },
     { type: 'orc', x: 18, y: 10 },
-    { type: 'cultist', x: 20, y: 11 },
-    { type: 'orc', x: 4, y: 17 },
     { type: 'orc', x: 18, y: 17 },
     { type: 'orc', x: 1, y: 11 },
     { type: 'cultist', x: 15, y: 16 },

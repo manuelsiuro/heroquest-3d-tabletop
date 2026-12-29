@@ -3,7 +3,6 @@
 
 export const RIME_PLACES = ['hearthhold', 'farcamp', 'snowgate', 'stillmill', 'wolfpass', 'icenave', 'sleepers', 'skywatch', 'frozenfleet', 'winterkeep', 'whitestag', 'trollbridge', 'mammoth', 'witchlights', 'hotspring', 'runerow', 'sledhut', 'dryquay', 'denhollow', 'amberlake', 'lastpine'] as const;
 export const RIME_CHAPTERS = ['snowgate', 'stillmill', 'wolfpass', 'icenave', 'sleepers', 'skywatch', 'frozenfleet', 'winterkeep'] as const;
-export const RIME_SIDES = ['whitestag', 'trollbridge', 'mammoth', 'witchlights'] as const;
 export const RIME_FOLK = ['hearthkeeper', 'trapper', 'runecarver', 'skald', 'sledder', 'icefisher', 'mourner', 'housecarl'] as const;
 export const RIME_LANDS = ['tundra', 'glacier'] as const;
 /** Who is met on this land's roads (./meetings.ts), in the order they are drawn from: once shipped, add at the end only. */

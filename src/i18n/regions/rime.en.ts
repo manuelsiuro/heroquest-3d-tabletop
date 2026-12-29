@@ -793,17 +793,17 @@ const rime = {
   'boss.ysolt.falls': 'Jarl Ysolt lets go of the lid. It stays shut a moment longer, out of habit.',
 
   // ---- its relics (content/finds/legends.ts)
-  'legend.long_patience': 'Every hunter of the hold has had it for one winter. Each cut a line in it for every day that he did not shoot. There are a great many lines, and hardly a scratch else.',
+  'legend.long_patience': 'Every hunter of the hold has had it for one winter. Each cut a line in it for every day that he did not shoot. There are a great many lines, and hardly another scratch.',
   'tale.woke.long_patience': 'We waited, and then we did not miss. Long Patience has a line on it that is longer than the rest.',
   'lead.relic.long_patience': 'The hunters’ bow is in a chest in the shelter at the wolf pass, where Jos Snell’s uncle left it.',
   'talk.trapper.relic.long_patience': 'There’s a bow. Goes round. A winter each. My uncle had it last, up on the pass, in the shelter. It’s in the chest.\nIt wants you to wait. You’ll think that’s talk. Then you’ll shoot too soon, and you’ll see.',
-  'legend.unburnt_staff': 'It has been put on the fire eleven times, in eleven hard winters. It came out warm, and quite pleased. They ended up walking with it.',
+  'legend.unburnt_staff': 'It has been put on the fire seven times, in seven hard winters. It came out warm, and quite pleased. They ended up walking with it.',
   'tale.woke.unburnt_staff': 'The Unburnt Staff has been cold in our hands only once since, and that was a warning.',
   'lead.relic.unburnt_staff': 'A staff that will not burn, though all Hearthhold has tried, is in a fine chest in the Ice Nave.',
-  'talk.hearthkeeper.relic.unburnt_staff': 'We burn anything here, you will have noticed. Well, there is one stick that would not. My mother tried. I tried. It just got warm, and stayed warm, and looked at you.\nThe men took it with them when they went down to the Ice Nave, for their hands. It must be there still, in one of the good chests. Bring it in and warm yourselves. Do not try to be clever and burn it.',
+  'talk.hearthkeeper.relic.unburnt_staff': 'We burn anything here, you will have noticed. Well, there is one stick that would not. My mother tried. I tried. It just got warm, and stayed warm, and looked at you.\nThe men took it along to the Ice Nave, for their hands, the winter before the gate was shut. It must be there still, in one of the good chests. Warm your hands on it. Do not be clever and burn it.',
   'legend.last_door': 'Mother Lintel has thirty doors, and none of them leads anywhere. This one she kept behind the others. It leads out.',
   'tale.woke.last_door': 'We have been behind the Thirty-first Door so long that we know everybody’s knock.',
-  'lead.relic.last_door': 'Under the bridge, behind the thirty doors, there is one more. Tibb Runnel is almost sure that he counted right.',
+  'lead.relic.last_door': 'Under the bridge, behind the thirty doors, there is one more. Tibb Runnel is almost sure that she counted right.',
   'talk.sledder.relic.last_door': 'Thirty doors, everybody says thirty! I counted them, I count everything, it is the dogs. Thirty-one. There is a small one at the back, oak, with iron on it, and she stands in front of it so that you do not see.\nWhy would you hide a door? From whom? It has a handle on the inside. You could carry it! You could hide behind it! I would.',
 } as const;
 export default rime;

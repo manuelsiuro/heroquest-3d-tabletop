@@ -1049,14 +1049,14 @@
       padding: 0.45rem max(1rem, var(--safe-left, 0px)) 0;
     }
     .land.is-on {
-      flex-grow: 4.6;
+      flex-grow: 3.8;
       --fade: 45%;
     }
     .land:not(.is-on) .land-words {
-      padding: 0.6rem;
+      padding: 0.6rem 0.5rem;
     }
     .land-title {
-      font-size: 0.84rem;
+      font-size: 0.78rem;
     }
     .land:not(.is-on) .land-kicker {
       display: none;

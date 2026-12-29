@@ -27,7 +27,7 @@ import mlx.core as mx
 import numpy as np
 import soundfile as sf
 
-from speech import HERE, LANG, NAMES, PAUSE, RATE, TAKES, audio, encode, listen, measure, misheard, model, pcm, pitch, plain, slow, spoken, trim, words
+from speech import HERE, LANG, PAUSE, RATE, TAKES, audio, encode, listen, measure, misheard, model, named, pcm, pitch, plain, slow, spoken, trim, words
 
 MODELS = Path(sys.argv[1])
 TRIES = 4
@@ -142,7 +142,7 @@ def make(jobs, book, path):
             with model(MODELS / 'whisper', 'stt') as ear:
                 for j in left:
                     clip = TAKES / 'try' / f"{j['id']}.ogg"
-                    heard = listen(ear, clip, j['lang'])
+                    heard = listen(ear, clip, j['lang'], named(j['text']))
                     facts = measure(clip, j['text'])
                     bad = faults(j, facts, misheard(j['text'], heard, j['lang']), hz(j))
                     old = best.get(j['id'])
@@ -277,10 +277,10 @@ def check():
     names = {}
     with model(MODELS / 'whisper', 'stt') as ear:
         for n in have:
-            inside = [x for x in NAMES if re.search(rf'\b{x}\b', now[n]['text'])]
+            inside = named(now[n]['text'])
             if not inside:
                 continue
-            heard = listen(ear, file(n), now[n]['lang'], '').split()
+            heard = listen(ear, file(n), now[n]['lang']).split()
             for x in inside:
                 got = max((w.strip('.,;:!?«»“”"…').removesuffix("'s").removesuffix('’s') for w in heard), key=lambda w: difflib.SequenceMatcher(None, plain(w.lower()), plain(x.lower())).ratio(), default='')
                 names.setdefault(f"{now[n]['lang']} {x}", {}).setdefault(got, []).append(n)

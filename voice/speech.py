@@ -20,7 +20,10 @@ NAMES = ('Varnhold Alderwick Ashgate Lastlight Harrow Thornwood Bellfield Aldith
          'Kaela Brannoc Sylwen Maelis Merrow Linnet Berin Marn Dray Corrie '
          'Abel Thole Juniper Wick Dorcas Reel Barnaby Knell Silas Punt Nan Strake Osbert Ballast Minnow Neve Plumb Jory Cullet Amity Dram Bram '
          'Yoke Caspar Longrein Aubrey Noke Ottoline Facet Anselm Stile Marta Hobb Jos Snell Hask Nibley Ivo Marl Tibb Runnel Nat Ottersby Elsbet '
-         'Wray Maud Brack Fairlead Pim Garrow Kerf Nettie Sallow Tully Wilmet Combe Isaude Dabb Quince Medlar Liss Underbough Sousbranche').split()
+         'Wray Maud Brack Fairlead Pim Garrow Kerf Nettie Sallow Tully Wilmet Combe Isaude Dabb Quince Medlar Liss Underbough Sousbranche '
+         'Saltmere Lampfall Gullrest Sunfold Lanternhalt Hearthhold Farcamp Rootfast Highbough Greendeep Ysolt Osmerelda Vesper Tine Tolley Halfpenny Furrow Reddy '
+         'Tib Tallow Quarrel Lintel Gristle Dolliver Tilda Sal Ephraim Crimp Ione Una Wil Odger Clos-Soleil Halte-Lanterne Grand-Âtre Loin-du-Feu '
+         'Tiensracine Haute-Branche Vertprofond Cadran Liard Sillon Couenne Linteau').split()
 
 
 @contextmanager
@@ -210,5 +213,10 @@ def misheard(text, heard, lang):
     return out
 
 
-def listen(ear, path, lang, told=', '.join(NAMES) + '.'):
-    return ear.generate(str(path), language=lang, temperature=0.0, initial_prompt=told or None).text.strip()
+def named(text):
+    """The invented names in a line: the listener is told only these, for its hint has room for few."""
+    return [n for n in NAMES if re.search(rf'\b{n}\b', text)]
+
+
+def listen(ear, path, lang, told=()):
+    return ear.generate(str(path), language=lang, temperature=0.0, initial_prompt=', '.join(told) or None).text.strip()

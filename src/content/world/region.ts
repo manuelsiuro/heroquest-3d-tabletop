@@ -93,7 +93,7 @@ export interface RegionDef {
   tales: ReadonlyArray<readonly [fact: string, kind: TaleKind]>;
   leads: readonly Lead[];
   ending: RegionEnding;
-  /** The relics (../finds/legends.ts) that may turn up in it, in chests, on stalls and as prizes; none: they stay in Harrow Vale, where their stories are. */
+  /** The relics (../finds/legends.ts) that may turn up in it, in chests, on stalls and as prizes; `LAND_RELICS` has each land's own. */
   relics?: readonly RelicId[];
   /** The pages a new campaign opens on: `opening.<region>.<page>` and `.text` (./regions/keys.ts). */
   opening: readonly string[];

@@ -747,7 +747,6 @@ const FATHOM: QuestDef = {
     { type: 'bone_archer', x: 7, y: 8, band: 'e' },
     { type: 'orc_crusher', x: 17, y: 9, band: 'f' },
     { type: 'bone_archer', x: 16, y: 8, band: 'f' },
-    { type: 'ghoul', x: 17, y: 13, band: 'd' },
   ],
   chests: [
     { x: 4, y: 12, gold: 110, items: ['draught', 'mana_vial'] },

@@ -11,7 +11,7 @@ import { REGIONS } from '../src/content/world/regions';
 import { t } from '../src/i18n';
 import { type Finding, uiAudit } from './uiAudit';
 import { type Audit, button, closeDialog, dialog, find, type Look, norm, press, wait } from './uiSteps';
-import { STORY_LOOKS } from './uiStory';
+import { camp, company, STORY_LOOKS } from './uiStory';
 
 declare global {
   interface Window {
@@ -48,6 +48,7 @@ async function lands(audit: Audit, land: RegionId) {
     await closeDialog();
   }
   all()[Object.keys(REGIONS).indexOf(land)].click();
+  await wait(300);
   await press(t('lands.next'), 2500);
 }
 
@@ -100,6 +101,12 @@ async function campaign(audit: Audit) {
 }
 
 async function market(audit: Audit) {
+  // a company that has won nothing has no market yet
+  if (!find(t('campaign.market'))) {
+    await press(t('menu.back'), 2000);
+    await camp(company(1));
+    if (dialog()) await closeDialog();
+  }
   button(t('campaign.market')).click();
   await wait(2500);
   const tabs = (label: string) => [...document.querySelectorAll<HTMLElement>(`[role=tablist][aria-label="${t(label)}"] [role=tab]`)];

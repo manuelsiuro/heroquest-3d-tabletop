@@ -195,7 +195,7 @@ function CurrentScreen({ session, onLog, onHelp, onSettings }: ScreenProps) {
       return <PartySetup region={screen.for.region} onBack={() => setScreen({ id: "lands", chosen: screen.for })} onBegin={(c) => session.begin(c, screen.for.slot)} />;
     case "opening":
       // (Harrow Vale's story starts under its city's gate, by the camp; the others on the road)
-      return campaign && <OpeningScreen campaign={campaign} onDone={() => setScreen({ id: campaign.region ? "vale" : "camp" })} />;
+      return campaign && <OpeningScreen key={campaign.started} campaign={campaign} onDone={() => setScreen({ id: campaign.region ? "vale" : "camp" })} />;
     case "camp": {
       if (!campaign) return null;
       // with a quest still under way the party that counts is the one down there: the road and the levels wait for it

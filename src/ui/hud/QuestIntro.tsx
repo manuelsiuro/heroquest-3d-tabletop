@@ -13,7 +13,7 @@ import { findText } from '../findText';
 import { Icon } from '../forge/icons';
 import { FindArt } from '../forge/itemArt';
 import { Modal } from '../components/Modal';
-import type { GameState } from '../../engine/types';
+import { OPEN_AIR, type Biome, type GameState } from '../../engine/types';
 import { landName } from '../lands';
 import { TraderPortrait } from '../market/Trader';
 import { SidequestList } from './Sidequests';
@@ -23,8 +23,8 @@ export function QuestIntro({ questId, state, onBegin }: { questId: string; state
   useVoice(questText(questId, 'brief').k);
   const q = questById(questId);
   const delve = isDelve(questId);
-  // (another land's chapters are not vaults, most of them)
-  const underSky = isWorld(questId) || (regionOfQuest(questId)?.id ?? 'vale') !== 'vale';
+  // open ground is no vault, and another land's cellars and hulls are not Varnhold's
+  const vaults = !isWorld(questId) && (regionOfQuest(questId)?.id ?? 'vale') === 'vale' && !(OPEN_AIR as readonly Biome[]).includes(q.biome);
   // a delve floor's rune, unless the company knew it and something else took its place
   const inChest = runeInChest({ rune: q.rune, chests: state.chests }) ? q.rune! : null;
   const prize = inChest ?? state.prize;
@@ -38,7 +38,7 @@ export function QuestIntro({ questId, state, onBegin }: { questId: string; state
       kicker={delve ? t('delve.kicker') : isWorld(questId) ? (q.biome === 'streets' ? t('vale.region.varnhold') : landName(regionOfQuest(questId)?.id ?? 'vale')) : !isChapter(q) ? t('menu.customScenarios') : chapterName(questId)}
       footer={
         <button className="f-btn f-btn-ember min-h-14 w-full px-6 text-[1.05rem] sm:w-auto sm:px-10" onClick={onBegin} data-autofocus>
-          {t(q.peaceful ? 'vale.enter' : underSky ? 'vale.begin' : 'menu.pressStart')}
+          {t(q.peaceful ? 'vale.enter' : vaults ? 'menu.pressStart' : 'vale.begin')}
         </button>
       }
     >

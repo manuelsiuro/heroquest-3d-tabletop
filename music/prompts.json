@@ -191,17 +191,32 @@
     {
       "id": "glacier",
       "setting": "Blue ice",
-      "prompt": "Dark ambient folk, a glassy melody on a bowed psaltery and small bells, a deep slow bowed drone, a low flute answering, no drums, B minor, 54 BPM, inside blue ice where something sleeps, beautiful, still and fearful, instrumental, no vocals, steady throughout, no intro, no ending, no fade."
+      "prompt": "Dark medieval folk ambient, a slow clear melody on a tin whistle over a plucked harp that repeats a simple pattern, small glass bells, a high bowed psaltery shimmering, no drums, B minor, 60 BPM, inside blue ice where people lie asleep, beautiful, still and sad, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+      "takes": [
+        404,
+        505,
+        606
+      ]
     },
     {
       "id": "greendeep",
       "setting": "Roots and giant trees",
-      "prompt": "Dark folk ambient, a curious winding melody on a low ocarina, a plucked harp, wooden clicks and a soft hollow log drum, a warm humming drone, G dorian, 70 BPM, between roots as tall as houses, green light, mysterious and alive, instrumental, no vocals, steady throughout, no intro, no ending, no fade."
+      "prompt": "Dark medieval folk ambient, a curious winding melody on a wooden recorder over a plucked lute, a harp answering, a light wooden hand drum, a soft vielle drone, G dorian, 72 BPM, between the roots of giant trees, green light, mysterious and alive, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+      "takes": [
+        404,
+        505,
+        606
+      ]
     },
     {
       "id": "mire",
       "setting": "Black water and glowing fungi",
-      "prompt": "Dark folk ambient, a murky slow melody on a bass recorder, a kalimba like drops in still water, a bowed vielle shimmering, a low bubbling drone, F minor, 60 BPM, a swamp of black water and glowing mushrooms at night, eerie and dreamlike, instrumental, no vocals, steady throughout, no intro, no ending, no fade."
+      "prompt": "Dark medieval folk ambient, an eerie slow melody on a wooden recorder, a plucked psaltery like drops falling in still water, a bowed vielle shimmering behind, a sparse hand drum, F minor, 62 BPM, black water and glowing mushrooms at night, dreamlike and uneasy, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+      "takes": [
+        404,
+        505,
+        606
+      ]
     },
     {
       "id": "combat",

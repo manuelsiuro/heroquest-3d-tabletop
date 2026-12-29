@@ -336,8 +336,8 @@ export const LAND_SCENARIOS: readonly ScenarioPack[] = [
         i18n: {
           title: { en: 'The Long Watch', fr: 'La Longue Veille' },
           brief: {
-            en: 'Eleven sledges are out on the ice, and the beacon is all they have to steer by. The keeper has a broken leg and an opinion about everything. You have the wood, a gong to strike, and a ballista that he calls his daughter.',
-            fr: 'Onze traîneaux sont encore sur la glace, et ils n’ont que ce feu pour se guider. Le gardien a la jambe cassée et un avis sur tout. Toi, tu as le bois, un gong à frapper, et une baliste qu’il appelle sa fille.',
+            en: 'Seven sledges are out on the ice, and the beacon is all they have to steer by. The keeper has a broken leg and an opinion about everything. You have the wood, a gong to strike, and a ballista that he calls his daughter.',
+            fr: 'Sept traîneaux sont encore sur la glace, et ils n’ont que ce feu pour se guider. Le gardien a la jambe cassée et un avis sur tout. Toi, tu as le bois, un gong à frapper, et une baliste qu’il appelle sa fille.',
           },
           goal: { en: 'Keep the beacon burning until the sledges are home.', fr: 'Garde le feu allumé jusqu’au retour des traîneaux.' },
           bosses: {},
@@ -463,7 +463,7 @@ export const LAND_SCENARIOS: readonly ScenarioPack[] = [
           bosses: {},
           relics: {},
           messages: {
-            'msg.sv_moth_counter.dark': { en: 'The mushrooms behind you go dark, one after the other, in your direction.', fr: 'Derrière toi, les champignons s’éteignent l’un après l’autre, en venant vers toi.' },
+            'msg.sv_moth_counter.dark': { en: 'The mushrooms behind you go dark, one after the other, and the dark is coming your way.', fr: 'Dans ton dos, les champignons s’éteignent l’un après l’autre, et cela se rapproche.' },
           },
         },
         notes: 'Order 3 · Open air: the great wood. Webs and brambles that fire clears, a glowing crystal for the casters, and two ways to the south.',

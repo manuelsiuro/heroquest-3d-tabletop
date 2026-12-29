@@ -2,7 +2,7 @@
 
 A 3D tabletop dungeon crawl beneath fallen Varnhold (in French: *Les Caveaux de Cendre*).
 Four heroes, rune dice, twenty spells in four schools (a hero carries three of each school they know) and a ten-quest campaign whose rooms are
-held by other creatures in each game; 283 creatures to meet and 243 finds to win, wear and trade
+held by other creatures in each game; 283 creatures to meet and 255 finds to win, wear and trade
 with the traders at the camp; and beside the campaign the Deep Vaults: generated floors with their
 own rooms, locks, treasure, side quests and levels for the heroes; and Harrow Vale, an open-air
 region to travel on a map, with two villages to talk in, quests, meetings and ambushes. The company gains levels
@@ -43,7 +43,7 @@ npm run delve:wins # the bot's win rates on generated floors
 | Folder | What it holds |
 | --- | --- |
 | `src/engine` | The rules: a pure, deterministic reducer `step(state, action) → {state, events}` (`reducer.ts` dispatches; `ctx.ts` is what every rule gets; `combat`, `effects` (spells and belt items), `world` (sight, terrain, steps, Ash Tide changes), `doors` (opening, keys, bashing, seals, secrets, searching), `loot`, `chests` (opening a chest of any kind), `spawn`, `party`, `outcome` (winning, losing, `holdingWin`), `tide` (Ash Tide and event cards), `collapse`, and the Deep Vaults' `growth` (XP and levels), `sidequest`, `foeWays` (the later monsters' ways), `guard` (heroes on guard) hold the rules; their layer order is in `ctx.ts`'s first comment), `clone.ts` (the state copy), `casting.ts` (what each game of a quest draws), `gear` (plain gear), `market` and `trade` (buying and selling, at the camp and on the map), `finds/` (finds worn, used, handed over) and `traits/` (the creatures' ways), `devOps.ts` (the dev drawer's cheats, through the same reducer), `queries.ts` and `stats.ts` (read-only questions the UI asks too), `reach.ts` (where a company can walk), `rounds.ts` (the turns), `interact.ts` (the things of a room), seeded RNG, board, line of sight, paths, monster AI, campaign and quest validation. No React, Three.js or DOM. |
-| `src/content` | Heroes, monsters (and their ways' numbers, `BEHAVIOUR`), spells, items, treasure cards, events, traps, terrain and the ten quests (`quests/<id>.ts`, ASCII maps), `depth` (how deep a quest plays), `traders`, `chests`, `finds/` and `bestiary/` (the rules of the 243 finds and 283 creatures), `catalogue/` (their names), `companies.json` (the companies a scenario sets out with); the Deep Vaults' numbers (`doors`, `growth`, `sidequests`) and their generator, `delve/` (`spec` sizes, ids, streams and the `DELVE` numbers, `generate`, `roomShapes`, `enemies`, `sidequests`, `loot`, `doors`, `grid` the helpers they share). Every rule number lives here, and the texts take their numbers from it. |
+| `src/content` | Heroes, monsters (and their ways' numbers, `BEHAVIOUR`), spells, items, treasure cards, events, traps, terrain and the ten quests (`quests/<id>.ts`, ASCII maps), `depth` (how deep a quest plays), `traders`, `chests`, `finds/` and `bestiary/` (the rules of the 255 finds and 283 creatures), `catalogue/` (their names), `companies.json` (the companies a scenario sets out with); the Deep Vaults' numbers (`doors`, `growth`, `sidequests`) and their generator, `delve/` (`spec` sizes, ids, streams and the `DELVE` numbers, `generate`, `roomShapes`, `enemies`, `sidequests`, `loot`, `doors`, `grid` the helpers they share). Every rule number lives here, and the texts take their numbers from it. |
 | `src/scenario` | Scenarios, what the level editor writes and the game plays: `pack.ts` (the shape of a pack), `parseScenario` and `questSchema` (the checks on a file), `library` (the packs kept in the browser), `bundled` (the ten that come with the game), `chapterTexts`, `nextChapter`, `customScenarios` (registers a pack's quests and texts while it is played), `run` (its campaign: company, camp, facts). |
 | `src/lib` | `math.ts`: small pure helpers shared by every layer (clamp, easing, seeded random, hashes, value noise); `draw.ts`: weighted picks and shuffles from a seeded stream; `catalogueUrl.ts`: the addresses of the catalogue's files; `words.ts`: a search that forgets accents and capitals. |
 | `src/i18n` | `en.ts` defines every key; `fr.ts` must cover all of them (tested). `t()`, plurals, keyboard labels. |
@@ -188,7 +188,7 @@ each of them has its picture.
 
 ## Catalogue
 
-The 243 finds and 283 creatures of the campaign and the Deep Vaults. `json/` holds 526
+The 255 finds and 283 creatures of the campaign and the Deep Vaults. `json/` holds 526
 prompts, whose list of names comes from Dungeon Crawl Stone Soup 0.35 (crawl.develz.org); the
 models, and the names players will see, are original.
 
@@ -385,7 +385,7 @@ What an **item card** says is one component, `ui/finds/FindLines.tsx`: the grade
 against what they wear there (`wornChange`, `engine/finds/compare.ts`), and who would gain more (`betterFor`,
 `engine/finds/worth.ts`, the bot's own measure). A find just gained is marked new until it is looked at (`HeroFinds.fresh`).
 
-Twelve finds are **relics**: a deed done while wearing one wakes a second power (`countDeeds`, after each step). The count
+Twenty-four finds are **relics**, twelve of Harrow Vale's and three of each other land's (`LAND_RELICS`): a deed done while wearing one wakes a second power (`countDeeds`, after each step). The count
 (`HeroFinds.deeds`) goes with the find from hand to hand, and a company never draws a second one. **Sets** of two or three
 give a bonus to who wears them; what companions wear of a shared set is noted in `HeroFinds.kin` (`linkSets`), and draws
 lean to the missing pieces of a set begun (`FIND_LOOT.set`). Both go through `activePowers` (`content/finds/sum.ts`), so the
@@ -450,9 +450,11 @@ choice of trinket is `ui/hud/TrinketOffer.tsx`.
   boss one for each act (a `move` / `move2` on its placement comes first: the level editor offers them), `LORD_SECOND` those of the
   Deep Vaults' lords. No blow carries a boss past `phase2At`. A move with a `mark` is announced at the end of the boss's turn
   (`engine/traits/omens.ts`: who and which tiles, how many wounds break it, when it falls) and hatched on the board
-  (`render/scene/omenMarks.ts`); one without comes at once. A hold never costs a boss its turn (`engine/hold.ts`, the one door for
+  (`render/scene/omenMarks.ts`); one without comes at once. A few marks follow the heroes instead of standing on tiles (`follows`:
+  who stands apart, who stands together), and `still` strikes whoever moved. A hold never costs a boss its turn (`engine/hold.ts`, the one door for
   every hold): it takes the announced move, or its walk, and then nothing holds it for `BOSS.steadyRounds` rounds. A new move
-  needs a name (in its row) and a different answer from the others; a named boss, its `<name>.phase` line.
+  needs a name (in its row) and a different answer from the others; a named boss, its `<name>.phase` line. A boss with a `lair`
+  on its placement goes to ground at `phase2At` and comes up there (`<name>.lair` line).
 - **Foes show their plans** (`setPlans` in `render/scene/world.ts`) and **heroes speak** at the big
   moments (`ui/barks.ts`, `bark.*` texts); each has a switch in the settings.
 
@@ -592,8 +594,8 @@ changes nothing. Work that brings gold or goods again and again is paid once bet
 Lastlight's tents are cheaper and do not), a price for meals, and the camp's traders: on the map
 there is no other place to buy. A village also has `WORKS`: a palisade, the inn's new roof, houses at
 Lastlight, the stone of names. Each is paid for once and stands on the map for good (fact `built:<id>`);
-they are what late gold is for. `npx tsx scripts/dev/valeGold.ts` plays the campaign and the vale with one
-kept party and prints what it holds, earns and spends at each step, and when it can pay for each work.
+they are what late gold is for. `npx tsx scripts/dev/valeGold.ts` plays the campaign and the vale (`--region=<land>`:
+another land) with one kept party and prints what it holds, earns and spends at each step, and when it can pay for each work.
 *Company* opens everywhere: talents, spells, finds and gold to share.
 
 **What a road costs** (`tripOf`) is shown before setting out: watches, meals, and the chance of an
@@ -1046,7 +1048,7 @@ French keyboard, opens it too). The live site has none of it: `src/dev/` is load
   shut the hero in), open every chest at once (an ornate chest stays shut while a trinket offer
   waits: pick, then open again), list the unopened kinded chests, drop a trophy, and roll a
   chest kind's or a foe's loot table N times at a depth.
-- **Finds**: give the selected hero any of the 243 (relics and pieces of a set are marked) or a whole set, and wake a relic.
+- **Finds**: give the selected hero any of the 255 (relics and pieces of a set are marked) or a whole set, and wake a relic.
 - **Spawn a monster**: any monster type (the depths' kinds and variants marked), elite or not,
   next to the selected hero; its figure loads first.
 - **Side quests**: the floor's side quests with their state; Look, Go (the hero to it), Complete

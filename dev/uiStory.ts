@@ -36,7 +36,7 @@ const FINDS: Record<HeroClass, FindId[]> = {
 const VALE_CHAPTERS = REGIONS.vale.chapters;
 
 /** A company of Harrow Vale with `won` chapters behind it, much told and much carried. */
-function company(won: number): Campaign {
+export function company(won: number): Campaign {
   const c = newCampaign();
   return risen(
     campaignParts(
@@ -54,7 +54,7 @@ function company(won: number): Campaign {
   );
 }
 
-async function camp(c: Campaign) {
+export async function camp(c: Campaign) {
   devBridge.app!.setCampaign(c);
   await wait(400);
   await press(t('menu.campaign'), 2500);
@@ -233,7 +233,8 @@ async function vale(audit: Audit) {
   const c = company(6);
   devBridge.app!.setCampaign(c);
   await wait(400);
-  await press(t('region.vale.name'), 5000);
+  // (its save slot has the land's name too)
+  await press(`${t('region.vale.name')}${t('vale.menuSub')}`, 5000);
   await later();
   if (dialog()) {
     await audit('vale: how the map works');

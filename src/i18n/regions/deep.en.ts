@@ -856,7 +856,7 @@ const deep = {
   'legend.twelfth_axe': 'Twelve men on the books, twelve axes on the wall. Eleven of them have a name cut into the handle. Nobody can say whose the twelfth is, and everybody can tell you how he swung it.',
   'tale.woke.twelfth_axe': 'We have felled enough with the Twelfth Man’s Axe to feel where his hands were. He was left-handed.',
   'lead.relic.twelfth_axe': 'The axe of a man whom Garrow Kerf’s crew has forgotten lies in the Spore Hall. He went in there to fetch the others out.',
-  'talk.sawyer.relic.twelfth_axe': 'I pay twelve. I have twelve axes on the wall, or had. One of them has no name on it, and I asked all my men whose it was, and they all looked at the floor.\nHe went into the Spore Hall for the other three. They came out. Whoever he is, he has not drawn his pay since the spring. If you find the axe, use it. I would sooner that it worked.',
+  'talk.sawyer.relic.twelfth_axe': 'I pay twelve. I have twelve axes on the wall, or had. One of them has no name on it, and I asked all my men whose it was, and they all looked at the floor.\nHe went into the Spore Hall after three of the others. They came out. Whoever he is, he has not drawn his pay since the spring. If you find the axe, use it. I would sooner that it worked.',
   'legend.vespers_veil': 'A beekeeper’s veil. Old Vesper took it with the hives, and slept under it. It smells of honey, and nothing that stings has ever seen who is behind it.',
   'tale.woke.vespers_veil': 'Vesper’s Veil hums now when we stand close together. We are told that this is a compliment.',
   'lead.relic.vespers_veil': 'Old Vesper took Wilmet Combe’s veil along with the hives. We may keep it, says the hive. It was unanimous.',

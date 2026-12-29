@@ -3,6 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import { BOSS, BOSS_ACTS, breaksAt, type MoveId, moveOf, MOVES } from '../src/content/bosses';
 import { MONSTERS } from '../src/content/monsters';
+import { questById } from '../src/content/quests';
+import { placeQuestId } from '../src/content/world/ids';
 import { runEnemyPhase } from '../src/engine/ai';
 import { previewAttack, previewSpell } from '../src/engine/combatPreview';
 import { damageMonster, resolveAttack } from '../src/engine/combat';
@@ -225,6 +227,19 @@ describe('the second act', () => {
     announce(s, m);
     const r = run(s, (ctx) => damageMonster(ctx, ctx.s.monsters.find((x) => x.id === m.id)!, 1, 'hazard'));
     expect(of(r.events, 'omen').map((e) => e.stage)).toEqual(['broken', 'begin']);
+  });
+
+  it('one with a lair goes to ground, and comes up there with those it calls', () => {
+    const q = questById(placeQuestId('coast.clawpit', 3));
+    const [x, y] = q.monsters.find((m) => m.id === 'nipper')!.lair!;
+    const s = calm(q, 3);
+    const m = revive(s, 'nipper');
+    const r = run(s, (ctx) => damageMonster(ctx, ctx.s.monsters.find((o) => o.id === m.id)!, 99, 'hazard'));
+    const after = r.state.monsters.find((o) => o.id === m.id)!;
+    expect(after).toMatchObject({ alive: true, phase: 2, body: m.phase2At });
+    expect(Math.hypot(after.x - x, after.y - y)).toBeLessThan(2);
+    expect(of(r.events, 'message').map((e) => e.key)).toContain('boss.nipper.lair');
+    for (const o of r.state.monsters.filter((o) => o.alive && o.id !== m.id)) expect(Math.hypot(o.x - x, o.y - y)).toBeLessThan(4);
   });
 
   it('every named boss has words for it, in both languages, but the common ones', () => {

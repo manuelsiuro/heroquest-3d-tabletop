@@ -154,6 +154,7 @@ function checkPlaces(c: Check) {
   checkPieces(c);
   q.start.forEach(([x, y], i) => put(x, y, `start ${i + 1}`));
   q.monsters.forEach((m, i) => put(m.x, m.y, `monster ${m.id ?? i + 1} ${m.type}`));
+  for (const { id, lair } of q.monsters) if (lair && !onFloor(b, ...lair)) errs.push(`the lair of ${id} is not on the floor`);
   q.traps.forEach((t, i) => put(t.x, t.y, `trap ${i + 1}`));
   q.traders?.forEach((t) => put(t.x, t.y, `trader ${t.trader}`));
   q.folk?.forEach((f) => put(f.x, f.y, `villager ${f.id}`));

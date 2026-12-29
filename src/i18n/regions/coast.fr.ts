@@ -898,7 +898,7 @@ export default {
   'talk.chandler.relic.dry_coat': 'Il y a sur cette côte un habit qui n’a jamais été mouillé. Je l’ai vendu trois fois, et trois fois il m’est revenu, sec, sans le monsieur.\nLes douaniers l’ont à présent, dans leur coffre-fort. Je ne dis pas qu’il porte chance. Je dis que c’est un très bon habit.',
   'legend.bottled_fog': 'Le premier gardien de la Corne de Brume l’a prise la nuit de son arrivée, pour montrer à sa femme avec quoi il travaillait. C’est la même brume. Elle ne s’est pas levée.',
   'tale.woke.bottled_fog': 'Nous avons tant parlé à la Brume en flacon qu’elle a fini par répondre. Elle dit une seule note.',
-  'lead.relic.bottled_fog': 'Le premier gardien de la Corne de Brume en gardait un peu dans un flacon. C’est à présent à qui tient la corne.',
-  'talk.lampwright.relic.bottled_fog': 'Le premier gardien, là-haut, en a mis en flacon, pour sa femme. Elle demandait ce qu’il faisait de ses nuits. Le flacon est resté quatre-vingt-dix ans sur l’étagère, près de la corne, toujours un peu plus trouble avant le mauvais temps.\nCelle qui souffle dedans aujourd’hui doit l’avoir. Ne le débouchez pas. Je l’ai fait, une fois. J’ai retrouvé la porte le mardi.',
+  'lead.relic.bottled_fog': 'Le premier gardien de la Corne de Brume gardait un peu de brume dans un flacon. Celui qui tient la corne à présent l’a sûrement aussi.',
+  'talk.lampwright.relic.bottled_fog': 'Le premier gardien, là-haut, en a mis en flacon, pour sa femme. Elle demandait ce qu’il faisait de ses nuits. Il y a quatre-vingt-dix ans que le flacon est sur l’étagère. Il se trouble avant le mauvais temps.\nQui souffle dans la corne aujourd’hui doit l’avoir. Ne le débouchez pas. Je l’ai fait, une fois. J’ai retrouvé la porte le mardi.',
   'boss.nipper.lair': 'Puis il se rassoit. Le sable se referme sur lui, et assez loin de là un autre rocher ouvre les yeux.',
 } as const;

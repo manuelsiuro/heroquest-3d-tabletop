@@ -794,16 +794,16 @@ const rime = {
 
   // ---- its relics (content/finds/legends.ts)
   'legend.long_patience': 'Chaque chasseur du village l’a eu pour un hiver. Chacun y a gravé un trait par jour où il n’a pas tiré. Il y a énormément de traits, et presque rien d’autre.',
-  'tale.woke.long_patience': 'Nous avons attendu, et puis nous n’avons pas manqué. Longue Patience porte un trait plus long que les autres.',
+  'tale.woke.long_patience': 'Nous avons attendu, et puis nous n’avons pas manqué notre coup. Longue Patience porte un trait plus long que les autres.',
   'lead.relic.long_patience': 'L’arc des chasseurs est dans un coffre, dans l’abri du col aux loups. L’oncle de Jos Snell l’y a laissé.',
   'talk.trapper.relic.long_patience': 'Il y a un arc. Il tourne. Un hiver chacun. Le dernier, c’était mon oncle, au col, dans l’abri. Il est dans le coffre.\nIl veut qu’on attende. Vous croirez que ce sont des mots. Et puis vous tirerez trop tôt, et vous verrez.',
-  'legend.unburnt_staff': 'On l’a mis au feu onze fois, par onze hivers rudes. Il en est ressorti tiède, et plutôt content. On a fini par marcher avec.',
+  'legend.unburnt_staff': 'On l’a mis au feu sept fois, par sept hivers rudes. Il en est ressorti tiède, et plutôt content. On a fini par marcher avec.',
   'tale.woke.unburnt_staff': 'Le Bâton rescapé n’a été froid dans nos mains qu’une seule fois depuis, et c’était un avertissement.',
   'lead.relic.unburnt_staff': 'Un bâton qui ne veut pas brûler, et tout Grand-Âtre a essayé, est dans un beau coffre de la Nef de glace.',
-  'talk.hearthkeeper.relic.unburnt_staff': 'Ici, on brûle tout, vous l’aurez remarqué. Eh bien, il y a un bâton qui n’a jamais voulu. Ma mère a essayé. J’ai essayé. Il devenait tiède, il restait tiède, et il vous regardait.\nLes hommes l’ont emporté en descendant à la Nef de glace, pour leurs mains. Il doit y être encore, dans un des beaux coffres. Prenez-le et réchauffez-vous. N’allez pas faire les malins et le brûler.',
+  'talk.hearthkeeper.relic.unburnt_staff': 'Ici, on brûle tout. Eh bien, il y a un bâton qui n’a jamais voulu. Ma mère a essayé, et moi après. Il devenait tiède, et il vous regardait.\nLes hommes l’ont emporté à la Nef de glace, pour leurs mains, l’hiver avant qu’on ferme la porte. Il doit y être encore, dans un des beaux coffres. Chauffez-vous les mains avec. N’allez pas faire les malins et le brûler.',
   'legend.last_door': 'La Mère Linteau a trente portes, et aucune ne mène nulle part. Celle-ci, elle la gardait derrière les autres. Elle mène dehors.',
   'tale.woke.last_door': 'Nous sommes depuis si longtemps derrière la Trente et unième porte que nous savons qui frappe, rien qu’à l’oreille.',
-  'lead.relic.last_door': 'Sous le pont, derrière les trente portes, il y en a une de plus. Tibb Runnel est presque sûr d’avoir bien compté.',
-  'talk.sledder.relic.last_door': 'Trente portes, tout le monde dit trente ! Je les ai comptées, je compte tout, c’est à cause des chiens. Trente et une. Il y en a une petite, au fond, en chêne, avec du fer, et elle se met devant pour qu’on ne la voie pas.\nPourquoi cacher une porte ? À qui ? Elle a une poignée à l’intérieur. On pourrait la porter ! On pourrait se mettre derrière ! Moi, je le ferais.',
+  'lead.relic.last_door': 'Sous le pont, derrière les trente portes, il y en a une de plus. Tibb Runnel est presque sûre d’avoir bien compté.',
+  'talk.sledder.relic.last_door': 'Trente portes, tout le monde dit trente ! Je les ai comptées, je compte tout, c’est à cause des chiens. Trente et une. Il y en a une petite, au fond, en chêne ferré, et la troll se met devant pour la cacher.\nPourquoi cacher une porte ? Elle a une poignée à l’intérieur. On pourrait la porter ! On pourrait se mettre derrière ! Moi, je le ferais.',
 };
 export default rime;

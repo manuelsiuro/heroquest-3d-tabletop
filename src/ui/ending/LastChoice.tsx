@@ -12,7 +12,7 @@ import { TraderPortrait } from '../market/Trader';
 import { useMenuStage } from '../stage/menuStage';
 
 /** What is heard as it is done (any other way: a bell). */
-const SOUND: Record<string, string> = { burned: 'kindle', kept: 'lever', broken: 'bash', opened: 'lever' };
+const SOUND: Record<string, string> = { burned: 'kindle', kept: 'lever', broken: 'crash', opened: 'lever' };
 
 export function LastChoice({ land, onDecide, onLater }: { land: RegionDef; onDecide(way: string): void; onLater(): void }) {
   useLang();

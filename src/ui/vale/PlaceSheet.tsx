@@ -53,10 +53,12 @@ export function PlaceSheet({ campaign: c, sel, here, walking, short, quest, agai
             {questT(quest.id, 'goal')}
             <span className="mt-1 flex flex-wrap items-center gap-x-4 text-[#e8c27a]">
               <span>{place.story ? `${chapterName(quest.id)} · ${questT(quest.id, 'title')}` : again ? t('vale.again.desc', { n: quest.order }) : t('vale.level', { n: quest.order })}</span>
-              <span className="f-num flex items-center gap-1.5">
-                <Icon name="coin" size={13} />
-                {t('campaign.reward', { n: questPay(quest.reward, c) })}
-              </span>
+              {quest.reward > 0 && (
+                <span className="f-num flex items-center gap-1.5">
+                  <Icon name="coin" size={13} />
+                  {t('campaign.reward', { n: questPay(quest.reward, c) })}
+                </span>
+              )}
             </span>
           </p>
         )}
