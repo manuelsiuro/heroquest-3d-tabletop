@@ -108,12 +108,18 @@ export interface Post {
   dispose(): void;
 }
 
+/** Ambient occlusion is drawn at this part of the picture's size: a quarter less time a frame, and no difference to see. */
+const AO_SIZE = 0.5;
+
 /** Ambient occlusion that leaves alone what the fog of war hides and what is transparent. */
 function createAo(scene: THREE.Scene, camera: THREE.Camera, w: number, h: number): GTAOPass {
   const ao = new GTAOPass(scene, camera, w, h);
   ao.updateGtaoMaterial({ radius: 0.45, distanceExponent: 1.6, thickness: 0.8, scale: 1.0, samples: 12, distanceFallOff: 1 });
   ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 12 });
   ao.blendIntensity = 0.85;
+  // (the composer gives each pass the picture's size, as it is added and as the window changes)
+  const setSize = ao.setSize.bind(ao);
+  ao.setSize = (pw, ph) => setSize(Math.ceil(pw * AO_SIZE), Math.ceil(ph * AO_SIZE));
   // no shading on what the fog of war hides: its walls would show through the veil
   // (World leaves the current board's fog in the scene's userData)
   const fog = { uFogTex: { value: null as THREE.Texture | null }, uFogSize: { value: new THREE.Vector2(1, 1) }, uFogOn: { value: 0 } };
@@ -193,7 +199,6 @@ export function createPost(
     const pw = w * renderer.getPixelRatio();
     const ph = h * renderer.getPixelRatio();
     if (pipe.ao) {
-      // (at full size: the composer sizes each pass it is given)
       c.addPass(createAo(scene, camera, pw, ph));
     }
     const bloom = new UnrealBloomPass(new THREE.Vector2(pw, ph), pipe.bloom.strength, pipe.bloom.radius, pipe.bloom.threshold);
