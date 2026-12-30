@@ -15,6 +15,7 @@ import { FramedPortrait } from '../forge/parts';
 import { LAND_LOOK, landName } from '../lands';
 import { said } from '../scenario/words';
 import { questT } from '../text';
+import { NumberModal } from './Number';
 import { Dot, Page } from './parts';
 import type { LanSession } from './session';
 import { nameOf } from './words';
@@ -28,6 +29,8 @@ export function TableScreen({ session, room, you, onRole }: { session: LanSessio
   const [ask, setAsk] = useState<null | { title: string; text: string; yes: string; go(): void }>(null);
   const [land, setLand] = useState<RegionId>('vale');
   const [difficulty, setDifficulty] = useState<Difficulty>('standard');
+  const [pinning, setPinning] = useState(false);
+  const numbered = session.view.link.known.some((p) => p.id === you && p.pin);
   const { campaign, quest } = room;
   const tale = room.at === 'tale';
   /** What else there is to play, beside the story. */
@@ -96,6 +99,12 @@ export function TableScreen({ session, room, you, onRole }: { session: LanSessio
                       <span className="block truncate font-display leading-tight font-bold text-[#f0dcb4]">{p.name}</span>
                       {about && <span className="block text-[0.8rem] leading-tight text-[#cdbb98]">{about}</span>}
                     </span>
+                    {p.id === you && (
+                      <button className="f-btn !min-h-11 shrink-0 !px-2.5 !text-[0.78rem]" onClick={() => setPinning(true)}>
+                        <Icon name="lock" size={14} />
+                        {t(numbered ? 'lan.pin.change' : 'lan.pin.add')}
+                      </button>
+                    )}
                     {leads && p.id !== you && here && (
                       <button className="f-ghost size-11" title={t('lan.table.makeLeader', { name: p.name })} aria-label={t('lan.table.makeLeader', { name: p.name })} onClick={() => void order({ o: 'lead', to: p.id })}>
                         <Icon name="crown" size={17} />
@@ -163,6 +172,7 @@ export function TableScreen({ session, room, you, onRole }: { session: LanSessio
           {t(`lan.role.${session.role}`)} · {t('lan.role.change')}
         </button>
       </Page>
+      {pinning && <NumberModal has={numbered} onPin={(pin) => session.link.say({ m: 'pin', pin })} onClose={() => setPinning(false)} />}
       {ask && (
         <Confirm
           title={ask.title}

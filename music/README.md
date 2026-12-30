@@ -76,8 +76,6 @@ fade in and out, which makes poor loops.
 ## Prompts
 
 These are copied from `prompts.json` (the file `generate.py` reads); if they differ, `prompts.json` wins.
-Those marked *provisional* (the four newer lands' maps and grounds) have a take pinned that nobody has chosen by ear yet: listen on
-`/dev/music.html`, choose, and take the word away.
 
 ### Title screen and campaign map (`title`)
 
@@ -209,7 +207,7 @@ Dark medieval folk ambient, a broken mournful melody on a nyckelharpa, a sparsel
 
 ### The map of the Wrack Coast (`coastmap`)
 
-In the game: seed 101, looping every 88 s (`public/music/coastmap.ogg`), provisional
+In the game: seed 101, looping every 88 s (`public/music/coastmap.ogg`)
 
 ```text
 Dark medieval folk ambient, a brave rolling sea ballad melody on a wooden concertina and a bowed fiddle, a strummed cittern rocking like a boat, a soft frame drum, a low drone, D dorian, 78 BPM, an old harbour song about ships that never came home, wind and wide grey water, instrumental, no vocals, steady throughout, no intro, no ending, no fade.
@@ -217,7 +215,7 @@ Dark medieval folk ambient, a brave rolling sea ballad melody on a wooden concer
 
 ### The map of the Amber Waste (`dunesmap`)
 
-In the game: seed 202, looping every 70 s (`public/music/dunesmap.ogg`), provisional
+In the game: seed 202, looping every 70 s (`public/music/dunesmap.ogg`)
 
 ```text
 Dark folk ambient, a long winding travel melody on a breathy reed pipe and a bowed vielle, a plucked long-necked lute in a steady walking pattern, soft hand drums and small finger bells, a warm drone, E phrygian, 80 BPM, a caravan under a sun that does not set, golden, wide and thirsty, instrumental, no vocals, steady throughout, no intro, no ending, no fade.
@@ -225,7 +223,7 @@ Dark folk ambient, a long winding travel melody on a breathy reed pipe and a bow
 
 ### The map of the White Marches (`rimemap`)
 
-In the game: seed 303, looping every 82 s (`public/music/rimemap.ogg`), provisional
+In the game: seed 303, looping every 82 s (`public/music/rimemap.ogg`)
 
 ```text
 Dark medieval folk ambient, a noble cold melody on a bowed lyre and a low wooden flute, a plucked harp like falling snow, a deep slow frame drum, a horn drone far away, A minor, 66 BPM, a long winter road between dying hearths, vast, white and stubborn, instrumental, no vocals, steady throughout, no intro, no ending, no fade.
@@ -233,7 +231,7 @@ Dark medieval folk ambient, a noble cold melody on a bowed lyre and a low wooden
 
 ### The map of the Greendeep (`deepmap`)
 
-In the game: seed 101, looping every 71 s (`public/music/deepmap.ogg`), provisional
+In the game: seed 101, looping every 71 s (`public/music/deepmap.ogg`)
 
 ```text
 Dark folk ambient, a dreamy circling melody on a wooden ocarina and a plucked harp, a kalimba like dripping water, a bowed psaltery shimmering behind, soft hand drums on hollow wood, F lydian, 74 BPM, a forest of giant trees that remembers, green, old and full of wonder, instrumental, no vocals, steady throughout, no intro, no ending, no fade.
@@ -241,7 +239,7 @@ Dark folk ambient, a dreamy circling melody on a wooden ocarina and a plucked ha
 
 ### Beaches and tide pools of the Wrack Coast (`shore`)
 
-In the game: seed 202, looping every 70 s (`public/music/shore.ogg`), provisional
+In the game: seed 202, looping every 70 s (`public/music/shore.ogg`)
 
 ```text
 Dark medieval folk ambient, a lonely swaying melody on a tin whistle, a concertina breathing slowly behind it, a sparsely plucked cittern, a soft drone, G dorian, 64 BPM, a beach at ebb with the ribs of a wreck, salt wind, uneasy and sad, instrumental, no vocals, steady throughout, no intro, no ending, no fade.
@@ -249,7 +247,7 @@ Dark medieval folk ambient, a lonely swaying melody on a tin whistle, a concerti
 
 ### Black rocks and surf (`skerries`)
 
-In the game: seed 303, looping every 66 s (`public/music/skerries.ogg`), provisional
+In the game: seed 303, looping every 66 s (`public/music/skerries.ogg`)
 
 ```text
 Dark medieval folk ambient, a tense low melody on a bowed rebec, a deep frame drum like waves striking rock, a muffled bell under water, a growling hurdy-gurdy drone, C minor, 70 BPM, black rocks in the surf at night, dangerous and cold, instrumental, no vocals, steady throughout, no intro, no ending, no fade.
@@ -257,7 +255,7 @@ Dark medieval folk ambient, a tense low melody on a bowed rebec, a deep frame dr
 
 ### Open sand of the Amber Waste (`dunes`)
 
-In the game: seed 202, looping every 87 s (`public/music/dunes.ogg`), provisional
+In the game: seed 202, looping every 87 s (`public/music/dunes.ogg`)
 
 ```text
 Dark folk ambient, a slow sinuous melody on a low reed pipe, a plucked long-necked lute, a dry frame drum, a shimmering high drone like heat, D phrygian, 66 BPM, endless dunes at noon, bright, empty and dangerous, instrumental, no vocals, steady throughout, no intro, no ending, no fade.
@@ -265,7 +263,7 @@ Dark folk ambient, a slow sinuous melody on a low reed pipe, a plucked long-neck
 
 ### Red canyons (`canyon`)
 
-In the game: seed 202, looping every 82 s (`public/music/canyon.ogg`), provisional
+In the game: seed 202, looping every 82 s (`public/music/canyon.ogg`)
 
 ```text
 Dark folk ambient, an echoing melody on a wooden flute between rock walls, a deep plucked lute, slow hand drums, a low bowed drone, G minor, 62 BPM, a narrow red canyon, watched from above, tense and ancient, instrumental, no vocals, steady throughout, no intro, no ending, no fade.
@@ -273,7 +271,7 @@ Dark folk ambient, an echoing melody on a wooden flute between rock walls, a dee
 
 ### Snowfields and bent pines (`tundra`)
 
-In the game: seed 303, looping every 85 s (`public/music/tundra.ogg`), provisional
+In the game: seed 303, looping every 85 s (`public/music/tundra.ogg`)
 
 ```text
 Dark medieval folk ambient, a thin sorrowful melody on a bone whistle, a slowly plucked harp, a bowed lyre drone, a sparse frame drum like footsteps in snow, E minor, 58 BPM, a snowfield under a low sun, lonely and hard, instrumental, no vocals, steady throughout, no intro, no ending, no fade.
@@ -281,7 +279,7 @@ Dark medieval folk ambient, a thin sorrowful melody on a bone whistle, a slowly 
 
 ### Blue ice (`glacier`)
 
-In the game: seed 404, looping every 80 s (`public/music/glacier.ogg`), provisional
+In the game: seed 404, looping every 80 s (`public/music/glacier.ogg`)
 
 ```text
 Dark medieval folk ambient, a slow clear melody on a tin whistle over a plucked harp that repeats a simple pattern, small glass bells, a high bowed psaltery shimmering, no drums, B minor, 60 BPM, inside blue ice where people lie asleep, beautiful, still and sad, instrumental, no vocals, steady throughout, no intro, no ending, no fade.
@@ -289,7 +287,7 @@ Dark medieval folk ambient, a slow clear melody on a tin whistle over a plucked 
 
 ### Roots and giant trees (`greendeep`)
 
-In the game: seed 101, looping every 72 s (`public/music/greendeep.ogg`), provisional
+In the game: seed 101, looping every 72 s (`public/music/greendeep.ogg`)
 
 ```text
 Dark medieval folk ambient, a curious winding melody on a wooden recorder over a plucked lute, a harp answering, a light wooden hand drum, a soft vielle drone, G dorian, 72 BPM, between the roots of giant trees, green light, mysterious and alive, instrumental, no vocals, steady throughout, no intro, no ending, no fade.
@@ -297,7 +295,7 @@ Dark medieval folk ambient, a curious winding melody on a wooden recorder over a
 
 ### Black water and glowing fungi (`mire`)
 
-In the game: seed 404, looping every 80 s (`public/music/mire.ogg`), provisional
+In the game: seed 404, looping every 80 s (`public/music/mire.ogg`)
 
 ```text
 Dark medieval folk ambient, an eerie slow melody on a wooden recorder, a plucked psaltery like drops falling in still water, a bowed vielle shimmering behind, a sparse hand drum, F minor, 62 BPM, black water and glowing mushrooms at night, dreamlike and uneasy, instrumental, no vocals, steady throughout, no intro, no ending, no fade.

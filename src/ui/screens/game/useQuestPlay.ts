@@ -22,6 +22,7 @@ import { questEnd, type QuestEnd } from './questEnd';
 import type { RemoteQuest } from './remote';
 import { useFeedback } from './useFeedback';
 
+const newGameId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const isOver = (s: GameState) => s.phase === 'won' || s.phase === 'lost';
 
 /** What the taps, the bars and the keys play with: the same functions at every render. */
@@ -78,7 +79,7 @@ export function useQuestPlay(o: {
   const undoRef = useRef<GameState | null>(null);
   // the campaign is only updated when a quest ends, so its purse is the quest's starting gold
   const startGold = useRef(o.remote?.startGold ?? resume?.startGold ?? goldOf(o.campaign.party));
-  const tallyRef = useRef<Tally>(structuredClone(o.remote?.tally) ?? resume?.tally ?? { ...newTally(), ...(resume ? { partial: true } : {}) });
+  const tallyRef = useRef<Tally>(structuredClone(o.remote?.tally) ?? resume?.tally ?? { ...newTally(), game: newGameId(), ...(resume ? { partial: true } : {}) });
   const feedback = useFeedback({ world, tray, settings, busy, resumed: resume ? o.start : null, pouch: o.campaign.pouch });
   const { hooks, tell, settle, showToast } = feedback;
 

@@ -237,6 +237,31 @@ describe('players', () => {
     await soon(() => a.link.state.known.some((p) => p.id === ben && p.pin), 'Ben, with a number');
   });
 
+  it('take a number once they sit, change it, and give it up; nobody else’s', async () => {
+    const { port, code } = await start();
+    await asks('new', 'Sunday');
+    const a = await open(at(port, code));
+    a.link.say({ m: 'pin', pin: '1111' });
+    await soon(() => a.refused.includes('lan.err.stranger'), 'nobody sits there yet');
+    a.link.say({ m: 'enter', name: 'Ana' });
+    await soon(() => a.link.state.you, 'Ana sits');
+    const ana = a.link.state.you!;
+    const has = (d: typeof a) => d.link.state.known.find((p) => p.id === ana)?.pin;
+    const b = await open(at(port, code));
+    expect([has(a), has(b)]).toEqual([false, false]);
+    a.link.say({ m: 'pin', pin: '2468' });
+    await soon(() => has(a) && has(b), 'both screens know');
+    expect(readFileSync(join(data(), 'players.json'), 'utf8')).not.toMatch(/2468"/);
+    a.link.say({ m: 'pin', pin: '1357' });
+    await soon(() => a.link.state.line === 'open', 'changed');
+    b.link.say({ m: 'enter', as: ana, pin: '2468' });
+    await soon(() => b.refused.includes('lan.err.pin'), 'the old one is no good');
+    b.link.say({ m: 'enter', as: ana, pin: '1357' });
+    await soon(() => b.link.state.you === ana, 'the new one is');
+    a.link.say({ m: 'pin', pin: '' });
+    await soon(() => has(a) === false && has(b) === false, 'none any more');
+  });
+
   it('keeps a shared screen out of the seats, and holds the phones back until it has shown what happened', async () => {
     const { port, code } = await start();
     await asks('new', '');

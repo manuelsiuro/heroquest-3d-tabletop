@@ -1,14 +1,16 @@
 // The company walking together, without a roll, until a foe shows.
 import { describe, expect, it } from 'vitest';
 import { QUESTS } from '../src/content/quests';
+import { TERRAIN } from '../src/content/terrain';
+import { lineOfSight } from '../src/engine/los';
 import { boardOfState, foesInSight, interactTargets } from '../src/engine/queries';
 import { step } from '../src/engine/reducer';
 import { createGame } from '../src/engine/state';
 import { canTravel, travelGoesOn, travelPath } from '../src/engine/travel';
-import type { GameState } from '../src/engine/types';
+import { TERRAINS, type GameState } from '../src/engine/types';
 import { pickOutcome } from '../src/ui/screens/game/pick';
 import { kitFor } from '../bot/bot';
-import { calm, hero, kinds, ok, revive, tile } from './helpers';
+import { calm, hero, kinds, of, ok, revive, tile } from './helpers';
 
 describe('walking together', () => {
   it('takes the company to a far place, round after round, without a roll', () => {
@@ -70,6 +72,38 @@ describe('walking together', () => {
       }
     }
     expect(shown).toBeGreaterThan(0);
+  });
+
+  it('stops where bones crack and wake a foe nobody sees', () => {
+    /** Who walked in a leg to `goal`, over bones, with or without a sleeper near them. */
+    const go = (sleeper: boolean) => {
+      for (const q of QUESTS) {
+        const s = calm(q);
+        s.traps = [];
+        const b = boardOfState(s);
+        const xy = (i: number) => [i % b.w, Math.floor(i / b.w)] as const;
+        const near = (i: number, j: number) => Math.max(Math.abs(xy(i)[0] - xy(j)[0]), Math.abs(xy(i)[1] - xy(j)[1])) <= TERRAIN.boneNoise;
+        const floor = Array.from(s.explored, (_, i) => i).filter((i) => b.region[i] >= 0);
+        for (const goal of floor) {
+          const path = travelPath(s, hero(s, 'sellsword'), goal) ?? [];
+          if (path.length !== 6) continue;
+          const bones = path[2];
+          const sight = [...path, ...s.heroes.map((h) => tile(s, h.x, h.y))];
+          const spot = floor.find((i) => near(i, bones) && !sight.some((p) => lineOfSight(b, s.doors, ...xy(p), ...xy(i))));
+          if (spot === undefined) continue;
+          s.terrain[bones] = 1 + TERRAINS.indexOf('bones');
+          if (sleeper) revive(s, s.monsters[0].id, ...xy(spot)).aware = false;
+          const [x, y] = xy(goal);
+          const { events } = ok(s, { a: 'travel', hero: 'sellsword', x, y });
+          return { cracked: kinds(events).includes('crack'), seen: kinds(events).includes('spotted'), walked: new Set(of(events, 'step').map((e) => (e.who.kind === 'hero' ? e.who.id : ''))).size };
+        }
+      }
+      throw new Error('no such place on any board');
+    };
+    const quiet = go(false);
+    expect(quiet.cracked).toBe(false);
+    expect(quiet.walked).toBeGreaterThan(1);
+    expect(go(true)).toEqual({ cracked: true, seen: false, walked: 1 });
   });
 
   it('a tap out of reach sends them; a tap in reach is this hero’s own walk', () => {

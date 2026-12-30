@@ -14,6 +14,8 @@ export interface HeroTally extends Record<Feat, number> {
 export interface Tally {
   /** Counted from the middle of a quest (a save older than the count): what came before is not known. */
   partial?: true;
+  /** Which game it is of, the same in every tab that plays it (absent: a table's, or a save older than this). */
+  game?: string;
   heroes: Record<HeroClass, HeroTally>;
   /** Kinds of foes the company felled, and how many of each. */
   felled: Partial<Record<MonsterType, number>>;

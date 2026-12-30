@@ -314,6 +314,18 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
     sits(d, p.id);
   }
 
+  /** A player takes a number to come back with, another one, or none. */
+  function numbered(d: Device, pin: string) {
+    if (!room || !d.player) return refuse(d, 'lan.err.stranger');
+    try {
+      people.setPin(d.player, pin || undefined);
+    } catch (e) {
+      tell(`cannot save: ${String(e)}`);
+      return refuse(d, 'lan.err.disk');
+    }
+    all({ m: 'known', known: known() });
+  }
+
   /** Whoever leads just now is asked about it. */
   const asked = (k: Knock) => all({ m: 'knock', knock: k.id, as: k.as }, (o) => o.player !== null && o.player === headOf(room!));
   function unknock(k: Knock) {
@@ -352,6 +364,8 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
     switch (m.m) {
       case 'enter':
         return enter(d, m);
+      case 'pin':
+        return numbered(d, m.pin);
       case 'admit':
         return admit(d, m);
       case 'order':

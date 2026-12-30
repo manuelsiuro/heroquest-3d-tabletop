@@ -7,7 +7,7 @@ import { maybe, oneOf, oneShape, orNull, shape, text, whole, WRONG, yes } from '
 import { COLOURS, type Colour, type News, type Order, type PackNote, type Player, type PlayerId, type Quest, type Room } from './types';
 
 /** Changes with the messages: a page of another version loads itself again. */
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 
 /** How a device takes part: the whole game on its own screen, the table's shared screen, or a player's hand of buttons beside one. */
 export const ROLES = ['classic', 'display', 'pad'] as const;
@@ -23,6 +23,8 @@ export type ToHost =
   | { m: 'hello'; v: number; code: string; device?: string; role: Role }
   /** Sits down: as somebody new, or as one of the table's players (`as`), with their number if they have one. */
   | { m: 'enter'; name?: string; colour?: Colour; as?: PlayerId; pin?: string }
+  /** The number this player comes back with from now on ('': none any more). */
+  | { m: 'pin'; pin: string }
   /** The leader lets somebody have a player of the table back, or not. */
   | { m: 'admit'; knock: string; yes: boolean }
   | { m: 'order'; id: string; order: Order }
@@ -68,6 +70,7 @@ export type ToDevice =
 const check = oneShape<ToHost, 'm'>('m', {
   hello: { v: whole(), code: text(16), device: maybe(text(64)), role: oneOf(ROLES) },
   enter: { name: maybe(text(MOST_NAME)), colour: maybe(oneOf(COLOURS)), as: maybe(text()), pin: maybe(text(8)) },
+  pin: { pin: text(8) },
   admit: { knock: text(), yes },
   order: { id: text(40), order: checkOrder },
   seen: { rev: whole() },

@@ -543,8 +543,8 @@ The first quest's chests and a relic's chest never surprise. The same seed gives
 
 The music is dark medieval folk: 29 loops, one for the title screen, for each land's map (`vale`, `coastmap`, `dunesmap`, `rimemap`,
 `deepmap`) and for each of the 22 settings, and a percussion loop for combat, generated with Stable Audio 3 in ComfyUI Desktop
-(`music/README.md` has the prompts, and how to make or replace a track). The twelve of the four newer lands are provisional takes:
-nobody has chosen them by ear yet (`/dev/music.html` plays them beside the others). `src/game/music.ts`
+(`music/README.md` has the prompts, and how to make or replace a track). All were
+chosen by ear (`/dev/music.html` plays them). `src/game/music.ts`
 plays them: it cross-fades between settings, loops only the seamless inner part of each file,
 and brings the war drums in when foes are in sight and out slowly after the fight. A loop is
 kept on the device once it has played, or all of them with the offline download in Settings.
@@ -1111,6 +1111,8 @@ offers the program (`ui/screens/Together.tsx`, `lib/programs.ts`: the releases b
 - **The host decides everything.** A device sends an *order*; `roomStep` checks whose it is and plays it with the
   game's own rules (`step`, `campStep`); the host writes the outcome to the disk, then tells every device. An
   order sent again after a cut line is played once. A device that comes back gets the whole table in one message.
+  A player comes back by their device, by the number they chose (when sitting down or later, on the table's page:
+  `ui/lan/Number.tsx`), or by the leader's yes.
 - **The company.** The four heroes always play, shared out between the players, and only a hero's player acts,
   buys or chooses for them. What concerns everybody is put to a vote (`votes.ts`); the leader breaks a tie.
 - **What can be played**: the five lands, the Deep Vaults, today's vault and custom scenarios (a table is `at` its

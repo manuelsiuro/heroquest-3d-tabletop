@@ -40,7 +40,12 @@ export interface Book {
   delves: Record<string, number>;
   days: Record<string, DayRecord>;
   bosses: number;
+  /** The last games written here (`Tally.game`), and whether each was won: one played on in two tabs ends in both, and counts once. */
+  games?: Record<string, boolean>;
 }
+
+/** How many games are remembered. */
+const GAMES = 30;
 
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 const isRecord = (v: unknown): v is QuestRecord => isRaw(v) && isCount(v.wins) && [v.rounds, v.falls].every((n) => n === undefined || isCount(n));
@@ -59,6 +64,7 @@ export function mendBook(raw: unknown): Book {
     delves: map(b.delves, isCount),
     days: map(b.days, isDay),
     bosses: isCount(b.bosses) ? b.bosses : 0,
+    ...(isRaw(b.games) ? { games: map(b.games, (v) => typeof v === 'boolean') } : {}),
   };
 }
 export const EMPTY_BOOK: Book = mendBook({});
@@ -94,6 +100,12 @@ export interface Written {
 export function writeQuest(book: Book, end: GameState, tl: Tally, campaign: Campaign, opts: { day?: string; gold: number; now: number }): Written {
   const b = structuredClone(book);
   const won = end.phase === 'won';
+  /** How this game ended in another tab, if it did. */
+  const before = tl.game === undefined ? undefined : b.games?.[tl.game];
+  const again = before !== undefined;
+  /** Its win is still to be counted. */
+  const wins = won && !before ? 1 : 0;
+  if (tl.game !== undefined) b.games = Object.fromEntries([...Object.entries(b.games ?? {}).filter(([id]) => id !== tl.game), [tl.game, won || Boolean(before)] as const].slice(-GAMES));
   const records: Written['records'] = [];
   const newFoes: MonsterType[] = [];
   for (const m of end.monsters) {
@@ -101,11 +113,11 @@ export function writeQuest(book: Book, end: GameState, tl: Tally, campaign: Camp
     b.foes[m.type] = 0;
     newFoes.push(m.type);
   }
-  for (const [type, n] of Object.entries(tl.felled) as Array<[MonsterType, number]>) b.foes[type] = (b.foes[type] ?? 0) + n;
+  if (!again) for (const [type, n] of Object.entries(tl.felled) as Array<[MonsterType, number]>) b.foes[type] = (b.foes[type] ?? 0) + n;
   // a loss brings nothing home, and today's company only borrows what it wears
   const newFinds = won && !opts.day ? [...new Set(end.heroes.flatMap(findsHeld))].filter((id) => !b.finds.includes(id)) : [];
   b.finds.push(...newFinds);
-  b.bosses += tl.bosses;
+  if (!again) b.bosses += tl.bosses;
 
   const falls = Object.values(tl.heroes).reduce((n, h) => n + h.falls, 0);
   const delve = parseDelveId(end.questId);
@@ -114,17 +126,17 @@ export function writeQuest(book: Book, end: GameState, tl: Tally, campaign: Camp
     score = dailyScore(end, Object.values(tl.felled).reduce((n, k) => n + k, 0), opts.gold, falls);
     const was = b.days[opts.day];
     if (was && score > was.best) records.push('day');
-    b.days[opts.day] = { best: Math.max(score, was?.best ?? 0), tries: (was?.tries ?? 0) + 1, won: won || Boolean(was?.won) };
+    b.days[opts.day] = { best: Math.max(score, was?.best ?? 0), tries: (was?.tries ?? 0) + (again ? 0 : 1), won: won || Boolean(was?.won) };
   } else if (won && !delve) {
     const was = b.quests[end.questId];
     if (was?.rounds !== undefined && end.round < was.rounds) records.push('rounds');
     // falls are known only for a quest counted from its start
     const fewest = tl.partial ? was?.falls : Math.min(falls, was?.falls ?? Infinity);
     if (was?.falls !== undefined && fewest! < was.falls) records.push('falls');
-    b.quests[end.questId] = { wins: (was?.wins ?? 0) + 1, rounds: Math.min(end.round, was?.rounds ?? Infinity), ...(fewest === undefined ? {} : { falls: fewest }) };
+    b.quests[end.questId] = { wins: (was?.wins ?? 0) + wins, rounds: Math.min(end.round, was?.rounds ?? Infinity), ...(fewest === undefined ? {} : { falls: fewest }) };
   }
   const delveDone = Boolean(won && delve && !opts.day && delve.floor === delve.floors - 1);
-  if (delveDone) b.delves[delve!.floors] = (b.delves[delve!.floors] ?? 0) + 1;
+  if (delveDone && wins) b.delves[delve!.floors] = (b.delves[delve!.floors] ?? 0) + 1;
 
   const facts: DeedFacts = {
     won,

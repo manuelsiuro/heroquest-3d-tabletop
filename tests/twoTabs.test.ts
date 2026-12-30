@@ -188,6 +188,24 @@ describe('a quest over', () => {
     expect(written).toBeDefined();
     expect(loadBook().quests.lanterns).toMatchObject({ wins: 1 });
   });
+  it('won in two tabs, it counts once in the book', async () => {
+    const [a, b] = [await tab(), await tab()];
+    const { recordEnd } = await import('../src/game/record');
+    const { loadBook } = await import('../src/game/book');
+    const tally = { ...newTally(), game: 'g1', felled: { ghoul: 2 }, bosses: 1 };
+    const won = (round: number) => ({ ...game(round), phase: 'won' as const });
+    a.saveQuest(save(3));
+    // (lost in one tab, then won in the other, which kept its own progress)
+    recordEnd(camp(0), { ...game(3), phase: 'lost' }, { ...o, tally });
+    expect(loadBook().quests.lanterns).toBeUndefined();
+    b.keepOurs();
+    recordEnd(camp(0), won(6), { ...o, tally });
+    recordEnd(camp(0), won(4), { ...o, tally });
+    expect(loadBook()).toMatchObject({ quests: { lanterns: { wins: 1, rounds: 4 } }, foes: { ghoul: 2 }, bosses: 1 });
+    // another game of the same quest is a win of its own
+    recordEnd(camp(0), won(5), { ...o, tally: { ...tally, game: 'g2' } });
+    expect(loadBook()).toMatchObject({ quests: { lanterns: { wins: 2 } }, foes: { ghoul: 4 }, bosses: 2 });
+  });
   it('a trinket still to be chosen from an earlier quest is not lost', async () => {
     const st = await tab();
     const { recordEnd } = await import('../src/game/record');
