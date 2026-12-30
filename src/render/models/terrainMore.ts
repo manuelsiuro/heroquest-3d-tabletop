@@ -25,7 +25,7 @@ function blot(c: CanvasRenderingContext2D, x: number, y: number, rad: number, rg
   c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
 }
 
-/** A sheet over the tiles, its edge fading into the paving; `mat` is what it is made of. */
+/** A sheet over the tiles, its edge fading into the paving; `params` is what it is made of. */
 function sheet(ts: TileSet, tiles: Tile[], q: Quality, name: string, height: number, params: THREE.MeshStandardMaterialParameters, paint: Draw) {
   const group = new THREE.Group();
   const map = ownTex(`ground:${name}`, 256, (c, s) => paint(c, s, rng(name.length * 977)));
@@ -283,10 +283,8 @@ export const buildWeb: Builder = (_ts, tiles) => {
 };
 
 /** A long bone, a rib and a skull, one unit long. */
-const bone = () => {
-  const g = mergePlain([new THREE.CylinderGeometry(0.07, 0.07, 0.8, 5).rotateZ(Math.PI / 2), ...[-1, 1].flatMap((x) => [-1, 1].map((z) => new THREE.SphereGeometry(0.11, 5, 4).translate(x * 0.42, 0, z * 0.07)))]);
-  return g;
-};
+const bone = () =>
+  mergePlain([new THREE.CylinderGeometry(0.07, 0.07, 0.8, 5).rotateZ(Math.PI / 2), ...[-1, 1].flatMap((x) => [-1, 1].map((z) => new THREE.SphereGeometry(0.11, 5, 4).translate(x * 0.42, 0, z * 0.07)))]);
 const rib = () => new THREE.TorusGeometry(0.5, 0.05, 4, 8, Math.PI * 0.9);
 const skull = () => mergePlain([new THREE.SphereGeometry(0.5, 8, 6).scale(0.85, 0.9, 1), new THREE.BoxGeometry(0.5, 0.35, 0.4).translate(0, -0.35, 0.3)]);
 

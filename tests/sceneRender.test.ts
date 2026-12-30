@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { aimCutaway, behindTarget, createCutawayUniforms, cutFactor } from '../src/render/scene/cutaway';
 import { terrainTiles } from '../src/render/scene/tiles';
+import { BUILDING_MATS } from '../src/render/models/buildings';
+import { barkMaterial, disposeMaterials, stoneMaterial } from '../src/render/materials';
 import { disposeVeil, veilUniforms } from '../src/render/scene/veil';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -14,6 +16,29 @@ describe('terrainTiles', () => {
     expect(terrainTiles({ map }).size).toBe(0);
     const tiles = terrainTiles({ map, terrain: [{ type: 'chasm', x: 3, y: 1, w: 2, h: 2 }, { type: 'rubble', x: 0, y: 2 }] });
     expect([...tiles].sort((a, b) => a - b)).toEqual([8, 9, 10, 13, 14]);
+  });
+});
+
+/** Canvases that draw nothing. */
+function blankCanvases() {
+  const image = (_: number, __: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) });
+  const ctx = new Proxy({}, { get: (_, k) => (k === 'getImageData' ? image : k === 'createImageData' ? (w: number, h: number) => image(0, 0, w, h) : () => undefined), set: () => true });
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+}
+
+describe("the buildings' own materials", () => {
+  // they were kept for good, wearing the textures of a library long freed: each later scene drew with them, and was held by them
+  it('go with the library they borrow their textures from', () => {
+    blankCanvases();
+    const before = (['crag', 'bark', 'paint', 'ice', 'glass'] as const).map((m) => BUILDING_MATS[m]());
+    let freed = 0;
+    for (const m of before) m.addEventListener('dispose', () => freed++);
+    expect(BUILDING_MATS.crag()).toBe(before[0]);
+    disposeMaterials();
+    expect(freed).toBe(before.length);
+    expect(BUILDING_MATS.crag().map).toBe(stoneMaterial('#c8c4bc').map);
+    expect(BUILDING_MATS.bark().map).toBe(barkMaterial().map);
+    disposeMaterials();
   });
 });
 

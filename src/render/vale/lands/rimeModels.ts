@@ -143,7 +143,7 @@ export const mounds: Model = (m) => {
 export const fieldStones: Model = (m) => {
   for (let j = 0; j < 10; j++) for (let i = 0; i < 16; i++) m.block(i % 3 ? '#9aa0a8' : SLATE, 0.16, 0.3 + m.r() * 0.14, 0.08, -4 + i * 0.53, 0.14, -2.4 + j * 0.5, [0, m.r() * 0.4, 0]);
 };
-/** An upright stone; `n` of its signs are painted. */
+/** An upright stone; `painted`: its signs show. */
 const rune = (painted: boolean): Model => (m) => {
   const h = 1.5 + (m.seed % 4) * 0.28;
   m.tint(new THREE.CylinderGeometry(0.2, 0.4, h, 5).scale(1, 1, 0.55).rotateY(m.seed).translate(0, h / 2 - 0.05, 0), '#7a828e', DARK);

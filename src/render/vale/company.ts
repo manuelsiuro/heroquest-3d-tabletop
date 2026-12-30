@@ -95,6 +95,8 @@ export function createCompany(scene: THREE.Scene, land: Land, o: CompanyOptions)
       HERO_ORDER.forEach((cls: HeroClass, i) => {
         const rig = createHeroRig(cls, { seed: i + 1, quality: o.quality, reducedMotion: reduced });
         rig.root.scale.setScalar(PIECE);
+        // (loaded with the company already on its way)
+        if (step) rig.setMoving(true);
         group.add(rig.root);
         pieces.push({ rig, dx: SPOTS[i][0], dy: SPOTS[i][1] });
       });

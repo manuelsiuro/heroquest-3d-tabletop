@@ -49,14 +49,14 @@ interface Look {
   poseIn?(r: THREE.Object3D, k: number, reduced: boolean): void;
 }
 
+/** Comes up out of the paving. */
+const sink = (r: THREE.Object3D, k: number) => void (r.position.y -= 0.05 * (1 - smooth01(k)));
+
 /**
  * How each overlay comes and goes, in drawing order. A bridge is drawn as the chasm under it
  * (its planks are a piece over the pit). Rubble tumbles in tile after tile and water spreads
  * outward from where it stood (see `change`).
  */
-/** Comes up out of the paving. */
-const sink = (r: THREE.Object3D, k: number) => void (r.position.y -= 0.05 * (1 - smooth01(k)));
-
 const TERRAIN_LOOKS: Record<TerrainKind, Look> = {
   water: { in: 1.2, out: 0.7, burst: 'splash', poseIn: (r, k) => void (r.position.y -= 0.07 * (1 - smooth01(k))) },
   rubble: {

@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import type { Board } from '../../../engine/board';
+import { clamp01, smooth01 } from '../../../lib/math';
 import type { Mason } from '../../models/buildings';
 import { limb, lumpy } from '../../models/nature';
 import type { Kit } from '../instances';
@@ -81,7 +82,7 @@ function patience({ b, put }: Stage) {
       m.paint('paint', limb(raised(0.24), () => 0.028, 5, 10), '#6b5846');
       m.paint('paint', limb(raised(0.44), () => 0.055, 6, 10), '#8a7258', '#5c4a3a');
       const deck = new THREE.Shape([[-w, 0], [-0.6 * w, 0.64], [0, 1], [0.6 * w, 0.64], [w, 0]].map(([x, t]) => new THREE.Vector2(x, dir * t * (dir < 0 ? 2.4 : 0.8))));
-      m.paint('paint', new THREE.ShapeGeometry(deck).rotateX(Math.PI / 2).scale(1, 1, 1).translate(0, -0.02, 0).rotateZ(dir < 0 ? 0 : 0), PLANK[0]);
+      m.paint('paint', new THREE.ShapeGeometry(deck).rotateX(Math.PI / 2).translate(0, -0.02, 0), PLANK[0]);
       if (dir < 0) {
         // the bowsprit, and the woman who looks ahead under it
         m.paint('paint', limb([[0, 0.2, -1.6], [0, 0.9, -4.6]], (t) => 0.13 - t * 0.07, 7, 2), '#7a6450', '#4c3c30');
@@ -131,13 +132,12 @@ function whirlpool(k: Kit, b: Board) {
   const pos: number[] = [];
   const out: number[] = [];
   const index: number[] = [];
-  const smooth = (t: number) => t * t * (3 - 2 * t);
   for (let i = 0; i <= rings; i++) {
     const rho = 0.55 + (i / rings) ** 1.7 * 5;
     for (let j = 0; j <= spokes; j++) {
       const a = (j / spokes) * TAU;
       const swell = Math.sin(a * 3 + rho * 5) * 0.09 * Math.min(1, rho - 0.5);
-      pos.push(Math.cos(a) * rho * (hw - 1), -1.05 + 2.5 * smooth(Math.min(1, Math.max(0, (rho - 0.95) / 1.5))) + swell, Math.sin(a) * rho * hh);
+      pos.push(Math.cos(a) * rho * (hw - 1), -1.05 + 2.5 * smooth01(clamp01((rho - 0.95) / 1.5)) + swell, Math.sin(a) * rho * hh);
       out.push(rho);
       if (i < rings && j < spokes) {
         const p = i * (spokes + 1) + j;

@@ -2,6 +2,7 @@
 // calm what moves a lot (shakes, spins, sways, particle storms); states and key moments still read.
 
 import type * as THREE from 'three';
+import { smoothstep } from '../../lib/math';
 
 let reduced = false;
 
@@ -52,13 +53,9 @@ export function beatOf(clip: THREE.AnimationClip, from = 0.26, to = 0.72): numbe
 /** The swing's drive for a blow that lands at `at`: a short draw back, a fast drive to full reach as it lands, a slow return. */
 export function lungeAt(k: number, at = STRIKE_AT): number {
   if (k <= 0 || k >= 1) return 0;
-  const smooth = (x: number, a: number, b: number) => {
-    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-    return t * t * (3 - 2 * t);
-  };
   const back = at * 0.6;
-  if (k < at) return -0.3 * smooth(k, 0, back) + 1.3 * smooth(k, back, at);
-  return 1 - smooth(k, at + 0.08, 1);
+  if (k < at) return -0.3 * smoothstep(0, back, k) + 1.3 * smoothstep(back, at, k);
+  return 1 - smoothstep(at + 0.08, 1, k);
 }
 
 /** A door's or a lid's way from shut (0) to open (1): `state` moved `step` closer to `target`. */

@@ -101,9 +101,9 @@ uniform vec2 uCam;
 uniform vec2 uTarget;
 uniform float uAmount;`;
 
-/** GLSL: how much a piece is in the way, into `out` (keep in step with cutFactor() on the CPU). */
-const cutFactorGlsl = (out: string) => `  vec2 toCam = normalize(uCam - uTarget);
-  vec2 rel = aCenter.xy - uTarget;
+/** GLSL: how much what stands at `at` is in the way, into `out` (keep in step with cutFactor() on the CPU). */
+const cutFactorGlsl = (out: string, at = 'aCenter.xy') => `  vec2 toCam = normalize(uCam - uTarget);
+  vec2 rel = ${at} - uTarget;
   float ahead = dot(rel, toCam);
   float side = abs(dot(rel, vec2(-toCam.y, toCam.x)));
   ${out} = smoothstep(0.05, 0.6, ahead) * (1.0 - smoothstep(6.0, 10.0, side)) * uAmount;`;
@@ -340,11 +340,7 @@ varying vec3 vDoorCutWorld;`;
 const DOOR_CUT_HEIGHT = 0.42;
 
 /** GLSL: how far the door's wall is down (`dcCut`) and the height it is cut at (`dcClipY`); `top`: that height when the wall is down. */
-const doorCutGlsl = (top: number) => `  vec2 dcToCam = normalize(uCam - uTarget);
-  vec2 dcRel = vDoorCutWorld.xz - uTarget;
-  float dcAhead = dot(dcRel, dcToCam);
-  float dcSide = abs(dot(dcRel, vec2(-dcToCam.y, dcToCam.x)));
-  float dcCut = smoothstep(0.05, 0.6, dcAhead) * (1.0 - smoothstep(6.0, 10.0, dcSide)) * uAmount;
+const doorCutGlsl = (top: number) => `${cutFactorGlsl('float dcCut', 'vDoorCutWorld.xz')}
   float dcClipY = mix(${(WALL_HEIGHT + 0.45).toFixed(3)}, ${top.toFixed(3)}, dcCut);`;
 
 /** Nothing of the door shows above its cut. */

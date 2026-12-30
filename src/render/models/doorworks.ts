@@ -8,7 +8,7 @@
 
 import * as THREE from 'three';
 import type { DoorState, GameState, KeyColor } from '../../engine/types';
-import type { DoorProp, Quality } from '../types';
+import type { DoorProp, LightAnchor, Quality } from '../types';
 import { WALL_HEIGHT, WALL_THICKNESS } from '../types';
 import { smooth01 } from '../../lib/math';
 import { box, cached, chipBlock, cyl, extrude, instance, Kit, rbox, rock, sphere, T, torus } from './kit';
@@ -50,6 +50,8 @@ export function runeColor(s: GameState, doorId: string, explored: (i: number) =>
 
 /** A door of the Deep Vaults: the ordinary door's setOpen, and what its kind can do besides. */
 export interface WorkedDoor extends DoorProp {
+  /** The light some looks give (dark while a secret one is not found). */
+  light?: LightAnchor;
   /** Matches the door's state at once (no animation): unlocked, broken, unsealed, found. */
   sync(d: DoorState, color?: string): void;
   /** The key turns: the padlock drops away (then the door opens as any door). */

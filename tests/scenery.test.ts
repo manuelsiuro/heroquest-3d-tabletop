@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { SCENERY_ROWS } from '../dev/scenerySource';
 import { SCENERY_BYTES, SCENERY_MODELS } from '../src/content/scenery';
 import { readGlb } from '../src/render/models/glbHeader';
+import { LIVELY } from '../src/render/models/sceneryLife';
 
 const dir = join(__dirname, '../public/scenery');
 
@@ -22,6 +23,16 @@ describe('scenery', () => {
     const listed = new Set(SCENERY_ROWS.map((r) => r.id));
     for (const m of SCENERY_MODELS) expect(listed.has(m.id), m.id).toBe(true);
     expect(readdirSync(dir).filter((f) => f.endsWith('.glb')).sort()).toEqual(SCENERY_MODELS.map((m) => `${m.id}.glb`).sort());
+  });
+
+  it('moves every part a model was given to move, and no other', () => {
+    for (const m of SCENERY_MODELS) {
+      const { json } = readGlb(new Uint8Array(readFileSync(join(dir, `${m.id}.glb`))));
+      const parts: string[] = json.nodes.flatMap((n: { name?: string }) => (n.name?.startsWith('move_') ? [n.name.slice(5)] : []));
+      // (a door's key, locks and boards only fall: models/sceneryDoors.ts)
+      const moved = m.place === 'door' ? parts.filter((p) => !/^(key|lock|extra)/.test(p)) : parts;
+      expect(Object.keys(LIVELY[m.id]?.moves ?? {}).sort(), m.id).toEqual(moved.sort());
+    }
   });
 
   for (const m of SCENERY_MODELS) {

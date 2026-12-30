@@ -129,7 +129,7 @@ export const beastBones: Model = (m) => {
     m.stick(bone, [[-6.3, 1.2, s * 0.6], [-5.6, 2.1, s * 1.4], [-6.4, 2.9, s * 1.9]], 0.18, 0.03, 5, '#b89c68');
   }
 };
-/** A stall's awning; `n` picks its cloth. */
+/** A stall's awning; its seed picks its cloth. */
 export const awning: Model = (m) => {
   for (const x of [-0.8, 0.8]) for (const [z, h] of [[-0.6, 1.5], [0.6, 1.1]]) m.stick('#6b4a2c', [[x, 0, z], [x, h, z]], 0.04, 0.035, 4);
   for (let i = 0; i < 4; i++) m.block(i % 2 ? '#e8d9b4' : CLOTH[m.seed % 5], 0.45, 0.04, 1.45, -0.67 + i * 0.45, 1.33, 0, [0.31, 0, 0]);
@@ -324,7 +324,7 @@ export const cisternSteps: Model = (m) => {
 };
 /** A flat red rock of the canyon, for strewing. */
 export const redRock = (seed: number) => lumpy(new THREE.CylinderGeometry(0.4, 0.55, 0.6, 6, 2), 0.35, seed);
-/** Trees of glass in a garden, a bed of reeds, a tuft that came with the water. */
+/** A tuft that came with the water. */
 export const greenTuft: Model = (m) => {
   const r = rng(m.seed);
   for (let i = 0; i < 10; i++) {

@@ -561,8 +561,7 @@ export interface RoomThemeDef {
   wall?: WallStyle;
   /** Weights of the floor marks in its rooms, over the setting's own. */
   marks?: Partial<Record<Mark, number>>;
-  /** The decor scattered on its floor (none: the usual mix, DECOR_FLOOR). */
-  /** Floor decor scattered in the room (wall decor is hung separately). */
+  /** The decor scattered on its floor (none: the usual mix, DECOR_FLOOR); wall decor is hung separately. */
   decor?: FloorDecor[];
   /** Standing water over its floor. */
   water?: boolean;

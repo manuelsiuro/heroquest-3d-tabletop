@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { SceneryDef, SceneryKind } from '../../engine/types';
 import { mergePlain, plain } from '../geometry';
-import { barkMaterial, clothMaterial, glowMaterial, houseMaterial, metalMaterial, stoneMaterial, woodMaterial } from '../materials';
+import { barkMaterial, clothMaterial, glowMaterial, houseMaterial, metalMaterial, shared, stoneMaterial, woodMaterial } from '../materials';
 import { rng } from '../../lib/math';
 import { LAND_BUILD } from './landHouses';
 import { lumpy, paint, paintedMaterial } from './nature';
@@ -18,13 +18,8 @@ export type BuildingMat = 'daub' | 'timber' | 'plank' | 'thatch' | 'slate' | 'st
 export type TintedMat = 'paint' | 'shine' | 'crag' | 'bark' | 'ice';
 export const isTinted = (m: BuildingMat): m is TintedMat => m === 'paint' || m === 'shine' || m === 'crag' || m === 'bark' || m === 'ice';
 
-const own = new Map<BuildingMat, THREE.MeshStandardMaterial>();
-/** A material of this file's own, made once. */
-const once = (key: BuildingMat, make: () => THREE.MeshStandardMaterial) => {
-  let m = own.get(key);
-  if (!m) own.set(key, (m = make()));
-  return m;
-};
+/** A material of this file's own, kept (and freed) with the library's: some wear the library's textures. */
+const once = (key: TintedMat | 'glass', make: () => THREE.MeshStandardMaterial) => shared(`building:${key}`, make);
 const worn = (key: TintedMat, of: () => THREE.MeshStandardMaterial) =>
   once(key, () => {
     const m = of().clone();

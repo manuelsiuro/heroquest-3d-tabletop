@@ -30,7 +30,9 @@ const FORMS: Record<LandForm, Shape> = {
     smooth01(Math.min(1, d / 0.34)) * bank * (0.7 + fine * 0.6) + hill * smooth01(Math.min(1, Math.max(0, d - 0.5) / 4)) * (0.35 + n * 0.9) + fine * 0.05 * Math.min(1, d),
   // long crests that lean with the wind: a slow way up, a steep lee
   dunes: ({ d, n, fine, x, y, edge }, { bank, hill }, seed) => {
-    const w = (x * 0.24 + y * 0.13 + vnoise(x * 0.16, y * 0.16, seed * 0.1) * 1.7) % 1;
+    const run = x * 0.24 + y * 0.13 + vnoise(x * 0.16, y * 0.16, seed * 0.1) * 1.7;
+    // (not `% 1`: it goes below 0 beyond the board's near corner, and the crests there rose like towers)
+    const w = run - Math.floor(run);
     const crest = w < 0.7 ? smooth01(w / 0.7) : 1 - smooth01((w - 0.7) / 0.3);
     return edge(0.7) * bank * (0.7 + fine * 0.3) + hill * smooth01(Math.min(1, Math.max(0, d - 0.2) / 2.6)) * (0.12 + crest * 0.88) * (0.55 + n * 0.7);
   },

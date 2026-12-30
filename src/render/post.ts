@@ -193,8 +193,8 @@ export function createPost(
     const pw = w * renderer.getPixelRatio();
     const ph = h * renderer.getPixelRatio();
     if (pipe.ao) {
-      // Half-res AO slashes HiDPI pixel cost by 4x while staying soft and grounded
-      c.addPass(createAo(scene, camera, Math.max(1, Math.floor(pw / 2)), Math.max(1, Math.floor(ph / 2))));
+      // (at full size: the composer sizes each pass it is given)
+      c.addPass(createAo(scene, camera, pw, ph));
     }
     const bloom = new UnrealBloomPass(new THREE.Vector2(pw, ph), pipe.bloom.strength, pipe.bloom.radius, pipe.bloom.threshold);
     if (pipe.bloom.smoothWidth !== undefined) (bloom.highPassUniforms as Record<string, THREE.IUniform<number>>).smoothWidth.value = pipe.bloom.smoothWidth;

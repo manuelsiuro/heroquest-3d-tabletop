@@ -46,6 +46,10 @@ export function createLookDoor(d: WorkedDoorSpec, id: string | undefined, q: Qua
   const sign = d.hint && d.secret ? createSecretSign(d.hint, q) : null;
   if (sign) door.root.add(sign.root);
 
+  /** A secret door's light would give it away: none until it is found. */
+  let dark = d.secret;
+  if (dark && door.light) door.light.intensity = 0;
+
   let broken = false;
   let unlocked = false;
   let flare = 0;
@@ -66,9 +70,11 @@ export function createLookDoor(d: WorkedDoorSpec, id: string | undefined, q: Qua
   };
   return {
     root: door.root,
+    light: door.light,
     setOpen,
     sync(s, color) {
       if (sign) sign.root.visible = !s.found;
+      dark = d.secret && !s.found && !s.open;
       if (color) for (const m of glow) m.emissive.set(color);
       if (!broken && (s.broken || (d.stuck && s.open))) {
         breakOff();
@@ -108,6 +114,7 @@ export function createLookDoor(d: WorkedDoorSpec, id: string | undefined, q: Qua
     },
     update(dt, t) {
       door.update?.(dt, t);
+      if (dark && door.light) door.light.intensity = 0;
       tickBase(b, dt, t);
       if (sign?.root.visible) sign.update(dt, t);
       const pulse = modelsReducedMotion() ? 0 : 0.25 * Math.sin(t * 2.2);

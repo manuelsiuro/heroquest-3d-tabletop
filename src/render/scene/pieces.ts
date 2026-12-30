@@ -70,6 +70,9 @@ interface PieceKind {
   lit?: boolean;
 }
 
+/** A tool of the room can be shown worked (its lid open) or not. */
+type ToolProp = SetPiece & { worked?(on: boolean): void };
+
 /** A tool of the room: its model, open (its lid, its door, its wheel) once it was worked; an oil jar poured out is gone. */
 const TOOL_PIECE: PieceKind = {
   place: 'room',
@@ -79,7 +82,7 @@ const TOOL_PIECE: PieceKind = {
     if ('setOpen' in made) made.setOpen(Boolean(p.on));
     const prop: SetPiece = { root: made.root, light: made.light, update: (dt, t) => made.update?.(dt, t), dispose: () => made.dispose() };
     prop.root.visible = !p.gone;
-    return { prop: Object.assign(prop, { work: () => 'setOpen' in made && made.setOpen(true) }), spent: Boolean(p.gone) };
+    return { prop: Object.assign(prop, { worked: (on: boolean) => 'setOpen' in made && made.setOpen(on) }), spent: Boolean(p.gone) };
   },
 };
 
@@ -251,6 +254,8 @@ export class PieceLayer {
         e = this.build(p);
         this.entries.set(p.id, e);
       }
+      // a tool worked while nobody watched (a table that takes the game up again): its lid or wheel as it is now
+      (e.prop as ToolProp).worked?.(Boolean(p.on));
       if (p.type === 'lever') {
         const l = e.prop as LeverProp;
         if (l.on !== Boolean(p.on)) l.setOn(Boolean(p.on));
@@ -365,7 +370,7 @@ export class PieceLayer {
     if (e.type === 'oil_jar') {
       e.spent = true;
       this.gate();
-    } else if (e.type !== 'ladder') (e.prop as SetPiece & { work?(): void }).work?.();
+    } else if (e.type !== 'ladder') (e.prop as ToolProp).worked?.(true);
   }
 
   pullLever(id: string, on: boolean): Promise<void> {

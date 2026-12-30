@@ -517,7 +517,7 @@ export const LAND_BUILD = {
       const s = 0.26 + m.r() * 0.3;
       m.paint('ice', new THREE.BoxGeometry(s * 1.5, s, 0.16 + m.r() * 0.12).rotateX((m.r() - 0.5) * 0.8 - 0.5).rotateY(-a + Math.PI / 2 + (m.r() - 0.5)).translate(Math.cos(a) * len * 0.47, s * 0.22, Math.sin(a) * (beam * 0.58 + 0.12)), '#d4edf8', '#4a93b8', 0.12);
     }
-    snowOn(m, lumpy(new THREE.CylinderGeometry(1, 1.08, 0.2, 18), 0.08, 5).scale(len * 0.52, 1, beam * 0.72).translate(0, 0, 0));
+    snowOn(m, lumpy(new THREE.CylinderGeometry(1, 1.08, 0.2, 18), 0.08, 5).scale(len * 0.52, 1, beam * 0.72));
   },
   // ---- the great wood
   roothouse: (m, w, d) => {

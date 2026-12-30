@@ -178,7 +178,6 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
   let tick = 0;
   let shown = 0;
   let frame = 0;
-  let lived = false;
   const loop = (now: number) => {
     frame = requestAnimationFrame(loop);
     const beat = (now - tick) / 1000;
@@ -219,8 +218,8 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
     shown = company.size;
     clouds.update(dt, reduced);
     if (!reduced) light.uTime.value += dt;
-    if (!reduced || !lived) life.update(light.uTime.value);
-    lived = true;
+    // (carts and herds keep still too, but for a new hour, a new tale or land just seen)
+    if (!reduced || turned) life.update(light.uTime.value);
     falling.update(!reduced);
     way.update(now, reduced);
     company.update(dt, now / 1000);
@@ -243,7 +242,6 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
         clouds.uncover(seen, wide, bare);
         built.cull();
         life.settle(seen);
-        lived = false;
         view.moved = true;
       }
       sun.set(s.watch, s.weather ?? 'clear', !view.opened);

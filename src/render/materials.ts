@@ -15,6 +15,13 @@ export function setAnisotropy(n: number) {
 const textures: THREE.Texture[] = [];
 const cache = new Map<string, THREE.Material>();
 
+/** The material kept under `key`, made on its first use; freed by disposeMaterials. */
+export function shared(key: string, make: () => THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  let m = cache.get(key) as THREE.MeshStandardMaterial | undefined;
+  if (!m) cache.set(key, (m = make()));
+  return m;
+}
+
 /** A tiling texture of a canvas, freed by disposeMaterials. */
 function tex(c: HTMLCanvasElement, srgb: boolean): THREE.CanvasTexture {
   const t = canvasTexture(c, { srgb, wrap: true, anisotropy });
@@ -476,28 +483,20 @@ export function boneMaterial(): THREE.MeshStandardMaterial {
 
 /** Self-lit material for flames, runes, eyes and magic (pairs with bloom). */
 export function glowMaterial(color: string | number, intensity = 2.5): THREE.MeshStandardMaterial {
-  const key = `glow:${color}:${intensity}`;
-  const hit = cache.get(key);
-  if (hit) return hit as THREE.MeshStandardMaterial;
-  const m = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(color).multiplyScalar(0.4),
-    emissive: new THREE.Color(color),
-    emissiveIntensity: intensity,
-    roughness: 0.4,
-    metalness: 0,
-  });
-  cache.set(key, m);
-  return m;
+  const make = () =>
+    new THREE.MeshStandardMaterial({
+      color: new THREE.Color(color).multiplyScalar(0.4),
+      emissive: new THREE.Color(color),
+      emissiveIntensity: intensity,
+      roughness: 0.4,
+      metalness: 0,
+    });
+  return shared(`glow:${color}:${intensity}`, make);
 }
 
 /** Plain painted colour (for small details where a texture would be wasted). */
 export function paintMaterial(color: string, roughness = 0.6, metalness = 0): THREE.MeshStandardMaterial {
-  const key = `paint:${color}:${roughness}:${metalness}`;
-  const hit = cache.get(key);
-  if (hit) return hit as THREE.MeshStandardMaterial;
-  const m = new THREE.MeshStandardMaterial({ color, roughness, metalness });
-  cache.set(key, m);
-  return m;
+  return shared(`paint:${color}:${roughness}:${metalness}`, () => new THREE.MeshStandardMaterial({ color, roughness, metalness }));
 }
 
 /** The plain soft white dot, shared: the air of every board, smoke and shades all draw with it. */

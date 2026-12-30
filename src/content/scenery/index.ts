@@ -13,7 +13,7 @@ export interface SceneryModel {
   /** Tiles along the wall behind it, and out into the room (default 1). What is for the eye only lies centred on its one tile, half over the next ones. */
   w?: number;
   d?: number;
-  /** What it is a look of, whose rules it keeps: a FurnitureType, a TrapType, or a kind of door. None: it only stands there. `tool`: not placed yet. */
+  /** What it is a look of, whose rules it keeps: a FurnitureType, a TrapType, a Deep Vaults tool, or a kind of door (doorKind). None: it only stands there. */
   of?: string;
   /** The room themes and the settings (the open-air ones of the lands too) it belongs to, or `any`. */
   where: string;

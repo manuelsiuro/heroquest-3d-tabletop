@@ -34,8 +34,7 @@ export const tools = {
     if (at && show.burst) world.fx.burst(show.burst, world.chest(at));
     if (show.shake) world.shake(show.shake);
     world.workTool(e.id);
-    const w = cx.b.w;
-    const tiles = (e.tiles ?? []).map((i): [number, number] => [i % w, Math.floor(i / w)]);
+    const tiles = cx.tilesXY(e.tiles ?? []);
     if (e.tool === 'mirror' || e.tool === 'bookstand') {
       // what it shows is explored: the fog lifts there
       for (let i = 0; i < sh.explored.length; i++) if (sh.explored[i]) explored[i] = 1;

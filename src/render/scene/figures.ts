@@ -305,12 +305,7 @@ export class FigureLayer {
     const f = this.figures.get(key);
     if (!f) return;
     f.rig.root.removeFromParent();
-    f.aura?.dispose();
-    f.rig.dispose();
-    f.ice?.geometry.dispose();
-    f.ward?.geometry.dispose();
-    f.guard?.material.dispose();
-    if (f.web) disposeWeb(f.web);
+    this.free(f);
     this.figures.delete(key);
   }
 
@@ -634,16 +629,19 @@ export class FigureLayer {
 
   /** Removes every figure (a new quest). */
   clear() {
-    for (const f of this.figures.values()) {
-      f.aura?.dispose();
-      f.stall?.dispose();
-      f.rig.dispose();
-      f.ice?.geometry.dispose();
-      f.ward?.geometry.dispose();
-      f.guard?.material.dispose();
-      if (f.web) disposeWeb(f.web);
-    }
+    for (const f of this.figures.values()) this.free(f);
     this.figures.clear();
+  }
+
+  /** Frees a figure's rig and all it wears. */
+  private free(f: Figure) {
+    f.aura?.dispose();
+    f.stall?.dispose();
+    f.rig.dispose();
+    f.ice?.geometry.dispose();
+    f.ward?.geometry.dispose();
+    f.guard?.material.dispose();
+    if (f.web) disposeWeb(f.web);
   }
 }
 

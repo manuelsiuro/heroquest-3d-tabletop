@@ -16,8 +16,7 @@ import { createAltar, createChest, createDoor, createStairs, createTorch, create
 import { createFurniture, warmFurniture } from '../models/furniture';
 import { createScenery } from '../models/scenery';
 import { createLookDoor } from '../models/sceneryDoors';
-import { doorKind, ownModel } from '../../content/scenery';
-import { sceneryPiece } from '../../content/scenery';
+import { doorKind, ownModel, sceneryPiece } from '../../content/scenery';
 import { createPortcullis, createShrine, type PortcullisProp, type ShrineProp } from '../models/furnishPieces';
 import { createWorkedDoor, runeColor, type WorkedDoor } from '../models/doorworks';
 import { createDecor, DECOR_FLOOR, DECOR_WALL, type FloorDecor, WALL_DECOR_MOUNT_Y, warmDecor } from '../models/decor';
@@ -375,6 +374,7 @@ export class Furnishings {
       prop.root.userData.door = d.id;
       prop.setOpen(d.open);
       this.hang(prop, d, d.secret);
+      if (worked?.light) this.lights.add(worked.light, d.y * b.w + d.x, worked.root);
       this.doors.set(d.id, prop);
     }
     for (const c of s.chests) this.chest(c);

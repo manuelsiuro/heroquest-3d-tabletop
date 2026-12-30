@@ -10,6 +10,8 @@ export const DEPTHS_LIFE: Record<string, Lively> = {
   tool_mana_crystal: { moves: { stone: { bob: 0.025, period: 3.4 } }, light: { at: [0, 0.9, 0.85], color: 0x7f8cff, intensity: 0.6, flicker: 0.05 } },
   tool_valve: { moves: { wheel: { opens: -2.4, axis: 'z' } } },
   tool_bookstand: { flames: [wick(-0.265, 0.817, -0.155)], light: { at: [0, 1.35, 0.6], color: 0xffa070, intensity: 0.4, flicker: 0.35 } },
+  // (whole turns: it comes to rest as it stood)
+  tool_grindstone: { moves: { wheel: { opens: -Math.PI * 4, axis: 'z' } } },
   tool_beast_pen: { moves: { gate: { shifts: [0, 0.56, 0] } } },
   tool_offering: { flames: [wick(-0.2, 0.262, -0.17), wick(0.2, 0.212, -0.18)], light: { at: [0, 1.25, 0.6], color: 0xffc27a, intensity: 0.45, flicker: 0.3 } },
   tool_ballista: { moves: { bolt: { shifts: [0, 0.02, 0.24] } } },
