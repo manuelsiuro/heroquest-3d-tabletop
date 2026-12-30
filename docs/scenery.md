@@ -506,7 +506,7 @@ Today 87% of doors are the same wooden door. These are looks: a door keeps its o
 | `door_stuck_rubble` | Blocked Door | door | any | variant of swollen door | A look for doors to break: half buried by stones that roll away as it gives. |
 | `door_rune_eye` | Eye Seal | door | any | variant of rune door, light | A look for sealed doors: a great closed stone eye that opens when its rune is lit. |
 | `secret_bookcase` | Bookcase Passage | door | library | variant of secret door | A secret door shaped as a bookcase that swings out. |
-| `secret_hearth` | Hearth Passage | door | hall | variant of secret door | A secret door behind a fireplace whose back turns. |
+| `secret_hearth` | Hearth Passage | door | hall | variant of secret door, light | A secret door behind a fireplace whose back turns. It gives no light until it is found. |
 | `secret_tomb` | Tomb Passage | door | crypt | variant of secret door | A secret door behind a wall tomb whose slab slides down. |
 
 ## S. Traps (20)
