@@ -142,8 +142,9 @@ describe('a device at the table', () => {
     mkdirSync(join(dir, 'game'));
     writeFileSync(join(dir, 'game', 'index.html'), '<title>game</title>');
     // (the same dice each time: with some, the bots give a floor up)
+    // (and no line cut because bots play faster than people: when that falls, it changes what a device shows)
     let seed = 0;
-    host = await startHost({ game: join(dir, 'game'), data: join(dir, 'data'), port: 0, tell: () => {}, seed: () => ++seed });
+    host = await startHost({ game: join(dir, 'game'), data: join(dir, 'data'), port: 0, tell: () => {}, seed: () => ++seed, limits: { rate: 1e6, burst: 1e6 } });
     await fetch(`http://localhost:${host.port}/desk/new`, { method: 'POST', body: 'Coast', headers: { 'x-desk': '1' } });
   };
   const joins = async (role: Role) => {
