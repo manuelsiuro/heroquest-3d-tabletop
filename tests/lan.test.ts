@@ -182,6 +182,8 @@ describe('a device at the table', () => {
       await soon(() => !ana.view.link.room!.quest && wall.view.link.room!.rev === ana.view.link.room!.rev, 'the end');
       for (const s of [ana, wall]) {
         const { screen, link } = s.view;
+        // (its line was cut near the end: it came back to the results)
+        if (screen.id === 'results') continue;
         if (screen.id !== 'quest') throw new Error(screen.id);
         for (let step = screen.quest.feed.next(); step; step = screen.quest.feed.next()) if (step.state.phase === 'won' || step.state.phase === 'lost') s.ended(questEnd(step.state, screen.quest.startGold, link.room!.over!.tally));
         expect(s.view.screen.id).toBe('results');
@@ -189,7 +191,9 @@ describe('a device at the table', () => {
     };
     await sitDown(wire);
     // without a story of its own
-    await playDay(wire, dayOf(new Date()));
+    // (the wall's line is cut now and then)
+    let sent = 0;
+    await playDay({ ...wire, send: (by, order) => (++sent % 5 || wall.link.cut(), wire.send(by, order)) }, dayOf(new Date()));
     await show();
     expect(ana.view.screen).toMatchObject({ of: { day: dayOf(new Date()) } });
     const [pack] = getBundledScenarios();
