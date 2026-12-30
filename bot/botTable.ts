@@ -102,6 +102,8 @@ export async function playDelve(w: Wire, first: string, next: (r: Room) => strin
   for (let floor: string | null = first, k = 0; floor && k < tries; ) {
     await must(w, w.room().here[k % w.room().here.length], { o: 'setOut', quest: floor });
     await playOut(w);
+    // (given up: there is no way back to that floor)
+    if (!w.room().over) break;
     if (w.room().over?.won) {
       won++;
       k = 0;
