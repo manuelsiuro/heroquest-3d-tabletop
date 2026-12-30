@@ -141,7 +141,9 @@ describe('a device at the table', () => {
     dir = mkdtempSync(join(tmpdir(), 'ashen-lan-'));
     mkdirSync(join(dir, 'game'));
     writeFileSync(join(dir, 'game', 'index.html'), '<title>game</title>');
-    host = await startHost({ game: join(dir, 'game'), data: join(dir, 'data'), port: 0, tell: () => {} });
+    // (the same dice each time: with some, the bots give a floor up)
+    let seed = 0;
+    host = await startHost({ game: join(dir, 'game'), data: join(dir, 'data'), port: 0, tell: () => {}, seed: () => ++seed });
     await fetch(`http://localhost:${host.port}/desk/new`, { method: 'POST', body: 'Coast', headers: { 'x-desk': '1' } });
   };
   const joins = async (role: Role) => {
@@ -171,7 +173,7 @@ describe('a device at the table', () => {
         const room = s.view.link.room!;
         for (let step = screen.quest.feed.next(); step; step = screen.quest.feed.next()) {
           s.shown(step.rev);
-          if (step.state.phase === 'won' || step.state.phase === 'lost') s.ended(questEnd(step.state, screen.quest.startGold, room.over!.tally));
+          if (step.state.phase === 'won' || step.state.phase === 'lost') s.ended(questEnd(step.state, screen.quest.startGold, step.tally));
           else if (step.rev === room.rev && step.state !== room.quest?.state) wrong.push(`step ${step.rev}`);
         }
       } else if (screen.id === 'results') s.after(screen.before, screen.end.state.questId);
@@ -216,11 +218,11 @@ describe('a device at the table', () => {
     const show = async () => {
       await soon(() => !ana.view.link.room!.quest && wall.view.link.room!.rev === ana.view.link.room!.rev, 'the end');
       for (const s of [ana, wall]) {
-        const { screen, link } = s.view;
+        const { screen } = s.view;
         // (its line was cut near the end: it came back to the results)
         if (screen.id === 'results') continue;
         if (screen.id !== 'quest') throw new Error(screen.id);
-        for (let step = screen.quest.feed.next(); step; step = screen.quest.feed.next()) if (step.state.phase === 'won' || step.state.phase === 'lost') s.ended(questEnd(step.state, screen.quest.startGold, link.room!.over!.tally));
+        for (let step = screen.quest.feed.next(); step; step = screen.quest.feed.next()) if (step.state.phase === 'won' || step.state.phase === 'lost') s.ended(questEnd(step.state, screen.quest.startGold, step.tally));
         expect(s.view.screen.id).toBe('results');
       }
     };

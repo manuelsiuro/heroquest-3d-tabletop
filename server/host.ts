@@ -78,6 +78,8 @@ export interface HostOptions {
   reopen?: boolean;
   /** The players ask, on the host's page, to stop the program. */
   onQuit?(): void;
+  /** Where each quest's dice begin: at random, but in tests. */
+  seed?(): number;
 }
 
 export interface Host {
@@ -107,7 +109,7 @@ const houseAddresses = (): string[] =>
     // (a home's own networks before those of virtual machines and tunnels)
     .sort((a, b) => Number(b.startsWith('192.168.')) - Number(a.startsWith('192.168.')));
 
-export async function startHost({ game, data, port, limits, tell = () => {}, reopen, onQuit }: HostOptions): Promise<Host> {
+export async function startHost({ game, data, port, limits, tell = () => {}, reopen, onQuit, seed = () => randomInt(1, 2 ** 31 - 1) }: HostOptions): Promise<Host> {
   const most = { ...LIMITS, ...limits };
   const people = new People(data);
   const shelf = new Shelf(join(data, 'tables'));
@@ -124,7 +126,7 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
   /** The talk that a player has open with a villager, for the shared screens. */
   let talking: { by: Device; talk: Talk } | null = null;
 
-  const clock = (): Clock => ({ now: Date.now(), seed: () => randomInt(1, 2 ** 31 - 1), pack: packs.get });
+  const clock = (): Clock => ({ now: Date.now(), seed, pack: packs.get });
 
   // -------------------------------------------------------------- telling
 

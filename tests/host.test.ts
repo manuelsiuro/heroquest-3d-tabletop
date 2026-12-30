@@ -48,7 +48,9 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-const start = async (limits: HostOptions['limits'] = {}) => (host = await startHost({ game: game(), data: data(), port: 0, limits: { grace: 60, ...limits }, tell: (l) => void errors.push(l) }));
+/** (the same dice at each run of the tests) */
+let seed = 0;
+const start = async (limits: HostOptions['limits'] = {}) => (host = await startHost({ game: game(), data: data(), port: 0, seed: () => ++seed, limits: { grace: 60, ...limits }, tell: (l) => void errors.push(l) }));
 const errors: string[] = [];
 
 /** Something true before long. */

@@ -71,7 +71,7 @@ export function useOtherTab(fn: (what: Shared) => void) {
 export const inField = (e: KeyboardEvent): boolean => e.target instanceof HTMLElement && e.target.closest('input,textarea,select') !== null;
 
 /** A dialog is open: the keys are its own (a question to the player, `data-ask`, leaves them to the board). */
-export const dialogOpen = (): boolean => document.querySelector('[role="dialog"]:not([data-ask])') !== null;
+const dialogOpen = (): boolean => document.querySelector('[role="dialog"]:not([data-ask])') !== null;
 
 /** Not the screen's to take. (A click on a dialog's plain text takes the focus out of it: it is not enough to look at where the key was pressed.) */
 export const inFieldOrDialog = (e: KeyboardEvent): boolean => inField(e) || dialogOpen();
