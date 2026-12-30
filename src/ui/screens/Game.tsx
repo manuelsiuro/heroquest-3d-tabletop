@@ -6,7 +6,7 @@ import type { Campaign } from '../../engine/campaign';
 import { worldOf } from '../../engine/journey';
 import { guardShoots } from '../../engine/guard';
 import { unread } from '../../engine/logbook';
-import { activeHero, beltCount, boardOfState, questOf, reachable } from '../../engine/queries';
+import { activeHero, beltCount, boardOfState, foesInSight, questOf, reachable } from '../../engine/queries';
 import { disarmer } from '../../engine/travel';
 import { BELT_ITEMS, type GameState, type HeroClass } from '../../engine/types';
 import { audio } from '../../game/audio';
@@ -326,7 +326,7 @@ export function Game(props: {
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_55%,rgba(0,0,0,0.55)_100%)]" />
 
       <TopBar state={s} dread={feedback.liveDread ?? s.dread ?? 0} {...bar} chronicleOpen={chronicleOpen} onView={nextView} view={VIEWS[view]} log={logOpener} />
-      <HeroCards state={s} busy={busy} foes={foesTurn} plans={plans} onSelect={selectHero} owner={remote?.owner} />
+      <HeroCards state={s} busy={busy} foes={foesTurn} plans={plans} onSelect={selectHero} owner={remote?.owner} onAhead={(!wall && !busy && s.phase === 'heroes' && foesInSight(s) && remote?.ahead(s)) || undefined} />
       {!busy && (
         <OmenBar
           state={s}

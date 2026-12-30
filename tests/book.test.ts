@@ -13,7 +13,8 @@ import { validateQuest } from '../src/engine/validate';
 import { loadBook, writeQuest, type Book } from '../src/game/book';
 import { en } from '../src/i18n/en';
 import { DEED_ICON } from '../src/ui/camp/deedIcons';
-import { heroTurn, kitFor } from '../bot/bot';
+import { kitFor } from '../bot/bot';
+import { heroTurn } from '../bot/turn';
 import type { BotRun } from '../bot/run';
 
 /** The bot's game of a quest, its events counted step by step as the screen does. */

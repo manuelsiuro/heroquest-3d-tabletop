@@ -9,9 +9,10 @@ import { join } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { patchOf, PROTOCOL, readMessage, shown, type Known, type Role, type Talk, type ToDevice, type ToHost } from '../src/table/protocol';
 import { hostStep, MOST_PLAYERS, roomStep, type Clock } from '../src/table/room';
-import { headOf } from '../src/table/seats';
+import { companionsAct, headOf } from '../src/table/seats';
 import { COLOURS, type HostOrder, type PlayerId, type Room, type RoomResult } from '../src/table/types';
 import { isRaw } from '../src/game/saveCheck';
+import { Companions } from './companions';
 import { deskOf } from './desk';
 import { readJson, writeWhole } from './files';
 import { Packs } from './packs';
@@ -33,7 +34,7 @@ export const LIMITS = {
   silent: 15_000,
   /** A player whose last device is gone may be back at once: only after this long is the table told. */
   grace: 4_000,
-  /** The next leg of a journey waits for the slowest screen, but no longer than this. */
+  /** The next leg of a journey, or what a companion does next, waits for the slowest screen, but no longer than this. */
   leg: 8_000,
   /** Wrong words (the table's, a number) an address may say in a minute. */
   wrong: 10,
@@ -120,7 +121,8 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
   /** Players whose last device has just gone. */
   const leaving = new Map<PlayerId, NodeJS.Timeout>();
   let room: Room | null = null;
-  /** Since when the next leg of a journey waits, and for which turn. */
+  const companions = new Companions();
+  /** Since when the next leg of a journey waits (or a companion), and for which turn. */
   let leg: { rev: number; since: number } | null = null;
   let shownRev: number | null = null;
   /** The talk that a player has open with a villager, for the shared screens. */
@@ -175,7 +177,8 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
     if (was.here.length && !now.here.length) for (const k of knocks.values()) setImmediate(() => void safely(() => answered(k, !people.hasPin(k.as), 'lan.err.pin')));
     else if (headOf(was) !== headOf(now)) for (const k of knocks.values()) asked(k);
     if (was.players !== now.players || was.here !== now.here) all({ m: 'known', known: known() }, (d) => !d.player);
-    leg = now.quest?.travel && now.quest.travel !== was.quest?.travel ? { rev: now.rev, since: Date.now() } : now.quest?.travel ? leg : null;
+    if (now.quest?.travel) leg = now.quest.travel !== was.quest?.travel ? { rev: now.rev, since: Date.now() } : leg;
+    else leg = companionsAct(now) ? { rev: now.rev, since: Date.now() } : null;
     paced();
     return true;
   }
@@ -200,6 +203,21 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
     }
   }
 
+  /** What the host itself does next in a quest: the company's next leg, or a companion's next action. */
+  function goOn() {
+    if (!room?.quest) return;
+    if (room.quest.travel) return void tellTable({ h: 'onward' });
+    // (somebody asked something meanwhile, or the last player left)
+    if (!companionsAct(room)) return;
+    const next = companions.next(room);
+    const why = next && tellTable({ h: 'companion', ...next });
+    if (!why || why === 'lan.err.disk') return;
+    tell(`companion ${JSON.stringify(next)} is refused: ${why}`);
+    // (thought wrong: the turn is over, and nobody has to wait)
+    companions.forget();
+    tellTable({ h: 'companion', hero: next!.hero, a: { a: 'end' } });
+  }
+
   /** What the shared screens have shown, for the phones beside them; and the next leg, once everybody has seen the last. */
   function paced() {
     const screens = [...devices].filter((d) => d.role === 'display' && d.word);
@@ -214,7 +232,7 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
     if (!watching.every((d) => d.seen >= to) && Date.now() - since < most.leg) return;
     leg = null;
     // (after what is being told now)
-    setImmediate(() => void safely(() => tellTable({ h: 'onward' })));
+    setImmediate(() => void safely(goOn));
   }
 
   // -------------------------------------------------------------- who comes and goes
@@ -492,7 +510,7 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
       if (now - d.heard > most.silent || (!d.word && now - d.since > most.hello)) d.ws.terminate();
       else if (beats % 5 === 0 && d.ws.readyState === d.ws.OPEN) d.ws.ping();
     }
-    if (room?.vote) safely(() => tellTable({ h: 'tick' }));
+    if (room) safely(() => tellTable({ h: 'tick' }));
     if (leg) paced();
   }, 1000);
 

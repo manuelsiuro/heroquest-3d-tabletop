@@ -5,11 +5,13 @@
 import { chaptersOf } from '../src/content/world/regions';
 import type { CampAction } from '../src/engine/camp/actions';
 import { campDepth } from '../src/engine/campaign';
+import { onBoard } from '../src/engine/queries';
+import { step } from '../src/engine/reducer';
 import type { Action, GameState, HeroClass } from '../src/engine/types';
 import { chapterNow, companyOf } from '../src/table/plays';
-import { heroesOf, playerOf } from '../src/table/seats';
+import { COMPANION, companionsAct, companionsOf, heroesOf, keeperOf, playerOf } from '../src/table/seats';
 import type { Order, PlayerId, Room } from '../src/table/types';
-import { heroTurn } from './bot';
+import { heroTurn } from './turn';
 import { betweenQuests, noLog } from './botCamp';
 import type { BotRun } from './run';
 
@@ -17,6 +19,8 @@ import type { BotRun } from './run';
 export interface Wire {
   room(): Room;
   send(by: PlayerId, order: Order): Promise<string | null>;
+  /** Has the companions do what they can now, where no host does it. */
+  companions?(): Promise<void>;
 }
 
 /** An order is given, and whoever has not answered the question it opens is for it. */
@@ -37,9 +41,17 @@ const heroOf = (s: GameState, a: Action): HeroClass => (a.a === 'pick' ? s.offer
 
 /** Plays the quest under way to its end, or gives it up after so many rounds. */
 async function playOut(w: Wire, maxRounds = 60): Promise<void> {
-  const run: BotRun = { state: w.room().quest!.state, events: [], actions: [] };
+  // (beside companions a bot sees to nobody's gear)
+  const run: BotRun = { plain: companionsOf(w.room()).length > 0, state: w.room().quest!.state, events: [], actions: [] };
   for (let turns = 0; w.room().quest; turns++) {
-    const from = w.room().quest!.state;
+    if (companionsAct(w.room())) {
+      // (a real host plays them by itself: its lines need a moment to say so)
+      await (w.companions?.() ?? new Promise((ok) => setTimeout(ok, 5)));
+      continue;
+    }
+    const found = w.room().quest!.state;
+    const next = found.heroes.find((h) => onBoard(h) && !h.turn.done && playerOf(w.room(), h.id) !== COMPANION);
+    const from = next && found.active !== next.id ? step(found, { a: 'select', hero: next.id }).state : found;
     if (from.round > maxRounds || turns > 5000) {
       await must(w, w.room().here[0], { o: 'abandon' });
       return;
@@ -65,11 +77,11 @@ async function must(w: Wire, by: PlayerId | null, order: Order) {
 /** Between two quests, as a careful company does. */
 async function campOut(w: Wire): Promise<void> {
   const { pendingTrinket } = companyOf(w.room())!;
-  if (pendingTrinket) await must(w, playerOf(w.room(), pendingTrinket.hero), { o: 'camp', a: { t: 'trinket', hero: pendingTrinket.hero, pick: pendingTrinket.options[0] } });
+  if (pendingTrinket) await must(w, keeperOf(w.room(), pendingTrinket.hero), { o: 'camp', a: { t: 'trinket', hero: pendingTrinket.hero, pick: pendingTrinket.options[0] } });
   const log = { ...noLog(), did: [] as CampAction[] };
   const company = companyOf(w.room())!;
   betweenQuests(company, log, campDepth(company));
-  for (const a of log.did) await must(w, 'hero' in a ? playerOf(w.room(), a.hero) : w.room().here[0], { o: 'camp', a });
+  for (const a of log.did) await must(w, 'hero' in a ? keeperOf(w.room(), a.hero) : w.room().here[0], { o: 'camp', a });
 }
 
 /** Plays the story from where it is, `quests` chapters at most; gives back how many were won. */

@@ -18,7 +18,7 @@ import { getBundledScenarios } from '../src/scenario/bundled';
 import { checkOrder } from '../src/table/orders';
 import { patchOf, readMessage, shown } from '../src/table/protocol';
 import { hostStep, newRoom, roomStep, stairs, type Clock } from '../src/table/room';
-import { headOf, LEND_AFTER, playerOf } from '../src/table/seats';
+import { headOf, keeperOf, LEND_AFTER, playerOf } from '../src/table/seats';
 import { WRONG } from '../src/table/shape';
 import { COLOURS, PHRASES, type HostOrder, type Order, type Player, type PlayerId, type Room, type RoomResult } from '../src/table/types';
 import { FOLLOW, LONG, PATIENCE } from '../src/table/votes';
@@ -396,7 +396,7 @@ describe('whole tables', () => {
           if (out.error) expect(out.turns, said).toHaveLength(0);
           else seen.add(order.o === 'camp' ? `camp.${order.a.t}` : order.o);
           if (!out.error && order.o === 'act' && order.a.a !== 'pick') expect(playerOf(before, order.hero), said).toBe(by);
-          if (!out.error && order.o === 'camp' && 'hero' in order.a) expect(playerOf(before, order.a.hero), said).toBe(by);
+          if (!out.error && order.o === 'camp' && 'hero' in order.a) expect(keeperOf(before, order.a.hero), said).toBe(by);
           let { rev } = before;
           for (const turn of out.turns) expect(turn.room.rev, said).toBe(++rev);
           if (out.turns.length) t.room_ = freeze(out.turns.at(-1)!.room);

@@ -27,7 +27,8 @@ const MAY: Record<string, readonly string[]> = {
   'src/ui': ['src/lib', 'src/engine', 'src/content', 'src/i18n', 'src/scenario', 'src/game', 'src/table', 'src/render', 'src/dev'],
   'src/dev': ['src/lib', 'src/engine', 'src/content', 'src/i18n', 'src/game', 'src/render', 'src/ui'],
   bot: ['src/lib', 'src/engine', 'src/content', 'src/table'],
-  server: ['src/lib', 'src/engine', 'src/content', 'src/scenario', 'src/game', 'src/table'],
+  // (bot: the heroes nobody plays)
+  server: ['src/lib', 'src/engine', 'src/content', 'src/scenario', 'src/game', 'src/table', 'bot'],
   // (biomes.ts: a table of colours, without three.js)
   'editor/core': ['src/lib', 'src/engine', 'src/content', 'src/i18n', 'src/scenario', 'src/render/biomes.ts'],
   'editor/runtime': ['src/lib', 'src/engine', 'src/content', 'src/i18n', 'src/scenario', 'bot', 'editor/core'],

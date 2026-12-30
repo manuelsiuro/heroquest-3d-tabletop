@@ -81,7 +81,7 @@ function mainGoal(run: BotRun, h: HeroState): [number, number] | null {
 const RESCUE_PACE = 7;
 
 /** A friend on the ground whom hero h can still reach in time. */
-function rescueGoal(s: GameState, h: HeroState): [number, number] | null {
+export function rescueGoal(s: GameState, h: HeroState): [number, number] | null {
   const down = s.heroes.filter((x) => x.downed !== undefined);
   if (!down.length) return null;
   const near = nearestByPlan(s, h, down.map((x): [number, number] => [x.x, x.y]));

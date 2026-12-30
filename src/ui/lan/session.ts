@@ -93,7 +93,7 @@ export interface View {
 }
 
 /** What somebody says or answers is told at once, even beside a shared screen. */
-const AT_ONCE: ReadonlySet<News['n']> = new Set(['said', 'asked', 'chosen', 'mark', 'join', 'came', 'left', 'lead', 'seat', 'dropped']);
+const AT_ONCE: ReadonlySet<News['n']> = new Set(['said', 'asked', 'chosen', 'mark', 'join', 'came', 'left', 'lead', 'seat', 'dropped', 'ahead', 'cover']);
 /** The quest's steps wait on the board itself (`ready`), which is busy until then. */
 const ON_BOARD: ReadonlySet<News['n']> = new Set(['quest', 'undo', 'look']);
 /** What the company does that a shared screen looks up for. */

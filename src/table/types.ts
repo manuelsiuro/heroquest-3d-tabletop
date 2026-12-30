@@ -41,6 +41,8 @@ export type Order =
   // in a quest
   | { o: 'act'; hero: HeroClass; a: Action }
   | { o: 'look'; hero: HeroClass; ids: FindId[] }
+  /** The companions act now, before the players' heroes who still can. */
+  | { o: 'ahead' }
   /** Takes back one's own walk, if nobody did anything since. */
   | { o: 'undo' }
   /** Stops the company's journey, on the board or on the map. */
@@ -77,7 +79,9 @@ export type HostOrder =
   | { h: 'came' | 'left'; id: PlayerId }
   /** The last leg of a journey has been seen: the next. */
   | { h: 'onward' }
-  /** Time goes by: a question may be over. */
+  /** What a companion does. */
+  | { h: 'companion'; hero: HeroClass; a: Action }
+  /** Time goes by: a question may be over, a player gone too long. */
   | { h: 'tick' };
 
 /** One answer to a question, and who it came from: it is done in their name. */
@@ -137,6 +141,8 @@ export interface Quest {
   startGold: number;
   /** A walk that can be taken back, and by whom. */
   undo?: { by: PlayerId; state: GameState };
+  /** The round in which the companions were sent ahead. */
+  ahead?: number;
   /** The company walks together to a far place, leg after leg. */
   travel?: { hero: HeroClass; x: number; y: number; by: PlayerId };
 }
@@ -161,9 +167,9 @@ export interface Room {
   /** Counts what happened at the table. */
   rev: number;
   players: Player[];
-  /** Whose each hero is, for good. Nobody's: the leader plays them. */
+  /** Whose each hero is, for good. Nobody's: a companion, played by the host. */
   seats: Record<HeroClass, PlayerId | null>;
-  /** Heroes lent while their player is away. */
+  /** Heroes lent while their player is away, to another or to the host (`COMPANION`). */
   lent: Partial<Record<HeroClass, PlayerId>>;
   /** Nobody yet: the first who sits down. */
   leader: PlayerId | null;
@@ -192,7 +198,9 @@ export interface Room {
 /** What happened, for each screen to show in its own way. */
 export type News =
   | { n: 'join' | 'came' | 'left'; id: PlayerId }
-  | { n: 'seat' | 'lead' | 'dropped' | 'began' | 'undo' | 'halt' | 'abandoned' | 'over' }
+  | { n: 'seat' | 'lead' | 'dropped' | 'began' | 'undo' | 'halt' | 'ahead' | 'abandoned' | 'over' }
+  /** The host plays the heroes of somebody who has been gone long. */
+  | { n: 'cover'; id: PlayerId }
   /** A scenario begins; the table goes back to its story, or to the scenario. */
   | { n: 'tale' | 'turned' }
   | { n: 'quest'; by: PlayerId; hero: HeroClass; a: Action; events: GameEvent[] }

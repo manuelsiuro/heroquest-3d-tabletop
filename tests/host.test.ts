@@ -24,6 +24,7 @@ import { deactivateCustomScenario } from '../src/scenario/customScenarios';
 import { Link, type LinkOptions } from '../src/table/link';
 import { PROTOCOL } from '../src/table/protocol';
 import { hostStep, roomStep } from '../src/table/room';
+import { COMPANION, companionsAct, playerOf } from '../src/table/seats';
 import type { Order, PlayerId, Room } from '../src/table/types';
 
 const FIRST = chaptersOf({ region: 'vale' })[0].id;
@@ -608,6 +609,34 @@ describe('the program', () => {
     await start();
     expect((await asks('quit', '')).status).toBe(400);
   });
+});
+
+describe('companions', () => {
+  it('play the heroes nobody took, for a whole quest', async () => {
+    await start({ leg: 0 });
+    await asks('new', '');
+    const w = await sat(2);
+    expect(await together(w, w.room().leader!, { o: 'begin', region: 'vale', difficulty: 'story' })).toBeNull();
+    expect(await playStory(w, 1)).toBe(1);
+    expect(Object.values(w.room().seats).filter(Boolean)).toHaveLength(2);
+  }, 60_000);
+
+  it('take their turns though the host stopped just before', async () => {
+    const { port } = await start();
+    await asks('new', '');
+    const w = await sat(2);
+    expect(await together(w, w.room().leader!, { o: 'begin', region: 'vale', difficulty: 'story' })).toBeNull();
+    expect(await together(w, w.room().leader!, { o: 'setOut', quest: FIRST })).toBeNull();
+    // (no screen says it has shown anything, so the companions wait)
+    for (const h of w.room().quest!.state.heroes) {
+      const by = playerOf(w.room(), h.id);
+      if (by !== COMPANION) expect(await w.send(by, { o: 'act', hero: h.id, a: { a: 'end' } })).toBeNull();
+    }
+    expect(companionsAct(w.room())).toBe(true);
+    await host!.close();
+    host = await startHost({ game: game(), data: data(), port, reopen: true, limits: { leg: 50 }, tell: (l) => void errors.push(l) });
+    await soon(() => w.room().quest!.state.round === 2, 'the next round', 20_000);
+  }, 40_000);
 });
 
 describe('a bad evening', () => {

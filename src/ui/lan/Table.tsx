@@ -6,7 +6,7 @@ import { audio } from '../../game/audio';
 import { t } from '../../i18n';
 import type { Shown } from '../../table/protocol';
 import { stairs } from '../../table/room';
-import { cannotSeat, headOf, playerOf } from '../../table/seats';
+import { cannotSeat, COMPANION, headOf, playerOf } from '../../table/seats';
 import type { PlayerId } from '../../table/types';
 import { DifficultyButton } from '../camp/DifficultyButton';
 import { Confirm } from '../components/Modal';
@@ -203,8 +203,8 @@ function Seat({ hero, room, you, onSeat }: { hero: HeroClass; room: Shown; you: 
         <span className="block font-display leading-tight font-bold text-[#f0dcb4]">{t(`hero.${hero}.name`)}</span>
         <span className="flex items-center gap-1.5 text-[0.84rem] leading-tight text-[#cdbb98]">
           {owner ? <Dot {...owner} size={16} away={!room.here.includes(owner.id)} /> : null}
-          {owner?.name ?? t('lan.table.free')}
-          {lent && ` · ${t('lan.table.lent', { name: nameOf(room, lent) })}`}
+          {owner?.name ?? t('lan.table.companion')}
+          {lent && ` · ${lent === COMPANION ? t('lan.table.covered') : t('lan.table.lent', { name: nameOf(room, lent) })}`}
         </span>
       </span>
       {(lent ?? owner?.id) !== you && may(you) && (
@@ -212,7 +212,7 @@ function Seat({ hero, room, you, onSeat }: { hero: HeroClass; room: Shown; you: 
           {t('lan.table.take')}
         </button>
       )}
-      {owner?.id === you && (
+      {owner?.id === you && may(null) && (
         <button className={SMALL} onClick={() => onSeat(null)}>
           {t('lan.table.leave')}
         </button>

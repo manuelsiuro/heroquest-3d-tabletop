@@ -3,7 +3,7 @@
 // They take the heroes nobody has, are for whatever is asked, and leave the company's decisions to the
 // others; with --lead (and nobody else playing a hero) they play the whole story by themselves,
 // or with --play a delve of two floors, today's vault or a scenario, with a rest of so many milliseconds before each quest and journey, for a shared screen to catch up.
-import { heroTurn } from '../../bot/bot';
+import { heroTurn } from '../../bot/turn';
 import { playDay, playDelve, playStory, playTale, sitDown, together, type Wire } from '../../bot/botTable';
 import type { BotRun } from '../../bot/run';
 import { campDepth, learners } from '../../src/engine/campaign';
@@ -32,7 +32,8 @@ const until = async (ok: () => unknown) => {
 const { code } = (await (await fetch(`http://localhost:${port}/desk/state`, { headers: { 'x-desk': '1' } })).json()) as { code: string };
 const links: Link[] = [];
 for (const name of ['Rook', 'Wren', 'Finch', 'Heron'].slice(0, Number(option('bots') ?? 1))) {
-  const link = new Link({ url: `ws://localhost:${port}/table`, code, role: 'classic', keep: () => {}, onState: () => {}, onRefused: (why) => console.log(name, why) });
+  // (a bot has nothing to watch: nobody waits for its screen)
+  const link: Link = new Link({ url: `ws://localhost:${port}/table`, code, role: 'classic', keep: () => {}, onState: () => {}, onTurn: (_, _was, now) => link.say({ m: 'seen', rev: now.rev }), onRefused: (why) => console.log(name, why) });
   links.push(link);
   await until(() => link.state.line === 'open' && link.state.room);
   // (the same bots come back to their places)
@@ -80,8 +81,9 @@ if (process.argv.includes('--lead')) {
   process.exit(0);
 }
 
-for (const [i, hero] of HERO_ORDER.filter((h) => !room().seats[h]).entries()) {
-  const link = links[i % links.length];
+// (one hero each: the others are the companions)
+for (const [i, hero] of HERO_ORDER.filter((h) => !room().seats[h]).slice(0, links.length).entries()) {
+  const link = links[i];
   await link.send({ o: 'seat', hero, to: link.state.you });
 }
 for (;;) {

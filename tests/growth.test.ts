@@ -18,7 +18,8 @@ import { heroAtk, heroDef, heroRanged, heroSpeed } from '../src/engine/stats';
 import { step } from '../src/engine/reducer';
 import { createGame, freshParty } from '../src/engine/state';
 import { MONSTER_TYPES, type Gain, type GameState, type HeroClass, type HeroGrowth, type PartyHero } from '../src/engine/types';
-import { botGain, kitFor, playQuest } from '../bot/bot';
+import { kitFor, playQuest } from '../bot/bot';
+import { botGain } from '../bot/turn';
 import { endRound, hero, of, ok, run } from './helpers';
 
 const FLOOR = (floor: number, seed = 3, floors = 3) => delveId({ size: 'long', floors, floor, seed });

@@ -63,12 +63,13 @@ interface Look {
 /** One thing to try: true when the hero did it. */
 type Try = (look: Look) => boolean;
 
-export function tryAction(run: BotRun): void {
+/** `tries`: what the hero may do; with `sparing`, the last floor's warden is left alone as long as the company is after side quests. */
+export function tryAction(run: BotRun, tries = TRIES, sparing = true): boolean {
   const s = run.state;
   const h = activeHero(s);
-  const held = heldWarden(s);
+  const held = sparing ? heldWarden(s) : undefined;
   const look: Look = { run, s, h, inter: interactables(s, h), spare: held && !meleeTargets(s, h).includes(held) ? held.id : undefined };
-  TRIES.some((t) => t(look));
+  return tries.some((t) => t(look));
 }
 
 /** A boss, else the foe nearest its end. */
@@ -419,3 +420,7 @@ const TRIES: readonly Try[] = [
   spendItems,
   search,
 ];
+
+/** What a companion does beside players: it helps and fights. The chests, the tools, the quest's own things are left to the players. */
+export const HELPS: readonly Try[] = [helpUp, healFriend];
+export const FIGHTS: readonly Try[] = [useFind, helpUp, blessBoss, healFriend, useItems, blowUp, throwFlask, useSkill, strike, breakRitual, spreadSpell, castAtFoe, shoot, spendItems];

@@ -7,7 +7,7 @@ import { maybe, oneOf, oneShape, orNull, shape, text, whole, WRONG, yes } from '
 import { COLOURS, type Colour, type News, type Order, type PackNote, type Player, type PlayerId, type Quest, type Room } from './types';
 
 /** Changes with the messages: a page of another version loads itself again. */
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 
 /** How a device takes part: the whole game on its own screen, the table's shared screen, or a player's hand of buttons beside one. */
 export const ROLES = ['classic', 'display', 'pad'] as const;

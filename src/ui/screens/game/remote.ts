@@ -16,6 +16,8 @@ export interface RemoteQuest {
   mayUndo: boolean;
   /** The company walks together. */
   travelling: boolean;
+  /** Has the companions take their turns now; null: they have, or are about to. */
+  ahead(s: GameState): (() => void) | null;
   /** Asks the host: why not (an i18n key), or null once it is done. */
   send(order: Order): Promise<string | null>;
   /** Until this turn may be shown here: beside a shared screen, not before that one has (null: now). */

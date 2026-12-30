@@ -3,7 +3,7 @@
 // to its end where its board is still the same, and is dropped where it is not.
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { heroTurn } from '../bot/bot';
+import { heroTurn } from '../bot/turn';
 import type { BotRun } from '../bot/run';
 import { BOND, PAIR_IDS } from '../src/content/bonds';
 import { MAX_WOUNDS } from '../src/content/difficulty';

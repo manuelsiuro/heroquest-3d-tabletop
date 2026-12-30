@@ -111,6 +111,7 @@ export const checkOrder = oneShape<Order, 'o'>('o', {
   begin: { region: oneOf(REGION_IDS), difficulty: oneOf(DIFFICULTIES) },
   act: { hero, a: action },
   look: { hero, ids: list(find, 200) },
+  ahead: {},
   undo: {},
   halt: {},
   abandon: {},

@@ -7,13 +7,14 @@ import type { Campaign } from '../../engine/campaign';
 import { worldOf } from '../../engine/journey';
 import type { Shown } from '../../table/protocol';
 import { chapterNow, companyOf } from '../../table/plays';
+import { COMPANION } from '../../table/seats';
 import type { News, Order, PackNote, PlayerId } from '../../table/types';
 import { t } from '../../i18n';
 import { said } from '../scenario/words';
 import { questT } from '../text';
 import { deedWords } from '../vale/Doing';
 
-export const nameOf = (room: Shown, id: PlayerId | null | undefined): string => room.players.find((p) => p.id === id)?.name ?? '';
+export const nameOf = (room: Shown, id: PlayerId | null | undefined): string => (id === COMPANION ? t('lan.companions') : (room.players.find((p) => p.id === id)?.name ?? ''));
 
 /** An order as an answer to the company's question. */
 export function orderWords(o: Order, room: Shown, packs: readonly PackNote[]): string {
@@ -85,6 +86,8 @@ export function newsWords(news: News, was: Shown, now: Shown, you: PlayerId | nu
     }
     case 'lead':
       return t('lan.told.lead', { name: nameOf(now, now.leader) });
+    case 'cover':
+      return t('lan.told.cover', { name: nameOf(now, news.id) });
     case 'abandoned':
       return t('lan.told.abandoned');
     case 'chosen':

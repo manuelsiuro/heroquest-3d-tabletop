@@ -33,7 +33,7 @@ import type { ScenarioPack } from '../scenario/pack';
 import { afterScenarioChapter, isCampaign } from '../scenario/run';
 import { firstLine, telling, withLines } from '../ui/chronicle';
 import { chapterNow, companyOf, companyOut, isToday, talePaused } from './plays';
-import { came, cannotSeat, dropped, gone, headOf, playerOf, seat } from './seats';
+import { abandoned, allSeated, came, cannotSeat, COMPANION, companionsOf, dropped, gone, headOf, keeperOf, playerOf, seat } from './seats';
 import type { ChatLine, HostOrder, News, Order, PlayerId, Quest, Room, RoomResult, Turn, Vote } from './types';
 import { asks, mayDecide, propose, verdict } from './votes';
 
@@ -107,11 +107,11 @@ export function hostStep(room: Room, order: HostOrder, clock: Clock): RoomResult
       const { player } = order;
       const known = room.players.some((p) => p.id === player.id);
       if (!known && room.players.length >= MOST_PLAYERS) return REFUSED('lan.err.full');
-      t.tell({ n: 'join', id: player.id }, came({ ...room, leader: room.leader ?? player.id, players: known ? room.players.map((p) => (p.id === player.id ? player : p)) : [...room.players, player] }, player.id));
+      t.tell({ n: 'join', id: player.id }, arrived({ ...room, leader: room.leader ?? player.id, players: known ? room.players.map((p) => (p.id === player.id ? player : p)) : [...room.players, player] }, player.id, clock.now));
       break;
     }
     case 'came':
-      if (!room.here.includes(order.id)) t.tell({ n: 'came', id: order.id }, came(room, order.id));
+      if (!room.here.includes(order.id)) t.tell({ n: 'came', id: order.id }, arrived(room, order.id, clock.now));
       break;
     case 'left':
       if (!room.here.includes(order.id)) break;
@@ -122,10 +122,35 @@ export function hostStep(room: Room, order: HostOrder, clock: Clock): RoomResult
     case 'onward':
       onward(t, clock);
       break;
+    case 'companion': {
+      if (!room.quest || playerOf(room, order.hero) !== COMPANION) return REFUSED('lan.err.notYours');
+      const error = play(t, COMPANION, order.hero, order.a, clock);
+      if (error) return REFUSED(error);
+      break;
+    }
     case 'tick':
       count(t, clock);
+      cover(t, clock);
   }
   return { turns: t.turns };
+}
+
+/** Somebody is here. The first to come waits for the others as if they had just gone. */
+function arrived(room: Room, id: PlayerId, now: number): Room {
+  const left = room.here.length ? room.left : Object.fromEntries(Object.keys(room.left).map((p) => [p, now]));
+  const next = came({ ...room, left }, id);
+  return next.quest ? allSeated(next) : next;
+}
+
+/** The host plays for those who have been gone too long, until they are back. */
+function cover(t: Telling, clock: Clock) {
+  for (const hero of abandoned(t.room, clock.now)) {
+    const id = playerOf(t.room, hero);
+    t.tell({ n: 'cover', id }, { lent: { ...t.room.lent, [hero]: COMPANION } });
+  }
+  // (a choice of theirs would keep the company where it is)
+  const offer = t.room.quest ? null : companyOf(t.room)?.pendingTrinket;
+  if (offer && t.room.lent[offer.hero] === COMPANION) camp(t, COMPANION, { t: 'trinket', hero: offer.hero, pick: offer.options[0] }, clock);
 }
 
 /** Written in the last turn, so that what an order did and the order itself are kept together. */
@@ -171,6 +196,13 @@ const ORDERS: { [O in Order['o']]: Rule<O> } = {
     if (playerOf(t.room, hero) !== by) return 'lan.err.notYours';
     const seen = (s: GameState) => afterLook(s, hero, ids);
     t.tell({ n: 'look' }, { quest: { ...quest, state: seen(quest.state), ...(quest.undo ? { undo: { ...quest.undo, state: seen(quest.undo.state) } } : {}) } });
+    return null;
+  },
+  ahead(t) {
+    const { quest } = t.room;
+    if (!quest) return 'lan.err.noQuest';
+    if (quest.state.phase !== 'heroes' || !companionsOf(t.room).length) return 'lan.err.notNow';
+    if (quest.ahead !== quest.state.round) t.tell({ n: 'ahead' }, { quest: { ...quest, ahead: quest.state.round } });
     return null;
   },
   undo(t, by) {
@@ -284,7 +316,7 @@ function mayCamp(r: Room, by: PlayerId, a: CampAction): string | null {
   if (r.quest && a.t !== 'read') return 'lan.err.away';
   // (walks go by `journey`, and the peddler waits at the delves' stairs)
   if (a.t === 'walk' || ('trader' in a && a.trader === 'peddler' && !stairs(r))) return 'lan.err.notNow';
-  return 'hero' in a && playerOf(r, a.hero) !== by ? 'lan.err.notYours' : null;
+  return 'hero' in a && keeperOf(r, a.hero) !== by ? 'lan.err.notYours' : null;
 }
 
 /** The company stands on a delve's stairs: a floor won, others below. */
@@ -405,7 +437,8 @@ function perform(t: Telling, by: PlayerId, order: Order, clock: Clock): string |
 /** A quest is on the table, with the company that has set out on it. */
 function begun(t: Telling, state: GameState, { day, ...change }: Partial<Room> & { day?: string } = {}) {
   const id = state.questId;
-  t.tell({ n: 'setOut', quest: id }, { ...change, over: null, way: [], vote: null, quest: { id: t.room.rev + 1, state, log: [firstLine(id)], tally: newTally(), startGold: goldOf(state.heroes), ...(day ? { day } : {}) } });
+  const { seats } = allSeated(t.room);
+  t.tell({ n: 'setOut', quest: id }, { ...change, seats, over: null, way: [], vote: null, quest: { id: t.room.rev + 1, state, log: [firstLine(id)], tally: newTally(), startGold: goldOf(state.heroes), ...(day ? { day } : {}) } });
 }
 
 /** A scenario from its beginning. The one before is over with it; the land's own company stays as it is. */

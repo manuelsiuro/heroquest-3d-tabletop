@@ -5,7 +5,8 @@ import { audio } from '../../game/audio';
 import { updateSettings, useSettings } from '../../game/settings';
 import { t } from '../../i18n';
 import type { Shown } from '../../table/protocol';
-import { heroesOf } from '../../table/seats';
+import { companionsOf, playerOf } from '../../table/seats';
+import { HERO_ORDER } from '../../engine/types';
 import type { ChatLine } from '../../table/types';
 import { Icon } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';
@@ -44,11 +45,19 @@ export function Lobby({ room, url }: { room: Shown; url: string | null }) {
               <li key={p.id} className="f-socket flex min-h-14 items-center gap-3 px-3 py-1.5">
                 <Dot {...p} size={32} away={!room.here.includes(p.id)} />
                 <span className="min-w-0 flex-1 truncate font-display text-[1.1rem] font-bold text-[#f0dcb4]">{p.name}</span>
-                {heroesOf(room, p.id).map((h) => (
+                {HERO_ORDER.filter((h) => playerOf(room, h) === p.id).map((h) => (
                   <FramedPortrait key={h} cls={h} size={42} />
                 ))}
               </li>
             ))}
+            {room.players.length > 0 && companionsOf(room).length > 0 && (
+              <li className="f-socket flex min-h-14 items-center gap-3 px-3 py-1.5">
+                <span className="min-w-0 flex-1 leading-tight text-[#cdbb98]">{t('lan.companions.play')}</span>
+                {companionsOf(room).map((h) => (
+                  <FramedPortrait key={h} cls={h} size={42} />
+                ))}
+              </li>
+            )}
           </ul>
           {!room.players.length && <p className="text-[#cdbb98] italic">{t('lan.wall.nobody')}</p>}
         </div>

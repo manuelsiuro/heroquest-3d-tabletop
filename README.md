@@ -65,10 +65,10 @@ npm run delve:wins # the bot's win rates on generated floors
 | `public/voice` | The spoken lines (`<language>/<text key>.ogg`) and `manifest.json`, which names them. |
 | `src/ui` | React screens and HUD (see Interface); the chronicle stores translatable references, not strings. `app/` holds what `App.tsx` keeps for the whole session, `screens/game/` the game screen's hooks and pure helpers (play, orders, picking, target modes), `market/` the camp's stalls, `hud/keys.ts` the one key table, `contentText.ts` every rule text built from content numbers. |
 | `src/table` | A table of several players (see Playing together): pure rules, without network or clock. `types` (the room, orders, news), `room` (`roomStep`, `hostStep`), `seats`, `votes`, `plays` (which company the table is with), `orders` and `shape` (the checks on what a device sends), `protocol` (the messages, and their version), `desk` (what the host's page is told), `mend` (reads a kept table), `link` (a device's line to the host), `feed` (steps still to be shown). |
-| `server` | The host: `host.ts` (HTTP, WebSocket, who sits where), `desk` (the host's page: tables, scenarios, saves in and out), `shelf` (tables on the disk), `people` (names, devices, numbers), `packs` (scenarios), `web` (serves the game), `alone` (one host for a folder of saves), `desktop` (opens the browser, keeps a Mac awake), `main.ts` (the program). |
+| `server` | The host: `host.ts` (HTTP, WebSocket, who sits where), `desk` (the host's page: tables, scenarios, saves in and out), `shelf` (tables on the disk), `people` (names, devices, numbers), `packs` (scenarios), `companions` (the heroes nobody plays), `web` (serves the game), `alone` (one host for a folder of saves), `desktop` (opens the browser, keeps a Mac awake), `main.ts` (the program). |
 | `src/dev` | The developer drawer (see Developer tool). Dev server only: the production build drops it. |
 | `editor` | The level editor (see Level editor and `editor/README.md`). Not part of the build: what it shares with the game is in `src/scenario`. |
-| `bot` | The scripted players of the tests, the balance scripts and the editor's simulator: `bot.ts` plays a quest (`goals.ts` where to go, `actions.ts` what to do there, `doors.ts`, `sidequests.ts`), `botCamp.ts` trades and dresses between two, `fuzz.ts` takes any legal action and `fuzzRoad.ts` travels a land at random; `kits.json` what companies hold as a campaign goes on. |
+| `bot` | The scripted players of the tests, the balance scripts and the editor's simulator: `bot.ts` plays a quest, `turn.ts` one hero's turn (`goals.ts` where to go, `actions.ts` what to do there, `doors.ts`, `sidequests.ts`), `companion.ts` the turn of a hero no player took at a table of several, `botCamp.ts` trades and dresses between two, `fuzz.ts` takes any legal action and `fuzzRoad.ts` travels a land at random; `kits.json` what companies hold as a campaign goes on. |
 | `docs` | `story.md`: Harrow Vale's story, its facts that must not move, the voices, and the words of both languages to use for each thing. `worlds.md`: the four other lands, their stories, and why they are built as they are. `scenery.md`: the list of the scenery. |
 | `tests` | Vitest suites; in some, the bot plays Harrow Vale's chapters over many seeds. `regions/`: a suite for each other land; `editor/`: the level editor's. |
 | `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`), `items.ts` (the plain items' pictures), `catalogue.ts` (the catalogue's models), `program.ts` and `programCheck.ts` (the program that hosts a table), `dev/cycles.ts` (import cycles, and the layers: its table `MAY` says what each folder may import), `dev/rulesHash.ts` (rules fingerprint, and the generated floors' `delve-gen-*` lines), `dev/delve.ts`, `delveRun.ts`, `delveWins.ts`, `delveBench.ts`, `dailyWins.ts` (generated floors: maps, a run, the bot's win rates, timings, the coming days' vaults), `dev/valeRun.ts` and `dev/valeGold.ts` (the lands: the bot's win rates in side quests and ambushes, a company's gold), `campaignRun.ts` (a land's campaign with one kept company), `dev/fuzz.ts` (the random player), `dev/scenerySheet.ts` (one picture of several scenery models), `dev/devServer.ts` (the dev dashboard's back end). |
@@ -89,7 +89,7 @@ any other import:
 | `src/ui` | all of `src` |
 | `src/dev` | all of `src` but `scenario` and `table` |
 | `bot` | the rules, `table` |
-| `server` | the rules, `scenario`, `game`, `table` |
+| `server` | the rules, `scenario`, `game`, `table`, `bot` |
 | `editor/core` | the rules, `i18n`, `scenario` (and `render/biomes.ts`, a table of colours) |
 | `editor/runtime` | the rules, `i18n`, `scenario`, `bot`, `editor/core` |
 
@@ -1051,7 +1051,7 @@ written quests never see it (the rules fingerprint is unchanged). The depths ans
 company's strength (`matchFoes`, at the start of every round, `FOE_MATCH`): a foe not met yet
 (unaware, on ground nobody has seen) gains 1 Body for each level of the living heroes' mean level
 above 1, at most 2; a foe already met never changes. The bot takes a talent when one
-is offered, else its class's stats in turn (`botGain`, `bot/bot.ts`).
+is offered, else its class's stats in turn (`botGain`, `bot/turn.ts`).
 The depths also answer the finds a company brings (`DELVE_ANSWER`, `content/elites.ts`, applied by
 `castQuest`): the more slots its heroes can fill, worn or carried, the more foes and the harder.
 `npx tsx scripts/dev/delveRun.ts [size] [floors] [seeds] [quests won] [rounds]` plays whole runs with
@@ -1113,8 +1113,14 @@ offers the program (`ui/screens/Together.tsx`, `lib/programs.ts`: the releases b
   order sent again after a cut line is played once. A device that comes back gets the whole table in one message.
   A player comes back by their device, by the number they chose (when sitting down or later, on the table's page:
   `ui/lan/Number.tsx`), or by the leader's yes.
-- **The company.** The four heroes always play, shared out between the players, and only a hero's player acts,
-  buys or chooses for them. What concerns everybody is put to a vote (`votes.ts`); the leader breaks a tie.
+- **The company.** The four heroes always play, and only a hero's player acts, buys or chooses for them. Players take
+  as many as they like; each has at least one once a quest begins. What concerns everybody is put to a vote (`votes.ts`); the leader breaks a tie.
+- **Companions** (`table/seats.ts`, `bot/companion.ts`, `server/companions.ts`). The host plays the heroes nobody
+  took, and those of a player gone for a minute (`LEND_AFTER`) until they are back. They act once the players have
+  had their turns, or before if somebody sends them ahead (*Companions first*, in a fight). They follow the nearest
+  player's hero, fight what is awake, heal and raise the fallen; doors, chests, searches and tools stay with the
+  players. At the camp the leader looks after them (`keeperOf`). `scripts/dev/companionWins.ts [seeds] [region]`
+  compares the wins of four players, two and one.
 - **What can be played**: the five lands, the Deep Vaults, today's vault and custom scenarios (a table is `at` its
   land's story or `at` a scenario, and can go from one to the other). Scenario files are added on the host's page.
 - **The host's page** (`ui/lan/Desk.tsx`) answers only to its own computer: tables, code, saves in and out, stop.

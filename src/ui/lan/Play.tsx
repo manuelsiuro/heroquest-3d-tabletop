@@ -16,8 +16,8 @@ import { hasCamp, isCampaign } from '../../scenario/run';
 import { chapterNow } from '../../table/plays';
 import type { Shown } from '../../table/protocol';
 import { stairs } from '../../table/room';
-import { playerOf } from '../../table/seats';
-import type { PlayerId } from '../../table/types';
+import { COMPANION, companionsAct, companionsOf, keeperOf, playerOf } from '../../table/seats';
+import type { PlayerId, Room } from '../../table/types';
 import { RoadScene } from '../camp/Road';
 import { Waiting } from '../camp/Waiting';
 import { useDevice } from '../components/device';
@@ -285,7 +285,7 @@ function TableWaits({ session, view, room, campaign, away, later, onLater }: Pro
   if (offer && !mine.includes(offer.hero))
     return (
       <p className="forge-ui f-plate pointer-events-none fixed left-1/2 z-40 w-max max-w-[calc(100vw-24px)] -translate-x-1/2 px-4 py-2 text-[#f0dcb4]" style={{ bottom: 'calc(var(--safe-bottom) + 16px)' }} role="status">
-        {t('lan.told.trinket', { name: nameOf(room, playerOf(room, offer.hero)) })}
+        {t('lan.told.trinket', { name: nameOf(room, keeperOf(room, offer.hero)) })}
       </p>
     );
   if (!offer && (road || (campaign.road && !away))) return <RoadScene key="road" campaign={road?.before ?? campaign} act={act} told={road?.told ?? null} onDone={session.roadRead} />;
@@ -298,6 +298,7 @@ function Board({ session, view, room, you, quest, marking, onMarked, onLog, onHe
   const { mark } = view;
   const Quest = useDevice() === 'hand' ? PadQuest : Quest3d;
   const by = (id: PlayerId | null) => {
+    if (id === COMPANION) return { name: t('lan.companion'), colour: '#b9ad98' };
     const p = room.players.find((x) => x.id === id);
     return p && { name: p.name, colour: COLOUR[p.colour] };
   };
@@ -309,6 +310,13 @@ function Board({ session, view, room, you, quest, marking, onMarked, onLog, onHe
     startGold: quest.startGold,
     mayUndo: room.quest?.undo === you,
     travelling: Boolean(room.quest?.travel),
+    ahead: (s) => {
+      const theirs = companionsOf(room);
+      const waits = s.heroes.filter((h) => theirs.includes(h.id) && onBoard(h) && !h.turn.done);
+      // (they go by themselves once the players have had their turns)
+      if (!waits.length || !mine.length || room.quest?.ahead === s.round || companionsAct(room as Room)) return null;
+      return () => void session.order({ o: 'ahead' });
+    },
     send: session.link.send.bind(session.link),
     ready: session.ready,
     shown: session.shown,
@@ -322,7 +330,10 @@ function Board({ session, view, room, you, quest, marking, onMarked, onLog, onHe
     onTalk: (talk) => session.link.say({ m: 'talk', talk }),
     talk: view.link.talk,
     waitsFor: (s) => {
-      const names = new Set(s.heroes.filter((h) => onBoard(h) && !h.turn.done && !mine.includes(h.id)).map((h) => nameOf(room, playerOf(room, h.id))));
+      const due = new Set(s.heroes.filter((h) => onBoard(h) && !h.turn.done && !mine.includes(h.id)).map((h) => playerOf(room, h.id)));
+      // (the companions wait for the players, not the other way round)
+      if (due.size > 1) due.delete(COMPANION);
+      const names = new Set([...due].map((id) => nameOf(room, id)));
       return names.size ? t('lan.waitFor', { names: [...names].join(', ') }) : t('lan.waitTable');
     },
   };

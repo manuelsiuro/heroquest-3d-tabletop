@@ -22,7 +22,7 @@ const OwnerMark = ({ name, colour }: { name: string; colour: string }) => (
   </span>
 );
 
-export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, onSelect, owner }: { /** Whose a hero is, at a table of several. */ owner?(id: HeroClass): { name: string; colour: string } | null;  state: GameState; busy: boolean; /** The foes' turn is playing: no hero is up. */ foes: boolean; plans: readonly FoePlan[]; onSelect(id: HeroClass): void }) {
+export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, onSelect, owner, onAhead }: { /** Sends the companions ahead of the players' heroes. */ onAhead?(): void; /** Whose a hero is, at a table of several. */ owner?(id: HeroClass): { name: string; colour: string } | null;  state: GameState; busy: boolean; /** The foes' turn is playing: no hero is up. */ foes: boolean; plans: readonly FoePlan[]; onSelect(id: HeroClass): void }) {
   useLang();
   const { peaceful } = questOf(s);
   // whom a boss's announced move would catch at the end of this round
@@ -151,6 +151,12 @@ export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, 
           </button>
         );
       })}
+      {onAhead && (
+        <button className="f-btn anim-rise pointer-events-auto !min-h-11 self-start !px-2.5 !text-[0.8rem] whitespace-nowrap" onClick={onAhead} title={t('hud.ahead.title')} aria-label={t('hud.ahead')}>
+          <Icon name="swords" size={16} />
+          <span className="hidden sm:inline">{t('hud.ahead')}</span>
+        </button>
+      )}
     </nav>
   );
 });
