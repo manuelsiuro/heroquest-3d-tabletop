@@ -1567,6 +1567,7 @@ export const en = {
   'help.controls.keys': 'Keyboard shortcuts',
   'help.key.heroes': 'Select a hero',
   'help.key.roll': 'Roll movement',
+  'help.key.undo': 'Take back the last move',
   'help.key.attack': 'Attack',
   'help.key.spells': 'Spells',
   'help.key.skill': 'Use the hero’s skill',

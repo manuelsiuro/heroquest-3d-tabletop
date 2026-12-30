@@ -1,6 +1,6 @@
 // The quill that opens the logbook, wherever a company is: with its mark when something new was written, and its key.
 import { keyLabel, t } from '../../i18n';
-import { useWindowKeys } from '../components/hooks';
+import { inFieldOrDialog, useWindowKeys } from '../components/hooks';
 import { Icon } from '../forge/icons';
 import { NewDot } from '../forge/grade';
 import { KEYS, keyOf } from '../hud/keys';
@@ -13,8 +13,7 @@ export interface LogOpener {
 
 export function LogButton({ unread, onOpen, disabled, className = '' }: LogOpener & { disabled?: boolean; className?: string }) {
   useWindowKeys((e) => {
-    if (e.code !== KEYS.log[0] || e.repeat || e.metaKey || e.ctrlKey || e.altKey || disabled) return;
-    if ((e.target instanceof HTMLElement && e.target.closest('input,textarea,select')) || document.querySelector('[role="dialog"]:not([data-ask])')) return;
+    if (e.code !== KEYS.log[0] || e.repeat || e.metaKey || e.ctrlKey || e.altKey || disabled || inFieldOrDialog(e)) return;
     e.preventDefault();
     onOpen();
   });

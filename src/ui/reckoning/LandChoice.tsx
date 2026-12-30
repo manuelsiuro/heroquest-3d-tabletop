@@ -3,6 +3,7 @@ import { useRef, type CSSProperties } from 'react';
 import { REGION_IDS, type RegionId } from '../../content/world/region';
 import { audio } from '../../game/audio';
 import { t } from '../../i18n';
+import { arrowStep } from '../components/hooks';
 import { Icon } from '../forge/icons';
 import { LAND_LOOK, landName, landPicture } from '../lands';
 
@@ -13,7 +14,7 @@ export function LandChoice({ land, here, onPick }: { land: RegionId; /** The lan
     onPick(id);
   };
   const step = (e: React.KeyboardEvent) => {
-    const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    const d = arrowStep(e.key);
     if (!d) return;
     e.preventDefault();
     const at = (REGION_IDS.indexOf(land) + d + REGION_IDS.length) % REGION_IDS.length;

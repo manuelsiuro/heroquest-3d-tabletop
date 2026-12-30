@@ -1553,6 +1553,7 @@ const raw: Record<Key, string> = {
   'help.controls.keys': 'Raccourcis clavier',
   'help.key.heroes': 'Choisir un héros',
   'help.key.roll': 'Lancer le dé',
+  'help.key.undo': 'Annuler le dernier déplacement',
   'help.key.attack': 'Attaquer',
   'help.key.spells': 'Sorts',
   'help.key.skill': 'Utiliser la compétence de classe',

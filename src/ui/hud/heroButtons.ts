@@ -155,7 +155,7 @@ export function heroButtons(s: GameState, h: HeroState, canUndo: boolean): Btn[]
       label: t('act.undo'),
       short: t('act.undo'),
       tip: t('tip.undo'),
-      code: 'KeyZ',
+      code: keyOf('undo'),
       enabled: canUndo,
       show: canUndo,
     },

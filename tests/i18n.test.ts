@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { en } from '../src/i18n/en';
 import { fr } from '../src/i18n/fr';
 import { LANGS, setLang, t } from '../src/i18n';
@@ -58,6 +58,24 @@ describe('i18n', () => {
     expect(t('hud.steps', { n: 0 }, 'en')).toBe('0 steps left');
     expect(t('hud.steps', { n: 0 }, 'fr')).toBe('0 case restante');
     expect(t('hud.steps', { n: 3 }, 'fr')).toBe('3 cases restantes');
+  });
+
+  it('a language is spoken once its words are here, and the last one asked for stays', async () => {
+    vi.resetModules();
+    const fresh = await import('../src/i18n');
+    await fresh.setLang('en');
+    const coming = fresh.setLang('fr');
+    // (a screen that works out its words for "fr" now would keep them in English)
+    expect(fresh.getLang()).toBe('en');
+    await coming;
+    expect([fresh.getLang(), fresh.t('act.undo')]).toEqual(['fr', fr['act.undo']]);
+
+    vi.resetModules();
+    const again = await import('../src/i18n');
+    const late = again.setLang('fr');
+    await again.setLang('en');
+    await late;
+    expect(again.getLang()).toBe('en');
   });
 
   it('event, spell and item texts get every number they show', () => {

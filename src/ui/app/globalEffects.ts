@@ -8,7 +8,10 @@ import { setLang } from '../../i18n';
 
 /** Each setting's global effect runs only when that setting changes. */
 export function useSettingsAtWork(settings: Settings) {
-  useEffect(() => setLang(settings.lang), [settings.lang]);
+  useEffect(() => {
+    // (its words out of reach, offline: the language stays as it is)
+    setLang(settings.lang).catch(() => {});
+  }, [settings.lang]);
   useEffect(() => {
     audio.setVolumes(settings.music, settings.sfx, settings.muted);
   }, [settings.music, settings.sfx, settings.muted]);

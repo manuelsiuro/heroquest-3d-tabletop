@@ -173,10 +173,14 @@ export function Game(props: {
   useEffect(() => {
     if (wall && busy) setIntro(false);
   }, [wall, busy, setIntro]);
-  // the eyes are on the shared screen: a phone says by itself that it is its player's turn (iPhones cannot)
+  // the eyes are on the shared screen: a phone says by itself that it is its player's turn (iPhones cannot),
+  // once a round: `busy` comes and goes with every step at the table
   const calls = device === 'hand' && !quest.peaceful && h !== null && !busy;
+  const calledFor = useRef<number | null>(null);
   useEffect(() => {
-    if (calls) navigator.vibrate?.(70);
+    if (!calls || calledFor.current === s.round) return;
+    calledFor.current = s.round;
+    navigator.vibrate?.(70);
   }, [calls, s.round]);
   // into a village: the view opens on the company and the villager nearest to it
   useEffect(() => {

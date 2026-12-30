@@ -5,6 +5,7 @@
 export const KEYS = {
   heroes: ['Digit1', 'Digit2', 'Digit3', 'Digit4'],
   roll: ['KeyR'],
+  undo: ['KeyZ'],
   attack: ['KeyF'],
   skill: ['KeyQ'],
   guard: ['KeyS'],

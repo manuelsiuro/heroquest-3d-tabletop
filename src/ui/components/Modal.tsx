@@ -1,10 +1,15 @@
 import { ReactNode, useEffect, useRef } from 'react';
 import { useLang, t } from '../../i18n';
 import { Icon } from '../forge/icons';
+import { inField } from './hooks';
 
 /** Whether a key press is the dialog's own key: pressed anew (not still held from opening it), and alone. */
 export const closesOn = (e: Pick<KeyboardEvent, 'code' | 'repeat' | 'metaKey' | 'ctrlKey' | 'altKey'>, closeKey?: string): boolean =>
   closeKey !== undefined && e.code === closeKey && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey;
+
+/** What Tab can stop on in a dialog: a list that Help's search has put away, or a hidden file field, cannot take the focus. */
+export const tabStops = (el: ParentNode): HTMLElement[] =>
+  [...el.querySelectorAll<HTMLElement>('button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]')].filter((x) => x.tabIndex >= 0 && x.getClientRects().length > 0);
 
 /** Accessible dialog: traps focus, closes on Escape, returns focus to the opener. */
 export function Modal({
@@ -41,7 +46,7 @@ export function Modal({
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     const el = ref.current!;
-    const first = el.querySelector<HTMLElement>('[data-autofocus]') ?? el.querySelector<HTMLElement>('button, [href], input, select, [tabindex]:not([tabindex="-1"])');
+    const first = el.querySelector<HTMLElement>('[data-autofocus]') ?? tabStops(el)[0];
     first?.focus();
     const onKey = (e: KeyboardEvent) => {
       // a dialog opened over this one takes the keys
@@ -52,7 +57,7 @@ export function Modal({
         closeRef.current();
         return;
       }
-      if (closesOn(e, closeKey) && closeRef.current) {
+      if (closesOn(e, closeKey) && closeRef.current && !inField(e)) {
         e.preventDefault();
         closeRef.current();
         return;
@@ -74,7 +79,7 @@ export function Modal({
         return;
       }
       if (e.key === 'Tab') {
-        const items = [...el.querySelectorAll<HTMLElement>('button:not(:disabled), [href], input, select, [tabindex]:not([tabindex="-1"])')];
+        const items = tabStops(el);
         // (a question to the company lies over every dialog: the keys come to it after the dialog's own)
         const over = [...document.querySelectorAll<HTMLElement>('[data-over]:not([inert]) button')];
         if (!items.length) return;

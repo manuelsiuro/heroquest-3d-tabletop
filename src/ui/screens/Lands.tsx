@@ -8,7 +8,7 @@ import { loadBook } from '../../game/book';
 import { listSaveSlots } from '../../game/saves';
 import { t, useLang } from '../../i18n';
 import { Confirm, Modal } from '../components/Modal';
-import { inFieldOrDialog, useWindowKeys } from '../components/hooks';
+import { arrowStep, inFieldOrDialog, useWindowKeys } from '../components/hooks';
 import { Icon } from '../forge/icons';
 import { ScreenHeader } from '../forge/screen';
 import { LAND_LOOK, landName, landPicture } from '../lands';
@@ -51,7 +51,7 @@ export function LandsScreen({ active, chosen, onNext, onBack }: {
   };
   useWindowKeys((e) => {
     if (inFieldOrDialog(e)) return;
-    const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    const d = arrowStep(e.key);
     if (d) {
       e.preventDefault();
       const at = (REGION_IDS.indexOf(land) + d + REGION_IDS.length) % REGION_IDS.length;

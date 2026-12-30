@@ -48,6 +48,8 @@ export function removeI18nOverlayKeys(keys: Iterable<string>) {
 }
 
 let lang: Lang = detectLang();
+/** The language asked for last: its words may still be on their way. */
+let wanted: Lang = lang;
 let revision = 0;
 const listeners = new Set<() => void>();
 
@@ -88,12 +90,22 @@ export function ensureLang(l: Lang = lang): Promise<void> {
   return p;
 }
 
-export function setLang(next: Lang | 'auto') {
+/**
+ * Speaks another language, once its words are here: until then nothing on screen changes (what is
+ * worked out for a language would else keep the English words it was given meanwhile). It fails where they cannot be loaded.
+ */
+export function setLang(next: Lang | 'auto'): Promise<void> {
   const l = LANGS.includes(next as Lang) ? (next as Lang) : detectLang();
+  wanted = l;
+  if (!TABLES[l]) return ensureLang(l).then(() => (wanted === l ? speak(l) : undefined));
+  speak(l);
+  return Promise.resolve();
+}
+
+function speak(l: Lang) {
   const changed = l !== lang;
   lang = l;
   if (typeof document !== 'undefined') document.documentElement.lang = l;
-  if (!TABLES[l]) void ensureLang(l);
   if (changed) notify();
 }
 

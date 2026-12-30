@@ -6,6 +6,7 @@ import { endingKey, wayKey } from '../../content/world/regions/keys';
 import { useVoice } from '../../game/voice';
 import { landKey, t, useLang } from '../../i18n';
 import { audio } from '../../game/audio';
+import { arrowStep } from '../components/hooks';
 import { Icon } from '../forge/icons';
 import { ScreenHeader } from '../forge/screen';
 import { TraderPortrait } from '../market/Trader';
@@ -29,7 +30,7 @@ export function LastChoice({ land, onDecide, onLater }: { land: RegionDef; onDec
     setWay(w);
   };
   const step = (e: React.KeyboardEvent) => {
-    const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    const d = arrowStep(e.key);
     if (!d) return;
     e.preventDefault();
     const at = (Math.max(0, ways.findIndex((w) => w.id === way)) + d + ways.length) % ways.length;

@@ -168,7 +168,7 @@ export function ValeScreen(props: {
   const doings = doingsAt(c, sel, { here, walking, trip, again, board, onward: story && why && story.at !== sel ? { at: story.at, why } : null }, { look: pick, setOut: moveOn, play: props.onPlay, trade: props.onMarket, change, sleep });
 
   useWindowKeys((e) => {
-    if (inFieldOrDialog(e) || document.querySelector('[role=dialog]') || walking || meeting) return;
+    if (inFieldOrDialog(e) || walking || meeting) return;
     const arrow = ARROWS[e.key];
     if (arrow) {
       const to = names.current?.toward(sel, ...arrow);

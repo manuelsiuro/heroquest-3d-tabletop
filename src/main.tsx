@@ -7,7 +7,7 @@ import { registerServiceWorker } from './ui/pwa';
 import { getSettings } from './game/settings';
 import { dropOldSaves } from './game/saves';
 import { servedByHost } from './ui/lan/served';
-import { ensureLang, getLang, loadKeyboardLayout, setLang } from './i18n';
+import { loadKeyboardLayout, setLang } from './i18n';
 import { installForge } from './ui/forge/textures';
 
 /** The game of a table of several: only on a page that its host serves. Each is loaded without the other, for a phone beside a shared screen needs no 3D. */
@@ -18,12 +18,11 @@ const Page = lazy(() => game);
 (window as unknown as { __ashenRest?: Promise<unknown> }).__ashenRest = game;
 
 dropOldSaves();
-setLang(getSettings().lang);
-document.documentElement.lang = getLang();
+const words = setLang(getSettings().lang);
 void loadKeyboardLayout();
 installForge();
 
-void Promise.all([ensureLang(getLang()), game]).then(() => {
+void Promise.all([words, game]).then(() => {
   createRoot(document.getElementById('root')!).render(
     <Suspense fallback={null}>
       <Page />

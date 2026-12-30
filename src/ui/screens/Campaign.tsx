@@ -16,7 +16,7 @@ import { ChoicesButton } from '../camp/ChoicesButton';
 import { QuestChips, QuestList } from '../camp/QuestPicker';
 import { QuestSheet } from '../camp/QuestSheet';
 import { untried } from '../camp/untried';
-import { inFieldOrDialog, useWindowKeys } from '../components/hooks';
+import { arrowStep, inFieldOrDialog, useWindowKeys } from '../components/hooks';
 import { Icon } from '../forge/icons';
 import { ScreenHeader } from '../forge/screen';
 import { landName, storyKicker, storyName } from '../lands';
@@ -74,7 +74,7 @@ export function CampaignScreen(props: {
   };
   useWindowKeys((e) => {
     if (inFieldOrDialog(e)) return;
-    const d = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
+    const d = arrowStep(e.key);
     if (!d) return;
     e.preventDefault();
     choose(chapters[Math.min(chapters.length - 1, Math.max(0, idx + d))].id);
