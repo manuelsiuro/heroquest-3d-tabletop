@@ -93,6 +93,8 @@ const LOCATORS: readonly Locator[] = [
   scenery,
   (_, message) => (message === 'a peaceful place has foes' ? { fixId: 'peaceful-rules', fixLabel: 'Take the foes away' } : null),
   byNumber(/\b(?:door|portcullis|illusory\s+wall|rune\s+door)\s+(?:d)?(\d+)\b/i, 'door', (q) => q.doors),
+  // the boss itself: its lair is set in its card
+  byId(/\blair of (\S+)/, 'monster', (q) => q.monsters),
   byId(/\bmonster\s+(?:m(?=\d))?([^\s:]+)/i, 'monster', (q) => q.monsters, true),
   chest,
   byNumber(/\bfurniture\s+(\d+)\b/i, 'furniture', (q) => q.furniture),

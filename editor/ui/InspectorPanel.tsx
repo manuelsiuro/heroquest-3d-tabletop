@@ -1,14 +1,16 @@
 // Right tabbed Inspector dock: Inspect | Outline | Quest | Events | Cast | Scenario.
 
 import type { ReactNode } from 'react';
+import { FOLK_IDS } from '../../src/content/world/folk';
+import { FOLK_CATALOG } from '../core/catalog';
 import { INSPECTOR_TABS, type InspectorTab } from '../core/lastPlace';
-import { moveCompanion, moveExit, moveStart } from '../core/ops';
+import { moveCompanion, moveExit, moveStart, setCompanionFigure } from '../core/ops';
 import type { Selection } from '../core/types';
 import { isOpenAir } from '../runtime/previewCatalog';
 import { ChestCard } from './inspector/ChestCard';
 import { DoorCard } from './inspector/DoorCard';
 import { EventsTab } from './inspector/EventsTab';
-import type { EditQuest, InspectorTools } from './inspector/fields';
+import { type EditQuest, type InspectorTools, OptionalSelectField } from './inspector/fields';
 import { NoneCard, RoomCard, TileCard } from './inspector/mapCards';
 import { AreaCard, ManyCard, RoomTools, type RunCommand } from './inspector/ManyCard';
 import { MonsterCard } from './inspector/MonsterCard';
@@ -18,6 +20,8 @@ import { QuestTab } from './inspector/QuestTab';
 import { ScenarioTab, type ScenarioTabProps } from './inspector/ScenarioTab';
 import { SidequestCard } from './inspector/SidequestCard';
 import { titleOf, type CommandId } from './shortcuts';
+
+const COMPANION_FIGURES = [['captive', 'A captive'], ['lad', 'A lad'], ...FOLK_IDS.map((id) => [id, FOLK_CATALOG[id].label] as const)] as const;
 
 const TAB_KEYS: Record<InspectorTab, CommandId> = { inspect: 'inspector', outline: 'outline', quest: 'questTab', events: 'eventsTab', cast: 'castTab', scenario: 'scenarioTab' };
 
@@ -74,7 +78,11 @@ function InspectTab({ pack, chapterIndex, selection, edit, editChapter, onStory,
     case 'exit':
       return <MarkerCard title={isOpenAir(q.biome) ? 'Way Out' : 'Exit Stair'} q={q} at={q.exit} onMove={(x, y) => edit((q) => moveExit(q, x, y))} onDelete={tools.onDelete} />;
     case 'companion':
-      return <MarkerCard title="Companion / Prisoner" q={q} at={q.companion && [q.companion.x, q.companion.y]} onMove={(x, y) => edit((q) => moveCompanion(q, x, y))} onDelete={tools.onDelete} />;
+      return (
+        <MarkerCard title="Companion / Prisoner" q={q} at={q.companion && [q.companion.x, q.companion.y]} onMove={(x, y) => edit((q) => moveCompanion(q, x, y))} onDelete={tools.onDelete}>
+          <OptionalSelectField label="Who it is to look at" none="(the usual one)" value={q.companion?.figure} options={COMPANION_FIGURES} onChange={(figure) => edit((q) => setCompanionFigure(q, figure))} />
+        </MarkerCard>
+      );
     default: {
       const Card = CARDS[selection.kind];
       // The key: a field half typed in never passes to the next object

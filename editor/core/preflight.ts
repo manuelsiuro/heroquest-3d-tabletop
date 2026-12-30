@@ -5,6 +5,7 @@ import { checkConditions } from './conditions';
 import { mapSize } from './grid';
 import { parseScenario } from '../../src/scenario/parseScenario';
 import { packStats } from './stats';
+import { usedKeys } from './textTable';
 import type { EditorIssue } from './types';
 import type { LocaleText, QuestLocalization, ScenarioChapter, ScenarioPack } from '../../src/scenario/pack';
 import { computeReachability, diagnoseChapter } from './validate';
@@ -94,11 +95,12 @@ const packTexts = (p: ScenarioPack): CheckItem[] => [
 
 /** The texts the quest asks for, and those begun in one language only. */
 function missingTexts({ quest: q, i18n }: ScenarioChapter): CheckItem[] {
+  const used = usedKeys(q);
   const asked: Partial<Record<keyof QuestLocalization, Set<string>>> = {
-    bosses: new Set(q.monsters.flatMap((m) => m.name ?? [])),
-    relics: new Set([...(q.objective.kind === 'retrieve' ? [q.objective.relic] : []), ...q.chests.flatMap((c) => c.relic ?? [])]),
-    messages: new Set((q.triggers ?? []).flatMap((t) => t.message ?? [])),
-    captives: new Set((q.sidequests ?? []).flatMap((s) => s.captive ?? [])),
+    bosses: new Set(used.boss),
+    relics: new Set(used.relic),
+    messages: new Set(used.message),
+    captives: new Set(used.captive),
     talks: new Set([
       ...(q.folk ?? []).flatMap((f) => f.name ?? []),
       ...Object.entries(q.talks ?? {}).flatMap(([folk, nodes]) => nodes.map((n) => `talk.${folk}.${n.id}`)),

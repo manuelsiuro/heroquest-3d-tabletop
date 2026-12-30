@@ -4,7 +4,7 @@
 
 import { FOLK_IDS } from '../../src/content/world/folk';
 import type { QuestDef } from '../../src/engine/types';
-import { isBlank, talkKeys } from '../../src/scenario/chapterTexts';
+import { bossLines, isBlank, talkKeys } from '../../src/scenario/chapterTexts';
 import { gameText } from './gameText';
 import { BLANK, setTalkText } from './talks';
 import type { LocaleText, QuestLocalization, ScenarioChapter, ScenarioPack } from '../../src/scenario/pack';
@@ -38,7 +38,8 @@ const present = (list: Array<string | undefined>) => [...new Set(list.filter((x)
 
 /** The names and messages a quest refers to, by the record of the texts they belong in. */
 export const usedKeys = (q: QuestDef): Record<RecordKind, string[]> => ({
-  boss: present(q.monsters.map((m) => m.name)),
+  // (the game has common words for a second act, none for a lair)
+  boss: present([...q.monsters.map((m) => m.name), ...q.monsters.map((m) => (m.name && m.lair ? bossLines(m.name).lair : undefined))]),
   relic: present([q.objective.kind === 'retrieve' ? q.objective.relic : undefined, ...q.chests.map((c) => c.relic), ...(q.sidequests ?? []).map((s) => s.relic)]),
   message: present((q.triggers ?? []).map((t) => t.message)),
   captive: present((q.sidequests ?? []).map((s) => s.captive)),
@@ -49,7 +50,8 @@ export const usedKeys = (q: QuestDef): Record<RecordKind, string[]> => ({
 /** A text beside a used one that the game would also show: a boss's second wind, a message in this quest's words, a champion's name. */
 const alsoUsed = (q: QuestDef, kind: RecordKind, key: string, used: string[]) =>
   (kind === 'champion' && q.monsters.some((m) => m.name === `champion.${key}`)) ||
-  (kind === 'boss' && key.endsWith('.phase') && used.includes(key.slice(0, -'.phase'.length))) || (kind === 'message' && key.endsWith(`.${q.id}`) && used.includes(key.slice(0, -q.id.length - 1)));
+  (kind === 'boss' && used.some((name) => bossLines(name).phase === key)) ||
+  (kind === 'message' && key.endsWith(`.${q.id}`) && used.includes(key.slice(0, -q.id.length - 1)));
 
 export const hasBoss = (q: QuestDef) => q.monsters.some((m) => m.boss);
 

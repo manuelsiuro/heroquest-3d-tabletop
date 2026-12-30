@@ -392,6 +392,18 @@ export function rebuild(q: QuestDef, change: (kind: ObjectKind, o: unknown, inde
 export const trimmed = (row: KindRow<unknown>, o: unknown, stays: (x: number, y: number) => boolean): unknown =>
   row.trim ? row.trim(o, stays) : row.tiles(o).every(([x, y]) => stays(x, y)) ? o : null;
 
+/** The bosses' lairs, which go with the tiles under them and not with the boss; one that `at` gives no place is gone. */
+export function lairsMoved(q: QuestDef, at: (x: number, y: number) => Tile | null): QuestDef {
+  if (!q.monsters.some((m) => m.lair)) return q;
+  const monsters = q.monsters.map((m) => {
+    if (!m.lair) return m;
+    const { lair, ...rest } = m;
+    const to = at(...lair);
+    return to ? { ...rest, lair: to } : rest;
+  });
+  return { ...q, monsters };
+}
+
 /**
  * The whole map laid out anew on w×h tiles: rows, terrain and objects; what falls off the edge is lost.
  * `piece`: a piece cut out of a map, whose doors may lead out of it.
@@ -411,9 +423,13 @@ export function turnMap(q: QuestDef, t: Turn, w: number, h: number, piece = fals
     if (inside(nx, ny)) ground.set(`${nx},${ny}`, type);
   }
   const laid = withTerrain({ ...q, map: rows.map((r) => r.join('')) }, ground, w, h);
-  return rebuild(laid, (kind, o, _, row) => {
+  const moved = rebuild(laid, (kind, o, _, row) => {
     const next = row.turned(o, t);
     return piece && kind === 'door' ? (row.tiles(next).some(([x, y]) => inside(x, y)) ? next : null) : trimmed(row, next, inside);
+  });
+  return lairsMoved(moved, (x, y) => {
+    const to = t.at(x, y);
+    return inside(...to) && laid.map[to[1]][to[0]] !== ' ' ? to : null;
   });
 }
 

@@ -6,6 +6,9 @@ import type { LocaleText, QuestLocalization, ScenarioChapter } from './pack';
 
 export const isBlank = (v: LocaleText | undefined): boolean => !v?.en.trim() && !v?.fr.trim();
 
+/** The keys of what a boss named so says beside its name: as its second act begins, and as it goes to its lair. */
+export const bossLines = (name: string): { phase: string; lair: string } => ({ phase: `${name}.phase`, lair: `${name}.lair` });
+
 /** Every text of a chapter passed through `f`. */
 export function mapTexts(i18n: QuestLocalization, f: (v: LocaleText) => LocaleText): QuestLocalization {
   const all = (rec: Record<string, LocaleText>) => Object.fromEntries(Object.entries(rec).map(([k, v]) => [k, f(v)]));

@@ -39,7 +39,6 @@ export interface Placed {
   index: number;
 }
 
-/** Puts an object in its list, in place of the one at `at`; below zero, at the end. */
 /** Puts an object in its kind's list, in place of the one at `at` (-1: at the end). */
 export function putObject(q: QuestDef, kind: ObjectKind, at: number, o: object): Placed {
   const list = [...KINDS[kind].list(q)];
@@ -164,7 +163,7 @@ export function placeMonster(
 
 export function updateMonster(q: QuestDef, index: number, patch: Partial<MonsterPlacement>): QuestDef {
   if (!q.monsters[index]) return q;
-  const next = tidy({ ...q.monsters[index], ...patch }, ['id', 'name', 'boss', 'phase2Summon', 'move', 'move2', 'key', 'fixed', 'awake', 'band'], ['body', 'atk', 'def', 'phase2At']);
+  const next = tidy({ ...q.monsters[index], ...patch }, ['id', 'name', 'boss', 'phase2Summon', 'move', 'move2', 'key', 'fixed', 'awake', 'band'], ['body', 'atk', 'def', 'phase2At', 'lair']);
   return putObject(q, 'monster', index, next).quest;
 }
 
@@ -396,6 +395,11 @@ export function moveCompanion(q: QuestDef, x: number, y: number): QuestDef {
   if (!isValidFloorTile(q, x, y)) return q;
   const sidequests = q.sidequests?.map((sq) => (sq.kind === 'rescue' ? { ...sq, x, y } : sq));
   return { ...q, companion: { ...q.companion, x, y }, ...(sidequests ? { sidequests } : {}) };
+}
+
+/** Whom the companion looks like; undefined: the usual one. */
+export function setCompanionFigure(q: QuestDef, figure: NonNullable<QuestDef['companion']>['figure']): QuestDef {
+  return q.companion ? { ...q, companion: { x: q.companion.x, y: q.companion.y, ...(figure && { figure }) } } : q;
 }
 
 /** Places the exit, or removes it when it is there already. */

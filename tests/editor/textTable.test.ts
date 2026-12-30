@@ -40,6 +40,18 @@ describe('the table of texts', () => {
     expect([count, textRows(clean).some((r) => r.unused)]).toEqual([2, false]);
   });
 
+  it('asks for what a boss with a lair says when it goes there', () => {
+    const pack = storyPack();
+    const [c] = pack.chapters;
+    const boss = c.quest.monsters.find((m) => m.name === 'boss.ferry.toll')!;
+    Object.assign(boss, { boss: true, phase2At: 2, lair: [boss.x, boss.y] });
+    const key = 'boss.ferry.toll.lair';
+    const asked = () => diagnoseChapter(c, pack).filter((i) => i.message.includes(key)).length;
+    expect([textRows(pack).filter(lacks).map((r) => r.key), asked()]).toEqual([[key], 1]);
+    c.i18n.bosses[key] = { en: 'Down it goes.', fr: 'Il plonge.' };
+    expect([textRows(pack).filter(lacks), asked(), dropUnused(pack).count]).toEqual([[], 0, 0]);
+  });
+
   it('writes a text where it belongs', () => {
     const v = { en: 'E', fr: 'F' };
     for (const r of textRows(storyPack())) expect(textRows(setRowText(storyPack(), r, v)).find((x) => rowId(x) === rowId(r))!.value, rowId(r)).toEqual(v);

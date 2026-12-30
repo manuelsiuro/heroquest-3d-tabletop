@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { memoryStorage } from '../helpers';
 import { listScenarios } from '../../src/scenario/customScenarios';
 import { getBundledScenarios } from '../../src/scenario/bundled';
@@ -66,6 +66,12 @@ describe('editor/core/storage', () => {
     const res = upsertLibraryPack({ ...createBlankScenario(), id: 'mine' });
     expect(res.ok).toBe(false);
     expect(res.packs).toHaveLength(getBundledScenarios().length);
+  });
+
+  it('says so when the browser gives no storage at all', () => {
+    vi.stubGlobal('localStorage', undefined);
+    expect(saveActiveScenario(createBlankScenario())).toBe(false);
+    vi.unstubAllGlobals();
   });
 
   it('offers the player no unfinished scenario', () => {

@@ -1,5 +1,6 @@
 // The Inspector's cards for the other things on the map.
 
+import type { ReactNode } from 'react';
 import { questDepth } from '../../../src/content/depth';
 import { TRADER_IDS, TRADERS } from '../../../src/content/traders';
 import { KEY_COLORS, PIECE_TYPES, type QuestDef } from '../../../src/engine/types';
@@ -151,12 +152,13 @@ export function KeyCard({ q, index, edit, tools }: CardProps) {
 }
 
 /** The start tiles, the exit and the companion: a place on the map, and nothing more. */
-export function MarkerCard({ title, q, at, onMove, onDelete }: { title: string; q: QuestDef; at: readonly [number, number] | undefined; onMove(x: number, y: number): void; onDelete?(): void }) {
+export function MarkerCard({ title, q, at, onMove, onDelete, children }: { title: string; q: QuestDef; at: readonly [number, number] | undefined; onMove(x: number, y: number): void; onDelete?(): void; children?: ReactNode }) {
   if (!at) return null;
   return (
     <div className="ed-card">
       {onDelete ? <ObjectHead title={title} onDelete={onDelete} /> : <div className="ed-card-title">{title}</div>}
       <CoordRow q={q} x={at[0]} y={at[1]} onMove={onMove} />
+      {children}
     </div>
   );
 }

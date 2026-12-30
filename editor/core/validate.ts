@@ -13,6 +13,7 @@ import { fillStarts, pruneUnusedThemes, usedRoomLetters } from './grid';
 import { FOLK_CATALOG, habitatFits, HABITAT_LABELS, HABITAT_MIN_KINDS } from './catalog';
 import { entityAtTile, updateQuestSettings, updateTrader } from './ops';
 import { diagnoseTalks } from './talks';
+import { usedKeys } from './textTable';
 import { factsBefore } from './facts';
 import { frenchFixed, hasFrenchTypographyIssue } from './french';
 import { locateError } from './locateError';
@@ -80,7 +81,7 @@ function ruleIssues(q: QuestDef, { error, warn }: Report): void {
   checkDups('monster', q.monsters);
   checkDups('chest', q.chests);
   checkDups('prop', q.props ?? []);
-  checkDups('trigger', q.triggers ?? []);
+  // (triggers: the engine says so itself)
 
   const altars = (q.props ?? []).filter((p) => p.type === 'ward_altar').length;
   if (q.objective.kind === 'seal' && altars === 0) error('Seal objective requires at least one ward_altar prop (shrines do not count).');
@@ -155,17 +156,17 @@ function textIssues(chapter: ScenarioChapter, { text }: Report): void {
     text('French text uses straight apostrophes or plain spaces before !?;:.', { fixId: 'fix-fr-typography', fixLabel: 'Fix FR typography' });
 
   /** What the quest names must have its words. */
-  const named = (what: string, key: string | undefined, texts: Record<string, LocaleText> | undefined) => {
-    if (key && !texts?.[key]?.en) text(`Missing i18n entry for ${what} "${key}".`, find(key));
+  const used = usedKeys(q);
+  const named = (what: string, keys: readonly string[], texts: Record<string, LocaleText> | undefined) => {
+    for (const key of keys) if (!texts?.[key]?.en) text(`Missing i18n entry for ${what} "${key}".`, find(key));
   };
-  for (const m of q.monsters) named('boss name', m.name, i18n.bosses);
+  named('boss text', used.boss, i18n.bosses);
   q.folk?.forEach((f, index) => {
     if (f.name && !i18n.talks?.[f.name]?.en) text(`Missing text for the villager name "${f.name}".`, { selection: { kind: 'folk', index } });
   });
-  if (q.objective.kind === 'retrieve') named('objective relic', q.objective.relic, i18n.relics);
-  for (const c of q.chests) named('chest relic', c.relic, i18n.relics);
-  for (const tr of q.triggers ?? []) named('trigger message', tr.message, i18n.messages);
-  for (const sq of q.sidequests ?? []) named('captive', sq.captive, i18n.captives);
+  named('relic', used.relic, i18n.relics);
+  named('trigger message', used.message, i18n.messages);
+  named('captive', used.captive, i18n.captives);
 }
 
 /** `pack`: the scenario it is a chapter of, whose other chapters give facts its people may ask for. */

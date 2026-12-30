@@ -2,6 +2,7 @@
 
 import type { FolkId } from '../../src/content/world/folk';
 import { KEY_COLORS, type FolkDef, type KeyColor, type QuestDef } from '../../src/engine/types';
+import { bossLines } from '../../src/scenario/chapterTexts';
 import type { LocaleText } from '../../src/scenario/pack';
 import type { Fragment, TextTable } from './fragment';
 import { ensureUniqueId } from './grid';
@@ -129,14 +130,21 @@ export function freeNames(q: QuestDef, i18n: Texts, f: Fragment, notes: string[]
         if (!name) return v;
         const key = textKey('talks', name);
         const title = f.texts.talks?.[`${name}.title`];
-        if (title && !i18n.talks?.[`${key}.title`]) texts.talks = { ...texts.talks, [`${key}.title`]: title };
+        if (title && !i18n.talks?.[`${key}.title`]) texts.talks = { ...i18n.talks, ...texts.talks, [`${key}.title`]: title };
         return { ...v, name: key };
       }
       case 'monster': {
         const m = keys.withKey(o as QuestDef['monsters'][number]);
         const champion = m.id !== undefined && m.name === `champion.${m.id}`;
         const id = m.id && ids.monster.get(m.id);
-        return { ...m, ...(id ? { id } : {}), ...(m.name ? { name: champion ? `champion.${id}` : textKey('bosses', m.name) } : {}) };
+        if (!m.name) return { ...m, ...(id ? { id } : {}) };
+        const name = champion ? `champion.${id}` : textKey('bosses', m.name);
+        const [from, to] = [bossLines(m.name), bossLines(name)];
+        for (const line of ['phase', 'lair'] as const) {
+          const text = f.texts.bosses?.[from[line]];
+          if (text && !i18n.bosses?.[to[line]]) texts.bosses = { ...i18n.bosses, ...texts.bosses, [to[line]]: text };
+        }
+        return { ...m, ...(id ? { id } : {}), name };
       }
       case 'chest': {
         const ch = keys.withKey(o as QuestDef['chests'][number]);

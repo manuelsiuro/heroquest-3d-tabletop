@@ -4,6 +4,7 @@ import { QUESTS, questById } from '../../src/content/quests';
 import { en } from '../../src/i18n/en';
 import { fr } from '../../src/i18n/fr';
 import { createBlankChapter } from '../../editor/core/grid';
+import { placeMonster, updateMonster } from '../../editor/core/ops';
 import {
   applyQuickFix,
   computeReachability,
@@ -13,6 +14,15 @@ import { fixFrenchTypography, hasFrenchTypographyIssue } from '../../editor/core
 import { registerEditorQuest } from '../../editor/runtime/questRegistry';
 
 describe('editor/core/validate & runtime registry', () => {
+  it('points at the boss whose lair is not on the floor', () => {
+    const ch = createBlankChapter();
+    const q = placeMonster(ch.quest, 13, 5, 'orc', { boss: true }).quest;
+    const index = q.monsters.length - 1;
+    const issue = diagnoseChapter({ ...ch, quest: updateMonster(q, index, { phase2At: 1, lair: [0, 0] }) }).find((i) => i.message.includes('lair'));
+    expect(issue).toMatchObject({ severity: 'error', tile: [13, 5], selection: { kind: 'monster', index } });
+    expect(updateMonster(updateMonster(q, index, { lair: [13, 6] }), index, { lair: undefined }).monsters[index]).not.toHaveProperty('lair');
+  });
+
   it('diagnoses valid blank chapter with zero errors', () => {
     const ch = createBlankChapter();
     const issues = diagnoseChapter(ch);

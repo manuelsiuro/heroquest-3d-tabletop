@@ -4,6 +4,7 @@
 
 import { DIR_OF } from '../../src/engine/board';
 import { DX, DY, type QuestDef } from '../../src/engine/types';
+import { bossLines } from '../../src/scenario/chapterTexts';
 import type { LocaleText, ScenarioChapter } from '../../src/scenario/pack';
 import { isRaw, readQuest } from '../../src/scenario/questSchema';
 import { regionAt } from './digging';
@@ -91,6 +92,7 @@ const spoken = (q: QuestDef, k: string): boolean =>
 
 function withTexts(quest: QuestDef, i18n: Fragment['texts']): Fragment {
   const words = wordsOf(ALL_ROWS.map(([, row]) => row.list(quest)));
+  for (const { name } of quest.monsters) if (name) for (const line of Object.values(bossLines(name))) words.add(line);
   const texts: Fragment['texts'] = {};
   for (const table of TEXTS) {
     const used = Object.entries(i18n[table] ?? {}).filter(([k]) => words.has(k) || (table === 'talks' && spoken(quest, k)));

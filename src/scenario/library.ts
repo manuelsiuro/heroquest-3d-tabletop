@@ -18,10 +18,12 @@ export function getStore(): Storage | null {
   }
 }
 
-/** False: the browser's storage refuses. */
+/** False: the browser's storage refuses, or there is none. */
 export function savePlain(key: string, text: string): boolean {
+  const store = getStore();
+  if (!store) return false;
   try {
-    getStore()?.setItem(key, text);
+    store.setItem(key, text);
     return true;
   } catch {
     return false;

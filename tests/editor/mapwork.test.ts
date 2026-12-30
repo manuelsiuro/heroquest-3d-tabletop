@@ -229,6 +229,39 @@ describe('a piece of the map', () => {
     expect(duplicate(c, { kind: 'room', letter: 'B' }).reason).toMatch(/no free place/);
   });
 
+  it('takes a boss’s lair along with its tiles, and what the boss says beside its name', () => {
+    const wide = createBlankQuest().map.map((r) => r.padEnd(40, '#'));
+    const boss = { type: 'orc' as const, x: 13, y: 5, id: 'lord', name: 'boss.lord', boss: true, phase2At: 2, lair: [14, 8] as [number, number] };
+    const c = chapterOf({ ...createBlankQuest(), map: wide, monsters: [boss] });
+    const said = (s: string) => ({ en: s, fr: s });
+    c.i18n.bosses = { 'boss.lord': said('Lord'), 'boss.lord.phase': said('It rises.'), 'boss.lord.lair': said('It dives.') };
+    const at = (q: QuestDef, i = 0) => q.monsters[i].lair;
+    expect(at(relayMap(c.quest, shiftBy(2, 1), 44, 14))).toEqual([16, 9]);
+    expect(at(relayMap(c.quest, mirrored(40), 40, 11))).toEqual([25, 8]);
+    // a crop that leaves it out leaves none
+    expect(relayMap(c.quest, shiftBy(0, 0), 40, 8).monsters[0]).not.toHaveProperty('lair');
+    // the boss alone goes without it, its room does not
+    expect(at(moveObjects(c.quest, [{ kind: 'monster', index: 0 }], shiftBy(0, 1)).quest!)).toEqual([14, 8]);
+    expect(at(turnArea(c.quest, { x: 12, y: 1, w: 4, h: 9 }, shiftBy(10, 0)).quest!)).toEqual([24, 8]);
+    const f = copyOf(c, { kind: 'room', letter: 'B' })!;
+    const to = chapterOf({ ...c.quest });
+    to.i18n.bosses = { 'boss.lord': said('Another'), 'boss.lord.lair': said('Splash.') };
+    const laid = lay(to, f, 22, 1, { over: false, join: false }).chapter!;
+    expect(laid.quest.monsters[1]).toMatchObject({ name: 'boss.lord_2', lair: [24, 8] });
+    expect(laid.i18n.bosses).toEqual({ ...to.i18n.bosses, 'boss.lord_2': said('Lord'), 'boss.lord_2.phase': said('It rises.'), 'boss.lord_2.lair': said('It dives.') });
+    // copied without its tiles, it has no lair elsewhere
+    expect(copyOf(c, { kind: 'monster', index: 0 })!.quest.monsters[0]).not.toHaveProperty('lair');
+  });
+
+  it('adds a villager’s title to the talks of the chapter, and takes none away', () => {
+    const from = chapterOf({ ...createBlankQuest(), folk: [{ id: 'shepherd', x: 4, y: 3, name: 'folk.ferry.name' }] });
+    from.i18n.talks = { 'folk.ferry.name.title': { en: 'of the ferry', fr: 'du bac' } };
+    const to = createBlankChapter('t');
+    to.i18n.talks = { 'talk.miller.hello': { en: 'Hello.', fr: 'Bonjour.' } };
+    const laid = lay(to, copyOf(from, { kind: 'folk', index: 0 })!, 3, 4, { over: false, join: false }).chapter!;
+    expect(Object.keys(laid.i18n.talks!).sort()).toEqual(['folk.ferry.name.title', 'talk.miller.hello']);
+  });
+
   it('refuses a hostile piece', () => {
     expect(parseFragment(null).error).toMatch(/map/);
     expect(parseFragment({ quest: { map: ['A'], biome: 'moon', start: [] } }).error).toMatch(/biome/);

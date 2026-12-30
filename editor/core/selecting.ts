@@ -3,7 +3,7 @@
 import type { QuestDef } from '../../src/engine/types';
 import { clearRect, dropLostDoors, doorFits, regionAt, setTiles } from './digging';
 import { isRoomChar, mapSize, nextFreeRoomLetter } from './grid';
-import { ALL_ROWS, boxOf, bridgeTiles, idOf, inArea, isObject, KINDS, nameOf, objectOf, OBJECT_KINDS, rebuild, refKey, refTo, standing, tilesOf, trimmed, type Tile, type Turn } from './objects';
+import { ALL_ROWS, boxOf, bridgeTiles, idOf, inArea, isObject, KINDS, lairsMoved, nameOf, objectOf, OBJECT_KINDS, rebuild, refKey, refTo, standing, tilesOf, trimmed, type Tile, type Turn } from './objects';
 import { openPlots, seatScenery } from './places';
 import { clearChasms, clearTerrainOnTiles, terrainMapFromQuest, tileOf, withTerrain, type PaintableTerrain } from './terrain';
 import type { Area, ObjectKind, ObjectRef, Selection } from './types';
@@ -156,7 +156,7 @@ export function turnArea(q: QuestDef, a: Area, t: Turn): Outcome {
   for (const { at, type } of terrain) if (inside(...at)) ground.set(`${t.at(...at)}`, type);
   const laid = setTiles(setTiles(withTerrain({ ...named, map: q.map }, ground, w, h), lifted), put);
   const part: Turn = { at: (x, y) => (inside(x, y) ? t.at(x, y) : [x, y]), facing: t.facing };
-  const next = rebuild(laid, (kind, o, _, row) => {
+  const next = rebuild(lairsMoved(laid, part.at), (kind, o, _, row) => {
     if (kind === 'trigger') return row.turned(o, part);
     const tiles = row.tiles(o);
     return tiles.length && tiles.every(([x, y]) => inside(x, y)) ? row.turned(o, t) : o;

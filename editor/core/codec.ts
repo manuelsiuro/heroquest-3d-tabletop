@@ -15,6 +15,7 @@ import { chapterTexts } from '../../src/scenario/chapterTexts';
 import { gameText } from './gameText';
 import { LAND_LABELS } from './lands';
 import { conditionText } from './places';
+import { usedKeys } from './textTable';
 import { applyDraft, BLANK, ownDraft, withoutUnmet } from './talks';
 import type { LocaleText, ScenarioChapter, ScenarioPack } from '../../src/scenario/pack';
 
@@ -219,16 +220,13 @@ const words = (key: string): LocaleText => gameText(key) ?? { ...BLANK };
 /** The words of what a quest names: bosses, relics, trigger messages, captives, champions. */
 function namedTexts(quest: QuestDef) {
   const texts = { bosses: {} as Texts, relics: {} as Texts, messages: {} as Texts, captives: {} as Texts, champions: {} as Texts };
-  for (const { name } of quest.monsters) if (name) texts.bosses[name] = words(name);
-  const relics = [quest.objective.kind === 'retrieve' ? quest.objective.relic : undefined, ...quest.chests.map((c) => c.relic)];
-  for (const relic of relics) if (relic) texts.relics[relic] = words(`relic.${relic}`);
-  for (const { message } of quest.triggers ?? [])
-    // in the quest's own words when it has some (i18n `messageKey`)
-    if (message) texts.messages[message] = gameText(`${message}.${quest.id}`) ?? words(message);
-  for (const { kind, captive, target } of quest.sidequests ?? []) {
-    if (captive) texts.captives[captive] = words(`captive.${captive}`);
-    if (kind === 'champion' && target) texts.champions[target] = words(`champion.${target}`);
-  }
+  const used = usedKeys(quest);
+  for (const name of used.boss) texts.bosses[name] = words(name);
+  for (const relic of used.relic) texts.relics[relic] = words(`relic.${relic}`);
+  // in the quest's own words when it has some (i18n `messageKey`)
+  for (const message of used.message) texts.messages[message] = gameText(`${message}.${quest.id}`) ?? words(message);
+  for (const captive of used.captive) texts.captives[captive] = words(`captive.${captive}`);
+  for (const { kind, target } of quest.sidequests ?? []) if (kind === 'champion' && target) texts.champions[target] = words(`champion.${target}`);
   return texts;
 }
 

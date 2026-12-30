@@ -7,7 +7,7 @@ import { copyOf, OUTSIDE, talksAmong, type Fragment } from './fragment';
 import { freeNames } from './freeNames';
 import { isRoomChar, mapSize, nextFreeRoomLetter, pruneUnusedThemes } from './grid';
 import { joinUp } from './joining';
-import { ALL_ROWS, boxOf, KINDS, nameOf, rebuild, refTo, relink, shiftBy, standing, type Tile } from './objects';
+import { ALL_ROWS, boxOf, KINDS, lairsMoved, nameOf, rebuild, refTo, relink, shiftBy, standing, type Tile } from './objects';
 import { boundsOf, selectionOf, spanChasms } from './selecting';
 import { clearTerrainOnTiles, terrainMapFromQuest, tileOf, withTerrain } from './terrain';
 import type { ObjectRef, Selection } from './types';
@@ -93,7 +93,8 @@ export function lay(c: ScenarioChapter, f: Fragment, ox: number, oy: number, opt
 
   const { quest: floored, floor } = layTiles(before, named.quest, covered, ox, oy);
   // its objects, in the map's own coordinates
-  const piece = rebuild(named.quest, (_, o, __, row) => row.turned(o, shiftBy(ox, oy)));
+  const shift = shiftBy(ox, oy);
+  const piece = rebuild(lairsMoved(named.quest, shift.at), (_, o, __, row) => row.turned(o, shift));
   const plots = [...standing(piece).rock.keys()].map(tileOf);
   let q = clearTerrainOnTiles(setTiles(floored, plots.map(([x, y]) => [x, y, '#'] as const)), plots);
   if (opts.join && floor.length) {

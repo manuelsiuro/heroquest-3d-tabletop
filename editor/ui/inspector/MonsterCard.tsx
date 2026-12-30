@@ -74,6 +74,16 @@ export function MonsterCard({ q, index, edit, tools }: CardProps) {
               {secondMove && <div className="ed-hint">{signatureText(secondMove)}</div>}
             </>
           )}
+          {(m.phase2At !== undefined || m.lair) && (
+            <>
+              <div className="ed-field-row" style={{ alignItems: 'center' }}>
+                <span className="ed-label">{m.lair ? `Lair: (${m.lair.join(', ')})` : 'No lair'}</span>
+                <button type="button" className="ed-btn ed-btn-sm" onClick={() => tools.onPickTile((x, y) => edit((q) => updateMonster(q, index, { lair: [x, y] })))}>Pick Tile</button>
+                {m.lair && <button type="button" className="ed-btn ed-btn-sm" onClick={() => edit((q) => updateMonster(q, index, { lair: undefined }))}>No Lair</button>}
+              </div>
+              <div className="ed-hint">Where it goes to begin its second act. {m.name ? `The text “${m.name}.lair” says so.` : 'Without a name key, nothing is said of it.'}</div>
+            </>
+          )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span className="ed-label">Second act’s foes</span>
