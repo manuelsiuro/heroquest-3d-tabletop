@@ -11,7 +11,7 @@ import { int } from './rng';
 import { nearestFree, spawnNear } from './spawn';
 import { DX, DY, type HeroState, type TrapState, type TrapType } from './types';
 
-/** Wakes every foe within `r` of (x, y); how many it woke. */
+/** Wakes every foe within `r` of (x, y); whom it woke. */
 export function wakeNear(ctx: Ctx, x: number, y: number, r: number): string[] {
   const woke: string[] = [];
   for (const m of ctx.s.monsters) {

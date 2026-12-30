@@ -1,8 +1,8 @@
 // The Greendeep in the company's logbook (as ../../log.ts).
 
-import type { Condition, FolkId } from '../../folk';
+import type { FolkId } from '../../folk';
 import type { Lead, TaleKind } from '../../log';
-import { relicLeads } from '../../logKit';
+import { ahead, fact, relicLeads, secret } from '../../logKit';
 import { ECHOES } from './echoes';
 import { DEEP_CHAPTERS, DEEP_FOLK, DEEP_MEETINGS, DEEP_SIDES } from './ids';
 import { WORKS } from './places';
@@ -30,11 +30,6 @@ export const TALES: ReadonlyArray<readonly [fact: string, kind: TaleKind]> = [
   ...all(ECHOES.filter((e) => e.when).map((e) => e.id), 'echo', 'echo:'),
 ];
 
-const fact = (f: string): Condition[] => [{ has: [f] }];
-
-/** What somebody says waits in a chapter. */
-const ahead = (who: FolkId, from: number): Lead[] => DEEP_CHAPTERS.slice(from).map((at) => ({ id: `${who}.${at}`, heard: fact(`heard:${who}.ahead.${at}`), done: [`won:${at}`], at, who }));
-
 /** Those whom Garrow Kerf names. */
 const named = (id: FolkId, quest: string): Lead => ({ id, heard: fact('heard:sawyer.trouble'), done: [`take:${quest}`, `won:${quest}`], at: 'rootfast', who: id });
 
@@ -43,9 +38,11 @@ export const LEADS: readonly Lead[] = [
   named('toadcatcher', 'toadmere'),
   { id: 'lanternfall', heard: fact('heard:boughwarden.fall'), done: ['lit:lanternfall'], at: 'lanternfall', who: 'boughwarden' },
   // places on no map until somebody tells of them
-  ...(['glowpool', 'oldnest', 'firstseed'] as const).map((at): Lead => ({ id: at, heard: fact(`know:${at}`), done: [`meet:${at}`], at })),
-  ...ahead('sawyer', 0),
-  ...ahead('boughwarden', DEEP_CHAPTERS.indexOf('sporehall')),
+  secret('glowpool'),
+  secret('oldnest'),
+  secret('firstseed'),
+  ...ahead('sawyer', DEEP_CHAPTERS),
+  ...ahead('boughwarden', DEEP_CHAPTERS, 'sporehall'),
   // where the relics lie
   ...relicLeads('deep'),
 ];

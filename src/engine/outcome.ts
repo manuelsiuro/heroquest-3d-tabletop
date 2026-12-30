@@ -95,8 +95,7 @@ export function onSlain(ctx: Ctx, m: MonsterState, by?: HeroClass) {
  * Runs `fn`, an effect that may fell several foes at once (a blast, a burst, a falling chandelier,
  * a spell, a belt item), with the win a slain target brings put off to its end. On a delve floor
  * the win settles the side quests: a champion felled by the same blast as the warden (resolved
- * after it) is slain, not left behind. A written quest has no side quests and wins at once, as it
- * always did.
+ * after it) is slain, not left behind. A quest without side quests wins at once, as it always did.
  */
 export function holdingWin(ctx: Ctx, fn: () => void) {
   if (!ctx.s.sidequests) {

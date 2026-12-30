@@ -1,10 +1,9 @@
 // Harrow Vale in the company's logbook (as ../../log.ts).
 
-import type { Condition, FolkId } from '../../folk';
 import type { Lead, TaleKind } from '../../log';
-import type { PlaceId } from '../../places';
-import { relicLeads } from '../../logKit';
+import { ahead, fact, relicLeads, secret } from '../../logKit';
 import { FOLK_HOME } from './folk';
+import { VALE_CHAPTERS } from './ids';
 import { PLACES } from './places';
 
 export const TALES: ReadonlyArray<readonly [fact: string, kind: TaleKind]> = [
@@ -115,8 +114,6 @@ export const TALES: ReadonlyArray<readonly [fact: string, kind: TaleKind]> = [
   ['echo:ralf_kind', 'echo'],
 ];
 
-const fact = (f: string): Condition[] => [{ has: [f] }];
-
 /** The three Aldith names. (Before `heard:reeve.trouble` was noted, only a company that had not met the wolves yet was told of them.) */
 const named = (id: keyof typeof FOLK_HOME, quest: string): Lead => ({
   id,
@@ -125,10 +122,6 @@ const named = (id: keyof typeof FOLK_HOME, quest: string): Lead => ({
   at: FOLK_HOME[id],
   who: id,
 });
-
-/** What somebody at Lastlight says waits in a chapter. */
-const ahead = (who: FolkId, ...chapters: PlaceId[]): Lead[] =>
-  chapters.map((at) => ({ id: `${who}.${at}`, heard: fact(`heard:${who}.ahead.${at}`), done: [`won:${at}`], at, who }));
 
 /** The place a relic's quest is met at. */
 const homeOf = (quest: string) => (Object.keys(PLACES) as Array<keyof typeof PLACES>).find((p) => (PLACES[p].story ?? PLACES[p].quest) === quest.replace('vale.', ''))!;
@@ -146,11 +139,11 @@ export const LEADS: readonly Lead[] = [
   { id: 'lanterns', heard: fact('oakes:known'), done: ['heard:innkeeper.lanterns'], at: 'alderwick', who: 'innkeeper' },
   // places on no map until somebody tells of them
   { id: 'barrow', heard: fact('know:barrow'), done: ['won:barrow'], at: 'barrow', who: 'innkeeper' },
-  { id: 'weir', heard: fact('know:weir'), done: ['meet:weir'], at: 'weir' },
-  { id: 'hermit', heard: fact('know:hermit'), done: ['meet:hermit'], at: 'hermit' },
-  { id: 'bones', heard: fact('know:bones'), done: ['meet:bones'], at: 'bones' },
-  ...ahead('keeper', 'ashgate', 'lanterns', 'bellfield', 'cartographer', 'galleries', 'cinders', 'sunken', 'archive', 'fallinghall', 'throne'),
-  ...ahead('odo', 'galleries', 'cinders', 'sunken', 'archive', 'fallinghall', 'throne'),
+  secret('weir'),
+  secret('hermit'),
+  secret('bones'),
+  ...ahead('keeper', VALE_CHAPTERS),
+  ...ahead('odo', VALE_CHAPTERS, 'galleries'),
   // where the relics lie
   ...relicLeads('vale', homeOf),
 ];

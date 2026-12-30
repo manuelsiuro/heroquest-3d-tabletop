@@ -1,9 +1,8 @@
 // The Amber Waste in the company's logbook (as ../../log.ts).
 
-import type { Condition, FolkId } from '../../folk';
 import type { Lead, TaleKind } from '../../log';
-import { relicLeads } from '../../logKit';
-import type { PlaceId } from '../../places';
+import { ahead, relicLeads, secret } from '../../logKit';
+import { DUNES_CHAPTERS } from './ids';
 
 export const TALES: ReadonlyArray<readonly [fact: string, kind: TaleKind]> = [
   // Sunfold
@@ -87,21 +86,13 @@ export const TALES: ReadonlyArray<readonly [fact: string, kind: TaleKind]> = [
   ['echo:girl_door', 'echo'],
 ];
 
-const fact = (f: string): Condition[] => [{ has: [f] }];
-
-/** What somebody says waits in a chapter. */
-const ahead = (who: FolkId, ...chapters: PlaceId[]): Lead[] => chapters.map((at) => ({ id: `${who}.${at}`, heard: fact(`heard:${who}.ahead.${at}`), done: [`won:${at}`], at, who }));
-
-/** A place on no map until somebody tells of it. */
-const secret = (at: PlaceId): Lead => ({ id: at, heard: fact(`know:${at}`), done: [`meet:amber_${at}`], at });
-
 export const LEADS: readonly Lead[] = [
-  ...ahead('wellwarden', 'drywell', 'bonemarket', 'glasskiln'),
-  ...ahead('caravaner', 'sandgate', 'mirrorfield', 'stilltomb', 'dialcourt', 'noonthrone'),
-  ...ahead('exile', 'mirrorfield', 'stilltomb', 'dialcourt', 'noonthrone'),
-  secret('singing'),
-  secret('mirage'),
-  secret('cistern'),
+  ...ahead('wellwarden', DUNES_CHAPTERS.slice(0, 3)),
+  ...ahead('caravaner', DUNES_CHAPTERS, 'sandgate'),
+  ...ahead('exile', DUNES_CHAPTERS, 'mirrorfield'),
+  secret('singing', 'amber_singing'),
+  secret('mirage', 'amber_mirage'),
+  secret('cistern', 'amber_cistern'),
   // where the relics lie
   ...relicLeads('dunes'),
 ];

@@ -191,11 +191,10 @@ export function workTool(ctx: Ctx, h: HeroState, id: string): string | null {
 
 /**
  * A beast let out of its pen: while a foe is nearer than the nearest hero (and near enough to
- * smell), it goes for that foe and bites. True when that was its turn; otherwise it hunts like any other.
+ * smell), it goes for that foe and bites: which one, and its walk there. Null: it hunts like any other.
  */
-export function feralTurn(ctx: Ctx, m: MonsterState): boolean {
-  const { s, b } = ctx;
-  if (!m.feral) return false;
+export function feralPrey({ s, b }: Ctx, m: MonsterState): { prey: MonsterState; walk: number[] } | null {
+  if (!m.feral) return null;
   const gap = (o: { x: number; y: number }) => Math.abs(o.x - m.x) + Math.abs(o.y - m.y);
   const foes = s.monsters.filter((o) => o !== m && o.alive && !o.feral && !o.lurking && cheb(o.x, o.y, m.x, m.y) <= TOOL.beastSmell).sort((a, c) => gap(a) - gap(c));
   const hero = Math.min(...s.heroes.filter(onBoard).map(gap));
@@ -210,7 +209,7 @@ export function feralTurn(ctx: Ctx, m: MonsterState): boolean {
     (i) => Boolean(terrainRule(s, i).stops),
   );
   for (const o of foes) {
-    if (gap(o) > hero) return false;
+    if (gap(o) > hero) return null;
     let best = -1;
     for (let i = 0; i < way.dist.length; i++) {
       const x = i % b.w;
@@ -219,16 +218,24 @@ export function feralTurn(ctx: Ctx, m: MonsterState): boolean {
       if (way.dist[i] < 0 || (other && other !== m) || !touching(s, b, x, y, o.x, o.y)) continue;
       if (best < 0 || way.dist[i] < way.dist[best]) best = i;
     }
-    if (best < 0) continue;
-    for (const i of stepsTo(way, best)) {
-      m.x = i % b.w;
-      m.y = Math.floor(i / b.w);
-      ctx.ev.push({ t: 'step', who: monsterActor(m.id), x: m.x, y: m.y });
-    }
-    const hits = countHits(rollRunes(s, m.atk)) - countBlocks(rollRunes(s, foeDefence(s, o)), 'foe');
-    ctx.ev.push({ t: 'maul', id: m.id, target: o.id, damage: Math.max(0, hits) });
-    damageMonster(ctx, o, hits, null);
-    return true;
+    if (best >= 0) return { prey: o, walk: stepsTo(way, best) };
   }
-  return false;
+  return null;
+}
+
+/** It goes there and bites. True when that was its turn. */
+export function feralTurn(ctx: Ctx, m: MonsterState): boolean {
+  const { s, b } = ctx;
+  const hunt = feralPrey(ctx, m);
+  if (!hunt) return false;
+  const { prey, walk } = hunt;
+  for (const i of walk) {
+    m.x = i % b.w;
+    m.y = Math.floor(i / b.w);
+    ctx.ev.push({ t: 'step', who: monsterActor(m.id), x: m.x, y: m.y });
+  }
+  const hits = countHits(rollRunes(s, m.atk)) - countBlocks(rollRunes(s, foeDefence(s, prey)), 'foe');
+  ctx.ev.push({ t: 'maul', id: m.id, target: prey.id, damage: Math.max(0, hits) });
+  damageMonster(ctx, prey, hits, null);
+  return true;
 }

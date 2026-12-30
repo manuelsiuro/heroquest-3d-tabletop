@@ -279,13 +279,13 @@ export type HeroDamageCause = 'trap' | 'chest' | 'card' | 'spell' | 'fire' | 'ha
 export type MonsterDamageCause = 'spell' | 'fire' | 'hazard';
 export type SpawnCause = 'card' | 'trigger' | 'boss' | 'tide' | 'event' | 'room' | 'ritual';
 
+/** Things a hero works once, from next to them (engine/tools.ts; the ladder, as often as wanted). */
+export const TOOL_TYPES = ['gong', 'oil_jar', 'mirror', 'spring', 'mana_crystal', 'valve', 'bookstand', 'grindstone', 'beast_pen', 'offering', 'ballista', 'coffin', 'bell_rope', 'ladder'] as const;
+export type ToolType = (typeof TOOL_TYPES)[number];
 /**
  * Things to use in a room. Barrel, lever and statue stand on their tile (nobody else can); a
  * chandelier hangs over its tile; a bridge is a line of tiles over a chasm.
  */
-/** Things a hero works once, from next to them (engine/tools.ts; the ladder, as often as wanted). */
-export const TOOL_TYPES = ['gong', 'oil_jar', 'mirror', 'spring', 'mana_crystal', 'valve', 'bookstand', 'grindstone', 'beast_pen', 'offering', 'ballista', 'coffin', 'bell_rope', 'ladder'] as const;
-export type ToolType = (typeof TOOL_TYPES)[number];
 export const PIECE_TYPES = ['barrel', 'chandelier', 'lever', 'statue', 'bridge', 'runestone', 'sconce', ...TOOL_TYPES] as const;
 export type PieceType = (typeof PIECE_TYPES)[number];
 
@@ -356,6 +356,7 @@ export interface DoorDef {
   /** Stands open from the start; a secret one, known from the start. */
   open?: true;
   known?: true;
+  /** How it looks: a piece of content/scenery (none: its room's own door). */
   look?: string;
 }
 
@@ -555,7 +556,6 @@ export interface QuestDef {
   /** Terrain rectangles (w, h default 1). */
   terrain?: TerrainDef[];
   /** `figure`: who they are to look at, when it is somebody else than the usual captive. */
-  /** `figure`: whose they wear, if not the usual one (content/sidequests.ts). */
   companion?: { x: number; y: number; figure?: FolkId | 'captive' | 'lad' };
   objective: Objective;
   wanderer: MonsterType;

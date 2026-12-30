@@ -1,9 +1,8 @@
 // The White Marches in the company's logbook (as ../../log.ts).
 
-import type { Condition, FolkId } from '../../folk';
 import type { Lead, TaleKind } from '../../log';
-import { relicLeads } from '../../logKit';
-import type { PlaceId } from '../../places';
+import { ahead, fact, relicLeads, secret } from '../../logKit';
+import { RIME_CHAPTERS } from './ids';
 
 export const TALES: ReadonlyArray<readonly [fact: string, kind: TaleKind]> = [
   // who the company came to know
@@ -89,23 +88,17 @@ export const TALES: ReadonlyArray<readonly [fact: string, kind: TaleKind]> = [
   ['echo:letter_ash', 'echo'],
 ];
 
-const fact = (f: string): Condition[] => [{ has: [f] }];
-
-/** What somebody says waits in a chapter. */
-const ahead = (who: FolkId, ...chapters: PlaceId[]): Lead[] =>
-  chapters.map((at) => ({ id: `${who}.${at}`, heard: fact(`heard:${who}.ahead.${at}`), done: [`won:${at}`], at, who }));
-
 export const LEADS: readonly Lead[] = [
   // what Marta Hobb tells a company that has just come in
   { id: 'trapper', heard: fact('heard:hearthkeeper.trouble'), done: ['take:whitestag', 'won:whitestag'], at: 'hearthhold', who: 'trapper' },
   { id: 'sledder', heard: fact('heard:hearthkeeper.trouble'), done: ['met:sledder'], at: 'farcamp', who: 'sledder' },
   // places on no map until somebody tells of them
-  { id: 'denhollow', heard: fact('know:denhollow'), done: ['meet:denhollow'], at: 'denhollow' },
-  { id: 'amberlake', heard: fact('know:amberlake'), done: ['meet:amberlake'], at: 'amberlake', who: 'icefisher' },
-  { id: 'lastpine', heard: fact('know:lastpine'), done: ['meet:lastpine'], at: 'lastpine' },
-  ...ahead('trapper', 'snowgate', 'stillmill', 'wolfpass'),
-  ...ahead('sledder', 'icenave', 'sleepers', 'skywatch', 'frozenfleet', 'winterkeep'),
-  ...ahead('housecarl', 'frozenfleet', 'winterkeep'),
+  secret('denhollow'),
+  { ...secret('amberlake'), who: 'icefisher' },
+  secret('lastpine'),
+  ...ahead('trapper', RIME_CHAPTERS.slice(0, 3)),
+  ...ahead('sledder', RIME_CHAPTERS, 'icenave'),
+  ...ahead('housecarl', RIME_CHAPTERS, 'frozenfleet'),
   // where the relics lie
   ...relicLeads('rime'),
 ];

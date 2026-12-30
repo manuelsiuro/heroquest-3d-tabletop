@@ -51,7 +51,7 @@ import { prisonerPeril } from './sidequest';
 import { spawnNear } from './spawn';
 import { eruptVents, fallMasonry } from './tide';
 import { DoorState, GameState, HeroClass, HeroState, MonsterState, MonsterType } from './types';
-import { feralTurn } from './tools';
+import { feralPrey, feralTurn } from './tools';
 import { changeDread, setTerrainTiles } from './world';
 
 export function runEnemyPhase(ctx: Ctx) {
@@ -433,6 +433,8 @@ export function foePlans(s: GameState): FoePlan[] {
   return s.monsters.filter((m) => m.aware && monsterVisible(s, vis, m)).map((m): FoePlan => {
     const { id } = m;
     if (m.frozen) return { id, kind: 'held' };
+    // (it is after another foe)
+    if (feralPrey(ctx, m)) return { id, kind: 'approach' };
     if (m.omen && m.omen.due <= s.round) return { id, kind: 'omen', ...(m.omen.hero ? { hero: m.omen.hero } : {}) };
     const power = plannedPower(ctx, m);
     if (power) return { id, kind: 'power', ...(power.hero ? { hero: power.hero.id } : {}) };

@@ -36,7 +36,7 @@ export interface WorkDef {
   needs: string;
 }
 
-/** What travel costs here besides what it costs everywhere. All of it is shown before setting out. */
+/** What travel costs here besides what it costs everywhere. All of it is shown before setting out. Text, for the map's first hint and the help: `region.<id>.rule`. */
 export interface RegionRules {
   /** Added to a road's risk after dark (Harrow Vale: 0.18; below 0: the nights are safer). */
   nightRisk: number;
@@ -48,7 +48,6 @@ export interface RegionRules {
   slow?: { land: Wild; weather: 'snow' | 'rain' | 'mist'; watches: number };
   /** Facts that make roads safer or not (multiplied), everywhere, on one land's roads, or on those between two chapters' places. */
   risks: ReadonlyArray<{ has: string; by: number; land?: Wild; chapters?: true }>;
-  /** Text of the rule for the map's first hint and the help: `region.<id>.rule`. */
 }
 
 /** The end of a campaign: its last chapter, the choice after it (`<fact>:<way>`), and the epilogue. */

@@ -1,9 +1,7 @@
 // The Wrack Coast in the company's logbook (as ../../log.ts).
 
-import type { Condition, FolkId } from '../../folk';
 import type { Lead, TaleKind } from '../../log';
-import { relicLeads } from '../../logKit';
-import type { PlaceId } from '../../places';
+import { ahead, fact, relicLeads, secret } from '../../logKit';
 import { COAST_CHAPTERS } from './ids';
 
 export const TALES: ReadonlyArray<readonly [fact: string, kind: TaleKind]> = [
@@ -67,15 +65,6 @@ export const TALES: ReadonlyArray<readonly [fact: string, kind: TaleKind]> = [
   ...['key_basket', 'key_lamp', 'cart_stall', 'cart_word', 'strake_bolt', 'strake_box', 'book_rest', 'book_sold', 'seal_gift', 'sail_names', 'ash_flask'].map((id) => [`echo:${id}`, 'echo'] as const),
 ];
 
-const fact = (f: string): Condition[] => [{ has: [f] }];
-
-/** What somebody says waits in a chapter. */
-const ahead = (who: FolkId, from: (typeof COAST_CHAPTERS)[number]): Lead[] =>
-  COAST_CHAPTERS.slice(COAST_CHAPTERS.indexOf(from)).map((at) => ({ id: `${who}.${at}`, heard: fact(`heard:${who}.ahead.${at}`), done: [`won:${at}`], at, who }));
-
-/** A place on no map until somebody tells of it. */
-const secret = (at: PlaceId): Lead => ({ id: at, heard: fact(`know:${at}`), done: [`meet:${at}`], at });
-
 export const LEADS: readonly Lead[] = [
   // what a chapter left in the company's hands, until it is somebody's
   { id: 'key', heard: fact('won:lampfall'), done: ['key:asked', 'key:returned'], at: 'saltmere', who: 'harbourmaster' },
@@ -85,8 +74,8 @@ export const LEADS: readonly Lead[] = [
   secret('grotto'),
   secret('bottle'),
   secret('whalefall'),
-  ...ahead('lampwright', 'lampfall'),
-  ...ahead('ferryman', 'wreckers'),
+  ...ahead('lampwright', COAST_CHAPTERS),
+  ...ahead('ferryman', COAST_CHAPTERS, 'wreckers'),
   // where the relics lie
   ...relicLeads('coast'),
 ];

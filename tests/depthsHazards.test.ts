@@ -7,6 +7,7 @@ import { TERRAIN } from '../src/content/terrain';
 import { questById, registerCustomQuest, QUESTS } from '../src/content/quests';
 import { generateFloor } from '../src/content/delve/generate';
 import { cloneState } from '../src/engine/clone';
+import { foePlans } from '../src/engine/ai';
 import { igniteBarrels } from '../src/engine/combat';
 import { boardOfState, interactables, monsterVisible, reachable, standable, terrainAt, visibleOf } from '../src/engine/queries';
 import { step } from '../src/engine/reducer';
@@ -268,6 +269,15 @@ describe('tools of the depths', () => {
     expect(beast.type).toBe('hound');
     s.heroes.forEach((h, k) => Object.assign(h, { x: 1, y: 1 + k }));
     expect(of(endRound(s).events, 'maul')).toMatchObject([{ id: beast.id, target: s.monsters[0].id }]);
+    // what it means to do says so: a hero beside it is no prey while a foe is as near
+    const plan = () => foePlans(s).find((p) => p.id === beast.id);
+    s.heroes[0].x = beast.x - 1;
+    s.heroes[0].y = beast.y;
+    Object.assign(s.monsters[0], { x: beast.x + 1, y: beast.y, aware: false });
+    expect(of(endRound(s).events, 'maul')).toHaveLength(1);
+    expect(plan()).toEqual({ id: beast.id, kind: 'approach' });
+    s.monsters[0].alive = false;
+    expect(plan()).toMatchObject({ kind: 'strike', hero: s.heroes[0].id });
   });
   it('an offering wards the company for good, for its price', () => {
     const s = by('offering');

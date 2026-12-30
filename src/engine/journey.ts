@@ -75,7 +75,7 @@ export const canSleep = (c: Campaign): string | null => (companyGold(c) < bedOf(
 export function sleepAtInn(c: Campaign): Campaign {
   const w = worldOf(c);
   const { village } = PLACES[w.at];
-  if (!village || canSleep(c)) return c;
+  if (!village || halted(w) || canSleep(c)) return c;
   const bed = bedOf(c);
   const { world } = passTime({ ...w, food: w.food + 1 }, untilMorning(w));
   const rests = bed.liftsOmen && c.blessing === 'omen' ? undefined : c.blessing;
@@ -102,7 +102,7 @@ export const canBuyFood = (c: Campaign): string | null =>
 export function buyFood(c: Campaign): Campaign {
   const w = worldOf(c);
   const { village } = PLACES[w.at];
-  if (!village || canBuyFood(c)) return c;
+  if (!village || halted(w) || canBuyFood(c)) return c;
   return withWorld(companyPays(c, village.meal), { ...w, food: w.food + 1 });
 }
 

@@ -7,7 +7,7 @@ import { ROAD_OPTIONS } from '../src/content/road';
 import { QUESTS } from '../src/content/quests';
 import type { Campaign } from '../src/engine/campaign';
 import { mendCampaign } from '../src/game/saveCheck';
-import { doDeed, makeCamp, walkTo, worldOf } from '../src/engine/journey';
+import { buyFood, doDeed, makeCamp, sleepAtInn, walkTo, worldOf } from '../src/engine/journey';
 import { cannotSettle, settle } from '../src/engine/meeting';
 import { int } from '../src/engine/rng';
 import { newWorld, walkRoad, wayTo, worldAfter, type World } from '../src/engine/vale';
@@ -167,7 +167,7 @@ describe('what comes of them', () => {
 
   it('comes before anything else', () => {
     const c = meeting('goblins');
-    expect([walkTo(c, 'oak'), makeCamp(c), doDeed(c)]).toEqual([c, c, c]);
+    expect([walkTo(c, 'oak'), makeCamp(c), doDeed(c), sleepAtInn(c), buyFood(c)]).toEqual([c, c, c, c, c]);
   });
 });
 

@@ -40,7 +40,7 @@ export interface Cast {
  */
 const CASTING = { share: 0.85, room: [1.2, 1.8, 2.5], corridor: 1.4, wanderer: 1.1 };
 
-/** A monster every game of the quest has. */
+/** A monster every game of the quest has (the editor marks them, and shows them apart from what is drawn). */
 export const isStoryFoe = (m: MonsterPlacement) => Boolean(m.fixed || m.boss || m.key || m.id || m.name);
 
 /** The room, or on open ground the band, whose foes are drawn together with this one; '.' for one that stands alone in a corridor or on a path. */
@@ -153,5 +153,3 @@ function localOf(type: MonsterType, harder: number, monsters: readonly MonsterPl
 /** (No relic the company has, or may find here.) */
 const tradersOf = (q: QuestDef, depth: number, r: Rand, again: Again, not: ReadonlySet<FindId>): TraderState[] =>
   (q.traders ?? []).map((t, i) => ({ ...t, id: `v${i + 1}`, stock: rationed(traderStock(t.trader, depth, r), again).filter((o) => !('find' in o.goods && isRelic(o.goods.find) && not.has(o.goods.find))) }));
-
-// the editor marks them, and shows them apart from what is drawn
