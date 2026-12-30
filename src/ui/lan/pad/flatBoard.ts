@@ -3,7 +3,7 @@
 // the same taps. A finger moves it, two make it larger or smaller.
 import { HEROES } from '../../../content/heroes';
 import { furnitureTiles } from '../../../engine/board';
-import { boardOfState, folkOf, heroAt, monsterAt, questOf, visibleOf } from '../../../engine/queries';
+import { boardOfState, folkOf, heroAt, monsterVisible, questOf, visibleOf } from '../../../engine/queries';
 import { TERRAINS, type GameState, type HeroClass, type MonsterState, type Terrain } from '../../../engine/types';
 import { portraitUrl } from '../../../lib/portraitUrl';
 import type { Highlights } from '../../../render/scene/overlay';
@@ -13,13 +13,12 @@ import { drawGround, drawMarks, exploredBox, signs } from '../../hud/levelPlan';
 import type { Board } from '../../screens/game/board';
 import { freeBox } from '../../hud/GoalPointer';
 import { monsterName, tr } from '../../text';
+import { fitted, onFingers } from './canvas';
 
 /** Pixels a tile, at each step of the view's button. */
 const CELL: Record<Exclude<CameraView, 'top'>, number> = { table: 46, iso: 34, hero: 64 };
 const LEAST = 14;
 const MOST = 90;
-/** A finger that moved less than this has tapped. */
-const STILL = 9;
 /** So near a door's edge, in tiles, a tap means the door. */
 const AT_DOOR = 0.27;
 
@@ -49,6 +48,12 @@ export function letters(name: string): string {
   return two[0].toUpperCase() + two.slice(1);
 }
 
+/** The foes the company sees: one that lurks, or stands in the dark, is not given away. */
+export function inSight(s: GameState): MonsterState[] {
+  const vis = visibleOf(s);
+  return s.monsters.filter((m) => monsterVisible(s, vis, m));
+}
+
 export class FlatBoard implements Board {
   alive = true;
   /** The middle of the view, in tiles, and a tile's size. */
@@ -59,8 +64,6 @@ export class FlatBoard implements Board {
   private omens: readonly OmenSign[] = [];
   private frame = 0;
   private glide = 0;
-  private fingers = new Map<number, { x: number; y: number }>();
-  private moved = 0;
   private stop: () => void;
 
   constructor(
@@ -70,25 +73,18 @@ export class FlatBoard implements Board {
   ) {
     const h = s.heroes.find((x) => x.id === s.active);
     if (h) this.at = { x: h.x + 0.5, y: h.y + 0.5 };
-    const on = <K extends keyof HTMLElementEventMap>(k: K, f: (e: HTMLElementEventMap[K]) => void, more?: AddEventListenerOptions) => {
-      cv.addEventListener(k, f, more);
-      return () => cv.removeEventListener(k, f, more);
-    };
-    const offs = [
-      on('pointerdown', this.down),
-      on('pointermove', this.move),
-      on('pointerup', this.up),
-      on('pointercancel', (e) => void this.fingers.delete(e.pointerId)),
-      on('wheel', (e) => {
-        e.preventDefault();
-        this.zoom(e.deltaY > 0 ? 1.12 : 0.9);
-      }, { passive: false }),
-    ];
+    const off = onFingers(cv, {
+      down: () => cancelAnimationFrame(this.glide),
+      drag: (dx, dy) => this.look({ x: this.at.x - dx / this.cell, y: this.at.y - dy / this.cell }),
+      grow: (times) => this.size(this.cell * times),
+      tap: (e) => this.o.onPick(this.pick(e.clientX, e.clientY), 'click'),
+      hover: (e) => this.o.onPick(this.pick(e.clientX, e.clientY), 'hover'),
+    });
     const ro = new ResizeObserver(() => this.draw());
     ro.observe(cv);
     this.stop = () => {
       ro.disconnect();
-      for (const off of offs) off();
+      off();
     };
     this.draw();
   }
@@ -207,40 +203,6 @@ export class FlatBoard implements Board {
     this.draw();
   }
 
-  // ---------------------------------------------------------------- fingers
-
-  private down = (e: PointerEvent) => {
-    cancelAnimationFrame(this.glide);
-    this.cv.setPointerCapture(e.pointerId);
-    if (!this.fingers.size) this.moved = 0;
-    this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    // (a second finger is no tap)
-    if (this.fingers.size > 1) this.moved = Infinity;
-  };
-  private move = (e: PointerEvent) => {
-    const was = this.fingers.get(e.pointerId);
-    if (!was) {
-      if (e.pointerType === 'mouse') this.o.onPick(this.pick(e.clientX, e.clientY), 'hover');
-      return;
-    }
-    const now = { x: e.clientX, y: e.clientY };
-    const [dx, dy] = [now.x - was.x, now.y - was.y];
-    const others = [...this.fingers].filter(([id]) => id !== e.pointerId).map(([, p]) => p);
-    this.fingers.set(e.pointerId, now);
-    this.moved += Math.hypot(dx, dy);
-    if (this.moved < STILL) return;
-    if (others.length) {
-      const [o] = others;
-      this.size((this.cell * Math.hypot(now.x - o.x, now.y - o.y)) / Math.max(1, Math.hypot(was.x - o.x, was.y - o.y)));
-    }
-    const share = this.cell * this.fingers.size;
-    this.look({ x: this.at.x - dx / share, y: this.at.y - dy / share });
-  };
-  private up = (e: PointerEvent) => {
-    if (!this.fingers.delete(e.pointerId) || this.moved >= STILL) return;
-    this.o.onPick(this.pick(e.clientX, e.clientY), 'click');
-  };
-
   /** What a point of the page stands on. */
   pick(px: number, py: number): PickResult {
     const { s } = this;
@@ -251,7 +213,7 @@ export class FlatBoard implements Board {
     const [x, y] = [Math.floor(fx), Math.floor(fy)];
     if (x < 0 || y < 0 || x >= b.w || y >= b.h) return { tile: null, figure: null, door: null };
     const tile = y * b.w + x;
-    const foe = visibleOf(s)[tile] ? monsterAt(s, x, y) : undefined;
+    const foe = inSight(s).find((m) => m.x === x && m.y === y);
     const hero = heroAt(s, x, y);
     const figure = foe ? (`monster:${foe.id}` as const) : hero ? (`hero:${hero.id}` as const) : null;
     // its sides: north, east, south, west
@@ -273,12 +235,7 @@ export class FlatBoard implements Board {
 
   private paint() {
     const { cv, s, cell } = this;
-    const [w, h] = [cv.clientWidth, cv.clientHeight];
-    const dpr = Math.min(2, devicePixelRatio || 1);
-    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
-      cv.width = Math.round(w * dpr);
-      cv.height = Math.round(h * dpr);
-    }
+    const { w, h, dpr } = fitted(cv);
     const g = cv.getContext('2d');
     if (!g) return;
     const b = boardOfState(s);
@@ -292,7 +249,6 @@ export class FlatBoard implements Board {
     const box = { x: x0, y: y0, w: Math.max(0, Math.min(b.w, Math.ceil((w - ox) / cell)) - x0), h: Math.max(0, Math.min(b.h, Math.ceil((h - oy) / cell)) - y0) };
     const inBox = (x: number, y: number) => x >= box.x && y >= box.y && x < box.x + box.w && y < box.y + box.h;
     const seen = (x: number, y: number) => inBox(x, y) && s.explored[y * b.w + x] === 1;
-    const vis = visibleOf(s);
     const q = questOf(s);
     const { dot, shape } = signs(g, cell);
 
@@ -423,7 +379,7 @@ export class FlatBoard implements Board {
     // who is there
     const { companion } = s;
     if (companion && !companion.escaped && seen(companion.x, companion.y)) dot(companion.x, companion.y, cell * 0.34, '#a9c4e0', '#fff3d6');
-    for (const m of s.monsters) if (m.alive && inBox(m.x, m.y) && vis[m.y * b.w + m.x]) this.foe(g, m);
+    for (const m of inSight(s)) if (inBox(m.x, m.y)) this.foe(g, m);
     for (const h of s.heroes) if (h.alive && !h.escaped && inBox(h.x, h.y)) this.hero(g, h.id, h.x, h.y, h.downed !== undefined, h.y * b.w + h.x === l.selected);
     tiles(l.targets, null, '#ff5a3a', 0.03);
   }

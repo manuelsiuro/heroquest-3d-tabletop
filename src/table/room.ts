@@ -37,7 +37,7 @@ import { linesFor, newNarration } from '../ui/chronicle';
 import { questText, ref } from '../ui/text';
 import { chapterNow, companyOf, companyOut, isToday, talePaused } from './plays';
 import { came, cannotSeat, dropped, gone, headOf, playerOf, seat } from './seats';
-import type { ChatLine, HostOrder, News, Order, PlayerId, Quest, Room, RoomResult, Turn } from './types';
+import type { ChatLine, HostOrder, News, Order, PlayerId, Quest, Room, RoomResult, Turn, Vote } from './types';
 import { asks, mayDecide, propose, verdict } from './votes';
 
 export interface Clock {
@@ -160,15 +160,12 @@ const ORDERS: { [O in Order['o']]: Rule<O> } = {
     t.tell({ n: 'dropped' }, dropped(t.room, id));
     return null;
   },
-  begin(t, by, { region, difficulty, schools }, { now }) {
+  begin(t, by, { region, difficulty }, { now }) {
     if (by !== headOf(t.room)) return 'lan.err.leader';
     if (t.room.campaign) return 'lan.err.begun';
     if (t.room.quest) return 'lan.err.away';
     if (t.room.at === 'tale') return 'lan.err.apart';
-    let campaign: Campaign = { ...newCampaign(undefined, difficulty, region), started: now };
-    // (schools a hero cannot have leave them those they come with)
-    for (const { cls } of campaign.party) if (schools?.[cls]) campaign = campStep(campaign, { t: 'schools', hero: cls, schools: schools[cls] }).campaign;
-    t.tell({ n: 'began' }, { campaign });
+    t.tell({ n: 'began' }, { campaign: { ...newCampaign(undefined, difficulty, region), started: now } });
     return null;
   },
   act: put,
@@ -208,17 +205,15 @@ const ORDERS: { [O in Order['o']]: Rule<O> } = {
   tale: put,
   chapter: put,
   turn: put,
-  pick(t, by, { option }, clock) {
+  pick(t, by, { option, of }, clock) {
     const { vote } = t.room;
-    if (!vote) return 'lan.err.noVote';
-    if (option !== null && !(option in vote.options)) return 'lan.err.noVote';
+    if (!answers(vote, option, of)) return 'lan.err.noVote';
     t.tell({ n: 'asked' }, { vote: { ...vote, picks: { ...vote.picks, [by]: option } } });
     count(t, clock);
     return null;
   },
-  decide(t, by, { option }, clock) {
-    const { vote } = t.room;
-    if (!vote || (option !== null && !(option in vote.options))) return 'lan.err.noVote';
+  decide(t, by, { option, of }, clock) {
+    if (!answers(t.room.vote, option, of)) return 'lan.err.noVote';
     if (!mayDecide(t.room, by, clock.now)) return by === headOf(t.room) ? 'lan.err.wait' : 'lan.err.leader';
     choose(t, option, clock);
     return null;
@@ -238,6 +233,9 @@ const ORDERS: { [O in Order['o']]: Rule<O> } = {
     return null;
   },
 };
+
+/** Whether that is an answer to the question that is open. */
+const answers = (vote: Vote | null, option: number | null, of = vote?.since): vote is Vote => vote !== null && vote.since === of && (option === null || option in vote.options);
 
 function say(t: Telling, line: Omit<ChatLine, 'id'>) {
   const { chat } = t.room;

@@ -228,6 +228,22 @@ describe('what the company decides together', () => {
     expect(two.room().quest).not.toBeNull();
   });
 
+  it('takes no answer to a question that is over for one to the next', async () => {
+    const t = await new Table(3).begun();
+    t.give('p0', out);
+    const { since } = t.room().vote!;
+    t.now += 1000;
+    t.give('p0', { o: 'pick', option: null });
+    expect(t.room().vote).toBeNull();
+    // (a phone whose line was cut says yes to the first, once the second is open)
+    t.give('p0', { o: 'camp', a: { t: 'difficulty', to: 'story' } });
+    expect(t.give('p1', { o: 'pick', option: 0, of: since })).toBe('lan.err.noVote');
+    expect(t.give('p1', { o: 'decide', option: 0, of: since })).toBe('lan.err.noVote');
+    expect(t.room().vote!.picks).toEqual({ p0: 0 });
+    expect(t.give('p1', { o: 'pick', option: 0, of: t.room().vote!.since })).toBeNull();
+    expect(t.room().campaign!.difficulty).toBe('story');
+  });
+
   it('is taken back by whoever asked, and settled by anybody when the leader has long said nothing', async () => {
     const t = await new Table(2).begun();
     t.give('p1', out);

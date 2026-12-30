@@ -31,8 +31,6 @@ export type ToHost =
   /** This player talks with a villager, or no longer: the shared screens show it. */
   | { m: 'talk'; talk: Talk | null }
   | { m: 'ping'; at: number }
-  /** Another number for oneself, or none. */
-  | { m: 'pin'; pin?: string }
   | { m: 'leave' };
 
 /** A player to come back as. */
@@ -75,7 +73,6 @@ const check = oneShape<ToHost, 'm'>('m', {
   seen: { rev: whole() },
   talk: { talk: orNull(shape({ hero: oneOf(HERO_ORDER), folk: oneOf(FOLK_IDS), node: text(40) })) },
   ping: { at: whole() },
-  pin: { pin: maybe(text(8)) },
   leave: {},
 });
 

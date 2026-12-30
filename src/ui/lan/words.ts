@@ -91,8 +91,6 @@ export function newsWords(news: News, was: Shown, now: Shown, you: PlayerId | nu
       if (news.failed) return t('lan.vote.failed');
       // (alone in having asked for it, whoever did knows)
       return news.option ? t('lan.vote.passed', { what: orderWords(news.option, was, packs) }) : t('lan.vote.refused');
-    case 'mark':
-      return 'place' in news.at && news.by !== you ? `${nameOf(now, news.by)} : ${t(`place.${news.at.place}.name`)}` : null;
     case 'camp':
       if (news.by === you && !everybody) return null;
       if (news.a.t === 'deed') return deedWords(worldOf(was.campaign!).at, news.gains as Parameters<typeof deedWords>[1]);

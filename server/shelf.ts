@@ -9,10 +9,10 @@ import { randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { mendDone, mendRoom, questOfSave, questSave } from '../src/table/mend';
+import type { Summary } from '../src/table/desk';
 import { newRoom } from '../src/table/room';
 import type { Room } from '../src/table/types';
 import { activateFor } from '../src/scenario/customScenarios';
-import type { LocaleText } from '../src/scenario/pack';
 import { isRaw } from '../src/game/saveCheck';
 import { SAVE_VERSION } from '../src/game/storage';
 import { readSaveFile } from '../src/game/transfer';
@@ -20,22 +20,6 @@ import { forget, isThere, readJson, writeWhole } from './files';
 
 const BACKUPS = 10;
 const ID = /^[a-z0-9]{8}$/;
-
-export interface Summary {
-  id: string;
-  name: string;
-  players: string[];
-  region: string | null;
-  /** The scenario the table is with. */
-  tale: LocaleText | null;
-  /** Chapters won. */
-  won: number;
-  /** A quest under way. */
-  quest: string | null;
-  savedAt: number;
-  /** Its file cannot be read, nor any of its backups. */
-  broken?: true;
-}
 
 export class Shelf {
   /** The key of the quest under way, by table. */
@@ -147,11 +131,11 @@ export class Shelf {
   }
 
   /** A new table with the company of such a save. */
-  import(name: string, raw: string, now: number): Room | 'broken' | 'version' {
+  import(raw: string, now: number): Room | 'broken' | 'version' {
     const file = readSaveFile(raw);
     if (typeof file === 'string') return file;
     if (!file.campaign) return 'broken';
-    const empty = newRoom(this.create(name, now).id, name);
+    const empty = this.create('', now);
     const mended = mendRoom({ ...empty, campaign: file.campaign, book: file.book ?? {} })!;
     const room: Room = { ...mended, rev: 1, quest: file.quest ? questOfSave(file.quest) : null };
     this.save(empty, room, now);

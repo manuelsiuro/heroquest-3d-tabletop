@@ -300,6 +300,35 @@ describe('whoever comes back', () => {
     expect(other.link.state.room!.here).toEqual([id]);
   });
 
+  it('leaves no question behind when the table is closed', async () => {
+    const { port, code } = await start();
+    await asks('new', '');
+    const w = await sat(2);
+    const [a, b] = w.devs;
+    const { id } = w.room();
+    const other = await open(at(port, code));
+    other.link.say({ m: 'enter', as: b.link.state.you! });
+    await soon(() => a.link.state.knocks.length, 'the leader is asked');
+    await asks('close', '');
+    await soon(() => !a.link.state.room, 'closed');
+    await asks('open', '', id);
+    await soon(() => a.link.state.you, 'open again');
+    expect(a.link.state.knocks).toEqual([]);
+  });
+
+  it('finds a talk that is open on a shared screen, and none once its player has left the table', async () => {
+    const { port, code } = await start();
+    await asks('new', '');
+    const [a] = (await sat(1)).devs;
+    const talk = { hero: 'ranger', folk: 'chandler', node: 'hello' } as const;
+    a.link.say({ m: 'talk', talk });
+    const tv = await open(at(port, code, { role: 'display' }));
+    await soon(() => tv.link.state.talk, 'the talk');
+    expect(tv.link.state.talk).toEqual(talk);
+    a.link.say({ m: 'leave' });
+    await soon(() => !tv.link.state.talk, 'the end of the talk');
+  });
+
   it('is known by their table, though the list of players is damaged', async () => {
     await start();
     await asks('new', '');

@@ -2,16 +2,17 @@
 // (src/table/room.ts), writes what came of it to the disk, and only then tells everybody.
 
 import { randomBytes, randomInt } from 'node:crypto';
-import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { patchOf, PROTOCOL, readMessage, shown, type Known, type Role, type ToDevice, type ToHost } from '../src/table/protocol';
+import { patchOf, PROTOCOL, readMessage, shown, type Known, type Role, type Talk, type ToDevice, type ToHost } from '../src/table/protocol';
 import { hostStep, MOST_PLAYERS, roomStep, type Clock } from '../src/table/room';
 import { headOf } from '../src/table/seats';
 import { COLOURS, type HostOrder, type PlayerId, type Room, type RoomResult } from '../src/table/types';
 import { isRaw } from '../src/game/saveCheck';
+import { deskOf } from './desk';
 import { readJson, writeWhole } from './files';
 import { Packs } from './packs';
 import { People } from './people';
@@ -87,12 +88,8 @@ export interface Host {
   close(): Promise<void>;
 }
 
-const LOCAL = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 /** A name that only this house can have given: a page from elsewhere cannot pass for the host's own. */
 const HOUSE = /^(localhost|\[[0-9a-f:.]+\]|\d{1,3}(\.\d{1,3}){3}|[a-z0-9-]+(\.local|\.lan|\.home)?)(:\d+)?$/i;
-
-/** The desk's page is only ever opened by these names: any other that leads here was made to. */
-const DESK_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
 
 const sameHouse = ({ headers: { host = '', origin } }: IncomingMessage): boolean => {
   if (!HOUSE.test(host)) return false;
@@ -124,8 +121,8 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
   /** Since when the next leg of a journey waits, and for which turn. */
   let leg: { rev: number; since: number } | null = null;
   let shownRev: number | null = null;
-  /** Who talks with a villager just now, for the shared screens. */
-  let speaker: Device | null = null;
+  /** The talk that a player has open with a villager, for the shared screens. */
+  let talking: { by: Device; talk: Talk } | null = null;
 
   const clock = (): Clock => ({ now: Date.now(), seed: () => randomInt(1, 2 ** 31 - 1), pack: packs.get });
 
@@ -269,6 +266,7 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
     else welcome(d);
     send(d, { m: 'packs', packs: packs.notes() });
     if (role === 'pad') send(d, { m: 'seen', rev: shownRev });
+    if (role === 'display' && talking) send(d, { m: 'talk', talk: talking.talk });
     paced();
   }
 
@@ -337,6 +335,15 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
     sits(k.device, k.as);
   }
 
+  function talks(now: typeof talking) {
+    talking = now;
+    all({ m: 'talk', talk: now?.talk ?? null }, (o) => o.role === 'display');
+  }
+  /** Its talk is over, if it had one. */
+  const silent = (d: Device) => {
+    if (talking?.by === d) talks(null);
+  };
+
   function hear(d: Device, m: ToHost) {
     if (m.m === 'hello') return d.word ? undefined : hello(d, m);
     if (!d.word) return bye(d, 'code');
@@ -351,27 +358,23 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
         d.seen = Math.max(d.seen, Math.min(m.rev, room?.rev ?? 0));
         return paced();
       case 'talk':
-        if (!d.player || (!m.talk && speaker !== d)) return;
-        speaker = m.talk && d;
-        return all({ m: 'talk', talk: m.talk }, (o) => o.role === 'display');
+        if (!m.talk) return silent(d);
+        if (d.player) talks({ by: d, talk: m.talk });
+        return;
       case 'ping':
         return send(d, { m: 'pong', at: m.at });
-      case 'pin':
-        // (hashing one takes the host a moment: not thirty times a second)
-        d.left -= 15;
-        if (d.player) people.setPin(d.player, m.pin || undefined);
-        return;
       case 'leave': {
         const { player } = d;
         people.take(d.word);
         d.player = null;
+        silent(d);
         if (player && !isHere(player)) tellTable({ h: 'left', id: player });
         return welcome(d);
       }
     }
   }
 
-  // -------------------------------------------------------------- the desk: what is asked on this computer only
+  // -------------------------------------------------------------- which table is open
 
   /** Which table is open, for the next start. */
   const last = join(data, 'open.json');
@@ -380,6 +383,7 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
     for (const t of leaving.values()) clearTimeout(t);
     leaving.clear();
     knocks.clear();
+    talking = null;
     leg = null;
     room = next;
     for (const d of devices) {
@@ -396,76 +400,17 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
     paced();
   }
 
-  /** Each gives what to answer; a word alone is why not. */
-  const DESK: Record<string, (id: string, body: string) => unknown> = {
+  const desk = deskOf({
+    shelf,
+    packs,
+    most: most.save,
     state: () => ({ code: people.code, addresses: houseAddresses(), port: at(), pid: process.pid, quits: Boolean(onQuit), open: room?.id ?? null, tables: shelf.list(), scenarios: packs.mine(), devices: [...devices].filter((d) => d.word).map((d) => ({ role: d.role, player: d.player })) }),
-    new: (_, body) => {
-      const made = shelf.create(body.trim().slice(0, 40), Date.now());
-      open(made);
-      return { id: made.id };
-    },
-    open: (id) => {
-      if (room?.id === id) return { id };
-      const found = shelf.load(id);
-      if (!found) return 'lan.err.unread';
-      open(found);
-      return { id };
-    },
-    close: () => {
-      open(null);
-      return {};
-    },
-    quit: () => {
-      if (!onQuit) return 'lan.err.notNow';
-      // (once this has been answered)
-      setTimeout(onQuit, 100);
-      return {};
-    },
-    remove: (id) => {
-      if (room?.id === id) open(null);
-      shelf.remove(id);
-      return {};
-    },
-    import: (_, body) => {
-      const made = shelf.import('', body, Date.now());
-      return typeof made === 'string' ? `lan.err.save.${made}` : { id: made.id };
-    },
-    scenario: (_, body) => {
-      const why = packs.add(body);
-      all({ m: 'packs', packs: packs.notes() });
-      return why ? `lan.err.pack.${why}` : {};
-    },
-    unscenario: (key) => {
-      packs.remove(key);
-      all({ m: 'packs', packs: packs.notes() });
-      return {};
-    },
-  };
-
-  function desk(req: IncomingMessage, res: ServerResponse, what: string, id: string) {
-    const answer = (status: number, body: unknown) => res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body));
-    if (!LOCAL.has(req.socket.remoteAddress ?? '') || !DESK_HOST.test(req.headers.host ?? '')) return answer(403, { why: 'lan.err.desk' });
-    if (what === 'export' && req.method === 'GET') {
-      const found = room?.id === id ? room : safely(() => shelf.look(id));
-      if (!found) return answer(404, { why: 'lan.err.unread' });
-      return void res.writeHead(200, { 'content-type': 'application/json', 'content-disposition': `attachment; filename="ashen-vaults-${id}.json"` }).end(shelf.export(found, Date.now()));
-    }
-    // (a header no other page can send without being let: only the desk's own asks)
-    if (!Object.hasOwn(DESK, what) || req.headers['x-desk'] !== '1' || req.method !== (what === 'state' ? 'GET' : 'POST')) return answer(404, { why: 'lan.err.notNow' });
-    const parts: Buffer[] = [];
-    let size = 0;
-    req.on('data', (d: Buffer) => {
-      size += d.length;
-      if (size > most.save) req.destroy();
-      else parts.push(d);
-    });
-    req.on('end', () => {
-      const out = safely(() => DESK[what](id, Buffer.concat(parts).toString('utf8')));
-      if (out === null) answer(400, { why: 'lan.err.broken' });
-      else if (typeof out === 'string') answer(400, { why: out });
-      else answer(200, out);
-    });
-  }
+    room: () => room,
+    open,
+    packsChanged: () => all({ m: 'packs', packs: packs.notes() }),
+    onQuit,
+    safely,
+  });
 
   function safely<T>(f: () => T): T | null {
     try {
@@ -517,7 +462,7 @@ export async function startHost({ game, data, port, limits, tell = () => {}, reo
     ws.on('close', () => {
       devices.delete(d);
       for (const k of knocks.values()) if (k.device === d) unknock(k);
-      if (speaker === d) hear(d, { m: 'talk', talk: null });
+      silent(d);
       if (d.player && room) rises(d.player);
       paced();
     });

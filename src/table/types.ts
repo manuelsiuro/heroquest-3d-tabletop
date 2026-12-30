@@ -9,7 +9,7 @@ import type { CampAction } from '../engine/camp/actions';
 import type { CampResult } from '../engine/camp/step';
 import type { Campaign } from '../engine/campaign';
 import type { Tally } from '../engine/tally';
-import type { Action, DelveMutator, Difficulty, GameEvent, GameState, HeroClass, PartyHero, School } from '../engine/types';
+import type { Action, DelveMutator, Difficulty, GameEvent, GameState, HeroClass, PartyHero } from '../engine/types';
 import type { Book, Written } from '../game/book';
 import type { LocaleText, ScenarioPack } from '../scenario/pack';
 import type { ScenarioRun } from '../scenario/run';
@@ -37,7 +37,7 @@ export type Order =
   | { o: 'lead'; to: PlayerId }
   /** Somebody who is gone and will not be back: their heroes are free again. */
   | { o: 'drop'; id: PlayerId }
-  | { o: 'begin'; region: RegionId; difficulty: Difficulty; schools?: Partial<Record<HeroClass, School[]>> }
+  | { o: 'begin'; region: RegionId; difficulty: Difficulty }
   // in a quest
   | { o: 'act'; hero: HeroClass; a: Action }
   | { o: 'look'; hero: HeroClass; ids: FindId[] }
@@ -61,15 +61,15 @@ export type Order =
   /** Back to the story, or to the scenario put aside. */
   | { o: 'turn'; to: Playing }
   // a question to the company
-  /** Is for one of its answers (null: for none). */
-  | { o: 'pick'; option: number | null }
+  /** Is for one of its answers (null: for none). `of`: which question (its `since`): an answer that comes late is not one to the next. */
+  | { o: 'pick'; option: number | null; of?: number }
   /** The leader's word, when the company cannot agree or somebody does not answer. */
-  | { o: 'decide'; option: number | null }
+  | { o: 'decide'; option: number | null; of?: number }
   // words
   | { o: 'say'; text: string }
   | { o: 'phrase'; id: Phrase }
-  /** "Look here": a tile of the board, or a place of the map. */
-  | { o: 'mark'; at: { x: number; y: number } | { place: PlaceId } };
+  /** "Look here": a tile of the board. */
+  | { o: 'mark'; at: { x: number; y: number } };
 
 /** What the host itself tells the table. */
 export type HostOrder =
@@ -203,7 +203,7 @@ export type News =
   /** The company chose (null: nothing); `failed`: it could not be done after all (an i18n key). */
   | { n: 'chosen'; ask: string; option: Order | null; failed?: string }
   | { n: 'said' }
-  | { n: 'mark'; by: PlayerId; at: { x: number; y: number } | { place: PlaceId } };
+  | { n: 'mark'; by: PlayerId; at: { x: number; y: number } };
 
 /** One thing after the other: the table after it, and what it was. */
 export interface Turn {

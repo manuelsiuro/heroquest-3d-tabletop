@@ -5,6 +5,7 @@ import { COLOURS, type Colour } from '../../table/types';
 import { audio } from '../../game/audio';
 import { t } from '../../i18n';
 import { MOST_NAME, type Known } from '../../table/protocol';
+import { MOST_PLAYERS } from '../../table/room';
 import { Icon } from '../forge/icons';
 import { COLOUR, Dot, Field, INPUT, Page } from './parts';
 import type { LanSession } from './session';
@@ -20,7 +21,7 @@ export function Join({ session, link, onRole }: { session: LanSession; link: Lin
   /** The player whose number is asked for. */
   const [as, setAs] = useState<Known | null>(null);
   const [theirs, setTheirs] = useState('');
-  const full = known.length >= 4;
+  const full = known.length >= MOST_PLAYERS;
 
   const sit = () => {
     audio.play('select');

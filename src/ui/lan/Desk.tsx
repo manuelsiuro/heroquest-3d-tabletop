@@ -1,44 +1,18 @@
 // The host's own page: which table is open, and how the others find it. Everything is asked of the host
-// program (server/host.ts), which answers this computer only.
+// program (server/desk.ts), which answers this computer only.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isGameQuest } from '../../content/quests';
-import type { RegionId } from '../../content/world/region';
 import { audio } from '../../game/audio';
 import { getLang, t } from '../../i18n';
 import { Confirm } from '../components/Modal';
 import { Icon } from '../forge/icons';
 import { LAND_LOOK, landName } from '../lands';
 import { questT } from '../text';
-import type { LocaleText } from '../../scenario/pack';
+import type { DeskState, Summary } from '../../table/desk';
 import type { Role } from '../../table/protocol';
 import { said } from '../scenario/words';
 import { Field, INPUT, Page } from './parts';
 import { Qr } from './Qr';
-
-interface Summary {
-  id: string;
-  name: string;
-  players: string[];
-  region: RegionId | null;
-  /** The scenario it is with. */
-  tale: LocaleText | null;
-  won: number;
-  quest: string | null;
-  savedAt: number;
-  broken?: true;
-}
-export interface DeskState {
-  code: string;
-  addresses: string[];
-  port: number;
-  /** The program can be stopped from here. */
-  quits: boolean;
-  open: string | null;
-  tables: Summary[];
-  /** Those put here from files. */
-  scenarios: Array<{ key: string; title: LocaleText }>;
-  devices: Array<{ role: string; player: string | null }>;
-}
 
 /** Asks the host program; throws an i18n key. */
 async function ask<T>(what: string, id = '', body?: string): Promise<T> {

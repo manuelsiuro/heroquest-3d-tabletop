@@ -21,8 +21,6 @@ export interface LinkState {
   knocks: Array<{ knock: string; as: PlayerId }>;
   /** The leader has been asked about this device. */
   waiting: boolean;
-  /** There and back, in milliseconds. */
-  delay: number | null;
 }
 
 export interface LinkOptions {
@@ -51,7 +49,7 @@ interface Pending {
 }
 
 export class Link {
-  state: LinkState = { line: 'joining', you: null, known: [], room: null, packs: [], seen: null, talk: null, knocks: [], waiting: false, delay: null };
+  state: LinkState = { line: 'joining', you: null, known: [], room: null, packs: [], seen: null, talk: null, knocks: [], waiting: false };
   private ws: WebSocket | null = null;
   private device: string | undefined;
   private heard = 0;
@@ -170,7 +168,8 @@ export class Link {
         clearTimeout(this.retry);
         this.device = m.device;
         this.o.keep(m.device);
-        this.set({ line: 'open', you: m.you, known: m.known, room: m.room, waiting: false, talk: null, ...(other ? { knocks: [] } : {}) });
+        // (who knocks, and who talks, is told again after this)
+        this.set({ line: 'open', you: m.you, known: m.known, room: m.room, waiting: false, talk: null, knocks: [] });
         // (what was asked of a table that is no longer there is not for this one)
         if (other || (m.room && !m.you)) this.settleAll('lan.err.gone');
         this.o.onTable?.(m.room);
@@ -209,8 +208,6 @@ export class Link {
       }
       case 'wait':
         return this.set({ waiting: true });
-      case 'pong':
-        return this.set({ delay: Date.now() - m.at });
       case 'bye':
         // (a host that stops may start again)
         if (m.why === 'closed' || m.why === 'flood') return;

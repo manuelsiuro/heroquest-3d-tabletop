@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { playDay, playDelve, playStory, playTale, sitDown, together, type Wire } from '../bot/botTable';
 import { startHost, type Host } from '../server/host';
 import { chaptersOf } from '../src/content/world/regions';
@@ -16,7 +16,8 @@ import { heroesOf } from '../src/table/seats';
 import { Feed, upFor } from '../src/table/feed';
 import type { Room } from '../src/table/types';
 import { en } from '../src/i18n/en';
-import { letters } from '../src/ui/lan/pad/flatBoard';
+import { onFingers } from '../src/ui/lan/pad/canvas';
+import { inSight, letters } from '../src/ui/lan/pad/flatBoard';
 import type { Role } from '../src/table/protocol';
 import { LanSession } from '../src/ui/lan/session';
 import { questEnd } from '../src/ui/screens/game/questEnd';
@@ -87,6 +88,40 @@ it('a phone beside a shared screen loads no 3D', () => {
 
 it('marks a foe on a phone’s plan with two letters', () => {
   expect(['Mudcreek Goblin', 'the Ropewife', 'Orc', 'Crâne d’os', 'Écumeur'].map(letters)).toEqual(['MG', 'Ro', 'Or', 'Co', 'Éc']);
+});
+
+it('gives no foe away on a phone’s plan that the 3D table hides', () => {
+  const s = createGame(chaptersOf({})[0], freshParty(), 1);
+  const [h] = s.heroes;
+  const [m] = s.monsters;
+  const beside = { ...m, x: h.x, y: h.y, alive: true };
+  expect(inSight({ ...s, monsters: [beside] })).toEqual([beside]);
+  expect(inSight({ ...s, monsters: [{ ...beside, lurking: true }] })).toEqual([]);
+});
+
+it('knows a tap from a drag and a pinch', () => {
+  const cv = Object.assign(new EventTarget(), { setPointerCapture: () => {} }) as unknown as HTMLCanvasElement;
+  const did: unknown[] = [];
+  const stop = onFingers(cv, { down: () => {}, drag: (x, y) => did.push(['drag', x, y]), grow: (n) => did.push(['grow', n]), tap: () => did.push('tap'), hover: () => did.push('hover') });
+  const say = (k: string, pointerId: number, x = 0, y = 0) => cv.dispatchEvent(Object.assign(new Event(`pointer${k}`), { pointerId, clientX: x, clientY: y, pointerType: 'mouse' }));
+  say('move', 1);
+  say('down', 1);
+  say('move', 1, 3, 3);
+  say('up', 1);
+  expect(did.splice(0)).toEqual(['hover', 'tap']);
+  say('down', 1);
+  say('move', 1, 20, 0);
+  say('up', 1);
+  expect(did.splice(0)).toEqual([['drag', 20, 0]]);
+  say('down', 1);
+  say('down', 2, 10, 0);
+  say('move', 2, 20, 0);
+  say('up', 2);
+  say('up', 1);
+  expect(did.splice(0)).toEqual([['grow', 2], ['drag', 5, 0]]);
+  stop();
+  say('move', 1);
+  expect(did).toEqual([]);
 });
 
 describe('a device at the table', () => {
@@ -289,5 +324,71 @@ describe('a device at the table', () => {
     wall.close();
     await soon(() => ana.view.link.seen === null, 'the wall is gone');
     expect(ana.ready(ana.view.link.room!.rev)).toBeNull();
+  }, 30_000);
+
+  it('on a phone is not held up by what a shared screen has nothing to show of', async () => {
+    await start();
+    const wall = await joins('display');
+    const ana = await sit('Ana', 'pad');
+    const wire: Wire = { room: () => ana.view.link.room as unknown as Room, send: (_, order) => ana.link.send(order) };
+    await sitDown(wire);
+    await together(wire, ana.view.link.you!, { o: 'begin', region: 'coast', difficulty: 'story' });
+    expect(await playStory(wire, 1)).toBe(1);
+    const quest = chaptersOf({ region: 'coast' })[1].id;
+    await together(wire, ana.view.link.you!, { o: 'setOut', quest });
+    const { rev } = ana.view.link.room!;
+    await soon(() => wall.view.screen.id === 'quest' && wall.view.link.room!.rev === rev, 'the second quest on the wall');
+    wall.shown(rev);
+    const feed = () => (ana.view.screen.id === 'quest' && ana.view.screen.quest.start.questId === quest ? ana.view.screen.quest.feed : null);
+    await soon(feed, 'and on the phone');
+    // the logbook is read in the middle of it; then a step, which waits on the phone's own board
+    expect(await ana.link.send({ o: 'camp', a: { t: 'read' } })).toBeNull();
+    expect(await ana.link.send({ o: 'act', hero: heroesOf(ana.view.link.room!, ana.view.link.you!)[0], a: { a: 'roll' } })).toBeNull();
+    expect(feed()!.next()?.rev).toBe(rev + 2);
+  }, 30_000);
+
+  it('on a phone stays on the page its player turned to, when the shared screen comes to the end later', async () => {
+    await start();
+    const wall = await joins('display');
+    const ana = await sit('Ana', 'pad');
+    const wire: Wire = { room: () => ana.view.link.room as unknown as Room, send: (_, order) => ana.link.send(order) };
+    await sitDown(wire);
+    await together(wire, ana.view.link.you!, { o: 'begin', region: 'coast', difficulty: 'story' });
+    await soon(() => wall.view.screen.id === 'opening' && ana.view.screen.id === 'opening', 'the story');
+    ana.putOff(true);
+    ana.go({ id: 'market' });
+    ana.go({ id: 'camp' });
+    expect(ana.view.later).toBe(true);
+    await playDelve(wire, 'delve-long-2-0-7', () => null, 1);
+    await soon(() => !wall.view.link.room!.quest && wall.view.screen.id === 'quest', 'the end');
+    // (its last step has been shown on the wall, not yet its results)
+    const { over, rev } = wall.view.link.room!;
+    const { screen } = ana.view;
+    if (screen.id !== 'quest' || !over) throw new Error(screen.id);
+    expect(ana.view.later).toBe(false);
+    wall.shown(rev - 1);
+    ana.ended(questEnd(over.state, screen.quest.startGold, over.tally));
+    expect(ana.view.screen.id).toBe('results');
+    ana.go({ id: 'camp' });
+    wall.shown(rev);
+    await soon(() => ana.view.link.seen === rev, 'the wall has shown it');
+    await new Promise((ok) => setTimeout(ok, 30));
+    expect(ana.view.screen.id).toBe('camp');
+  }, 30_000);
+
+  it('keeps nobody waiting for a page that nobody sees', async () => {
+    await start();
+    const ana = await sit('Ana');
+    const wire: Wire = { room: () => ana.view.link.room as unknown as Room, send: (_, order) => ana.link.send(order) };
+    await sitDown(wire);
+    await together(wire, ana.view.link.you!, { o: 'begin', region: 'coast', difficulty: 'story' });
+    await together(wire, ana.view.link.you!, { o: 'setOut', quest: chaptersOf({ region: 'coast' })[0].id });
+    await soon(() => ana.view.screen.id === 'quest', 'the quest');
+    const shown = vi.spyOn(ana, 'shown');
+    const roll = (hero = heroesOf(ana.view.link.room!, ana.view.link.you!)[0]) => ana.link.send({ o: 'act', hero, a: { a: 'roll' } });
+    vi.stubGlobal('document', { hidden: true });
+    expect(await roll()).toBeNull();
+    vi.unstubAllGlobals();
+    expect(shown).toHaveBeenCalledWith(ana.view.link.room!.rev);
   }, 30_000);
 });

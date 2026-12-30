@@ -1,6 +1,6 @@
 // The game's own screens at a table of several: the same as alone, with the company's doings asked of the
 // host and everybody's told.
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { regionIn } from '../../content/world/regions';
 import { endingKey } from '../../content/world/regions/keys';
 import { parseDelveId } from '../../content/delve/spec';
@@ -67,7 +67,6 @@ export function Play(props: Props) {
   const [overlay, setOverlay] = useState<null | 'help' | 'settings'>(null);
   /** The logbook is open, with the quest under way if there is one. */
   const [log, setLog] = useState<{ quest: GameState | null } | null>(null);
-  useEffect(() => setLog(null), [screen.id]);
   return (
     <Suspense fallback={null}>
       <Up {...props} campaign={campaign} onLog={(quest) => setLog({ quest })} onHelp={() => setOverlay('help')} onSettings={() => setOverlay('settings')} />
@@ -96,7 +95,6 @@ function Up({ campaign, onLog, onHelp, onSettings, ...props }: Props & { campaig
   const { session, view, room } = props;
   const { screen, mapKey } = view;
   const { act, go, order } = session;
-  const [levelsLater, setLevelsLater] = useState(false);
   const { mine } = session;
   const ValeScreen = useDevice() === 'hand' ? PadVale : Vale3d;
   const away = room.quest?.state ?? null;
@@ -104,7 +102,7 @@ function Up({ campaign, onLog, onHelp, onSettings, ...props }: Props & { campaig
   const follow = useMemo(() => session.follow, [session, mapKey]);
   const toTable = () => go({ id: 'table' });
   const setOut = (quest: string, onMap = false) => void order({ o: 'setOut', quest, ...(onMap ? { onMap } : {}) });
-  const waiting = <Waiting {...props} campaign={campaign} away={away !== null} later={levelsLater} onLater={() => setLevelsLater(true)} />;
+  const waiting = <Waiting {...props} campaign={campaign} away={away !== null} later={view.later} onLater={() => session.putOff(true)} />;
   const logOpener = { unread: unread(campaign, away?.facts), onOpen: () => onLog(away) };
   switch (screen.id) {
     case 'quest':
@@ -124,7 +122,7 @@ function Up({ campaign, onLog, onHelp, onSettings, ...props }: Props & { campaig
             onAgain={() => go({ id: 'again' })}
             onStory={(story) => go({ id: 'ending', story })}
             act={act}
-            onLevels={learning ? () => setLevelsLater(false) : undefined}
+            onLevels={learning ? () => session.putOff(false) : undefined}
             log={logOpener}
             onBack={toTable}
             onHelp={onHelp}
@@ -323,7 +321,7 @@ function Board({ session, view, room, you, quest, marking, onMarked, onLog, onHe
       onMarked();
       void session.order({ o: 'mark', at: { x, y } });
     },
-    mark: mark && 'x' in mark.at ? { id: mark.id, ...mark.at, name: '', colour: '#ffd25a', ...by(mark.by) } : null,
+    mark: mark ? { id: mark.id, ...mark.at, name: '', colour: '#ffd25a', ...by(mark.by) } : null,
     onTalk: (talk) => session.link.say({ m: 'talk', talk }),
     talk: view.link.talk,
     waitsFor: (s) => {

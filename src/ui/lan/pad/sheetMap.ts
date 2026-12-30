@@ -5,10 +5,10 @@ import type { PlaceId } from '../../../content/world/places';
 import type { RegionId } from '../../../content/world/region';
 import { REGIONS } from '../../../content/world/regions';
 import type { ValeMap, ValeMapOptions, ValeView } from '../../../render/vale/valeMap';
+import { fitted, onFingers } from './canvas';
 
 /** Pixels a tile of the land. */
 const SCALE = { least: 2.4, first: 6.5, most: 16 };
-const STILL = 9;
 /** How far from a place's middle a finger still means it, in pixels. */
 const REACH = 26;
 const WALK = 700;
@@ -62,12 +62,7 @@ export function createSheetMap(cv: HTMLCanvasElement, o: ValeMapOptions): ValeMa
   function paint() {
     frame = 0;
     if (gone) return;
-    const [w, h] = [cv.clientWidth, cv.clientHeight];
-    const dpr = Math.min(2, devicePixelRatio || 1);
-    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
-      cv.width = Math.round(w * dpr);
-      cv.height = Math.round(h * dpr);
-    }
+    const { w, h, dpr } = fitted(cv);
     const g = cv.getContext('2d');
     if (!g || !view) return;
     const { ox, oy } = origin();
@@ -146,50 +141,22 @@ export function createSheetMap(cv: HTMLCanvasElement, o: ValeMapOptions): ValeMa
     g.stroke();
   }
 
-  // ---------------------------------------------------------------- fingers
-
-  const fingers = new Map<number, Pt>();
-  let moved = 0;
-  const down = (e: PointerEvent) => {
-    cancelAnimationFrame(glide);
-    cv.setPointerCapture(e.pointerId);
-    if (!fingers.size) moved = 0;
-    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (fingers.size > 1) moved = Infinity;
-  };
-  const move = (e: PointerEvent) => {
-    const was = fingers.get(e.pointerId);
-    if (!was) return;
-    const now = { x: e.clientX, y: e.clientY };
-    const other = [...fingers].find(([id]) => id !== e.pointerId)?.[1];
-    fingers.set(e.pointerId, now);
-    moved += Math.hypot(now.x - was.x, now.y - was.y);
-    if (moved < STILL) return;
-    if (other) size((scale * Math.hypot(now.x - other.x, now.y - other.y)) / Math.max(1, Math.hypot(was.x - other.x, was.y - other.y)));
-    const share = scale * fingers.size;
-    look({ x: at.x - (now.x - was.x) / share, y: at.y - (now.y - was.y) / share });
-  };
-  const up = (e: PointerEvent) => {
-    if (!fingers.delete(e.pointerId) || moved >= STILL || !view) return;
-    const r = cv.getBoundingClientRect();
-    const { ox, oy } = origin();
-    const off = (id: PlaceId) => {
-      const p = spot(id);
-      return p ? Math.hypot(p.x * scale + ox - (e.clientX - r.left), p.y * scale + oy - (e.clientY - r.top)) : Infinity;
-    };
-    const near = [...view.seen].sort((a, b) => off(a) - off(b))[0];
-    if (near && off(near) < REACH) o.onPick(near);
-  };
-  const wheel = (e: WheelEvent) => {
-    e.preventDefault();
-    size(scale * (e.deltaY > 0 ? 0.9 : 1.12));
-  };
-  const lift = (e: PointerEvent) => void fingers.delete(e.pointerId);
-  cv.addEventListener('pointerdown', down);
-  cv.addEventListener('pointermove', move);
-  cv.addEventListener('pointerup', up);
-  cv.addEventListener('pointercancel', lift);
-  cv.addEventListener('wheel', wheel, { passive: false });
+  const stop = onFingers(cv, {
+    down: () => cancelAnimationFrame(glide),
+    drag: (dx, dy) => look({ x: at.x - dx / scale, y: at.y - dy / scale }),
+    grow: (times) => size(scale * times),
+    tap(e) {
+      if (!view) return;
+      const r = cv.getBoundingClientRect();
+      const { ox, oy } = origin();
+      const off = (id: PlaceId) => {
+        const p = spot(id);
+        return p ? Math.hypot(p.x * scale + ox - (e.clientX - r.left), p.y * scale + oy - (e.clientY - r.top)) : Infinity;
+      };
+      const near = [...view.seen].sort((a, b) => off(a) - off(b))[0];
+      if (near && off(near) < REACH) o.onPick(near);
+    },
+  });
 
   /** Calls with 0 to 1 over some time. */
   const over = (ms: number, keep: (id: number) => void, f: (k: number) => void, done: () => void) => {
@@ -246,11 +213,7 @@ export function createSheetMap(cv: HTMLCanvasElement, o: ValeMapOptions): ValeMa
     dispose() {
       gone = true;
       for (const id of [frame, glide, walking]) cancelAnimationFrame(id);
-      cv.removeEventListener('pointerdown', down);
-      cv.removeEventListener('pointermove', move);
-      cv.removeEventListener('pointerup', up);
-      cv.removeEventListener('pointercancel', lift);
-      cv.removeEventListener('wheel', wheel);
+      stop();
     },
   };
 }

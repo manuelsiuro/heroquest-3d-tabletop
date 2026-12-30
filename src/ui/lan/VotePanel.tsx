@@ -25,7 +25,7 @@ export function VotePanel({ session, room, vote, you }: { session: LanSession; r
   const answers = [...vote.options.map((o, i) => ({ option: i as number | null, words: orderWords(o.order, room, session.view.link.packs) })), { option: null, words: t(only ? 'lan.vote.no' : 'lan.vote.none') }];
   const answer = (option: number | null) => {
     audio.play('click');
-    void session.order({ o: settles ? 'decide' : 'pick', option });
+    void session.order({ o: settles ? 'decide' : 'pick', option, of: vote.since });
   };
   return (
     <section

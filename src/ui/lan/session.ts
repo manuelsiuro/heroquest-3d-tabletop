@@ -73,7 +73,7 @@ export interface QuestUp {
 export interface Mark {
   id: number;
   by: string;
-  at: { x: number; y: number } | { place: PlaceId };
+  at: { x: number; y: number };
 }
 
 export interface View {
@@ -85,6 +85,8 @@ export interface View {
   mapKey: number;
   /** What the company chose on the road, and what came of it, still to be read; `before`: as it was then. */
   road: { before: Campaign; told: RoadTold } | null;
+  /** The choices of a level were put off: until the next quest. */
+  later: boolean;
   /** The last thing to say in a word. */
   note: { id: number; words: string } | null;
   mark: Mark | null;
@@ -127,6 +129,8 @@ export class LanSession {
   private at: string | null = null;
   /** Whose company the table was with: another has other screens. */
   private with = '';
+  /** The last quest whose end has been shown here. */
+  private finished: number | null = null;
   /** The company with what this player asked for just now, until the host has answered. */
   private ahead: Campaign | null = null;
 
@@ -145,7 +149,7 @@ export class LanSession {
       onTurn: (news, was, now) => this.hear(news, was, now),
       onRefused: (why) => this.say(t(why)),
     });
-    this.view = { link: this.link.state, screen: { id: 'table' }, campaign: null, mapKey: 0, road: null, note: null, mark: null };
+    this.view = { link: this.link.state, screen: { id: 'table' }, campaign: null, mapKey: 0, road: null, later: false, note: null, mark: null };
   }
 
   listen = (f: () => void) => {
@@ -284,6 +288,7 @@ export class LanSession {
   ended = (end: QuestEnd) => {
     const { screen } = this.view;
     if (screen.id !== 'quest') return;
+    this.finished = screen.quest.id;
     // (the host has counted every step, this device perhaps not)
     const over = this.room?.over;
     if (over?.state.questId === end.state.questId) end = questEnd(over.state, screen.quest.startGold, over.tally);
@@ -346,8 +351,11 @@ export class LanSession {
   }
 
   private hear(news: News, was: Shown, now: Shown) {
-    if (this.role === 'display' && typeof document !== 'undefined' && document.hidden) this.shown(now.rev);
-    if (this.role !== 'pad' || AT_ONCE.has(news.n)) return this.turn(news, was, now);
+    // (nobody sees this page: the others need not wait for it)
+    if (this.role !== 'pad' && typeof document !== 'undefined' && document.hidden) this.shown(now.rev);
+    // (beside a quest a shared screen has nothing to show, and would never say that it has: a journey stops, somebody reads the logbook)
+    const aside = was.quest !== null && now.quest !== null && !ON_BOARD.has(news.n);
+    if (this.role !== 'pad' || aside || AT_ONCE.has(news.n)) return this.turn(news, was, now);
     this.behind.push({ rev: ON_BOARD.has(news.n) ? 0 : now.rev, go: () => this.turn(news, was, now) });
     if (this.behind.length === 1) void this.tellOn();
   }
@@ -371,7 +379,7 @@ export class LanSession {
     if (of.tale) activateFor(room.pack!, state.questId);
     else deactivateCustomScenario();
     const quest: QuestUp = { id, start: state, campaign: company, of, feed: questFeed(), startGold, fresh, resume: { state, log, tally, startGold, savedAt: 0 } };
-    this.set({ screen: { id: 'quest', quest }, campaign: companyOf(room), road: null, mark: null });
+    this.set({ screen: { id: 'quest', quest }, campaign: companyOf(room), road: null, later: false, mark: null });
     this.ahead = null;
     this.owed = [];
     this.shown(room.rev);
@@ -383,6 +391,7 @@ export class LanSession {
     // (nor has whoever just sat down shown anything yet)
     const first = this.at !== (room?.id ?? null);
     this.at = this.link.state.you || this.role === 'display' ? (room?.id ?? null) : null;
+    if (first) this.finished = null;
     this.ahead = null;
     this.behind = [];
     const watches = this.role === 'display';
@@ -433,8 +442,8 @@ export class LanSession {
         return;
       }
       case 'over':
-        // (on the board, once its last step has been shown: `ended`)
-        if (screen.id !== 'quest' && now.over) this.results(questEnd(now.over.state, was.quest?.startGold ?? 0, now.over.tally), companyOut(was), questOf(was));
+        // (on the board, once its last step has been shown: `ended`; a phone may be told of it only after that, and have turned the page)
+        if (screen.id !== 'quest' && now.over && was.quest?.id !== this.finished) this.results(questEnd(now.over.state, was.quest?.startGold ?? 0, now.over.tally), companyOut(was), questOf(was));
         return;
       case 'abandoned':
         if (screen.id !== 'quest') return;
@@ -476,5 +485,6 @@ export class LanSession {
     else this.set({ campaign });
   }
 
+  putOff = (later: boolean) => this.set({ later });
   roadRead = () => this.set({ road: null });
 }
