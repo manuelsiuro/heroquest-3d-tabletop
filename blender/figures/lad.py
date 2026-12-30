@@ -7,7 +7,7 @@ import math
 from families.folk import Folk
 from figures.captive import hang
 from figures.traders import face
-from figures.wares import HALF, TAU, linen, wool
+from figures.wares import linen, wool
 from lib import kit
 from lib.anatomy import boot
 from lib.kit import add, ball, lerp, mul, norm, ring, sheet, sub, tube

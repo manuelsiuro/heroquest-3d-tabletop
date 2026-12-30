@@ -338,8 +338,8 @@ def export_static(meshes, path):
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True, export_animations=False, export_vertex_color='MATERIAL', export_extras=False)
 
 
-def preview(arm, low, path, height, samples=48, head=None):
-    """A sheet of four views of the finished game model: front, three-quarter, back, and mid-attack."""
+def preview(arm, path, height, samples=48, head=None):
+    """A sheet of five views of the finished game model: front, three-quarter, back, mid-attack, and the head up close."""
     scene = cycles_scene(samples)
     scene.cycles.use_denoising = True
     scene.render.film_transparent = False

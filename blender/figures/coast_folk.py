@@ -11,7 +11,7 @@ from figures.traders import apron, face, greet, lantern, on_robe
 from figures.villagers import villager
 from figures.wares import TAU, backpack_straps, buttons, coat, glass, kerchief, knit_cap, oilskin, round_waist, scarf, slung, soft_face, souwester, wool
 from lib import kit
-from lib.kit import add, ball, box, lathe, lerp, limb, mul, norm, ring, sheet, sub, tube
+from lib.kit import add, ball, box, lathe, lerp, limb, mul, norm, ring, sheet, tube
 from lib.mats import paint
 from scenery.works import netting
 
@@ -129,7 +129,7 @@ def netwife():
     f.robe(skirt, sleeves=False, flare=1.2, folds=9, width=1.06, hem=0.03 * k, detail=1.7)
     f.sleeves(wool('#7d8f86'), to=0.62, r=1.14, puff=0.3)
     apron(f, '#c9bb96', 0.13 * k, 'cloth', wide=0.8, bib=0.4, straps='#9a8a64', pocket=False, over=lambda a, y: on_robe(f, f.robe_fn, a, y))
-    n, sw = J['neck'], f.sw
+    n = J['neck']
 
     def shawl(u, v):
         a = math.pi + (u - 0.5) * 2 * (math.pi - 0.5 - 0.12 * v)

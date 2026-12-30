@@ -4,7 +4,7 @@ import math
 import random
 
 from families import furnish as f
-from families.furnish import BONE, DARK, OAK, OLD, STONE, stone
+from families.furnish import BONE, DARK, OAK, OLD, STONE, iron, rusty, stone
 from families.shapes import chain, crystal, rivets, spike
 from lib import kit
 from lib.kit import add, ball, box, lathe, limb, plate, ring, sheet, tube
@@ -13,14 +13,6 @@ from lib.piece import Piece
 from recipes import recipe
 
 TAU = 2 * math.pi
-
-
-def iron(**kw):
-    return paint('blackiron', 'metal', rough=0.5, **kw)
-
-
-def rust():
-    return paint('#5a4236', 'metal', rough=0.62, metal=0.7, wash=1.0, vary=0.14)
 
 
 def polar(r, a, y=0.0):
@@ -207,7 +199,7 @@ def trap_lodestone():
     it.add(kit.join(hair, 'filings'), paint('#565b66', 'metal', rough=0.35), 0.7)
     steel = paint('steel', 'metal', rough=0.35, wash=1.0)
     it.add(kit.join([kit.transform(plate([(-0.016, 0), (0.016, 0), (0.014, 0.24), (0, 0.29), (-0.014, 0.24)], 0.008, bevel=0.002), rot=(-1.45, 0.7, 0), at=(0.12, 0.13, 0.16)), limb((0.09, 0.13, 0.13), (0.17, 0.125, 0.21), 0.007, 0.007, seg=6, rings=2)], 'dagger'), steel, 0.8)
-    it.add(kit.join([kit.transform(ring((0, 0, 0), 0.05, 0.012, seg=18, flat=1.4), rot=(0.9, 0.2, 0.5), at=(-0.17, 0.12, 0.1)), box((-0.12, 0.13, -0.15), (0.13, 0.014, 0.03), rot=(0.3, 0.7, 0.4), bevel=0.003)], 'scraps'), rust(), 0.5)
+    it.add(kit.join([kit.transform(ring((0, 0, 0), 0.05, 0.012, seg=18, flat=1.4), rot=(0.9, 0.2, 0.5), at=(-0.17, 0.12, 0.1)), box((-0.12, 0.13, -0.15), (0.13, 0.014, 0.03), rot=(0.3, 0.7, 0.4), bevel=0.003)], 'scraps'), rusty(), 0.5)
     it.add(kit.join([ring((0, 0.03, 0), 0.24, 0.006, seg=36)], 'hum'), paint('#6fa0ff', 'glow', emit=0.7), 0.2)
     it.finish()
 
@@ -437,7 +429,7 @@ def tool_grindstone():
 @recipe('tool_beast_pen')
 def tool_beast_pen():
     it = Piece('tool_beast_pen', tris=4000)
-    wood, metal = paint(OLD, 'wood', wash=1.0, dirt=0.4), rust()
+    wood, metal = paint(OLD, 'wood', wash=1.0, dirt=0.4), rusty()
     # a low crate of beams and bars, too small for what is in it
     fr = [box((sx * 0.42, 0.36, sz * 0.4), (0.08, 0.72, 0.08), bevel=0.01) for sx in (-1, 1) for sz in (-1, 1)]
     fr += [box((0, y, sz * 0.4), (0.8, 0.07, 0.07), bevel=0.01) for y in (0.05, 0.69) for sz in (-1, 1)]
@@ -544,7 +536,7 @@ def tool_coffin():
     it.add(case, wood, 1.1)
     it.add(dead, black, 0.1)
     it.add(lid, wood, 1.2, move='lid')
-    for o, m, d in ((cross, dark, 0.6), (nails, dark, 0.2), (links, dark, 0.8), (lock, rust(), 0.5), (split, black, 0.3), (fing, paint(BONE, 'bone', wash=1.0), 0.6)):
+    for o, m, d in ((cross, dark, 0.6), (nails, dark, 0.2), (links, dark, 0.8), (lock, rusty(), 0.5), (split, black, 0.3), (fing, paint(BONE, 'bone', wash=1.0), 0.6)):
         it.add(o, m, d, move='lid')
     rock = paint(STONE, 'stone', dirt=0.4)
     it.add(kit.join([stone((0, 0.03, 0.02), (0.62, 0.06, 0.56), seed=51), stone((0.02, 0.24, -0.3), (0.5, 0.48, 0.2), rot=(-0.06, 0.1, 0.03), seed=53)], 'stones'), rock, 0.8)

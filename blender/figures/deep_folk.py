@@ -34,7 +34,6 @@ def grafter():
     f.body(arm=0.88, leg=0.9, belly=0.8, muscle=0.55, legs=False, hands=('fist', 'fist'))
     face(f, '#4f7a3c', eye=1.18, lid=0.045, age=0.08, jaw=0.88, chin=0.9, nose=0.95, nose_w=0.95, brow=0.65, cheek=0.75, jowl=0.75, mouth=0.6, brows='#3a2416')
     f.hair('#5a3a20', 'wild', 0.55)
-    P, r = f.P, f.r
     f.trousers('#5a4a34')
     f.boots('#4a3a26', high=0.6, fold=MOSS)
     cloth = bark('#a5784a')
@@ -394,7 +393,7 @@ def rootsinger():
     P, r = f.P, f.r
     white = '#d8d4bc'
     f.hair(white, 'short', 0.7)
-    n, y0 = J['neck'], 0.012 * k
+    n = J['neck']
     locks = []
     for i in range(19):
         a = 1.0 + (TAU - 2.0) * i / 18

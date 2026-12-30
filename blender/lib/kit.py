@@ -230,7 +230,7 @@ def _frame(axis, hint=(0, 0, 1)):
     return u, v
 
 
-def _rings(rings, name, seg, cap0=True, cap1=True):
+def _rings(rings, name, seg):
     """rings: list of (centre, u, v, ru, rv). Builds a closed skin over them."""
     bm = bmesh.new()
     loops = []
@@ -244,14 +244,12 @@ def _rings(rings, name, seg, cap0=True, cap1=True):
         for i in range(seg):
             j = (i + 1) % seg
             bm.faces.new((a[i], a[j], b[j], b[i]))
-    if cap0:
-        c = bm.verts.new(rings[0][0])
-        for i in range(seg):
-            bm.faces.new((c, loops[0][(i + 1) % seg], loops[0][i]))
-    if cap1:
-        c = bm.verts.new(rings[-1][0])
-        for i in range(seg):
-            bm.faces.new((c, loops[-1][i], loops[-1][(i + 1) % seg]))
+    c = bm.verts.new(rings[0][0])
+    for i in range(seg):
+        bm.faces.new((c, loops[0][(i + 1) % seg], loops[0][i]))
+    c = bm.verts.new(rings[-1][0])
+    for i in range(seg):
+        bm.faces.new((c, loops[-1][i], loops[-1][(i + 1) % seg]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     return obj_from_bm(bm, name)
 
@@ -551,7 +549,16 @@ def cut(o, cutter, keep_cutter=False):
     return o
 
 
-def noise_displace(o, strength, scale, seed=0, along_normal=True):
+def keep(o, shape):
+    """What of `o` lies inside `shape`."""
+    m = o.modifiers.new('keep', 'BOOLEAN')
+    m.operation, m.object, m.solver = 'INTERSECT', shape, 'EXACT'
+    apply_mod(o, m)
+    delete(shape)
+    return o
+
+
+def noise_displace(o, strength, scale, seed=0):
     """Organic unevenness: moves each vertex by smooth noise (rock, flesh, hammered plate, worn cloth)."""
     from mathutils import noise as mnoise
 
@@ -560,11 +567,7 @@ def noise_displace(o, strength, scale, seed=0, along_normal=True):
     off = Vector((seed * 13.1, seed * 7.7, seed * 3.3))
     for i in range(len(a)):
         p = Vector(a[i]) / scale + off
-        d = mnoise.noise(p) * strength
-        if along_normal:
-            a[i] += n[i] * d
-        else:
-            a[i] += np.array(mnoise.noise_vector(p)) * strength
+        a[i] += n[i] * (mnoise.noise(p) * strength)
     set_coords(o, a)
     return o
 

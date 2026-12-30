@@ -1,6 +1,6 @@
 """Plain item and trinket pictures: Blender --background --python blender/items.py -- [<id> …]
 
-Each plain item (ITEMS), each trinket (TRINKETS), each find of the Deep Vaults (DELVE: belt items,
+Each plain item (ITEMS), each trinket (TRINKETS), each rarer find (DELVE: belt items,
 trinkets and valuables) and each trophy (TROPHIES) is modelled here with the figure kit (the
 same shapes and painted-miniature materials as the heroes' own gear), then rendered by Cycles on a
 transparent background to public/items/<id>.webp. All are kept side by side in src/items.blend.
@@ -33,7 +33,7 @@ ITEMS = ['short_sword', 'staff', 'broadsword', 'war_axe', 'crossbow', 'helm', 'b
          'fire_flask', 'smoke_bomb', 'ember_scroll', 'lantern_oil']
 # small magical keepsakes, rendered the same way to the same folder
 TRINKETS = ['wayfarer_buckle', 'bloodstone', 'owl_lens', 'iron_knot', 'cinder_ring', 'gamblers_coin', 'ward_sigil', 'hunters_fang', 'lantern_shard', 'quickdraw_glove']
-# found only in the Deep Vaults: belt items, trinkets and valuables (sold for gold at the end of a floor)
+# first made for the Deep Vaults: the rarer belt items, four trinkets and the valuables (sold for gold at the end of a floor)
 DELVE = ['poultice', 'glare_powder', 'warding_salt', 'cave_flare', 'snare_net', 'bull_tonic', 'mana_vial', 'mana_elixir', 'magpie_charm', 'picklock_ring', 'herb_pouch', 'thorn_band',
          'garnet', 'moonstone', 'coin_purse', 'jade_idol', 'gilt_chalice', 'star_sapphire']
 # what slain foes leave for the traders' orders, and the fittings a find is broken down into (src/content/trophies.ts)

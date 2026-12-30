@@ -49,7 +49,7 @@ def collar(f, colors, r=0.13, drop=0.1, y=0.0, trim=None):
         f.mantle(paint(c, kind, rough=0.26, edge=0.5), r=r * t, drop=drop * t ** 2, points=1, jag=0.0, gap=0.0, y=y + 0.0055 * i, trim=trim if i == 0 else None, detail=0.9)
 
 
-def wrap(f, mat, loose=5, tight=1.0, arms=True, legs=True, torso=True, head=True, seed=2):
+def wrap(f, mat, loose=5, tight=1.0, arms=True, legs=True, torso=True, head=True):
     """Linen strips wound round a body; their relief is baked, only a few loose ends are modelled."""
     J, k, rnd = f.J, f.k, f.rnd
 

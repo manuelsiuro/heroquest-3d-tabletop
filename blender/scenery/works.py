@@ -8,7 +8,7 @@ import bpy
 from mathutils import Matrix, Vector, noise
 
 from families import furnish as f
-from families.furnish import BLACKWOOD, BONE, DARK, OAK, OLD, PALE, STONE, boulder, stone
+from families.furnish import BLACKWOOD, BONE, DARK, OAK, OLD, PALE, STONE, boulder, iron, stone
 from families.shapes import band, blade, chain, coil, crystal, rivets, spike
 from lib import kit
 from lib.kit import add, ball, box, lathe, lerp, limb, mul, plate, ring, sheet, sub, tube
@@ -18,10 +18,6 @@ from recipes import recipe
 
 TAU = 2 * math.pi
 SAND = '#a08c62'
-
-
-def iron(**kw):
-    return paint('blackiron', 'metal', rough=0.5, **kw)
 
 
 def rust(color='#6a4636', **kw):
@@ -722,9 +718,8 @@ def golem_shell():
     it.add(kit.transform(lid, rot=(-1.95, 0, 0), at=(-0.4, y + 0.13, -0.16)), plate_, 0.9)
     it.add(J([rod((x - 0.04, y + 0.13, -0.155), (x + 0.04, y + 0.13, -0.155), 0.018) for x in (-0.5, -0.3)]), brass, 0.4)
     # legs and arms: plates over black joints
-    def member(a, b, r0, r1, n=1):
-        out = limb(a, b, r0, r1, sq=0.9, hint=(0, 1, 0), seg=10, rings=4)
-        return out
+    def member(a, b, r0, r1):
+        return limb(a, b, r0, r1, sq=0.9, hint=(0, 1, 0), seg=10, rings=4)
     plates, joints = [], []
     for s in (-1, 1):
         hip, knee, foot = (0.12, y - 0.03, s * 0.12), (0.42, y + 0.03 * (s < 0), s * 0.15), (0.74, y - 0.03, s * 0.15)
@@ -817,7 +812,6 @@ def frond(p, turn, L, w=0.09, rise=0.9, droop=1.6, teeth=9):
     c, s = math.cos(turn), math.sin(turn)
 
     def at(u, v):
-        a = rise - droop * v
         # (the arc, summed: up first, then over)
         r = L * v * (0.45 + 0.4 * v)
         y = L * (math.sin(rise) * v - 0.62 * droop * v * v * 0.6)
@@ -904,7 +898,7 @@ def netting(fn, nu, nv, r, skew=0.35, seg=4):
     return J(out)
 
 
-def boot(L=1.0):
+def boot():
     return kit.fuse([limb((0, 0.05, 0), (0, 0.06, 0.12), 0.05, 0.042), limb((0, 0.06, -0.01), (0.005, 0.2, -0.02), 0.052, 0.062), box((0, 0.012, 0.05), (0.095, 0.024, 0.22), bevel=0.01), ring((0.005, 0.24, -0.02), 0.055, 0.014, seg=18)], 0.008, 2)
 
 
@@ -1589,7 +1583,6 @@ def windlass():
     it.add(J(curb), old, 1.2)
     it.add(box((0, 0.1, 0), (0.62, 0.18, 0.6)), paint('#0d0b0a', 'cloth', wash=0), 0.3)
     # planks across it, one pushed aside so that one can look down
-    rnd = random.Random(4)
     boards_ = [box((x, 0.247 + 0.012 * (i % 2), 0.0), (0.12, 0.028, 0.74), rot=(0, r, 0), bevel=0.006) for i, (x, r) in enumerate(((-0.31, 0.03), (-0.18, -0.04), (0.15, 0.24), (0.3, -0.02)))]
     it.add(J(boards_), wood, 0.9)
     # uprights and drum
@@ -1663,7 +1656,6 @@ def powder_kegs():
         bung = rod((0, L * 0.5, r * 1.1), (0, L * 0.5, r * 1.2), 0.022, seg=10)
         put(it, (o, J([hoops, bung])), (w, brass), (0.9, 0.7), at=at, rot=rot)
         marks.append(kit.transform(mark, rot=rot, at=at))
-    lie = lambda roll, yaw=0.0: (math.pi / 2, yaw, 0)
     keg((-0.21, r * 1.12 + 0.045, -0.24), (math.pi / 2, 0, 0.0), wood)
     keg((0.19, r * 1.12 + 0.045, -0.22), (math.pi / 2, 0, 0), dark)
     keg((-0.01, r * 1.12 * 2.75 + 0.03, -0.24), (math.pi / 2, 0, 0), wood)
@@ -1729,7 +1721,7 @@ def miner_shrine():
     top = 0.365
     # the lamp, the lucky boot
     lx, lz = -0.12, 0.0
-    irn, brass = iron(), paint('#b98a3e', 'metal', rough=0.38, wash=0.9)
+    brass = paint('#b98a3e', 'metal', rough=0.38, wash=0.9)
     it.add(J([lathe([(0, 0), (0.06, 0), (0.06, 0.04), (0.048, 0.05), (0, 0.05)], c=(lx, top, lz), seg=18), lathe([(0.05, 0.15), (0.055, 0.155), (0.03, 0.19), (0.018, 0.21), (0, 0.21)], c=(lx, top, lz), seg=18), tube([(lx - 0.05, top + 0.16, lz), (lx - 0.04, top + 0.25, lz), (lx + 0.04, top + 0.25, lz), (lx + 0.05, top + 0.16, lz)], 0.006, seg=6)] + [rod((lx + math.cos(a) * 0.046, top + 0.045, lz + math.sin(a) * 0.046), (lx + math.cos(a) * 0.046, top + 0.16, lz + math.sin(a) * 0.046), 0.0055, seg=6) for a in (0.3, 1.87, 3.44, 5.0)]), brass, 1.0)
     it.add(lathe([(0, 0), (0.026, 0.02), (0.022, 0.05), (0, 0.095)], c=(lx, top + 0.05, lz), seg=12), paint('#ffb84a', 'glow', emit=1.6), 0.5)
     it.add(kit.transform(boot(), rot=(0, 0.55, 0), scale=0.92, at=(0.12, top - 0.005, -0.02)), paint('#5a3a22', 'leather', wash=1.0), 1.0)
@@ -1819,10 +1811,7 @@ def cable_drum():
     for s in (-1, 1):
         cheek = f.boards((0, 0, 0), (2 * R, 2 * R, 0.05), 6, along='y', across='x', seed=5 + s, uneven=0.004)
         keep = kit.transform(rod((0, -0.2, 0), (0, 0.2, 0), R, seg=44), rot=(math.pi / 2, 0, 0))
-        im = cheek.modifiers.new('keep', 'BOOLEAN')
-        im.operation, im.object, im.solver = 'INTERSECT', keep, 'EXACT'
-        kit.apply_mod(cheek, im)
-        kit.delete(keep)
+        kit.keep(cheek, keep)
         if s > 0:  # a bite out of the near cheek
             kit.cut(cheek, boulder((0.32, 0.36, 0), 0.12, seed=3))
         it.add(kit.transform(cheek, at=(0, 0, s * H)), wood, 1.0)
@@ -1866,7 +1855,6 @@ def market_stall_sunk():
     posts += splinters((0.85, 0.62, 0.4), (0, 1, 0), 0.03, 0.09, 5, 2)
     it.add(J(posts), wet, 1.2)
     # the awning: strips, each torn at its own length
-    rnd = random.Random(3)
     sets = [[], []]
     n = 13
     ends = [1.0, 1.12, 0.72, 1.05, 0.94, 0.45, 1.1, 0.86, 1.1, 0.3, 0.62, 1.0, 1.08]
@@ -1885,7 +1873,7 @@ def market_stall_sunk():
     it.add(J(sets[0]), paint('#8f3b34', 'cloth', wash=1.0, vary=0.14), 1.5)
     it.add(J(sets[1]), paint('#a59c80', 'cloth', wash=1.0, vary=0.14), 1.5)
     # silt drifted over one end
-    m, topf = mound((0.5, 0, 0.14), 0.44, 0.33, 0.4, seed=4, rough=0.3, power=0.8)
+    m, _ = mound((0.5, 0, 0.14), 0.44, 0.33, 0.4, seed=4, rough=0.3, power=0.8)
     silt = paint('#77694e', 'stone', wash=0.7, scale=0.8)
     it.add(m, silt, 0.9)
     m2, _ = mound((-0.25, 0, 0.36), 0.62, 0.11, 0.12, seed=8)
@@ -1931,7 +1919,7 @@ def street_lamp_dead():
 @recipe('house_door_prop')
 def house_door_prop():
     it = Piece('house_door_prop', tris=3000, turn=(0, 0, 0.4))
-    rock, worn = paint(STONE, 'stone', dirt=0.4), paint(PALE, 'stone', wash=0.95, dirt=0.3)
+    worn = paint(PALE, 'stone', wash=0.95, dirt=0.3)
     low = stone((0, 0.055, 0.12), (0.9, 0.11, 0.58), seed=3, rough=0.014, bevel=0.025)
     up = stone((0.0, 0.16, -0.05), (0.76, 0.11, 0.42), seed=6, rough=0.012, bevel=0.025)
     for o, y in ((low, 0.13), (up, 0.23)):  # trodden hollow
@@ -1981,7 +1969,6 @@ def wreck_ribs():
         w = 0.72 - 0.085 * abs(i - 1.6) ** 1.5
         h = 0.95 + 0.05 * i
         full = [(x, 0.1, 0), (x, 0.13, s * w * 0.5), (x + 0.01, 0.3, s * w * 0.93), (x + 0.02, 0.6, s * w * 1.05), (x + 0.03, h, s * w * 0.9)]
-        N = 12
         fine = [kit.F(p) for p in kit._spline([kit.V(p) for p in full], 5)]
         cut_ = fine[:max(5, int(len(fine) * k))]
         ribs.append(tube(cut_, [0.045 - 0.018 * j / len(fine) for j in range(len(cut_))], seg=7, samples=1, sq=0.85))
@@ -2085,7 +2072,6 @@ def kelp_forest():
     it.add(heap([(0.0, 0.04, 0.02), (-0.24, 0.03, 0.14), (0.24, 0.04, -0.1), (0.14, 0.03, 0.26), (-0.18, 0.03, -0.22), (0.34, 0.03, 0.16), (-0.36, 0.02, -0.06)], 0.13, 3, n=14, sq=(1, 0.6, 1)), paint('#4f544c', 'stone', wash=1.0), 0.9)
     m, _ = mound((0, 0, 0), 0.4, 0.38, 0.05, seed=3)
     it.add(m, paint(SAND, 'stone', wash=0.6), 0.5)
-    rnd = random.Random(12)
     greens = [paint('#7c9434', 'skin', rough=0.35, wash=0.7, vary=0.16), paint('#9a9a34', 'skin', rough=0.35, wash=0.7, vary=0.16), paint('#5f8238', 'skin', rough=0.35, wash=0.7, vary=0.16)]
     roots = [(-0.02, 0.0), (0.22, -0.12), (-0.22, 0.12)]
     for g, (bx, bz) in enumerate(roots):
@@ -2348,7 +2334,6 @@ def fallen_arch():
         kit.noise_displace(o, 0.008, 0.03, i + 9)
         sign = kit.transform(numeral(NUMERALS[i], 0.12, 0.009), at=(0, 0.121, -(R0 + R1) / 2))
         # squashed to the depth of its tiles: laid out as a flat ellipse, the crown at the back
-        drop = 0.0 if i != 6 else 0.05
         r = (rnd.uniform(-0.05, 0.05) - 0.1 * math.sin(a), 0, rnd.uniform(-0.05, 0.05))
         # the crown rides up on rubble
         y = 0.13 + 0.13 * math.sin(a) ** 2 + (0.1 if i == 6 else 0)
@@ -2500,7 +2485,6 @@ def fallen_chandelier():
     f.tilt([p[0] for p in it.parts[k0:]], (0.5, 0.0, 0.07), at=(0.02, 0.29, -0.04))
     kit.transform(it.parts[k0][0], at=(0, 0, 0))
     # chain piled on it, its last links over the rim to the floor
-    rnd = random.Random(5)
     pile = [(-0.0, 0.56, -0.12), (0.03, 0.46, -0.08), (0.1, 0.4, 0.04), (-0.06, 0.37, 0.1), (-0.14, 0.4, 0.0), (0.0, 0.4, -0.02), (0.13, 0.32, 0.14), (0.05, 0.2, 0.26), (-0.12, 0.1, 0.36), (-0.3, 0.03, 0.4), (-0.46, 0.028, 0.34), (-0.36, 0.03, 0.22), (-0.18, 0.028, 0.24), (-0.06, 0.03, 0.12), (-0.28, 0.028, 0.06), (-0.5, 0.028, 0.14), (-0.66, 0.028, 0.3)]
     it.add(chain(pile, 0.085, 0.056, 0.0125), irn, 2.2)
     it.add(J([rod((-0.7, 0.02, 0.36), (-0.7, 0.05, 0.36), 0.07, seg=16), ring((-0.7, 0.08, 0.36), 0.035, 0.01, rot=(math.pi / 2, 0, 0), seg=14)]), irn, 0.4)
@@ -2514,7 +2498,6 @@ def fallen_chandelier():
 def scaffold():
     it = Piece('scaffold', tris=4000, turn=(0, 0, 0.35))
     pole, plank = paint('#7a5f3f', 'wood', wash=0.9, dirt=0.3), paint('#8f7650', 'wood', wash=0.95)
-    H = 1.5
     P = []
     ends = {(-1, 1): 1.42, (0, 1): 1.55, (1, 1): 1.2, (-1, -1): 1.56, (0, -1): 1.5, (1, -1): 1.46}
     for (i, s), h in ends.items():
@@ -2580,7 +2563,6 @@ def rubble_beam():
     tip = (0.3, 0.88, 0.1)
     it = Flow('rubble_beam', 'smoke', (tip[0], 0.9, tip[2]), tris=3300, turn=(0, 0, 0.4), ghost_share=0.12)
     rock = paint(STONE, 'stone', dirt=0.3)
-    rnd = random.Random(6)
     big = [((-0.2, 0.12, -0.15), 0.2), ((0.18, 0.13, -0.12), 0.21), ((0.0, 0.1, 0.12), 0.18), ((-0.3, 0.08, 0.14), 0.13), ((0.3, 0.08, 0.18), 0.13), ((0.0, 0.28, -0.1), 0.16), ((-0.12, 0.05, 0.34), 0.09), ((0.14, 0.05, 0.36), 0.08), ((-0.36, 0.06, -0.3), 0.1), ((0.36, 0.07, -0.28), 0.1)]
     it.add(J([boulder(c, r, sq=(1.05, 0.8, 1), seed=i + 3, n=15) for i, (c, r) in enumerate(big)]), rock, 2.0)
     it.add(J([stone((-0.12, 0.33, 0.1), (0.24, 0.12, 0.17), rot=(0.3, 0.4, 0.25), seed=3), stone((0.32, 0.23, -0.02), (0.2, 0.11, 0.16), rot=(-0.2, 0.9, -0.3), seed=5)]), paint(PALE, 'stone'), 0.9)
@@ -2820,7 +2802,6 @@ def toll_booth():
     it.add(J([box((0, 0.3, 0.232), (0.3, 0.2, 0.03), bevel=0.008), ]), irn, 0.5)
     it.add(J([rod((0.0, 0.31, 0.24), (0.0, 0.31, 0.256), 0.035, seg=14)] + [box((s * 0.135, 0.3, 0.24), (0.03, 0.22, 0.025), bevel=0.004) for s in (-1, 1)]), brass, 0.5)
     it.add(J([rod((0, 0.31, 0.25), (0, 0.31, 0.259), 0.01, seg=8), box((0, 0.294, 0.254), (0.009, 0.026, 0.01))]), paint('#0c0a08', 'cloth', wash=0, edge=0), 0.0)
-    rnd = random.Random(4)
     coins = [rod((x, y, z), (x, y + 0.008, z), 0.02, seg=10) for x, y, z in ((-0.02, 0.526, 0.27), (-0.22, 0.526, 0.29), (-0.27, 0.526, 0.24), (0.02, 0.526, 0.22), (0.022, 0.535, 0.218), (0.024, 0.544, 0.222), (0.2, 0.0, 0.36), (-0.12, 0.0, 0.4))] + [kit.transform(rod((0, -0.004, 0), (0, 0.004, 0), 0.021, seg=12), rot=(0, 0, math.pi / 2 - 0.2), at=(-0.1, 0.547, 0.19))]
     it.add(J(coins), paint('gold', 'metal', rough=0.32), 0.9)
     # the scale, one arm snapped, its pan on the counter

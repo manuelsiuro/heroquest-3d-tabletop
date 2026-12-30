@@ -573,7 +573,6 @@ def quarry_giant():
         c = a.copy()
         for _ in range(230):
             i = rnd.randrange(len(a))
-            n = kit.normals(o)[i] if _ % 40 == 0 else None
             d = np.array([rnd.gauss(0, 1) for _ in range(3)])
             d /= np.linalg.norm(d)
             near = np.linalg.norm(a - a[i], axis=1) < 0.075

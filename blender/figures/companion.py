@@ -4,18 +4,12 @@ and the irons he was held in still on a wrist and an ankle."""
 
 import math
 
+from figures.captive import band
 from lib import kit
 from lib.anatomy import biped, boot, fist, head, mannequin, plinth, robe_weights
 from lib.figure import Figure
-from lib.kit import add, ball, box, curve, lathe, limb, mul, ring, sheet, smoothstep, tube
+from lib.kit import add, ball, box, curve, lathe, limb, ring, sheet, smoothstep, tube
 from lib.mats import paint
-
-
-def band(a, b, t, r, w=0.006):
-    """A short flat-ended collar round the line a-b at t (0..1)."""
-    d = kit.norm(kit.sub(b, a))
-    p = kit.lerp(a, b, t)
-    return tube([add(p, mul(d, -w)), add(p, mul(d, w))], r, seg=14, samples=1)
 
 
 def build():

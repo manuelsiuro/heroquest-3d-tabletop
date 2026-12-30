@@ -73,7 +73,7 @@ fig.finish()
 ```
 
 - `lib/kit.py`: shapes (`ball`, `limb`, `tube`, `lathe`, `box`, `plate`, `blade`, `sheet`, `ring`)
-  and tools (`subdiv`, `solidify`, `cut`, `deform`, `noise_displace`, `inflate`, `crease`, `fuse`,
+  and tools (`subdiv`, `solidify`, `cut`, `keep`, `deform`, `noise_displace`, `inflate`, `crease`, `fuse`,
   `aim` to point a shape built along +y in a direction, `aim_flat` when its turn about it matters too),
   and `curve`, `profile` and `on_path` to read a value or a point off a few given ones.
 - `lib/anatomy.py`: `biped`, `mannequin`, `head`, hands, `boot`, cloth weights, `plinth`.
@@ -166,7 +166,7 @@ white. `npm run items -- trinkets` (or `items`, `delve`, `trophies`) renders one
 | `families/heads.py`, `gear.py`, `tomb.py` | muzzles and horns; hats, halos, helmets, vials; bandages and burial gold |
 | `lib/prop.py` | `Prop`: an item without a skeleton, and its picture |
 | `lib/piece.py` | `Piece`: a piece of scenery at its real size, with parts that move (`pivot`, `move=`) |
-| `families/furnish.py` | rough stone, planks, bones, skulls, books, candles, logs, moss for `scenery/` |
+| `families/furnish.py` | for `scenery/`: rough stone, planks, bones, skulls, books, candles, logs, moss, black and rusty iron, and `zoned` to paint a part in several colours |
 | `lib/plans.py` | clips for the bodies that are not bipeds, quadrupeds or spiders |
 | `lib/surface.py` | rays onto a sculpt, grooves, glowing lines laid in them (`inlay`, `veins`), scales |
 

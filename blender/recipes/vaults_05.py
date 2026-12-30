@@ -39,10 +39,6 @@ def tower(color, rim, charge, w=0.27, h=0.46, device='key'):
     return out
 
 
-def helm_eyes(f, color, glow=2.0):
-    f.fig.add(kit.join([ball(f.P(q * 0.4, 0.1, 0.93), f.r * 0.12, sq=(1.5, 0.6, 0.6), sub=2) for q in (-1, 1)], 'eyes'), paint(color, 'glow', emit=glow), 'head', detail=0.4)
-
-
 def headless(f, r=0.066):
     """No face under the helm: only the points round it."""
     f.r = r * f.k ** 0.75

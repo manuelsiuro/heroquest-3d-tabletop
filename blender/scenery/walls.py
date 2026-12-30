@@ -5,7 +5,7 @@ import random
 
 from families import furnish as f
 from families import trinkets
-from families.furnish import BLACKWOOD, BONE, DARK, OAK, OLD, PALE, STONE, boulder, stone
+from families.furnish import BLACKWOOD, BONE, DARK, OAK, OLD, PALE, STONE, boulder, iron, stone, zoned
 from families.shapes import blade, chain, crystal, rivets, slab, spike
 from lib import kit
 from lib.kit import add, ball, box, lathe, lerp, limb, plate, ring, sheet, tube
@@ -16,10 +16,6 @@ from recipes import recipe
 TAU = 2 * math.pi
 FACING = (math.pi / 2, 0, 0)  # turns a lathe or a ring to face the room
 GILT = '#a8792c'
-
-
-def iron(**kw):
-    return paint('blackiron', 'metal', rough=0.5, **kw)
 
 
 def rust(**kw):
@@ -47,13 +43,6 @@ def inlay(it, objs, mat, z=0.0, k=0.3, zf=None, detail=0.0, move=None):
     o = kit.join(objs, 'inlay')
     kit.deform(o, lambda p: (p[0], p[1], z + (zf(p[0], p[1]) if zf else 0) + p[2] * k))
     it.add(o, mat, detail, move=move)
-    return o
-
-
-def zoned(o, fn):
-    """Picks each face's paint, by its middle: for add(o, [paint, paint…])."""
-    for p in o.data.polygons:
-        p.material_index = fn(*kit.F(p.center))
     return o
 
 
@@ -522,7 +511,7 @@ def wall_shelf():
     it.add(kit.join([box((0, 0.52, 0.115), (0.92, 0.035, 0.22), rot=(0, 0, 0.012), bevel=0.008)] + [box((s * 0.34, 0.505, 0.1), (0.045, 0.03, 0.2), bevel=0.006) for s in (-1, 1)] + [tube([(s * 0.34, 0.32, 0.02), (s * 0.34, 0.36, 0.09), (s * 0.34, 0.49, 0.17)], 0.02, seg=6) for s in (-1, 1)] + [box((s * 0.34, 0.42, 0.012), (0.05, 0.24, 0.022), bevel=0.006) for s in (-1, 1)], 'shelf'), wood, 0.9)
     y = 0.538
     # bottles
-    for x, z, r, h, color, lie in ((-0.39, 0.1, 0.042, 0.2, '#2f5a3a', 0), (-0.295, 0.13, 0.034, 0.26, '#6a3a1c', 0), (-0.335, 0.05, 0.03, 0.17, '#33506e', 0)):
+    for x, z, r, h, color in ((-0.39, 0.1, 0.042, 0.2, '#2f5a3a'), (-0.295, 0.13, 0.034, 0.26, '#6a3a1c'), (-0.335, 0.05, 0.03, 0.17, '#33506e')):
         b = lathe([(0, 0), (r * 0.9, 0.0), (r, 0.012), (r, h * 0.5), (r * 0.8, h * 0.62), (r * 0.32, h * 0.72), (r * 0.3, h * 0.92), (r * 0.42, h * 0.93), (r * 0.42, h), (0, h)], c=(x, y, z), seg=14)
         it.add(b, paint(color, 'gem', rough=0.15, vary=0.14), 0.7)
         it.add(limb((x, y + h * 0.95, z), (x, y + h * 1.07, z), r * 0.28, r * 0.3, seg=7, rings=2), paint('#a98a5a', 'wood'), 0.4)
@@ -591,7 +580,6 @@ def prayer_ribbons():
         for i in range(n):
             spots.append((-0.42 + 0.84 * (i + 0.5) / n + rnd.uniform(-0.015, 0.015), y + rnd.uniform(-0.012, 0.012), row))
     nails(it, [(x, y, 0.045) for x, y, _ in spots], 0.009)
-    groups = {('a', 0): [], ('b', 0): [], ('c', 0): []}
     names = ['a', 'b', 'c']
     for m, px in zip(names, (-0.28, 0.0, 0.28)):
         it.pivot(m, (px, 0.95, 0.05))
@@ -746,7 +734,6 @@ def memorial_plaque():
     it.add(kit.join(glass, 'hourglass'), rock, 0.7)
     rnd = random.Random(9)
     names, fresh = [], []
-    row = 0
     for col, x0 in ((0, -0.245), (1, 0.03)):
         for r in range(11):
             y = 0.845 - r * 0.045
@@ -1103,7 +1090,7 @@ def pipe_wall():
 
 @recipe('gear_wall')
 def gear_wall():
-    from .samples import gear
+    from .samples import gear, meshed
 
     it = hung('gear_wall', 3200, 0.35, tex=384)
     brass, m = paint('bronze', 'metal', rough=0.42, wash=1.0), iron()
@@ -1117,12 +1104,7 @@ def gear_wall():
     it.add(kit.transform(flap, rot=(-0.7, 0, 0), pivot=(0.12, 0.94, 0), at=(0, 0, 0.17)), rust(), 0.5)
     nails(it, [(s * 0.42, y, 0.162) for s in (-1, 1) for y in (0.33, 0.56, 0.8, 1.03)] + [(-0.2, 0.32, 0.162), (0.0, 0.32, 0.162), (0.2, 0.32, 0.162), (-0.2, 1.045, 0.162), (0.0, 1.045, 0.162)], 0.017, m)
     spots = [((-0.16, 0.66), 0.2, 16, brass, 5, 0.075), ((0.142, 0.77), 0.1213, 10, paint('copper', 'metal', rough=0.45, wash=1.0), 4, 0.075), ((0.16, 0.527), 0.1213, 10, brass, 4, 0.075)]
-    turn = [0.0]
-    for (c1, R1, n1, *_), (c2, R2, n2, *_) in zip(spots, spots[1:]):
-        al = math.atan2(c2[1] - c1[1], c2[0] - c1[0])
-        f1 = (al - turn[-1]) * n1 / TAU % 1
-        turn.append(al + math.pi - (0.5 - f1) * TAU / n2)
-    for i, ((c, R, n, mat, spokes, z), t) in enumerate(zip(spots, turn)):
+    for i, ((c, R, n, mat, spokes, z), t) in enumerate(zip(spots, meshed(spots))):
         g = gear(R, n, 0.04, hole=0.02 + R * 0.08, spokes=spokes)
         it.pivot(f'gear{i + 1}', (*c, z))
         it.add(kit.transform(g, rot=(0, 0, t), at=(*c, z)), mat, 1.0, move=f'gear{i + 1}')
@@ -1495,12 +1477,12 @@ def arched(x0, x1, y0, sink=0.012, n=16):
 
 def keep(o, outline):
     """Trims a leaf to an outline."""
-    tool = plate(outline, 1.0)
-    m = o.modifiers.new('keep', 'BOOLEAN')
-    m.operation, m.object, m.solver = 'INTERSECT', tool, 'EXACT'
-    kit.apply_mod(o, m)
-    kit.delete(tool)
-    return o
+    return kit.keep(o, plate(outline, 1.0))
+
+
+def opening(o):
+    """Cuts the arched doorway, down through the floor, out of a surround."""
+    return kit.cut(o, plate([(-0.45, -0.1), (0.45, -0.1)] + [(x, arch_y(x)) for x in [0.45 - i * 0.03 for i in range(31)]], 0.6))
 
 
 def planks(x0, x1, thick, n, seed=1, y0=0.02, gap=0.007, uneven=0.006):
@@ -1673,7 +1655,7 @@ def door_cell():
 def wooden_frame(it, mat, cornice=True):
     """A panelled surround with the same arched opening, for the rooms of the rich."""
     body = box((0, 0.545, 0), (1.18, 1.09, 0.19), bevel=0.01)
-    kit.cut(body, plate([(-0.45, -0.1), (0.45, -0.1)] + [(x, arch_y(x)) for x in [0.45 - i * 0.03 for i in range(31)]], 0.6))
+    opening(body)
     it.add(body, mat, 0.9)
     faces(it, [box((s * 0.522, 0.4, 0.1), (0.085, 0.66, 0.03), bevel=0.008) for s in (-1, 1)] + [box((s * 0.522, y, 0.1), (0.13, h, 0.045), bevel=0.01) for s in (-1, 1) for y, h in ((0.05, 0.1), (0.76, 0.06))], mat, 0.7)
     if cornice:
@@ -1758,7 +1740,7 @@ def door_royal():
     it = doorway('door_royal', 3700)
     marble, gold = paint('#b3aa9c', 'stone', wash=0.7, vary=0.12), paint('#c79a3e', 'metal', rough=0.36, wash=1.0)
     body = stone((0, 0.56, 0), (1.2, 1.12, 0.17), seed=4, rough=0.003, bevel=0.01)
-    kit.cut(body, plate([(-0.45, -0.1), (0.45, -0.1)] + [(x, arch_y(x)) for x in [0.45 - i * 0.03 for i in range(31)]], 0.6))
+    opening(body)
     it.add(body, marble, 0.8)
     # fluted columns with gold heads, a gold crown over the arch
     cols, caps = [], []
@@ -2221,7 +2203,6 @@ def door_rune_eye():
     eye = kit.join([slab_, bulge], 'eye')
     kit.remesh(eye, 0.012, 1)
     kit.noise_displace(eye, 0.006, 0.07, 3)
-    folds = []
     for z in (1, -1):
         for r in (0.09, 0.165):  # creases of the upper lid
             for i in range(10):
@@ -2337,7 +2318,7 @@ def secret_tomb():
     it = doorway('secret_tomb', 4600)
     rock, pale = paint('#6a665e', 'stone', wash=1.0), paint('#958e80', 'stone', wash=1.0, edge=0.8)
     body = stone((0, 0.5, 0), (1.2, 1.0, 0.19), seed=4, rough=0.005)
-    kit.cut(body, plate([(-0.45, -0.1), (0.45, -0.1)] + [(x, arch_y(x)) for x in [0.45 - i * 0.03 for i in range(31)]], 0.6))
+    opening(body)
     it.add(body, rock, 0.9)
     # half-columns and a gable with a wreath; one corner knocked off
     faces(it, [lathe([(0, 0), (0.068, 0), (0.066, 0.06), (0.047, 0.08), (0.045, 0.74), (0.066, 0.79), (0.068, 0.83), (0, 0.83)], c=(s * 0.53, 0, 0.085), seg=12) for s in (-1, 1)], pale, 0.9)

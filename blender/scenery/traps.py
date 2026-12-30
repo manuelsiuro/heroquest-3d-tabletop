@@ -4,7 +4,7 @@ import math
 import random
 
 from families import furnish as f
-from families.furnish import BONE, DARK, OLD, STONE, stone
+from families.furnish import BONE, DARK, OLD, STONE, iron, rusty, stone
 from families.shapes import blade, rivets
 from lib import kit
 from lib.kit import add, ball, box, lathe, limb, ring, tube
@@ -13,14 +13,6 @@ from lib.piece import Piece
 from recipes import recipe
 
 TAU = 2 * math.pi
-
-
-def iron(**kw):
-    return paint('blackiron', 'metal', rough=0.5, **kw)
-
-
-def rust():
-    return paint('#5a4236', 'metal', rough=0.62, metal=0.7, wash=1.0, vary=0.14)
 
 
 def shaft(it, mat, deep=0.6, inside=0.76, rim=0.94, courses=3, seed=1):
@@ -58,7 +50,7 @@ def pit_spiked():
         if i != 4:  # (one is broken off)
             tips.append(limb((x + lean[0] * 0.55, top - 0.13, z + lean[1] * 0.55), (x + lean[0], top, z + lean[1]), 0.026, 0.002, seg=8, rings=3))
     it.add(kit.join(wood, 'stakes'), paint(OLD, 'wood', wash=1.0), 0.9)
-    it.add(kit.join(tips, 'tips'), rust(), 0.9)
+    it.add(kit.join(tips, 'tips'), rusty(), 0.9)
     it.add(f.ribcage((0.04, -0.52, 0.03), 0.1, 0.2, n=5, lean=(-1.1, 0.5, 0.2)), paint(BONE, 'bone', wash=1.0), 0.9)
     f.skull(it, (0.05, -0.42, -0.13), 0.07, rot=(-0.6, 0.4, 0.3), detail=0.8)
     it.finish()
@@ -144,7 +136,7 @@ def pit_plank():
             out.append(plank(0.47, 0.47 - b - 0.05, z, 0.14, 1, rnd.uniform(0.02, 0.1)))
     out.append(box((0.08, -0.3, 0.06), (0.5, 0.024, 0.13), rot=(0.3, 0.6, 0.9), bevel=0.004))
     it.add(kit.join(out, 'planks'), wood, 1.3)
-    it.add(rivets([(s * 0.43, 0.05, -0.39 + i * 0.156) for s in (-1, 1) for i in range(6)], 0.008, 2), rust(), 0.0)
+    it.add(rivets([(s * 0.43, 0.05, -0.39 + i * 0.156) for s in (-1, 1) for i in range(6)], 0.008, 2), rusty(), 0.0)
     it.finish()
 
 
@@ -168,7 +160,7 @@ def spear_wall():
         heads.append(blade((x, y - 0.01, -0.44 + L), (x, y - 0.012, -0.24 + L), 0.07, 0.022))
         heads.append(ring((x, y - 0.01, -0.45 + L), 0.016, 0.007, rot=(math.pi / 2, 0, 0), seg=12))
     it.add(kit.join(shafts, 'shafts'), paint(OLD, 'wood'), 0.9)
-    it.add(kit.join(heads, 'heads'), rust(), 1.1)
+    it.add(kit.join(heads, 'heads'), rusty(), 1.1)
     it.finish()
 
 

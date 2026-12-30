@@ -19,7 +19,7 @@ const RETRY_MS = 1_200_000;
 const blender = findBlender();
 const scenery = process.argv[2] === '--scenery';
 const args = process.argv.slice(scenery ? 3 : 2);
-const files = scenery ? SCENERY_MODELS.map((e) => ({ id: e.id, path: `scenery/${e.id}` })) : CATALOGUE.map((e) => ({ id: e.id, path: modelPath(e) }));
+const files = scenery ? SCENERY_MODELS.map((e) => ({ id: e.id, path: `scenery/${e.id}` })) : CATALOGUE.filter((e) => !e.as).map((e) => ({ id: e.id, path: modelPath(e) }));
 const missing = files.filter((e) => !existsSync(join(root, 'public', `${e.path}.glb`))).map((e) => e.id);
 const ids = args[0] === '--all' ? files.map((e) => e.id) : args.length ? args : missing;
 

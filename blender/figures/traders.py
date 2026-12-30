@@ -136,7 +136,6 @@ def smith():
     J, k = f.J, f.k
     f.body(arm=1.22, leg=1.1, belly=1.0, muscle=0.85, neck=1.1, chest=1.0, legs=False, hands=('fist', 'fist'), hand=1.12)
     face(f, '#3f5a3a', r=0.074, age=0.15, jaw=0.88, chin=0.9, nose=0.75, brow=0.6, cheek=0.9, mouth=0.7, brows='#5a2a16')
-    P, r = f.P, f.r
     f.hair('#7a3318', 'tied', 0.75)
     kerchief(f, '#b03a24')
     f.vest('#8a7a62', 'cloth', long=0.3, collar=False)

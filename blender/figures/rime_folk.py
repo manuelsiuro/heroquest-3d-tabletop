@@ -110,7 +110,6 @@ def hearthkeeper():
     J, k = f.J, f.k
     f.hands('fist', 'fist', 1.05)
     soft_face(f, '#4a6a7a', r=0.07, age=0.45, jaw=0.95, chin=0.95, nose=0.95, nose_w=1.05, cheek=0.95, jowl=0.9, lid=0.03, brows='#a88a62', lips='#b0564a')
-    P, r = f.P, f.r
     f.hair('#b79a70', 'short', 0.55)
     crown = [(math.sin(a) * 0.98, 0.56 + 0.28 * math.cos(a), math.cos(a) * 0.86 - 0.12) for a in [i / 20 * TAU for i in range(21)]]
     tail_braid(f, '#c4a678', crown, 0.15, 0.15, 34, bone='head')
@@ -150,7 +149,7 @@ def runecarver():
     f.trousers('#4a4640')
     f.boots('#4a3628', high=0.85, fold='#c9bda8')
     grey = wool('#6e7f8a')
-    at = f.vest(grey, long=0.35, w=1.1, collar=False)
+    f.vest(grey, long=0.35, w=1.1, collar=False)
     f.sleeves(grey, to=0.12, r=1.24, puff=0.1)
     f.loincloth(grey, long=0.17, tatter=0.0, w=1.14, belt=None, y=0.01)
     apron(f, '#6a4a32', J['kneeL'][1] + 0.0, wide=0.9, bib=0.5, out=1.2)
@@ -207,7 +206,6 @@ def skald():
     # the harp: a rib for its neck, strings down to a box of pine
     h = J['handL']
     o = add(h, (0.105 * k, -0.045 * k, 0.02 * k))
-    foot, top = add(o, (0, -0.09 * k, 0)), add(o, (0, 0.23 * k, 0))
     ivory = paint(IVORY, 'bone', edge=0.75, wash=0.8)
     X = lambda x, y: add(o, (x * k, y * k, 0.0))
     f.fig.add(tube([X(0.0, -0.1), X(0.028, 0.02), X(0.02, 0.14), X(-0.04, 0.225), X(-0.13, 0.235), X(-0.175, 0.2)], [0.011 * k, 0.0145 * k, 0.015 * k, 0.014 * k, 0.012 * k, 0.005 * k], seg=11), ivory, 'itemL', detail=1.4)
@@ -320,7 +318,6 @@ def mourner():
     J, k = f.J, f.k
     f.hands('fist', 'fist', 0.95)
     soft_face(f, '#5a7a8c', age=0.55, chin=0.92, nose=1.05, cheek=0.85, lid=0.01, brows='#c4bfb6', lips='#a87468')
-    P, r = f.P, f.r
     f.hair('#cfcac0', 'long', 1.15)
     ash = wool('#6d757c')
     f.robe(ash, flare=0.62, folds=9, cuff=0.06, hang=0.11, width=1.04, hem=0.008, trim=IVORY, trim_kind='cloth')
@@ -360,7 +357,6 @@ def housecarl():
     J, k = f.J, f.k
     f.body(arm=1.1, leg=1.08, belly=0.95, muscle=0.7, neck=1.05, legs=False, hands=('fist', 'fist'), hand=1.05)
     soft_face(f, '#4a86a8', r=0.07, age=0.2, jaw=0.94, chin=1.0, nose=0.95, brow=0.7, brows='#b08a4a', lips='#a85a4a')
-    P, r = f.P, f.r
     f.hair('#d0a65a', 'short', 0.8)
     for q in (-1, 1):
         tail_braid(f, '#d0a65a', [(q * 0.86, -0.35, 0.35), (q * 1.05, -1.1, 0.75), (q * 0.95, -2.0, 1.1), (q * 0.88, -2.9, 1.2)], 0.24, 0.15, 10, '#b0793d')

@@ -175,7 +175,6 @@ def caravaner():
     J, k = f.J, f.k
     f.hands('fist', 'fist', 0.98)
     face(f, '#3a2414', age=0.4, jaw=1.02, chin=1.0, nose=1.45, nose_w=1.0, cheek=1.05, brows='#2a2220')
-    P, r = f.P, f.r
     f.beard('#2f2724', 0.95, width=0.6)
     f.hair('#2f2724', 'short', 0.8)
     silk = paint(AMBER, 'cloth', edge=0.7, wash=0.85, rough=0.55)

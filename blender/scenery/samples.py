@@ -5,19 +5,15 @@ import random
 
 from families import furnish as f
 from families import trinkets
-from families.furnish import BLACKWOOD, BONE, DARK, OAK, OLD, PALE, STONE, stone
+from families.furnish import BLACKWOOD, BONE, DARK, OAK, OLD, PALE, STONE, iron, stone
 from families.shapes import blade, chain, crystal, rivets, spike
 from lib import kit
 from lib.kit import add, ball, box, lathe, lerp, limb, plate, ring, sheet, tube
-from lib.mats import glow, paint
+from lib.mats import paint
 from lib.piece import Piece
 from recipes import recipe
 
 TAU = 2 * math.pi
-
-
-def iron(**kw):
-    return paint('blackiron', 'metal', rough=0.5, **kw)
 
 
 @recipe('knight_tomb')
@@ -298,6 +294,16 @@ def gear(R, n, thick, hole=0.06, spokes=5):
     return kit.join([o, hub], 'gear')
 
 
+def meshed(spots):
+    """How far each gear of a row [(centre, radius, teeth, …), …] is turned, so that a tooth of one stands in a gap of the next."""
+    turn = [0.0]
+    for (c1, _, n1, *_), (c2, _, n2, *_) in zip(spots, spots[1:]):
+        al = math.atan2(c2[1] - c1[1], c2[0] - c1[0])
+        f1 = (al - turn[-1]) * n1 / TAU % 1
+        turn.append(al + math.pi - (0.5 - f1) * TAU / n2)
+    return turn
+
+
 @recipe('gear_train')
 def gear_train():
     it = Piece('gear_train', tris=5600, turn=(0, 0, 0.3))
@@ -307,13 +313,7 @@ def gear_train():
     bolts = [(s * 0.84, y, -0.185) for s in (-1, 1) for y in (0.07, 0.99)]
     it.add(rivets(bolts, 0.022, 3), iron(), 0.5)
     spots = [((-0.4, 0.54), 0.4, 20, 'blackiron', 6), ((0.21, 0.29), 0.26, 13, 'bronze', 5), ((0.5, 0.65), 0.2, 10, 'blackiron', 4)]
-    turn = [0.0]
-    for (c1, R1, n1, *_), (c2, R2, n2, *_) in zip(spots, spots[1:]):
-        # a tooth of one stands in a gap of the next
-        al = math.atan2(c2[1] - c1[1], c2[0] - c1[0])
-        f1 = (al - turn[-1]) * n1 / TAU % 1
-        turn.append(al + math.pi - (0.5 - f1) * TAU / n2)
-    for i, ((c, R, n, metal, spokes), t) in enumerate(zip(spots, turn)):
+    for i, ((c, R, n, metal, spokes), t) in enumerate(zip(spots, meshed(spots))):
         m, z = f'gear{i + 1}', -0.06
         it.pivot(m, (c[0], c[1], z))
         it.add(limb((c[0], c[1], -0.27), (c[0], c[1], z + 0.07), 0.028, 0.028), iron(), 0.4)
@@ -765,10 +765,7 @@ def door_crypt():
     slab_ = stone((0, 0.46, 0), (0.88, 0.88, 0.085), seed=14, rough=0.006)
     keep = lathe([(0, -0.3), (0.55, -0.3), (0.55, 0.3), (0, 0.3)], seg=64, rot=(math.pi / 2, 0, 0))
     kit.transform(keep, at=(0, 0.345, 0))
-    im = slab_.modifiers.new('keep', 'BOOLEAN')
-    im.operation, im.object, im.solver = 'INTERSECT', keep, 'EXACT'
-    kit.apply_mod(slab_, im)
-    kit.delete(keep)
+    kit.keep(slab_, keep)
     it.add(slab_, rock, 1.2, move=m)
     for z in (-1, 1):
         back = 0 if z > 0 else math.pi

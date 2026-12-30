@@ -14,6 +14,21 @@ OAK, OLD, BLACKWOOD = '#6b4a2e', '#5c4b3a', '#3a2a20'
 BONE = '#cfc3a4'
 
 
+def iron(**kw):
+    return paint('blackiron', 'metal', rough=0.5, **kw)
+
+
+def rusty(color='#5a4236'):
+    return paint(color, 'metal', rough=0.62, metal=0.7, wash=1.0, vary=0.14)
+
+
+def zoned(o, fn):
+    """Picks each face's paint by its middle: fn(x, y, z) -> its place in the list, for add(o, [paint, paint…])."""
+    for p in o.data.polygons:
+        p.material_index = int(fn(*kit.F(p.center)))
+    return o
+
+
 def stone(c, size, rot=(0, 0, 0), seed=1, rough=0.008, bevel=0.018, voxel=None):
     """A dressed block with worn, uneven faces."""
     o = box((0, 0, 0), size, bevel=min(bevel, min(size) * 0.3))

@@ -5,21 +5,17 @@ import random
 
 from families import furnish as f
 from families import trinkets
-from families.furnish import BLACKWOOD, BONE, DARK, OAK, OLD, PALE, STONE, stone
-from families.shapes import blade, chain, crystal, cut_gem, rivets, slab, spike
+from families.furnish import BLACKWOOD, BONE, DARK, OAK, OLD, STONE, iron, stone
+from families.shapes import blade, chain, cut_gem, rivets, slab, spike
 from families.signs import SIGNS
 from lib import kit
 from lib.kit import add, ball, box, lathe, lerp, limb, plate, ring, sheet, tube
-from lib.mats import glow, paint
+from lib.mats import paint
 from lib.piece import Piece
 from recipes import recipe
 
 TAU = 2 * math.pi
 COVERS = ('#6a2b26', '#2f4a3a', '#2c3a5c', '#5c4524', '#4a2c4a')
-
-
-def iron(**kw):
-    return paint('blackiron', 'metal', rough=0.5, **kw)
 
 
 def brass(**kw):
@@ -51,15 +47,6 @@ class Lot:
         for name, (mat, objs) in self.of.items():
             if objs:
                 it.add(kit.join(objs, name), mat, detail, move=move)
-
-
-def keep(o, shape):
-    """What of `o` lies inside `shape`."""
-    m = o.modifiers.new('keep', 'BOOLEAN')
-    m.operation, m.object, m.solver = 'INTERSECT', shape, 'EXACT'
-    kit.apply_mod(o, m)
-    kit.delete(shape)
-    return o
 
 
 def shelved(lot, flat, x0, x1, y, z, d, tall, rnd, fill=1.0, covers=COVERS, pages=None):
@@ -231,7 +218,7 @@ def round_table():
     it = Piece('round_table', tris=4600, turn=(0, 0, 0.35))
     oak = paint(OAK, 'wood', dirt=0.3)
     top = f.boards((0, 0.445, 0), (1.16, 0.055, 1.16), 7, seed=3)
-    it.add(keep(top, lathe([(0, 0.3), (0.56, 0.3), (0.56, 0.6), (0, 0.6)], seg=56)), oak, 1.4)
+    it.add(kit.keep(top, lathe([(0, 0.3), (0.56, 0.3), (0.56, 0.6), (0, 0.6)], seg=56)), oak, 1.4)
     it.add(ring((0, 0.443, 0), 0.562, 0.012, seg=48, flat=2.0), iron(), 0.8)
     it.add(lathe([(0, 0.05), (0.13, 0.05), (0.12, 0.1), (0.075, 0.16), (0.1, 0.26), (0.085, 0.33), (0.16, 0.42), (0, 0.42)], seg=20), oak, 0.9)
     it.add(kit.join([box((math.cos(a) * 0.17, 0.05, math.sin(a) * 0.17), (0.36, 0.08, 0.09), rot=(0, -a, 0), bevel=0.02) for a in (0.5, 0.5 + TAU / 4, 0.5 + TAU / 2, 0.5 + 3 * TAU / 4)], 'feet'), oak, 0.7)
@@ -558,7 +545,7 @@ def kitchen_block():
     # onions on a string down the side
     rope = [(-0.27, 0.485, 0.2), (-0.35, 0.45, 0.22), (-0.355, 0.3, 0.22), (-0.35, 0.16, 0.22)]
     it.add(tube(rope, 0.009, seg=6), paint('#a8946a', 'cloth'), 0.5)
-    onions, tails = [], []
+    onions = []
     for i in range(8):
         y = 0.43 - i * 0.041
         s = (-1, 1)[i % 2]
@@ -711,7 +698,7 @@ def ale_cask():
         return (x0 + math.cos(a) * r, c + math.sin(a) * r, -0.4 + 0.76 * v)
     it.add(sheet(skin, N * 6, 12, 0.03), oak, 2.0)
     head = f.boards((x0, c, 0.31), (0.92, 0.92, 0.03), 7, along='y', across='x', seed=8)
-    it.add(keep(head, lathe([(0, 0.2), (0.428, 0.2), (0.428, 0.5), (0, 0.5)], c=(x0, c, 0), rot=(math.pi / 2, 0, 0), seg=48)), oak, 1.0)
+    it.add(kit.keep(head, lathe([(0, 0.2), (0.428, 0.2), (0.428, 0.5), (0, 0.5)], c=(x0, c, 0), rot=(math.pi / 2, 0, 0), seg=48)), oak, 1.0)
     it.add(box((x0, 0.58, 0.335), (0.76, 0.09, 0.03), bevel=0.008), dark, 0.4)
     hoops = [ring((x0, c, zz), R * (1 - 0.13 * ((zz + 0.4) / 0.38 - 1) ** 2) + 0.006, 0.011, rot=(math.pi / 2, 0, 0), seg=48, flat=2.6) for zz in (-0.36, -0.2, 0.14, 0.31)]
     it.add(kit.join(hoops, 'hoops'), iron(), 1.4)
@@ -852,8 +839,6 @@ def bedroll_camp():
             out.append((paint(colors[i], 'cloth', wash=1.0), roll, 0.8))
             out.append((paint('#3a2418', 'leather'), kit.join([ring((k * 0.1, 0.075, L + 0.04), 0.077, 0.008, rot=(0, 0, math.pi / 2), seg=20, flat=1.6) for k in (-1, 1)], 'straps'), 0.4))
         else:
-            fold = 0.24 if i == 0 else 0.02
-
             def rug(u, v):
                 q = v * (L - 0.16)
                 zz = 0.17 + q
@@ -901,7 +886,7 @@ def wardrobe():
     it.add(box((0, H / 2 + 0.03, z - D / 2 + 0.015), (W, H - 0.1, 0.025)), dark, 0.5)
     it.add(kit.join([ball((s * 0.37, 0.03, z + k * 0.16), 0.052, sq=(1, 0.8, 1), sub=2) for s in (-1, 1) for k in (-1, 1)], 'feet'), wood, 0.5)
 
-    def door(sign):
+    def door():
         """A leaf hinged at x = 0, reaching to +x: a carved vine climbs its panel."""
         w, h = W / 2 - 0.01, H - 0.24
         out = [(box((w / 2, h / 2, 0), (w, h, 0.035), bevel=0.006), wood, 0.7)]
@@ -912,9 +897,9 @@ def wardrobe():
         out.append((kit.join(vine, 'vine'), paint('#7a5434', 'wood', wash=1.0, edge=0.9), 0.7))
         out.append((kit.join([ball((w - 0.035, h * 0.45, 0.045), 0.02, sub=2)], 'knob'), brass(), 0.4))
         return out
-    for o, m, d in door(1):
+    for o, m, d in door():
         it.add(kit.transform(o, at=(-W / 2 + 0.01, 0.15, zf)), m, d)
-    for o, m, d in door(-1):  # the right one hangs open and a little low
+    for o, m, d in door():  # the right one hangs open and a little low
         kit.deform(o, lambda p: (-p[0], p[1], p[2]))
         bm_flip(o)
         it.add(kit.transform(o, rot=(0, 1.75, -0.02), at=(W / 2 - 0.0, 0.145, zf + 0.01)), m, d)
@@ -1745,7 +1730,6 @@ def writing_desk():
     lay = lambda o, x, q, h, turn=0.0: kit.transform(kit.transform(kit.transform(o, rot=(0, turn, 0)), rot=(tip, 0, 0)), at=on(x, q, h))
     it.add(lay(sheet(lambda u, v: ((u - 0.5) * 0.27, 0.004 + 0.02 * max(0, v - 0.86) / 0.14, (v - 0.5) * 0.36), 6, 14, 0.007), 0.16, 0.5, 0.018, -0.06), paint('#ddd0ac', 'cloth', wash=0.7), 0.8)
     ink = paint('#2a1c14', 'cloth', wash=0, edge=0)
-    rnd = random.Random(3)
     it.add(kit.join([lay(box((-0.012 - w / 2 + 0.1, 0.006, -0.14 + i * 0.022), (w, 0.005, 0.0085)), 0.16, 0.5, 0.018, -0.06) for i, w in enumerate((0.13, 0.2, 0.2, 0.19, 0.2, 0.2, 0.12))], 'writing'), ink, 0.0)
     it.add(lay(box((-0.085, 0.006, -0.128), (0.045, 0.006, 0.05)), 0.16, 0.5, 0.018, -0.06), paint('#9a2a22', 'cloth', wash=0.2), 0.0)
     lot = Lot()
@@ -1888,7 +1872,6 @@ def book_stack():
     tops = []
     for x, z, n, lean, big in ((-0.2, -0.14, 17, (0.1, 0.05), 1.0), (0.2, -0.17, 13, (-0.07, 0.03), 1.05), (0.03, 0.2, 9, (0.03, -0.1), 0.95)):
         y = 0.0
-        dx = dz = 0.0
         for i in range(n):
             t = rnd.uniform(0.038, 0.07)
             k = big * (1 - 0.018 * i)
@@ -1973,7 +1956,6 @@ def specimen_jars():
 def skeleton(c, s=1.0, arms=None):
     """A whole skeleton standing at c, 0.98 tall: [(object, detail)], its skull left to the caller. Neck at y 0.8."""
     out = []
-    P = lambda x, y, z: (x, y, z)
     out.append((kit.transform(f.ribcage((0, 0.52, 0.045), 0.105, 0.24, n=7), rot=(0, 0, 0)), 1.6))
     spine = [ball((0, 0.46 + i * 0.028, -0.035 - 0.004 * i), 0.018, sq=(1.25, 0.72, 1), sub=2) for i in range(12)]
     hips = kit.fuse([ball((k * 0.058, 0.445, -0.01), 0.052, sq=(1, 0.95, 0.5)) for k in (-1, 1)] + [limb((-0.06, 0.41, 0.0), (0.06, 0.41, 0.0), 0.02, 0.02), ball((0, 0.44, -0.035), 0.035)], 0.007, 1)
@@ -2171,7 +2153,7 @@ def crystal_ball():
     stars = []
     for i in range(18):
         a = i / 18 * TAU + 0.1
-        p, q = drape(a / TAU, 0.66 + 0.16 * (i % 2)), drape(a / TAU + 0.01, 0.66 + 0.16 * (i % 2))
+        p = drape(a / TAU, 0.66 + 0.16 * (i % 2))
         o = on_front('snow', (0, 0, 0), 0.022, 0.0045)
         stars.append(kit.transform(o, rot=(0, math.pi / 2 - a, 0), at=(p[0] * 1.02, p[1], p[2] * 1.02)))
     it.add(kit.join(stars, 'stars'), gilt(), 0.0)
@@ -2559,7 +2541,7 @@ def war_banner_stand():
     it.finish()
 
 
-def frame_(w, h, t=0.045, mat=None):
+def frame_(w, h, t=0.045):
     """An empty picture frame about the origin, facing +z."""
     return kit.join([box((0, s * h / 2, 0), (w + t, t, 0.03), bevel=0.009, bseg=1) for s in (-1, 1)] + [box((s * w / 2, 0, 0), (t, h - t, 0.026), bevel=0.009, bseg=1) for s in (-1, 1)], 'frame')
 

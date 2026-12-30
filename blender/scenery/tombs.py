@@ -5,23 +5,15 @@ import random
 
 from families import furnish as f
 from families import trinkets
-from families.furnish import BLACKWOOD, BONE, DARK, OAK, OLD, PALE, STONE, stone
+from families.furnish import BLACKWOOD, BONE, DARK, OAK, OLD, PALE, STONE, iron, rusty, stone
 from families.shapes import blade, chain, coil, rivets, spike
 from lib import kit
 from lib.kit import add, ball, box, lathe, limb, mul, plate, ring, sheet, tube
-from lib.mats import glow, paint
+from lib.mats import paint
 from lib.piece import Piece
 from recipes import recipe
 
 PI, TAU = math.pi, 2 * math.pi
-
-
-def iron(**kw):
-    return paint('blackiron', 'metal', rough=0.5, **kw)
-
-
-def rusty(color='#5a4236'):
-    return paint(color, 'metal', rough=0.62, metal=0.7, wash=1.0, vary=0.14)
 
 
 def black():
@@ -150,7 +142,7 @@ def sockets(o, c, r, deep=0.2):
     return o
 
 
-def arm(k, shoulder, elbow, hand, r=0.042):
+def arm(shoulder, elbow, hand, r=0.042):
     return [ball(shoulder, r * 1.2), limb(shoulder, elbow, r * 1.1, r * 0.95), limb(elbow, hand, r * 0.95, r * 0.6), ball(hand, r * 0.62, sq=(0.8, 1.2, 0.8))]
 
 
@@ -304,8 +296,8 @@ def twin_tomb():
         c = (0, 0.775, 0.05)
         body = [limb((0, 0.45, 0), (0, 0.62, 0.01), 0.1, 0.12 if he else 0.095, sq=0.72), limb((0, 0.63, 0.01), (0, 0.72, 0.03), 0.045, 0.04), *face(c, 0.07)]
         inner = -s
-        body += arm(inner, (inner * 0.11, 0.64, 0.0), (inner * 0.145, 0.48, 0.03), (inner * 0.168, 0.35, 0.07), 0.04)
-        body += arm(s, (s * 0.11, 0.64, 0.0), (s * 0.165, 0.5, 0.01), (s * 0.03, 0.51, 0.11), 0.04)
+        body += arm((inner * 0.11, 0.64, 0.0), (inner * 0.145, 0.48, 0.03), (inner * 0.168, 0.35, 0.07), 0.04)
+        body += arm((s * 0.11, 0.64, 0.0), (s * 0.165, 0.5, 0.01), (s * 0.03, 0.51, 0.11), 0.04)
         if he:  # a beard, and a circlet
             body += [limb((0, 0.72, 0.1), (0, 0.63, 0.1), 0.04, 0.012), ball((0, 0.8, 0.02), 0.075), limb((-0.07, 0.79, 0.0), (-0.085, 0.66, 0.0), 0.028, 0.02), limb((0.07, 0.79, 0.0), (0.085, 0.66, 0.0), 0.028, 0.02)]
         else:
@@ -553,7 +545,7 @@ def mummy_niche():
             marks += [limb((x - 0.022, y, z0 + 0.233), (x + 0.022, y + 0.018 * (i % 3 - 1), z0 + 0.233), 0.007, 0.007, seg=5, rings=2), limb((x + 0.012 * (i % 2 * 2 - 1), y + 0.02, z0 + 0.233), (x, y + 0.05, z0 + 0.233), 0.007, 0.006, seg=5, rings=2)]
     it.add(kit.join(marks, 'signs'), paint('#4a3a28', 'stone', wash=0.3), 0.0)
     # the sleeper, leaning a little to one side
-    linen, dark = paint('#c4b28a', 'cloth', wash=1.0, vary=0.12, edge=0.7), paint('#6e5230', 'leather', wash=1.0)
+    linen = paint('#c4b28a', 'cloth', wash=1.0, vary=0.12, edge=0.7)
     z = z0 + 0.08
     body = [limb((0, 0.5, z), (0, 0.72, z), 0.12, 0.15, sq=0.62), limb((0, 0.13, z), (0, 0.5, z), 0.085, 0.125, sq=0.75), limb((0, 0.8, z + 0.01), (0, 0.86, z + 0.02), 0.05, 0.05), ball((0, 0.105, z + 0.05), 0.075, sq=(1, 0.75, 1.3))]
     for k in (-1, 1):
@@ -951,7 +943,6 @@ def toppled_altar():
         kit.transform(q[0], at=(0, -lows[i] - 0.03, 0))
         kit.deform(q[0], lambda p: (p[0], max(0.0, p[1]), p[2]))
     # the altar cloth: scorched, holed, black at every edge
-    rnd = random.Random(2)
     holes = [(0.3, 0.62, 0.11), (0.72, 0.4, 0.09), (0.55, 0.85, 0.12), (0.12, 0.9, 0.13), (0.9, 0.85, 0.14)]
     burn = lambda u, v: min([math.hypot(u - a, (v - b) * 1.1) - r + 0.025 * math.sin(u * 40 + v * 23) for a, b, r in holes] + [1.0 - v + 0.05 + 0.04 * math.sin(u * 31), 0.2 + u, 1.2 - u])
 
@@ -1150,7 +1141,7 @@ def offering_bowl():
     it.add(mound, paint('#7a5a2c', 'metal', rough=0.5, wash=1.0), 0.8)
     rnd = random.Random(7)
 
-    def coins(n, d, seed):
+    def coins(n, d):
         out = []
         for _ in range(n):
             a, q = rnd.uniform(0, TAU), math.sqrt(rnd.uniform(0, 1)) * 0.3
@@ -1158,8 +1149,8 @@ def offering_bowl():
             out.append(lathe([(0, -0.004), (0.046, -0.005), (0.046, 0.005), (0.036, 0.0035), (0, 0.0035)], c=(x, top(x, z) + d, z), rot=(z * 1.0 + rnd.uniform(-0.35, 0.35), 0, -x * 1.0 + rnd.uniform(-0.3, 0.3)), seg=14))
         return kit.join(out, 'coins')
     gold, silver_ = paint('gold', 'metal', rough=0.32, wash=1.0), paint('#a9aab0', 'metal', rough=0.36, wash=1.0)
-    it.add(coins(38, 0.008, 1), gold, 2.2)
-    it.add(coins(12, 0.02, 4), silver_, 1.6)
+    it.add(coins(38, 0.008), gold, 2.2)
+    it.add(coins(12, 0.02), silver_, 1.6)
     rings_ = [ring((x, top(x, z) + 0.026, z), 0.027, 0.0065, rot=(PI / 2 - 0.3, t, 0.2), seg=18) for x, z, t in ((0.1, 0.17, 0.4), (-0.18, 0.08, 1.6), (0.02, -0.12, 2.5))]
     it.add(kit.join(rings_, 'rings'), gold, 0.8)
     it.add(kit.join([ball((0.1 + 0.0, top(0.1, 0.17) + 0.058, 0.17), 0.013, sub=2), ball((-0.18, top(-0.18, 0.08) + 0.058, 0.08), 0.013, sub=2)], 'stones'), paint('#8a1f2c', 'gem', emit=0.2), 0.3)
@@ -1188,10 +1179,10 @@ def saint_statue():
     body = [limb((0, 0.47, 0), (0, 0.64, 0.005), 0.1, 0.115, sq=0.72), limb((0, 0.65, 0.005), (0, 0.75, 0.025), 0.045, 0.04), *face(c, 0.074)]
     body += [ball((0, 0.825, 0.02), 0.08), limb((0, 0.745, 0.09), (0, 0.66, 0.085), 0.042, 0.014)] + [limb((k * 0.068, 0.81, 0.0), (k * 0.075, 0.69, -0.01), 0.03, 0.024) for k in (-1, 1)]
     # the right hand blesses, the left holds a book
-    body += arm(-1, (-0.115, 0.66, 0.0), (-0.2, 0.55, 0.08), (-0.215, 0.76, 0.14), 0.044)
+    body += arm((-0.115, 0.66, 0.0), (-0.2, 0.55, 0.08), (-0.215, 0.76, 0.14), 0.044)
     body += [limb((-0.215, 0.76, 0.14), (-0.21, 0.82, 0.145), 0.026, 0.024, sq=0.6)] + [limb((-0.22 + d, 0.82, 0.146), (-0.222 + d * 1.2, 0.885, 0.15), 0.011, 0.008, seg=7) for d in (0.0, 0.022)] + [limb((-0.19 + 0.0, 0.8, 0.15), (-0.2, 0.83, 0.175), 0.011, 0.009, seg=7), limb((-0.235, 0.8, 0.15), (-0.225, 0.83, 0.172), 0.01, 0.009, seg=7)]
     body += [limb((-0.2, 0.56, 0.09), (-0.2, 0.42, 0.06), 0.05, 0.02, sq=0.7)]
-    body += arm(1, (0.115, 0.66, 0.0), (0.18, 0.5, 0.05), (0.07, 0.5, 0.16), 0.044)
+    body += arm((0.115, 0.66, 0.0), (0.18, 0.5, 0.05), (0.07, 0.5, 0.16), 0.044)
     o = sockets(kit.fuse(body, 0.0065, 2), c, 0.074, 0.16)
     it.add(kit.noise_displace(o, 0.004, 0.03, 4), pale, 2.0)
     it.add(box((0.07, 0.555, 0.155), (0.11, 0.15, 0.035), rot=(-0.25, 0.15, 0), bevel=0.006), pale, 0.4)
@@ -1301,7 +1292,7 @@ def organ():
     it.add(box((0, 0.26, z0), (1.6, 0.5, 0.36), bevel=0.02), wood, 0.8)
     it.add(kit.join([box((x, 0.27, z0 + 0.182), (0.34, 0.36, 0.02), bevel=0.008) for x in (-0.58, 0.58)] + [box((0, 0.53, z0), (1.72, 0.05, 0.44), bevel=0.012), box((0, 0.04, z0), (1.72, 0.08, 0.44), bevel=0.012)] + [box((k * 0.79, 0.66, z0 + 0.02), (0.07, 0.3, 0.3), bevel=0.014) for k in (-1, 1)] + [box((0, 0.4, z0 + 0.27), (0.76, 0.04, 0.24), bevel=0.008)] + [limb((k * 0.35, 0.02, z0 + 0.36), (k * 0.35, 0.4, z0 + 0.36), 0.025, 0.03, seg=8) for k in (-1, 1)], 'case'), wood, 1.5)
     # pipes: long bones, hollow, the tallest at the sides
-    pipes, lips, mouths = [], [], []
+    pipes, mouths = [], []
     n = 15
     for i in range(n):
         t = abs(i - (n - 1) / 2) / ((n - 1) / 2)
@@ -1508,7 +1499,6 @@ def cage_broken():
     n = 14
     for i in range(n):
         a = i / n * TAU + 0.11
-        c, s = math.cos(a), math.sin(a)
         d = abs(math.remainder(a - 1.35, TAU)) / 0.95  # how far from the burst
         P = lambda r, y, t=0.0: (math.cos(a + t) * r, y, math.sin(a + t) * r)
         if d > 1.05:
@@ -2582,7 +2572,7 @@ def wreath_stand():
     # an easel with three pegs
     it.add(kit.join([limb((s * 0.38, 0.0, 0.02), (s * 0.07, 1.12, -0.2), 0.021, 0.018, seg=8) for s in (-1, 1)] + [limb((0.0, 0.0, -0.42), (0, 1.08, -0.22), 0.019, 0.017, seg=8), box((0, 0.33, -0.045), (0.76, 0.045, 0.05), bevel=0.008), box((0, 0.8, -0.14), (0.42, 0.04, 0.03), bevel=0.006), limb((0, 1.0, -0.2), (0, 1.03, -0.06), 0.012, 0.012, seg=7)], 'stand'), wood, 1.3)
 
-    def wreath(c, R, r, rot, leaf, n, base, droop=0.0, seed=1, fill=1.0):
+    def wreath(c, R, r, rot, n, droop=0.0, seed=1, fill=1.0):
         """Leaves laid round a ring, all the same way."""
         rnd = random.Random(seed)
         core = ring((0, 0, 0), R, r * 0.62, rot=(PI / 2, 0, 0), seg=28)
@@ -2602,7 +2592,7 @@ def wreath_stand():
     twig = paint('#4d3a29', 'wood', wash=1.0)
     # the fresh one hangs on top; a dry one below it; the oldest is only its hoop and a few leaves
     a = ((0, 0.86, -0.035), 0.155, 0.055, (-0.2, 0, 0))
-    core, lv = wreath(*a, None, 90, None, seed=2)
+    core, lv = wreath(*a, 90, seed=2)
     it.add(core, twig, 0.6)
     it.add(lv, paint('#3f6b2e', 'cloth', wash=0.8, edge=0.8, vary=0.2), 2.2)
     m = kit.rot_f(a[3])
@@ -2610,11 +2600,11 @@ def wreath_stand():
     flowers = [kit.noise_displace(ball(on(q, 0.155, 0.055), 0.032, sub=3), 0.016, 0.016, i) for i, q in enumerate((0.3, 0.75, 2.4, 2.85, 4.0, 5.4))]
     it.add(kit.join(flowers, 'flowers'), paint('#e6dcc8', 'cloth', wash=0.8, vary=0.1), 1.0)
     b = ((-0.19, 0.49, 0.03), 0.13, 0.046, (-0.2, 0.05, 0.4))
-    core, lv = wreath(*b, None, 62, None, 0.25, 3, 0.85)
+    core, lv = wreath(*b, 62, 0.25, 3, 0.85)
     it.add(core, twig, 0.6)
     it.add(lv, paint('#8a6a34', 'cloth', wash=0.9, edge=0.7, vary=0.2), 1.6)
     c = ((0.2, 0.47, 0.035), 0.125, 0.04, (-0.22, -0.05, 0))
-    core, lv = wreath(*c, None, 40, None, 0.6, 5, 0.5)
+    core, lv = wreath(*c, 40, 0.6, 5, 0.5)
     it.add(core, twig, 0.9)
     it.add(lv, paint('#4a3626', 'cloth', wash=0.9, edge=0.6), 0.9)
     # a black ribbon, and the leaves that fell

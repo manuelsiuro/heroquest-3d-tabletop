@@ -6,8 +6,7 @@ import random
 import bmesh
 
 from families import furnish as f
-from families import trinkets
-from families.furnish import BLACKWOOD, BONE, DARK, OAK, OLD, PALE, STONE, stone
+from families.furnish import BLACKWOOD, BONE, DARK, OAK, OLD, STONE, iron, stone, zoned
 from families.shapes import blade, chain, crystal, hull, rivets, spike
 from lib import kit
 from lib.kit import add, ball, box, lathe, lerp, limb, plate, ring, sheet, tube
@@ -16,10 +15,6 @@ from lib.piece import Piece
 from recipes import recipe
 
 TAU = 2 * math.pi
-
-
-def iron(**kw):
-    return paint('blackiron', 'metal', rough=0.5, **kw)
 
 
 def rust(**kw):
@@ -41,13 +36,6 @@ def overhead(name, tris, turn=0.3, **kw):
     it = Piece(name, tris=tris, turn=(0, 0, turn), **kw)
     it.VIEW = (0.0, -1.0, 0.2)
     return it
-
-
-def pick(o, fn):
-    """Chooses each face's paint by where it is: fn(x, y, z) -> its place in the list of paints."""
-    for p in o.data.polygons:
-        p.material_index = int(fn(*kit.F(p.center)))
-    return o
 
 
 def wobble(seed, wob, lobes=(2, 3, 5, 9)):
@@ -216,7 +204,7 @@ def mushroom_shelf():
         up = p[1] + max(0, p[1] - 0.72) * (0.55 * math.sin(a + 0.6) + 0.35 * math.sin(a * 5) + 0.18 * math.sin(a * 11))
         return (p[0] * k + 0.06 * p[1], up, p[2] * k)
     kit.noise_displace(kit.deform(trunk, shape), 0.02, 0.05, 3)
-    pick(trunk, lambda x, y, z: y > 0.76 and math.hypot(x - 0.06 * y, z) < 0.18)
+    zoned(trunk, lambda x, y, z: y > 0.76 and math.hypot(x - 0.06 * y, z) < 0.18)
     it.add(trunk, [bark, raw], 1.5)
     it.add(kit.noise_displace(kit.join([tube([(math.cos(a) * 0.2, 0.16, math.sin(a) * 0.2), (math.cos(a) * 0.32, 0.06, math.sin(a) * 0.32), (math.cos(a + 0.2) * 0.44, 0.0, math.sin(a + 0.2) * 0.44)], [0.07, 0.05, 0.012], seg=8) for a in (0.4, 1.7, 2.9, 4.1, 5.3)], 'roots'), 0.012, 0.05, 6), bark, 0.7)
     tops = [paint('#c8641e', 'skin', wash=1.0, vary=0.1), paint('#8e3a14', 'skin', wash=1.0), paint('#ecc98a', 'skin', wash=0.6)]
@@ -228,7 +216,7 @@ def mushroom_shelf():
             q = r * v * k(b)
             return (math.sin(b) * q * 1.12, 0.045 * (1 - v ** 2) + 0.012 * math.sin(b * 6) * v ** 3, math.cos(b) * q)
         o = sheet(plank, 36, 14, 0.026)
-        pick(o, lambda x, yy, z, r=r: (2 if math.hypot(x / 1.12, z) > r * 0.86 else 1 if 0.42 < math.hypot(x / 1.12, z) / r < 0.6 else 0))
+        zoned(o, lambda x, yy, z, r=r: (2 if math.hypot(x / 1.12, z) > r * 0.86 else 1 if 0.42 < math.hypot(x / 1.12, z) / r < 0.6 else 0))
         c = (math.cos(a) * 0.165 + 0.06 * y, y, math.sin(a) * 0.165)
         it.add(kit.transform(o, rot=(-0.08, math.pi / 2 - a, 0), at=c), tops, 1.1)
     f.moss(it, [((0.24, 0.07, -0.12), 0.09), ((-0.2, 0.1, 0.2), 0.08), ((0.12, 0.98, -0.1), 0.06)])
@@ -408,7 +396,7 @@ def hive_mound():
     kit.noise_displace(kit.noise_displace(m, 0.03, 0.07, 3), 0.014, 0.025, 6)
     from lib import surface
     tree = surface.bvh(m)
-    holes, rims = [], []
+    holes = []
     for a, y in ((1.2, 0.2), (1.75, 0.42), (0.85, 0.5), (1.5, 0.68), (2.4, 0.3), (0.2, 0.3), (2.0, 0.85), (3.0, 0.52), (4.0, 0.25), (4.6, 0.5), (5.4, 0.35), (5.0, 0.72), (1.1, 0.84), (0.5, 0.12)):
         d = (math.cos(a), 0, math.sin(a))
         hit = surface.cast(tree, (d[0], y, d[2]), (-d[0], 0, -d[2]))
@@ -548,7 +536,7 @@ def bone_nest():
             e = v * top * math.pi * 0.86
             return (math.cos(a) * math.sin(e) * 0.2, -0.26 * math.cos(e), math.sin(a) * math.sin(e) * 0.2)
         o = sheet(shell, 52, 14, 0.012)
-        pick(o, lambda x, y, z: 0)
+        zoned(o, lambda x, y, z: 0)
         it.add(kit.transform(o, rot=rot, at=c), egg, 1.4)
         kit_in = sheet(lambda u, v: tuple(q * 0.94 for q in shell(u, v * 0.97)), 40, 10, 0.004)
         it.add(kit.transform(kit_in, rot=rot, at=c), inner, 0.8)
@@ -659,7 +647,7 @@ def hot_spring():
     k = wobble(3, 0.05, (3, 7, 11, 17))
     kit.deform(base, lambda p: (p[0] * k(math.atan2(p[2], p[0])), p[1], p[2] * k(math.atan2(p[2], p[0]))))
     kit.noise_displace(kit.subdiv(base, 1), 0.024, 0.045, 3)
-    pick(base, lambda x, y, z: 1 if math.hypot(x, z) < 0.31 else 0)
+    zoned(base, lambda x, y, z: 1 if math.hypot(x, z) < 0.31 else 0)
     it.add(base, [crust, paint('#e6d9a8', 'stone', wash=0.7)], 1.3)
     rocks = []
     for i in range(9):
@@ -671,11 +659,11 @@ def hot_spring():
     rk = kit.fuse(rocks, 0.013, 1)
     kit.deform(rk, lambda p: (max(-0.47, min(0.47, p[0])), p[1], max(-0.47, min(0.47, p[2]))))
     kit.noise_displace(rk, 0.012, 0.03, 5)
-    pick(rk, lambda x, y, z: 1 if y < 0.13 + 0.035 * math.sin(x * 40 + z * 31) else 0)
+    zoned(rk, lambda x, y, z: 1 if y < 0.13 + 0.035 * math.sin(x * 40 + z * 31) else 0)
     it.add(rk, [paint('#6a6256', 'stone', wash=1.0), crust], 1.6)
     water = pool(0.3, 0.006, 5, 0.03, c=(0, 0.095, 0), n=40, rows=12)
     kit.deform(water, lambda p: (p[0], p[1] + 0.005 * math.sin(math.hypot(p[0], p[2]) * 75), p[2]))
-    pick(water, lambda x, y, z: 1 if math.hypot(x, z) < 0.13 else 0)
+    zoned(water, lambda x, y, z: 1 if math.hypot(x, z) < 0.13 else 0)
     it.add(water, [paint('#256a66', 'gem', rough=0.08), paint('#123e4a', 'gem', rough=0.08)], 1.0)
     foam = paint('#7fb0a8', 'gem', rough=0.12, edge=0.4)
     for m, spots in (('bubbles', ((0.05, 0.03, 0.035), (-0.06, 0.07, 0.022), (0.1, -0.05, 0.018), (0.0, -0.02, 0.016))), ('more', ((-0.1, -0.08, 0.03), (-0.03, -0.13, 0.017), (0.12, 0.11, 0.022), (-0.14, 0.02, 0.014)))):
@@ -819,7 +807,6 @@ def tesserae(cells, y0, y1, slope=0.12):
 
 def smear(path, y=0.01, seed=1, n=40, rough=0.25):
     """A flat streak along [(x, z, half width), ...]."""
-    rnd = random.Random(seed)
     P = kit._spline([kit.V((x, 0, z)) for x, z, _ in path], 8)
     P = [kit.F(p) for p in P]
     W = [q[2] for q in path]
@@ -876,14 +863,14 @@ def rug_bear():
     pelt = kit.fuse([flat((0, y, -0.2), (0, y, 0.12), 0.235, 0.2), flat((0, y, 0.1), (0, y, 0.24), 0.15, 0.1)] + [flat((s * 0.12, y, z0), (s * (0.38 + d), y, z1), 0.1, 0.062) for s, z0, z1, d in ((1, 0.12, 0.27, 0.01), (-1, 0.12, 0.2, 0.02), (1, -0.24, -0.38, -0.02), (-1, -0.24, -0.36, 0.0))] + [flat((0, y, -0.4), (0.02, y, -0.44), 0.045, 0.025)], 0.0085, 1)
     kit.deform(pelt, lambda p: (p[0], max(0.0015, p[1] + 0.012 * math.sin(p[0] * 17 + 1) * math.sin(p[2] * 13)), p[2]))
     kit.noise_displace(pelt, 0.005, 0.02, 4)
-    pick(pelt, lambda x, yy, z: 1 if abs(x + 0.015 * math.sin(z * 30)) < 0.028 and z < 0.18 else 0)
+    zoned(pelt, lambda x, yy, z: 1 if abs(x + 0.015 * math.sin(z * 30)) < 0.028 and z < 0.18 else 0)
     it.add(pelt, [fur, paint('#38220f', 'fur', wash=1.0)], 1.0)
     head = kit.fuse([ball((0, 0.075, 0.3), 0.092, sq=(1.08, 0.82, 1)), limb((0, 0.07, 0.35), (0, 0.052, 0.435), 0.052, 0.036), limb((0, 0.03, 0.33), (0, 0.022, 0.415), 0.04, 0.026)] + [ball((s * 0.07, 0.142, 0.262), 0.031, sq=(1, 1, 0.55)) for s in (-1, 1)] + [ball((s * 0.075, 0.05, 0.3), 0.045) for s in (-1, 1)], 0.007, 1)
     for s in (-1, 1):
         kit.inflate(head, (s * 0.042, 0.115, 0.365), 0.024, -0.016)
         kit.inflate(head, (s * 0.07, 0.146, 0.276), 0.02, -0.016)
     kit.noise_displace(head, 0.006, 0.02, 2)
-    pick(head, lambda x, yy, z: 1 if z > 0.375 and yy > 0.035 else 0)
+    zoned(head, lambda x, yy, z: 1 if z > 0.375 and yy > 0.035 else 0)
     it.add(head, [fur, pale], 1.8)
     it.add(ball((0, 0.075, 0.468), 0.017, sq=(1.3, 0.8, 0.7)), paint('#120d0b', 'gem'), 0.4)
     it.add(ball((0.043, 0.113, 0.362), 0.0135), paint('#e0962a', 'gem', emit=0.25), 0.5)
@@ -1208,7 +1195,7 @@ def broken_pottery():
         return 1 if 0.225 < y < 0.245 or 0.31 < y < 0.33 or 0.545 < y else 2 if 0.245 <= y <= 0.31 else 0
 
     def painted(o):
-        return pick(o, lambda x, y, z: band(y))
+        return zoned(o, lambda x, y, z: band(y))
     # the foot still stands, a jagged bowl
     foot = shard(AMPHORA, 0, TAU, 0.012, 0.14, 0.014, 0.0, 1, 44, 12)
     kit.deform(foot, lambda p: (p[0], p[1] + kit.smoothstep(0.05, 0.14, p[1]) * (0.04 * math.sin(math.atan2(p[2], p[0]) * 3) + 0.02 * math.sin(math.atan2(p[2], p[0]) * 8 + 1)), p[2]))
@@ -1320,7 +1307,6 @@ def blood_trail():
         it.add(smear(p, 0.005 + 0.001 * i, i + 2, 44, 0.45), old, 0.9)
     it.add(pool(0.2, 0.011, 5, 0.22, sq=(1.05, 0.9), c=(0.2, 0, -0.13), n=44, rows=8, edge=14), thick, 1.0)
     it.add(pool(0.12, 0.006, 8, 0.3, sq=(1.2, 0.7), c=(0.33, 0, -0.3), n=30, rows=6, edge=12), old, 0.6)
-    rnd = random.Random(4)
     drops = [pool(r, 0.006, i, 0.2, c=(x, 0, z), n=12, rows=2, lobes=(2, 3)) for i, (x, z, r) in enumerate(((-0.1, 0.33, 0.018), (0.08, 0.2, 0.024), (0.2, 0.14, 0.013), (-0.25, -0.02, 0.02), (-0.13, -0.14, 0.014), (0.42, -0.02, 0.02), (0.38, 0.08, 0.012), (0.02, -0.3, 0.017), (0.1, -0.38, 0.012), (-0.36, 0.42, 0.013)))]
     it.add(kit.join(drops, 'drops'), old, 0.9)
     # a hand that tried to hold on
@@ -1352,7 +1338,7 @@ def claw_marks():
     for i, o in enumerate(flags):
         kit.deform(o, lambda p: (p[0], p[1] - 0.034 * max(-0.3, depth(p[0], p[2])) if p[1] > 0.02 else p[1], p[2]))
         kit.deform(o, lambda p: (p[0], max(0.001, p[1]), p[2]))
-        pick(o, lambda x, y, z: 1 if depth(x, z) > 0.4 else 2 if 0.12 < depth(x, z) else 0)
+        zoned(o, lambda x, y, z: 1 if depth(x, z) > 0.4 else 2 if 0.12 < depth(x, z) else 0)
         it.add(o, [paint(('#827a6c', '#786f62', '#8b8375')[i], 'stone', wash=1.0), paint('#1c1815', 'stone', wash=1.0, edge=0.2), paint('#978d7c', 'stone', wash=0.6)], 1.0)
     it.add(pebbles([(-0.38, 0.03, 0.02), (-0.32, 0.4, 0.026), (-0.4, 0.33, 0.016), (-0.2, 0.36, 0.018), (0.1, 0.3, 0.014), (-0.25, -0.12, 0.015), (0.3, 0.2, 0.017)]), paint('#a09683', 'stone'), 0.4)
     for o, *_ in it.parts[-1:]:
@@ -1498,7 +1484,6 @@ def lost_pack():
     cut = box((0.12, 0.14, 0.04), (0.05, 0.13, 0.27), rot=(0, 0.16, 0.5), bevel=0.012)
     kit.cut(pack, cut)
     kit.deform(pack, lambda p: (p[0], max(0.001, p[1]), p[2]))
-    body = [pack]
     it.add(pack, canvas, 1.4)
     it.add(ball((0.1, 0.075, 0.03), 0.1, sq=(0.5, 0.45, 1.2)), paint('#120d0a', 'cloth', wash=0), 0.3)
     flap = sheet(lambda u, v: (-0.155 + 0.31 * u, 0.162 - 0.105 * v ** 2.2 + 0.012 * math.sin(u * 8), -0.09 - 0.125 * v), 12, 8, 0.014)
@@ -1518,7 +1503,7 @@ def lost_pack():
     it.add(tube(coilp, 0.0125, seg=6, samples=1), paint('#a58c5c', 'cloth', wash=1.0), 1.5)
     loaf = kit.noise_displace(ball((0.22, 0.036, -0.03), 0.07, sq=(1.25, 0.6, 0.85), rot=(0, 0.5, 0), sub=4), 0.012, 0.03, 3)
     from mathutils import noise as mnoise
-    pick(loaf, lambda x, y, z: 1 if mnoise.noise((x * 28, y * 28, z * 28)) > 0.08 else 0)
+    zoned(loaf, lambda x, y, z: 1 if mnoise.noise((x * 28, y * 28, z * 28)) > 0.08 else 0)
     it.add(loaf, [paint('#9a6a35', 'bone', wash=1.0, vary=0.12), paint('#7f9a78', 'fur', wash=0.7)], 0.9)
     it.add(kit.join([ball((0.31, 0.012, -0.1), 0.016, sub=2), ball((0.34, 0.009, -0.05), 0.012, sub=2), ball((0.15, 0.01, 0.06), 0.013, sub=2)], 'crumbs'), paint('#9a6a35', 'bone'), 0.4)
     it.add(lay(lathe([(0, 0), (0.035, 0), (0.042, 0.075), (0.037, 0.075), (0.031, 0.008), (0, 0.008)], seg=16), (-0.33, 0.3), 0.5, (1.5, 0, 0)), paint('#8d8a86', 'metal', rough=0.45, wash=1.0), 0.7)
@@ -1539,12 +1524,12 @@ def rusted_weapons():
     sword = kit.join(sw, 'sword')
     # the blade is eaten along its edge
     kit.noise_displace(kit.subdiv(sword, 2), 0.009, 0.028, 4)
-    it.add(pick(sword, eaten), old, 1.8)
+    it.add(zoned(sword, eaten), old, 1.8)
     for a, b, r, y in (((-0.3, 0.02, -0.27), (0.17, 0.045, 0.2), 0.0, 1), ((0.33, 0.02, 0.22), (-0.03, 0.04, -0.2), 0.0, 2)):
         d = kit.norm(kit.sub(b, a))
         m = add(b, kit.mul(d, -0.2))
         o = kit.join([limb(add(m, kit.mul(d, -0.1)), m, 0.02, 0.016, seg=9, rings=3), kit.blade(add(m, kit.mul(d, -0.015)), b, 0.11, 0.024, taper=0.62, point=0.6)], 'spear')
-        it.add(pick(kit.noise_displace(kit.subdiv(o, 2), 0.008, 0.028, y), eaten), old, 1.4)
+        it.add(zoned(kit.noise_displace(kit.subdiv(o, 2), 0.008, 0.028, y), eaten), old, 1.4)
         it.add(kit.noise_displace(limb(add(m, kit.mul(d, -0.09)), a, 0.015, 0.013, seg=8, rings=6), 0.008, 0.03, y), paint('#4e3d2c', 'wood', wash=1.0), 0.7)
     # where they meet the rust has run together, and it has stained the floor
     it.add(kit.join([kit.noise_displace(ball((x, 0.034, z), r, sq=(1.3, 0.55, 1.1), sub=3), 0.024, 0.025, i) for i, (x, z, r) in enumerate(((0.045, 0.02, 0.034), (0.075, -0.02, 0.026), (0.01, 0.045, 0.022)))], 'crust'), deep, 0.8)
@@ -1661,7 +1646,7 @@ def shell_fan(r):
     fan = skin(at, 88, 14)
     ears = [plate([(-0.34 * r, 0), (0.34 * r, 0), (0.2 * r, 0.24 * r), (-0.2 * r, 0.24 * r)], 0.012, rot=(math.pi / 2, 0, 0), at=(0, 0.13 * r, -0.5 * r))]
     o = kit.join([fan] + ears, 'scallop')
-    return pick(o, lambda x, y, z: 1 if math.cos(math.atan2(x / 1.08, z + r * 0.45) * 11) < -0.25 else 0)
+    return zoned(o, lambda x, y, z: 1 if math.cos(math.atan2(x / 1.08, z + r * 0.45) * 11) < -0.25 else 0)
 
 
 def whelk(L, turns=3.2):
@@ -1695,7 +1680,7 @@ def shells():
     claw = kit.fuse([ball((0, 0, 0), 0.052, sq=(1.35, 0.62, 1.0)), tube([(0.04, 0.0, 0.02), (0.1, 0.0, 0.045), (0.155, 0.0, 0.015)], [0.034, 0.024, 0.004], seg=8), tube([(0.045, 0.0, -0.025), (0.095, 0.0, -0.045), (0.14, 0.0, -0.022)], [0.024, 0.018, 0.004], seg=8), limb((-0.06, 0, 0), (-0.13, 0, -0.03), 0.022, 0.016)], 0.0055, 1)
     for i in range(3):
         kit.inflate(claw, (0.07 + i * 0.022, 0.0, 0.012 - 0.002 * i), 0.012, 0.007)
-    pick(claw, lambda x, y, z: 1 if x > 0.105 else 0)
+    zoned(claw, lambda x, y, z: 1 if x > 0.105 else 0)
     it.add(kit.transform(claw, rot=(0.15, 0.5, 0.1), at=(0.28, 0.045, -0.23)), [paint('#b8492a', 'bone', wash=1.0, vary=0.12), paint('#2e1a14', 'bone', wash=0.8)], 1.3)
     it.add(pebbles([(-0.35, 0.28, 0.018), (0.4, 0.13, 0.022), (-0.02, 0.34, 0.014), (0.13, -0.35, 0.02)]), paint('#6b6a66', 'stone', rough=0.5), 0.4)
     it.finish()
@@ -1760,7 +1745,7 @@ def lily_pads():
     leaf, vein, old = paint('#4c7a34', 'skin', wash=0.9, vary=0.14, rough=0.4), paint('#8aa45a', 'skin', wash=0.4), paint('#8a7a34', 'skin', wash=0.9, vary=0.16, rough=0.4)
 
     def veins(o, r):
-        return pick(o, lambda x, y, z: 1 if abs(((math.atan2(z, x) * 11 / TAU) % 1) - 0.5) * math.hypot(x, z) < 0.0035 or math.hypot(x, z) > r * 0.95 else 0)
+        return zoned(o, lambda x, y, z: 1 if abs(((math.atan2(z, x) * 11 / TAU) % 1) - 0.5) * math.hypot(x, z) < 0.0035 or math.hypot(x, z) > r * 0.95 else 0)
     it.pivot('one', (0, 0.012, 0))
     it.pivot('two', (0, 0.012, 0))
     for x, z, r, t, m in ((-0.17, 0.1, 0.165, 0.5, 'one'), (0.16, -0.2, 0.135, 2.0, 'one'), (0.18, 0.12, 0.15, 3.6, 'two'), (-0.18, -0.22, 0.105, 5.0, 'two'), (0.02, 0.32, 0.075, 1.0, 'two')):
@@ -1875,7 +1860,6 @@ def dead_leaves():
     kinds = [leaf(0.1, 0.03, 1, 0.5), leaf(0.115, 0.05, 2, 0.35, 3), leaf(0.075, 0.026, 3, 0.7)]
     spots = [[] for _ in range(6)]
     for i in range(86):
-        t = i / 86
         a = 0.35 + 3.1 * ((i * 0.618) % 1)
         w = 1 - abs(((i * 0.618) % 1) - 0.45) * 1.7
         d = rnd.gauss(0, 0.035 + 0.02 * w)
@@ -1955,7 +1939,7 @@ def glow_moss():
     m = kit.join(cushions, 'cushions')
     kit.deform(m, lambda p: (p[0], max(0.001, p[1]), p[2]))
     from mathutils import noise as mnoise
-    pick(m, lambda x, y, z: 1 if mnoise.noise((x * 90, y * 90, z * 90)) * 0.6 + y * 9 > 0.55 else 0)
+    zoned(m, lambda x, y, z: 1 if mnoise.noise((x * 90, y * 90, z * 90)) * 0.6 + y * 9 > 0.55 else 0)
     it.add(m, [dark, teal], 1.4)
     it.add(kit.join(tops, 'stalks'), teal, 0.7)
     it.add(kit.join(tips, 'tips'), lit, 2.2)
@@ -2128,12 +2112,12 @@ def oil_stain():
         s = math.hypot(x + 0.08, z - 0.03) + 0.05 * mnoise.noise((x * 12, z * 12, 4))
         q = (s - 0.135) / 0.013
         return 2 + int(q * 0.75) if 0 <= q < 4 and math.sin(math.atan2(z - 0.03, x + 0.08) + 1) > -0.25 else 0
-    pick(o, film)
+    zoned(o, film)
     it.add(o, cols, 1.0)
     it.add(kit.join([pool(r, 0.007, i, 0.12, c=(x, 0, z), n=18, rows=3) for i, (x, z, r) in enumerate(((0.38, 0.33, 0.045), (0.27, 0.4, 0.024), (-0.41, 0.3, 0.03), (0.43, -0.3, 0.02), (-0.36, -0.38, 0.026)))], 'drops'), cols[0], 0.7)
     # the rag that did not help
     rag = sheet(lambda u, v: (-0.22 + 0.22 * (u - 0.5) + 0.02 * math.sin(v * 7), 0.014 + 0.022 * (0.5 + 0.5 * math.sin(u * 13 + v * 5)) * (0.5 + 0.5 * math.sin(v * 11 - u * 4)), -0.24 + 0.17 * (v - 0.5) + 0.02 * math.sin(u * 8)), 22, 18, 0.007)
-    pick(rag, lambda x, y, z: 1 if x > -0.21 + 0.04 * math.sin(z * 50) else 0)
+    zoned(rag, lambda x, y, z: 1 if x > -0.21 + 0.04 * math.sin(z * 50) else 0)
     it.add(rag, [paint('#7a6a54', 'cloth', wash=1.0), paint('#241d1a', 'cloth', wash=0.8)], 0.9)
     it.finish()
 
@@ -2324,7 +2308,6 @@ def loose_flagstone():
     fing = []
     for i, x in enumerate((-0.13, -0.085, -0.045, -0.005)):
         L = (0.9, 1.0, 1.05, 0.85)[i]
-        p = [(x, 0.03, -0.2), (x, 0.03, -0.2)]
         a, b, c, d = (x * 0.9, 0.012, 0.335), (x, 0.052, 0.362), (x, 0.088, 0.33), (x * 1.02, 0.092, 0.33 - 0.055 * L)
         fing += [f.bone(q, w, 0.0105) for q, w in ((a, b), (b, c), (c, d))]
     it.add(kit.join(fing, 'fingers'), paint(BONE, 'bone', wash=1.0), 1.1)
@@ -2345,7 +2328,6 @@ def hanging_cage():
     it.pivot(m, (0, TOP, 0))
     # a gibbet: bands of iron in the shape of a man
     rows = [(1.37, 0.085), (1.47, 0.095), (1.62, 0.115), (1.76, 0.15), (1.87, 0.17), (1.94, 0.115), (1.97, 0.085), (2.05, 0.095), (2.12, 0.06)]
-    prof = [(r, y) for y, r in rows]
     R = lambda y: kit.curve(rows, y)
     bars = []
     for i in range(8):
@@ -2393,7 +2375,7 @@ def hanging_banners():
             return (q, y(x + (u - 0.5) * 0.164) + 0.004 - L * v * tail, 0.022 * math.sin(v * 6 + i) * v + 0.014 * math.sin(u * 7 + i * 2) * v)
         o = sheet(flag, 14, 18, 0.008)
         k = i % 4
-        pick(o, lambda px, py, pz, x=x, i=i, L=L: 1 if y(px) - py < 0.028 or 0.045 < y(px) - py < 0.056 or (abs(abs(px - x) + abs(y(px) - py - 0.115) * 0.8 - 0.026) < 0.0075) else 0)
+        zoned(o, lambda px, py, pz, x=x, i=i, L=L: 1 if y(px) - py < 0.028 or 0.045 < y(px) - py < 0.056 or (abs(abs(px - x) + abs(y(px) - py - 0.115) * 0.8 - 0.026) < 0.0075) else 0)
         it.add(o, [cols[k], gold], 1.1, move='abc'[i % 3])
     it.finish()
 
@@ -2567,10 +2549,9 @@ def hanging_cocoons():
     # a hand presses out of the largest
     it.add(kit.join([limb((-0.19 + dx, 1.7, 0.055), (-0.19 + dx * 1.7, 1.76 + 0.012 * math.cos(dx * 30), 0.085), 0.0145, 0.0095, seg=7, rings=2) for dx in (-0.032, -0.011, 0.011, 0.032)] + [ball((-0.19, 1.68, 0.06), 0.04, sq=(1, 1, 0.5), sub=2), limb((-0.15, 1.675, 0.06), (-0.115, 1.705, 0.075), 0.013, 0.009, seg=7, rings=2)], 'hand'), web, 1.0, move='slow')
     # the web they are slung from
-    rnd = random.Random(4)
     net = [strand((math.cos(a) * 0.44, TOP, math.sin(a) * 0.44), (math.cos(b) * 0.44, TOP - 0.02, math.sin(b) * 0.44), 0.0048, 0.05) for a, b in ((0, 3.3), (0.8, 3.9), (1.6, 4.8), (2.4, 5.6), (0.4, 2.0), (4.2, 5.9), (3.0, 4.4))]
     it.add(kit.join(net, 'net'), web, 1.0)
-    it.add(kit.join([pool(0.05, 0.02, 3, 0.3, c=(x, 0, z), n=12, rows=3) and kit.noise_displace(ball((x, TOP, z), 0.06, sq=(1, 0.35, 1), sub=2), 0.02, 0.04, i) for i, (x, z) in enumerate(((-0.17, -0.06), (0.2, 0.06), (0.0, 0.24)))], 'anchors'), web, 0.6)
+    it.add(kit.join([kit.noise_displace(ball((x, TOP, z), 0.06, sq=(1, 0.35, 1), sub=2), 0.02, 0.04, i) for i, (x, z) in enumerate(((-0.17, -0.06), (0.2, 0.06), (0.0, 0.24)))], 'anchors'), web, 0.6)
     it.finish()
 
 
@@ -2589,7 +2570,7 @@ def broken_beam():
             n = 0.5 + 0.5 * math.sin(p[1] * 95 + s) * math.sin(p[2] * 80 + 1 + s)
             return (p[0] - t * 0.24 * n, p[1], p[2])
         kit.noise_displace(kit.deform(o, jag), 0.012, 0.05, 3 + s)
-        pick(o, lambda x, y, z: 1 if x > 0.24 + 0.05 * math.sin(y * 70) else 0)
+        zoned(o, lambda x, y, z: 1 if x > 0.24 + 0.05 * math.sin(y * 70) else 0)
         splints = [spike((0.3, y, z), (1, rnd.uniform(-0.15, 0.15), rnd.uniform(-0.12, 0.12)), rnd.uniform(0.12, 0.24), rnd.uniform(0.012, 0.02), 4) for y in (-0.05, -0.01, 0.045) for z in (-0.045, 0.0, 0.045)]
         both = [o, kit.join(splints, 'splints')]
         for q in both:

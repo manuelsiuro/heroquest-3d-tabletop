@@ -5,9 +5,8 @@ and furs that more than one of them has. Each takes the Folk first; places are i
 import math
 
 from families.quadruped import tufts
-from families.shapes import band
 from lib import kit
-from lib.kit import add, ball, box, lathe, lerp, limb, mul, norm, ring, sheet, sub, tube
+from lib.kit import add, ball, lathe, lerp, limb, mul, norm, ring, sheet, sub, tube
 from lib.mats import paint
 
 HALF = math.pi / 2
@@ -137,7 +136,7 @@ def sun_hat(f, color, brim=1.75, fall=1.6, band_=None, y=0.56, crown=0.72, fall_
         f.fig.add(sheet(cloth, 30, 12, r * 0.07, 'fall'), linen(fall_color or color), weights=lambda p: {'head': 1} if p[1] > top else {'torso': 1}, detail=1.1)
 
 
-def reed_hat(f, color, brim=2.4, crown=0.8, y=0.42, rows=9, rim=None, dip=0.0):
+def reed_hat(f, color, brim=2.4, crown=0.8, y=0.42, rim=None, dip=0.0):
     """A broad flat hat of plaited reed with a round crown, every turn of the plait showing. dip: the brim hangs."""
     P, r = f.P, f.r
     m = paint(color, 'wood', edge=0.65, wash=1.0, vary=0.1, scale=1.6)
@@ -192,7 +191,7 @@ def scarf(f, color, tail=0.15, turns=2, x=0.036, second=None, thick=1.0):
         f.fig.add(sheet(lambda u, v: (x * k + (u - 0.5) * 0.05 * k + 0.012 * k * v, n[1] - (0.0 + tail * v) * k, z + out * (0.62 + 0.42 * math.sin(min(1, v * 2.2) * HALF))), 6, 14, 0.012 * k, 'tail'), wool(second) if second else m, 'torso', detail=0.8)
 
 
-def stole(f, color, long=0.42, w=0.062, x=0.055, trim=None, out=1.16, tail=0.0):
+def stole(f, color, long=0.42, w=0.062, x=0.055, trim=None, out=1.16):
     """A long band of cloth round the neck, both ends down the front to a share of the way from shoulder to foot."""
     J, k, sw = f.J, f.k, f.sw
     y0, z = J['shoulderL'][1] + 0.035 * k, J['chest'][2]

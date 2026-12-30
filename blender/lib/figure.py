@@ -217,7 +217,7 @@ class Figure:
         if export:
             bake.export_glb(arm, meshes, os.path.join(ROOT, OUTPUT['glb'], self.name + '.glb'))
         if preview:
-            bake.preview(arm, low, os.path.join(ROOT, OUTPUT['previews'], self.name + '.jpg'), max(self.height + PLINTH, 1.75 * self.base_r), head=self.height)
+            bake.preview(arm, os.path.join(ROOT, OUTPUT['previews'], self.name + '.jpg'), max(self.height + PLINTH, 1.75 * self.base_r), head=self.height)
         log(f'done in {time.time() - t0:.1f}s')
 
     def _shrink(self, k, objs):
@@ -241,7 +241,7 @@ class Figure:
             o.parent = arm
             o.modifiers.new('rig', 'ARMATURE').object = arm
         anim.build_actions(self.rig, self.motion, self.height)
-        bake.preview(arm, objs[0], os.path.join(ROOT, 'out/draft', self.name + '.jpg'), max(self.height + PLINTH, 1.75 * self.base_r), samples=10, head=self.height)
+        bake.preview(arm, os.path.join(ROOT, 'out/draft', self.name + '.jpg'), max(self.height + PLINTH, 1.75 * self.base_r), samples=10, head=self.height)
         if self.portrait:
             bake.portrait(arm, os.path.join(ROOT, 'out/portraits', self.name + '.png'), self.height, *self.portrait)
 
