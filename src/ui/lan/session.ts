@@ -391,7 +391,10 @@ export class LanSession {
     // (nor has whoever just sat down shown anything yet)
     const first = this.at !== (room?.id ?? null);
     this.at = this.link.state.you || this.role === 'display' ? (room?.id ?? null) : null;
-    if (first) this.finished = null;
+    if (first) {
+      this.finished = null;
+      this.putOff(false);
+    }
     this.ahead = null;
     this.behind = [];
     const watches = this.role === 'display';

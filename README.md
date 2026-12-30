@@ -801,6 +801,8 @@ What one company did, promised and was told of, over the camp, the map or a ques
 
 ## The company's book, deeds and today's vault
 
+- `engine/play.ts` holds what playing a quest means beside its rules, for a game alone and a table alike:
+  which walk can be taken back, the gold brought home, the finds looked at.
 - `engine/tally.ts` counts what each hero does in a quest from its events; the results tell each hero's
   best moment (`bestMoments`).
 - The results give the notable finds (`notable`) a card each with the camp's own actions, and the others a chip

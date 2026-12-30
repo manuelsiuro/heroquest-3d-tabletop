@@ -2,7 +2,7 @@
 import type { RefObject } from 'react';
 import { HERO_ORDER, type HeroClass } from '../../../engine/types';
 import type { Board } from './board';
-import { inFieldOrDialog, useWindowKeys } from '../../components/hooks';
+import { inFieldOrModal, useWindowKeys } from '../../components/hooks';
 import type { ActId, Menu } from '../../hud/heroButtons';
 import { KEYS } from '../../hud/keys';
 
@@ -29,7 +29,7 @@ export function useGameKeys(o: {
       if (e.code === 'Space') e.preventDefault();
       return;
     }
-    if (o.blocked || inFieldOrDialog(e)) return;
+    if (o.blocked || inFieldOrModal(e)) return;
     // Space and Enter belong to ANY focused button/control (not only :focus-visible), never to "end turn"
     if (
       (e.code === 'Space' || e.code === 'Enter') &&

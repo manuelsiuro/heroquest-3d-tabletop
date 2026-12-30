@@ -70,11 +70,11 @@ export function useOtherTab(fn: (what: Shared) => void) {
 /** A key typed into a field. */
 export const inField = (e: KeyboardEvent): boolean => e.target instanceof HTMLElement && e.target.closest('input,textarea,select') !== null;
 
-/** A dialog is open: the keys are its own (a question to the player, `data-ask`, leaves them to the board). */
-const dialogOpen = (): boolean => document.querySelector('[role="dialog"]:not([data-ask])') !== null;
+/** Not the screen's to take: a dialog is open. (A click on its plain text takes the focus out of it: it is not enough to look at where the key was pressed.) */
+export const inFieldOrDialog = (e: KeyboardEvent): boolean => inField(e) || document.querySelector('[role="dialog"]') !== null;
 
-/** Not the screen's to take. (A click on a dialog's plain text takes the focus out of it: it is not enough to look at where the key was pressed.) */
-export const inFieldOrDialog = (e: KeyboardEvent): boolean => inField(e) || dialogOpen();
+/** The same on the board, whose keys stay live under a question to the player (`data-ask`). */
+export const inFieldOrModal = (e: KeyboardEvent): boolean => inField(e) || document.querySelector('[role="dialog"]:not([data-ask])') !== null;
 
 /** Which way an arrow key goes along a list: on, back, or 0 for any other key. */
 export const arrowStep = (key: string): -1 | 0 | 1 => (key === 'ArrowRight' || key === 'ArrowDown' ? 1 : key === 'ArrowLeft' || key === 'ArrowUp' ? -1 : 0);

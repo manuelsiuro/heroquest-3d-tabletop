@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
-import { arrowStep, inFieldOrDialog } from '../src/ui/components/hooks';
+import { arrowStep, inFieldOrDialog, inFieldOrModal } from '../src/ui/components/hooks';
 import { closesOn, Modal, tabStops } from '../src/ui/components/Modal';
 import { rem, uiScale } from '../src/ui/forge/rem';
 import { KEYS } from '../src/ui/hud/keys';
@@ -39,6 +39,13 @@ it('a key pressed with a dialog open is not the screen’s, wherever the focus w
   // (a click on the dialog's plain text leaves the focus on the page itself)
   open = true;
   expect(press('body')).toBe(true);
+});
+
+it('a question to the player leaves the keys to the board, not to the other screens', () => {
+  vi.stubGlobal('HTMLElement', class {});
+  vi.stubGlobal('document', { querySelector: (of: string) => (of.includes(':not([data-ask])') ? null : {}) });
+  const e = { target: null } as unknown as KeyboardEvent;
+  expect([inFieldOrModal(e), inFieldOrDialog(e)]).toEqual([false, true]);
 });
 
 it('Tab goes round what can be seen in a dialog, never to what is put away', () => {
