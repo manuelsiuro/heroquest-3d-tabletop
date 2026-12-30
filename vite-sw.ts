@@ -17,12 +17,15 @@ const inDeep = (f: string) => DEEP.some((dir) => f.startsWith(`${dir}/`));
  * of its content. The game puts it in the address (`?v=`, src/lib/catalogueUrl.ts), so a rebuilt
  * file is fetched again although the service worker keeps every model it has seen.
  */
-export function catalogueFiles(root: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const dir of DEEP)
-    for (const f of readdirSync(join(root, dir)).sort()) if (/\.(glb|webp)$/.test(f)) out[`${dir}/${f}`] = contentHash(join(root, dir, f));
-  return out;
-}
+export const catalogueFiles = (root: string): Record<string, string> => Object.fromEntries(catalogueNames(root).map((f) => [f, contentHash(join(root, f))]));
+
+const catalogueNames = (root: string): string[] =>
+  DEEP.flatMap((dir) =>
+    readdirSync(join(root, dir))
+      .sort()
+      .filter((f) => /\.(glb|webp)$/.test(f))
+      .map((f) => `${dir}/${f}`)
+  );
 
 const contentHash = (file: string): string => createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 8);
 
@@ -37,7 +40,7 @@ export function offlineMb(root: string): number {
   const media = walk(root)
     .map((f) => relative(root, f).split('\\').join('/'))
     .filter(isMedia);
-  return Math.round([...Object.keys(catalogueFiles(root)), ...media].reduce((n, f) => n + statSync(join(root, f)).size, 0) / 1e6);
+  return Math.round([...catalogueNames(root), ...media].reduce((n, f) => n + statSync(join(root, f)).size, 0) / 1e6);
 }
 
 /**
@@ -189,11 +192,18 @@ self.addEventListener('install', (e) => {
   );
 });
 
+/** The builds before this one go; but not while a second window is open, which may still run one and need its other parts: then with the next update. */
+async function dropOldBuilds() {
+  const home = new URL('./', location.href).href;
+  const windows = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((w) => w.url.startsWith(home));
+  if (windows.length > 1 && !self.healing) return;
+  const old = (await caches.keys()).filter((k) => k.startsWith('ashen-') && k !== CACHE && k !== MEDIA_CACHE);
+  await Promise.all(old.map((k) => caches.delete(k)));
+}
+
 self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches
-      .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('ashen-') && k !== CACHE && k !== MEDIA_CACHE).map((k) => caches.delete(k))))
+    dropOldBuilds()
       .then(() => self.clients.claim())
       .then(async () => {
         if (!self.healing) return;
@@ -232,6 +242,14 @@ self.addEventListener('message', (e) => {
   else if (e.data && e.data.type === 'CACHE_ALL_OFFLINE') e.waitUntil(cacheAllOffline(e.source, e.data.id));
 });
 
+/** A file of the game itself: this build's, else one of the build another window still runs, else from the network (caches that fail cost nothing). */
+async function shellFile(req) {
+  const page = req.mode === 'navigate';
+  const mine = async () => (await caches.open(CACHE)).match(page ? './index.html' : req, { ignoreSearch: page, ignoreVary: true });
+  const hit = await mine().catch(() => undefined);
+  return hit || (!page && (await caches.match(req, { ignoreVary: true }).catch(() => undefined))) || fetch(req);
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -241,7 +259,6 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(mediaFile(e));
     return;
   }
-  const key = req.mode === 'navigate' ? './index.html' : req;
-  e.respondWith(caches.open(CACHE).then((c) => c.match(key, { ignoreSearch: req.mode === 'navigate', ignoreVary: true })).then((hit) => hit || fetch(req)));
+  e.respondWith(shellFile(req));
 });
 `;

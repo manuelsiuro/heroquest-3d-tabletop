@@ -1,13 +1,15 @@
 /**
  * The shape of the code, `npm run cycles` (exits 1 on any fault):
- * - import cycles in src/ and editor/ at run time (type-only imports don't count): each group of modules
+ * - import cycles at run time (type-only imports don't count): each group of modules
  *   that import each other round in a circle, biggest first;
- * - layers: what each folder may import (`MAY`), types included.
+ * - layers: what each folder may import (`MAY`), types and what is loaded later (`import()`) included, and which
+ *   packages (`PACKAGES`); nothing of the game imports the editor, the bots or the host;
+ * - the host and what it plays with (`WITHOUT_PAGE`) load no component and no 3D, however far round.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
 
-const root = join(dirname(new URL(import.meta.url).pathname), '../..');
+const root = join(import.meta.dirname, '../..');
 
 /** The folders (or the single files) each one may import, besides itself and libraries. The rules and their numbers (engine, content) are one layer. */
 const MAY: Record<string, readonly string[]> = {
@@ -29,7 +31,28 @@ const MAY: Record<string, readonly string[]> = {
   // (biomes.ts: a table of colours, without three.js)
   'editor/core': ['src/lib', 'src/engine', 'src/content', 'src/i18n', 'src/scenario', 'src/render/biomes.ts'],
   'editor/runtime': ['src/lib', 'src/engine', 'src/content', 'src/i18n', 'src/scenario', 'bot', 'editor/core'],
+  'editor/ui': ['src/lib', 'src/engine', 'src/content', 'src/i18n', 'src/scenario', 'src/game', 'src/render', 'src/ui', 'src/dev', 'editor/core', 'editor/runtime'],
 };
+/** The packages of the folders that know neither React nor three.js (Node's own are the host's alone). No row: not checked. */
+const PACKAGES: Record<string, RegExp | null> = {
+  'src/lib': null,
+  'src/engine': null,
+  'src/content': null,
+  'src/scenario': null,
+  'src/table': null,
+  bot: null,
+  'editor/core': null,
+  'editor/runtime': null,
+  // (useLang and useSettings, the two hooks below the interface)
+  'src/i18n': /^react$/,
+  'src/game': /^react$/,
+  'src/render': /^three(\/|$)/,
+  'src/ui': /^(react|react-dom|qrcode-generator)(\/|$)/,
+  server: /^(node:|ws$)/,
+};
+/** They run without a page: in Node.js, or in the tests. */
+const WITHOUT_PAGE = ['src/engine', 'src/content', 'src/table', 'bot', 'server'];
+
 const FOLDERS = Object.keys(MAY);
 const folderOf = (file: string) => FOLDERS.find((f) => relative(root, file).startsWith(`${f}/`));
 
@@ -40,22 +63,30 @@ function files(dir: string): string[] {
   });
 }
 
-/** The modules a file imports: those it needs at run time, or its types' too. */
-function deps(file: string, types = false): string[] {
+/** What a file imports, as it is written: what it needs at run time, or for its types and later (`import()`) too. */
+function specs(file: string, every = false): string[] {
+  const text = readFileSync(file, 'utf8');
   const out: string[] = [];
-  const re = /^(?:import|export)\s+(type\s+)?(?:\{([^}]*)\}|\*(?:\s+as\s+\w+)?|[\w$]+(?:\s*,\s*\{[^}]*\})?)?\s*(?:from\s+)?'(\.[^']+)';/gm;
-  for (const m of readFileSync(file, 'utf8').matchAll(re)) {
-    if (m[1] && !types) continue;
+  const re = /^(?:import|export)\s+(type\s+)?(?:\{([^}]*)\}|\*(?:\s+as\s+\w+)?|[\w$]+(?:\s*,\s*\{[^}]*\})?)?\s*(?:from\s+)?['"]([^'"]+)['"];/gm;
+  for (const m of text.matchAll(re)) {
+    if (m[1] && !every) continue;
     const names = m[2]?.split(',').map((x) => x.trim()).filter(Boolean);
-    if (!types && names?.length && names.every((x) => x.startsWith('type '))) continue;
-    const p = normalize(join(dirname(file), m[3]));
-    const hit = [`${p}.ts`, `${p}.tsx`, join(p, 'index.ts'), join(p, 'index.tsx'), p].find((c) => existsSync(c) && statSync(c).isFile());
-    if (hit) out.push(hit);
+    if (!every && names?.length && names.every((x) => x.startsWith('type '))) continue;
+    out.push(m[3]);
   }
+  if (every) for (const m of text.matchAll(/\bimport\(['"]([^'"]+)['"]\)/g)) out.push(m[1]);
   return out;
 }
 
-const all = ['src', 'editor', 'bot', 'server'].flatMap((d) => files(join(root, d)));
+/** The modules a file imports. */
+const deps = (file: string, every = false): string[] =>
+  specs(file, every).flatMap((spec) => {
+    if (!spec.startsWith('.')) return [];
+    const p = normalize(join(dirname(file), spec));
+    return [`${p}.ts`, `${p}.tsx`, join(p, 'index.ts'), join(p, 'index.tsx'), p].find((c) => existsSync(c) && statSync(c).isFile()) ?? [];
+  });
+
+const all = ['src', 'editor', 'bot', 'server', 'dev', 'scripts', 'voice', 'tests'].flatMap((d) => files(join(root, d)));
 const graph = new Map(all.map((f) => [f, deps(f)]));
 
 // Tarjan's strongly connected components.
@@ -94,14 +125,31 @@ console.log(groups.length ? `${groups.length} cycle group(s)` : 'no import cycle
 
 const breaches = all.flatMap((file) => {
   const from = folderOf(file);
-  if (!from) return [];
-  return deps(file, true)
-    .filter((to) => {
-      const folder = folderOf(to);
-      return folder !== from && !(folder && MAY[from].includes(folder)) && !MAY[from].includes(relative(root, to));
-    })
-    .map((to) => `${relative(root, file)} may not import ${relative(root, to)}`);
+  const name = relative(root, file);
+  if (!from && /^(?:src|editor)\/.+\//.test(name)) return [`${name}: its folder has no row in MAY`];
+  const strange = deps(file, true).filter((to) => {
+    // (App.tsx and main.tsx, which tie the folders together)
+    if (!from) return name.startsWith('src/') && !relative(root, to).startsWith('src/');
+    const folder = folderOf(to);
+    return folder !== from && !(folder && MAY[from].includes(folder)) && !MAY[from].includes(relative(root, to));
+  });
+  const packages = from && from in PACKAGES ? specs(file, true).filter((x) => !x.startsWith('.') && !PACKAGES[from]?.test(x)) : [];
+  return [...strange.map((to) => relative(root, to)), ...packages].map((to) => `${name} may not import ${to}`);
 });
+
+/** From a folder without a page, the way to the first component or 3D module it would load. */
+for (const folder of WITHOUT_PAGE) {
+  const via = new Map<string, string | null>(all.filter((f) => folderOf(f) === folder).map((f) => [f, null]));
+  for (const file of via.keys()) {
+    if (file.endsWith('.tsx') || folderOf(file) === 'src/render') {
+      const way: string[] = [];
+      for (let at: string | null | undefined = file; at; at = via.get(at)) way.unshift(relative(root, at));
+      breaches.push(`${folder} loads a page's module: ${way.join(' > ')}`);
+      break;
+    }
+    for (const to of graph.get(file) ?? []) if (!via.has(to)) via.set(to, file);
+  }
+}
 for (const b of breaches) console.log(b);
 console.log(breaches.length ? `${breaches.length} import(s) against the layers` : 'layers respected');
 if (groups.length || breaches.length) process.exitCode = 1;

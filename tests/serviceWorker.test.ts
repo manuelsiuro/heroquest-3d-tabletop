@@ -139,3 +139,61 @@ describe('spoken lines', () => {
     expect(cache.entries).toHaveLength(1);
   });
 });
+
+describe('a new build', () => {
+  /** Its worker, with the caches the browser has and the windows open on the game. */
+  function build(stores: Map<string, MemoryCache>, windows: string[], blocked = false) {
+    const on: Record<string, (e: unknown) => void> = {};
+    runInNewContext(swSource('v2', ['./'], {}, {}), {
+      self: { addEventListener: (t: string, f: (e: unknown) => void) => (on[t] = f), clients: { matchAll: async () => windows.map((url) => ({ url })), claim: async () => {} } },
+      location: new URL(`${SITE}sw.js`),
+      caches: {
+        open: async (k: string) => (blocked ? Promise.reject(new Error('blocked')) : stores.set(k, stores.get(k) ?? new MemoryCache()).get(k)),
+        keys: async () => [...stores.keys()],
+        delete: async (k: string) => stores.delete(k),
+        match: async (req: { url: string }) => {
+          if (blocked) throw new Error('blocked');
+          for (const c of stores.values()) {
+            const hit = await c.match(req.url);
+            if (hit) return hit;
+          }
+        },
+      },
+      fetch: async (req: { url: string }) => new Response(`network ${req.url.slice(SITE.length)}`),
+      URL,
+    });
+    const run = (e: string) => new Promise((over) => on[e]({ waitUntil: (p: Promise<unknown>) => void p.then(over) }));
+    const get = async (file: string, mode = 'cors') => {
+      let answer: Promise<Response>;
+      on.fetch({ request: { method: 'GET', url: SITE + file, mode }, respondWith: (p: Promise<Response>) => (answer = p) });
+      return (await answer!).text();
+    };
+    return { run, get };
+  }
+  const PART = 'assets/Journal-1.js';
+  const kept = async () => {
+    const old = new MemoryCache();
+    await old.put(PART, new Response('old part'));
+    return new Map([['ashen-v1', old], ['another-game', new MemoryCache()]]);
+  };
+
+  it('takes the place of the one before', async () => {
+    const stores = await kept();
+    // (a page of another game of the same site is no window of this one)
+    await build(stores, [SITE, 'https://game.test/other/']).run('activate');
+    expect([...stores.keys()]).toEqual(['another-game']);
+  });
+
+  it('leaves a second window the parts of the build it still runs', async () => {
+    const stores = await kept();
+    const sw = build(stores, [SITE, `${SITE}index.html`]);
+    await sw.run('activate');
+    expect(await sw.get(PART)).toBe('old part');
+  });
+
+  it('caches that fail cost the player nothing: the game comes from the network', async () => {
+    const sw = build(new Map(), [SITE], true);
+    expect(await sw.get('', 'navigate')).toBe('network ');
+    expect(await sw.get(PART)).toBe(`network ${PART}`);
+  });
+});

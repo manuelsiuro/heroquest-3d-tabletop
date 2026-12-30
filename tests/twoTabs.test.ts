@@ -82,6 +82,24 @@ describe('two tabs on one slot', () => {
     expect(b.saveQuest(save(7))).toBe(false);
   });
 
+  it('a tab’s own progress that does not fit leaves the other’s stored, and is not forgotten', async () => {
+    const [a, b] = [await tab(), await tab()];
+    a.saveQuest(save(5));
+    b.saveQuest(save(2));
+    const set = localStorage.setItem;
+    localStorage.setItem = () => {
+      throw new Error('QuotaExceededError');
+    };
+    let warned = 0;
+    b.onStorageError(() => warned++);
+    b.keepOurs();
+    expect(warned).toBe(1);
+    expect(a.readQuest(a.KEYS.quest)?.state.round).toBe(5);
+    localStorage.setItem = set;
+    b.keepOurs();
+    expect(b.loadQuest()?.state.round).toBe(2);
+  });
+
   it('a quest dropped in the other tab does not come back', async () => {
     const a = await tab();
     a.saveQuest(save(2));

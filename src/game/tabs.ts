@@ -1,7 +1,7 @@
 // Two tabs on one game: a tab's writes never go over progress another tab has saved since it last
 // read or wrote that save, until the player says which to keep.
 
-import { getActiveSlot, held, KEYS, ofScenario, readRaw, remove, restoreRaw, slotKeys, store, writeJSON } from './storage';
+import { getActiveSlot, held, KEYS, ofScenario, readRaw, remove, slotKeys, store, writeJSON, writeRaw } from './storage';
 
 /**
  * What this tab last read or wrote under a key of its slot, or of today's vault. When something else is
@@ -71,7 +71,7 @@ export function onOtherTab(fn: (what: Shared) => void): () => void {
 export function keepOurs(what: Shared = 'slot') {
   for (const key of sharedKeys(what)) {
     if (!playedElsewhere(key)) continue;
-    restoreRaw(key, kept.get(key)!.ours);
-    goOnFrom(key);
+    // (no room for it: the other tab's stays, and this one's is still held for the next write to say so)
+    if (writeRaw(key, kept.get(key)!.ours)) goOnFrom(key);
   }
 }

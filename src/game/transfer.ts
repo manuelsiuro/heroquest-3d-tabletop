@@ -76,7 +76,7 @@ export function importSaveData(raw: string): ImportResult {
     (!book || writeJSON(KEYS.book, book)) &&
     runs.every(({ run, quest: q }) => saveRun(run) && writeShared(KEYS.scenarioQuest + run.pack, q)) &&
     (!settings || saveSettingsRaw(settings as Record<string, unknown>));
-  if (!stored) for (const [key, v] of was) restoreRaw(key, v);
+  if (!stored) restoreRaw(was);
   goOnFrom(slot.campaign, slot.quest, ...runKeys);
   return stored ? 'ok' : 'full';
 }

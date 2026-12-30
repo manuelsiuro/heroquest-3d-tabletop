@@ -190,5 +190,8 @@ export const forgetRun = (pack: string) => {
 /** Erases the slot's progress and every scenario's. */
 export function resetProgress() {
   deleteSaveSlot(getActiveSlot());
-  for (const run of listRuns()) forgetRun(run.pack);
+  // (by their keys: a damaged run, or a chapter left without its run, is no part of listRuns)
+  const keys = scenarioKeys();
+  keys.forEach(remove);
+  goOnFrom(...keys);
 }

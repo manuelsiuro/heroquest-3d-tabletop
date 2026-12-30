@@ -18,6 +18,7 @@ import { CLIPS } from '../src/render/models/figureList';
 import type { Rig, RigAnim } from '../src/render/types';
 import { ENTRY_OF, PROMPTS, type Prompt } from './catalogueSource';
 import { h } from './kit/dom';
+import { choice, count, fileSize, galleryKeys } from './kit/gallery';
 import { markBook } from './kit/marks';
 import { thumbnails } from './kit/thumbs';
 import { addBoardSlab, addPreviewLights, createStage, drawStats, qualitySelect, stagePost, startQuality } from './stage';
@@ -159,26 +160,10 @@ function step(d: number) {
   if (current && list.length) void show(list[(list.indexOf(current.id) + d + list.length) % list.length]);
 }
 
-function count(root: THREE.Object3D) {
-  let tris = 0;
-  let draws = 0;
-  root.traverse((o) => {
-    const m = o as THREE.Mesh;
-    if (!m.isMesh || !(m.material as THREE.MeshStandardMaterial).isMeshStandardMaterial) return;
-    draws++;
-    tris += (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3;
-  });
-  return { tris, draws };
-}
-
 function fillSheet(e: CatalogueEntry, s: Shown) {
   const row = rows.find((r) => r.entry === e)!;
   const { tris, draws } = count(s.root);
   const budget = CATALOGUE_BUDGET[e.boss ? 'boss' : e.kind];
-  const size = h('dd', null, '…');
-  void fetch(urlOf(e))
-    .then((r) => r.blob())
-    .then((b) => (size.textContent = `${Math.round(b.size / 1024)} KB of ${budget.bytes / 1024}`));
   // an item that is a relic, or a piece of a set
   const set = setOf(e.id as FindId);
   const marksOf = [isRelic(e.id) && `relic: ${en[`legend.${e.id}`]}`, set && `set: ${en[`set.${set}.name`]}`].filter(Boolean).join(' · ');
@@ -189,7 +174,7 @@ function fillSheet(e: CatalogueEntry, s: Shown) {
     h('h2', null, e.name.en),
     h('p', null, e.name.fr),
     h('p', null, `Made from “${row.name}”: ${row.text}`),
-    h('dl', null, h('dt', null, 'Id'), h('dd', { class: 'mono' }, e.id), h('dt', null, 'Family'), h('dd', null, `${e.family}, ${e.kind === 'item' ? `grade ${e.tier} (${en[`grade.${e.tier as Grade}`]})` : `tier ${e.tier}`}`), ...story, h('dt', null, 'Triangles'), h('dd', null, `${tris} of ${budget.tris}`), h('dt', null, 'Draw calls'), h('dd', null, String(draws)), h('dt', null, 'File'), size),
+    h('dl', null, h('dt', null, 'Id'), h('dd', { class: 'mono' }, e.id), h('dt', null, 'Family'), h('dd', null, `${e.family}, ${e.kind === 'item' ? `grade ${e.tier} (${en[`grade.${e.tier as Grade}`]})` : `tier ${e.tier}`}`), ...story, h('dt', null, 'Triangles'), h('dd', null, `${tris} of ${budget.tris}`), h('dt', null, 'Draw calls'), h('dd', null, String(draws)), h('dt', null, 'File'), fileSize(urlOf(e), budget.bytes)),
     ...marks.controls(e.id)
   );
   sheet.replaceWith(fresh);
@@ -215,12 +200,7 @@ for (const a of CLIPS.filter((c): c is RigAnim => c !== 'idle' && c !== 'walk'))
   });
 anim.button('Walk', (on) => shown?.rig?.setMoving(on), { toggle: true });
 ui.el.hidden = true;
-addEventListener('keydown', (e) => {
-  if (!current || (e.target as HTMLElement).matches('input, textarea, select')) return;
-  if (e.key === 'ArrowRight') step(1);
-  else if (e.key === 'ArrowLeft') step(-1);
-  else if (e.key === 'Escape') back();
-});
+galleryKeys({ open: () => !!current, step, back });
 
 // ---------------------------------------------------------------- the wall
 
@@ -243,18 +223,13 @@ const wall = h('main', { class: 'cat-wall' });
 const grid = h('div', { class: 'cat-grid' });
 const counter = h('span', { class: 'cat-count' });
 const pager = h('div', { class: 'cat-pager' });
-function choice(label: string, options: Array<[string, string]>, key: 'file' | 'category' | 'family' | 'state') {
-  const sel = h('select', { class: 'select', 'aria-label': label });
-  sel.add(new Option(label, ''));
-  for (const [v, t] of options) sel.add(new Option(t, v, false, v === filter[key]));
-  sel.onchange = () => {
-    filter[key] = sel.value;
-    if (key === 'file' || key === 'state') query.set(key, sel.value || null);
+const by = (key: 'file' | 'category' | 'family' | 'state', label: string, options: Array<[string, string]>) =>
+  choice(label, options, filter[key], (v) => {
+    filter[key] = v;
+    if (key === 'file' || key === 'state') query.set(key, v || null);
     page = 0;
     draw();
-  };
-  return sel;
-}
+  });
 const same = (list: string[]) => [...new Set(list)].sort().map((x): [string, string] => [x, x]);
 const search = h('input', { class: 'input', type: 'search', placeholder: 'Search names and prompts', 'aria-label': 'Search' });
 search.oninput = () => {
@@ -268,10 +243,10 @@ wall.append(
     { class: 'cat-bar' },
     counter,
     search,
-    choice('Every file', ['Weapons and armour', 'Staves, orbs, rings', 'Potions, scrolls, runes', 'Dungeon to shoals', 'Spiders to last realm', 'Abyss, hells, uniques'].map((t, i): [string, string] => [String(i + 1), `${i + 1}. ${t}`]), 'file'),
-    choice('Every category', same(rows.map((r) => r.category)), 'category'),
-    choice('Every family', same(CATALOGUE.map((e) => e.family)), 'family'),
-    choice('Any state', [['made', 'Made'], ['missing', 'Not made yet'], ['unmarked', 'Made, not marked'], ['good', 'Marked good'], ['redo', 'Marked redo']], 'state'),
+    by('file', 'Every file', ['Weapons and armour', 'Staves, orbs, rings', 'Potions, scrolls, runes', 'Dungeon to shoals', 'Spiders to last realm', 'Abyss, hells, uniques'].map((t, i): [string, string] => [String(i + 1), `${i + 1}. ${t}`])),
+    by('category', 'Every category', same(rows.map((r) => r.category))),
+    by('family', 'Every family', same(CATALOGUE.map((e) => e.family))),
+    by('state', 'Any state', [['made', 'Made'], ['missing', 'Not made yet'], ['unmarked', 'Made, not marked'], ['good', 'Marked good'], ['redo', 'Marked redo']]),
     marks.copyButton()
   ),
   grid,

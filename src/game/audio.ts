@@ -24,6 +24,8 @@ class AudioEngine {
   /** The fanfares, down while a line is spoken. */
   private tunes!: GainNode;
   private voice!: GainNode;
+  /** The spoken lines that sound now: the background comes back up after the last. */
+  private speaking = 0;
   private noise!: AudioBuffer;
   private reverb!: ConvolverNode;
   private wet!: GainNode;
@@ -130,12 +132,15 @@ class AudioEngine {
     src.buffer = buffer;
     const out = c.createGain();
     src.connect(out).connect(this.voice);
+    this.speaking++;
     this.hush.gain.setTargetAtTime(0.35, c.currentTime, 0.15);
     this.tunes.gain.setTargetAtTime(0.4, c.currentTime, 0.1);
     let over = false;
     const done = () => {
       if (over) return;
       over = true;
+      // (a line given up while it was decoded ends as the next one is already read)
+      if (--this.speaking) return;
       this.hush.gain.setTargetAtTime(1, c.currentTime, 0.5);
       this.tunes.gain.setTargetAtTime(1, c.currentTime, 0.5);
     };
@@ -308,15 +313,14 @@ class AudioEngine {
     this.scape.setCollapse(this.collapse);
     // the setting's generated track, if it has one; until it plays (or if it cannot) the synth carries it
     const tracks = this.tracks;
+    tracks?.setIntensity(this.intensity);
+    tracks?.setBoss(this.boss);
     if (tracks && tracks.playing !== amb) {
-      tracks.setBoss(this.boss);
       void tracks.play(amb).then((ok) => {
         if (this.wanted !== amb) return;
         if (ok && tracks.playing === amb) this.scape?.setMusic(true, tracks.hasCombat);
         else if (!ok && tracks.playing == null) this.scape?.setMusic(false, false);
       });
-    } else if (tracks) {
-      tracks.setBoss(this.boss);
     }
     if (this.timer == null) {
       const tick = () => {

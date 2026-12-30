@@ -126,17 +126,29 @@ export const readRaw = (key: string): string | null => {
   }
 };
 
-/** Puts back what `readRaw` gave (null: nothing was there). */
-export function restoreRaw(key: string, v: string | null) {
-  // (what was never replaced is not touched: storage may refuse to take it again)
-  if (readRaw(key) === v) return;
-  remove(key);
-  if (v === null || held(key)) return;
+/** Stores what `readRaw` gave (null: nothing was there). What is refused changes nothing, and the player is told. */
+export function writeRaw(key: string, v: string | null): boolean {
+  if (held(key) || readRaw(key) === v) return true;
+  if (v === null) {
+    remove(key);
+    return true;
+  }
   try {
     store()?.setItem(key, v);
+    return true;
   } catch {
-    /* it was there a moment ago */
+    storageErrorListeners.forEach((f) => f());
+    return false;
   }
+}
+
+/** Puts several keys back as they were. */
+export function restoreRaw(was: ReadonlyArray<readonly [key: string, v: string | null]>) {
+  // (what was never replaced is not touched: storage may refuse to take it again)
+  const changed = was.filter(([key, v]) => readRaw(key) !== v);
+  // all that came instead goes first: beside it, what was there before might not fit
+  for (const [key] of changed) remove(key);
+  for (const [key, v] of changed) writeRaw(key, v);
 }
 
 /** The keys of every scenario begun. */

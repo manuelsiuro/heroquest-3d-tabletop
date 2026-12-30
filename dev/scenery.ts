@@ -11,6 +11,7 @@ import { createGltfRig } from '../src/render/models/gltfRig';
 import { createScenery, loadScenery } from '../src/render/models/scenery';
 import type { Rig } from '../src/render/types';
 import { h } from './kit/dom';
+import { choice, count, fileSize, galleryKeys } from './kit/gallery';
 import { markBook } from './kit/marks';
 import { thumbnails } from './kit/thumbs';
 import { SCENERY_ROWS as rows, type SceneryRow } from './scenerySource';
@@ -139,19 +140,8 @@ function step(d: number) {
 }
 
 function fillSheet(r: SceneryRow, p: Piece) {
-  let tris = 0;
-  let draws = 0;
-  p.root.traverse((o) => {
-    const m = o as THREE.Mesh;
-    if (!m.isMesh || !(m.material as THREE.MeshStandardMaterial).isMeshStandardMaterial) return;
-    draws++;
-    tris += m.geometry.index!.count / 3;
-  });
-  const size = h('dd', null, '…');
-  void fetch(catalogueUrl(`scenery/${r.id}.glb`))
-    .then((x) => x.blob())
-    .then((b) => (size.textContent = `${Math.round(b.size / 1024)} KB of ${SCENERY_BYTES / 1024}`));
-  const facts: Array<[string, string | HTMLElement]> = [['Id', r.id], ['Part', r.part], ['Size', r.size], ['Where', r.where.join(', ')], ['Kind', r.kind || 'new'], ['Triangles', String(tris)], ['Draw calls', String(draws)], ['File', size]];
+  const { tris, draws } = count(p.root);
+  const facts: Array<[string, string | HTMLElement]> = [['Id', r.id], ['Part', r.part], ['Size', r.size], ['Where', r.where.join(', ')], ['Kind', r.kind || 'new'], ['Triangles', String(tris)], ['Draw calls', String(draws)], ['File', fileSize(catalogueUrl(`scenery/${r.id}.glb`), SCENERY_BYTES)]];
   const fresh = h(
     'aside',
     { class: 'cat-sheet' },
@@ -176,12 +166,7 @@ const opener = nav.button('Open the door', (on) => shown?.setOpen(on), { toggle:
 // (the pieces are built at a quality: a change reloads the page)
 qualitySelect(nav, quality, () => location.reload());
 ui.el.hidden = true;
-addEventListener('keydown', (e) => {
-  if (!current || (e.target as HTMLElement).matches('input, textarea, select')) return;
-  if (e.key === 'ArrowRight') step(1);
-  else if (e.key === 'ArrowLeft') step(-1);
-  else if (e.key === 'Escape') back();
-});
+galleryKeys({ open: () => !!current, step, back });
 
 // ---------------------------------------------------------------- the wall of cards
 
@@ -209,17 +194,12 @@ function filtered() {
 const wall = h('main', { class: 'cat-wall' });
 const grid = h('div', { class: 'cat-grid' });
 const counter = h('span', { class: 'cat-count' });
-function choice(label: string, options: Array<[string, string]>, key: 'part' | 'where' | 'kind' | 'state') {
-  const sel = h('select', { class: 'select', 'aria-label': label });
-  sel.add(new Option(label, ''));
-  for (const [v, t] of options) sel.add(new Option(t, v, false, v === filter[key]));
-  sel.onchange = () => {
-    filter[key] = sel.value;
-    query.set(key, sel.value || null);
+const by = (key: 'part' | 'where' | 'kind' | 'state', label: string, options: Array<[string, string]>) =>
+  choice(label, options, filter[key], (v) => {
+    filter[key] = v;
+    query.set(key, v || null);
     draw();
-  };
-  return sel;
-}
+  });
 const each = (list: string[]) => [...new Set(list)].map((x): [string, string] => [x, x]);
 const search = h('input', { class: 'input', type: 'search', placeholder: 'Search names and descriptions', 'aria-label': 'Search' });
 search.oninput = () => {
@@ -232,10 +212,10 @@ wall.append(
     { class: 'cat-bar' },
     counter,
     search,
-    choice('Every part', each(rows.map((r) => r.part)), 'part'),
-    choice('Everywhere', each(rows.flatMap((r) => r.where).filter((w) => w !== 'any').sort()), 'where'),
-    choice('Every kind', KINDS.map(([v, t]) => [v, t]), 'kind'),
-    choice('Any state', [['made', 'Made'], ['missing', 'No model (grounds)'], ['unmarked', 'Made, not marked'], ['good', 'Marked good'], ['redo', 'Marked redo']], 'state'),
+    by('part', 'Every part', each(rows.map((r) => r.part))),
+    by('where', 'Everywhere', each(rows.flatMap((r) => r.where).filter((w) => w !== 'any').sort())),
+    by('kind', 'Every kind', KINDS.map(([v, t]) => [v, t])),
+    by('state', 'Any state', [['made', 'Made'], ['missing', 'No model (grounds)'], ['unmarked', 'Made, not marked'], ['good', 'Marked good'], ['redo', 'Marked redo']]),
     marks.copyButton()
   ),
   grid

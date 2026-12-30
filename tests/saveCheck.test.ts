@@ -239,6 +239,32 @@ describe('a storage that refuses', () => {
     expect(st.loadCampaign()).toEqual(campaign(8));
   });
 
+  it('what an import replaced goes back even when all of it beside what came would not fit', () => {
+    const size = () => [...mem].reduce((n, [k, v]) => n + k.length + v.length, 0);
+    const long = (by: number) => ({ note: 'x'.repeat(by) });
+    // (a company with much to tell, a short quest and an empty book: the file has them the other way round)
+    st.saveCampaign({ ...campaign(2), ...long(5000) });
+    st.saveQuest({ state: game('lanterns'), log: [], savedAt: 1 });
+    const before = new Map(mem);
+    const file = JSON.stringify({ version: st.SAVE_VERSION, campaign: campaign(2), quest: { ...st.marked({ state: game('lanterns'), log: [], savedAt: 1 }), ...long(5000) }, book: long(5000), settings: long(1e6) });
+    const room = size() + 5500;
+    const set = localStorage.setItem;
+    localStorage.setItem = (k, v) => {
+      if (size() - (mem.get(k)?.length ?? -k.length) + v.length > room) throw new Error('QuotaExceededError');
+      set(k, v);
+    };
+    expect(st.importSaveData(file)).toBe('full');
+    expect(new Map(mem)).toEqual(before);
+    localStorage.setItem = set;
+  });
+
+  it('starting over takes a damaged scenario too, and a chapter left without its run', () => {
+    mem.set(`${st.KEYS.scenario}one`, '{broken');
+    mem.set(`${st.KEYS.scenarioQuest}two`, '{}');
+    st.resetProgress();
+    expect(st.scenarioKeys()).toEqual([]);
+  });
+
   it('with no storage at all the player is told, once', () => {
     let told = 0;
     const off = st.onStorageError(() => told++);
