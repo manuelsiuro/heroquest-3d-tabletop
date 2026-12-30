@@ -2,7 +2,8 @@
 // is told of.
 import type { Ref } from 'react';
 import type { EpiloguePage } from '../../engine/ending';
-import { t, useLang } from '../../i18n';
+import { t } from '../../i18n';
+import { useLang } from '../useLang';
 import { FramedPortrait } from '../forge/parts';
 import { TraderPortrait } from '../market/Trader';
 import { StoryFrame, StorySheet } from './StorySheet';

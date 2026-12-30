@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { boardOfState, folkOf, questOf } from '../../engine/queries';
 import type { GameState } from '../../engine/types';
-import { t, useLang } from '../../i18n';
+import { t } from '../../i18n';
+import { useLang } from '../useLang';
 import { Modal } from '../components/Modal';
 import { questT } from '../text';
 import { layNames } from '../vale/names';

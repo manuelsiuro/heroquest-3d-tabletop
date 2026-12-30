@@ -50,7 +50,7 @@ export function difficultyDesc(d: Difficulty): string {
 }
 
 export function itemDesc(id: ItemId): string {
-  return t(`item.${id}.desc`, { n: DRAUGHT_HEAL, boss: HOLY_WATER_BOSS_DAMAGE });
+  return t(`item.${id}.desc`, id in BELT_UI ? BELT_UI[id as BeltItem].numbers : { n: DRAUGHT_HEAL, boss: HOLY_WATER_BOSS_DAMAGE });
 }
 
 interface BeltUi {
@@ -60,8 +60,8 @@ interface BeltUi {
   aim: 'self' | 'foe' | 'ally' | 'tile';
   /** The chronicle's colour for its use. */
   tone: Tone;
-  /** Its rule in one line, its numbers from BELT_NUMBERS. */
-  rule(): string;
+  /** The numbers of its two texts, `tip.belt.<id>` and `item.<id>.desc`. */
+  numbers?: Record<string, number>;
   /** The words for "nothing to use it on", when the item has its own. */
   noTarget?: string;
 }
@@ -72,24 +72,25 @@ export const BELT_UI: Record<BeltItem, BeltUi> = {
     verb: 'inv.throw',
     aim: 'tile',
     tone: 'combat',
-    rule: () => t('tip.belt.fire_flask', { range: BELT_NUMBERS.flaskRange, n: BELT_NUMBERS.flaskDamage, size: BELT_NUMBERS.flaskRadius * 2 + 1 }),
+    numbers: { range: BELT_NUMBERS.flaskRange, n: BELT_NUMBERS.flaskDamage, size: BELT_NUMBERS.flaskRadius * 2 + 1 },
   },
-  smoke_bomb: { verb: 'inv.throw', aim: 'self', tone: 'info', rule: () => t('tip.belt.smoke_bomb', { n: BELT_NUMBERS.smokeRadius }) },
+  smoke_bomb: { verb: 'inv.throw', aim: 'self', tone: 'info', numbers: { n: BELT_NUMBERS.smokeRadius } },
   // lantern oil has no foe to miss: the tide is low
-  lantern_oil: { verb: 'inv.burn', aim: 'self', tone: 'magic', rule: () => t('tip.belt.lantern_oil', { n: -DREAD.oil }), noTarget: 'err.noTide' },
-  ember_scroll: { verb: 'inv.read', aim: 'foe', tone: 'magic', rule: () => t('tip.belt.ember_scroll', { n: BELT_NUMBERS.scrollDice }) },
+  lantern_oil: { verb: 'inv.burn', aim: 'self', tone: 'magic', numbers: { n: -DREAD.oil }, noTarget: 'err.noTide' },
+  ember_scroll: { verb: 'inv.read', aim: 'foe', tone: 'magic', numbers: { n: BELT_NUMBERS.scrollDice } },
   // the rarer ones
-  poultice: { verb: 'inv.apply', aim: 'self', tone: 'treasure', rule: () => t('tip.belt.poultice', { n: BELT_NUMBERS.poulticeHeal }), noTarget: 'err.noWounded' },
-  glare_powder: { verb: 'inv.throw', aim: 'self', tone: 'magic', rule: () => t('tip.belt.glare_powder'), noTarget: 'err.noFoeNear' },
-  warding_salt: { verb: 'inv.scatter', aim: 'self', tone: 'magic', rule: () => t('tip.belt.warding_salt', { n: BELT_NUMBERS.saltWard }) },
-  cave_flare: { verb: 'inv.light', aim: 'self', tone: 'info', rule: () => t('tip.belt.cave_flare', { n: BELT_NUMBERS.flareReach }) },
-  snare_net: { verb: 'inv.throw', aim: 'foe', tone: 'combat', rule: () => t('tip.belt.snare_net', { n: BELT_NUMBERS.netRange }) },
-  bull_tonic: { verb: 'inv.drink', aim: 'self', tone: 'combat', rule: () => t('tip.belt.bull_tonic', { n: BELT_NUMBERS.tonicDice }), noTarget: 'err.tonicTaken' },
-  mana_vial: { verb: 'inv.drink', aim: 'ally', tone: 'magic', rule: () => t('tip.belt.mana_vial', { n: BELT_NUMBERS.vialMana }), noTarget: 'err.manaFull' },
-  mana_elixir: { verb: 'inv.drink', aim: 'ally', tone: 'magic', rule: () => t('tip.belt.mana_elixir'), noTarget: 'err.manaFull' },
+  poultice: { verb: 'inv.apply', aim: 'self', tone: 'treasure', numbers: { n: BELT_NUMBERS.poulticeHeal }, noTarget: 'err.noWounded' },
+  glare_powder: { verb: 'inv.throw', aim: 'self', tone: 'magic', noTarget: 'err.noFoeNear' },
+  warding_salt: { verb: 'inv.scatter', aim: 'self', tone: 'magic', numbers: { n: BELT_NUMBERS.saltWard } },
+  cave_flare: { verb: 'inv.light', aim: 'self', tone: 'info', numbers: { n: BELT_NUMBERS.flareReach } },
+  snare_net: { verb: 'inv.throw', aim: 'foe', tone: 'combat', numbers: { n: BELT_NUMBERS.netRange } },
+  bull_tonic: { verb: 'inv.drink', aim: 'self', tone: 'combat', numbers: { n: BELT_NUMBERS.tonicDice }, noTarget: 'err.tonicTaken' },
+  mana_vial: { verb: 'inv.drink', aim: 'ally', tone: 'magic', numbers: { n: BELT_NUMBERS.vialMana }, noTarget: 'err.manaFull' },
+  mana_elixir: { verb: 'inv.drink', aim: 'ally', tone: 'magic', noTarget: 'err.manaFull' },
 };
 
-export const beltRule = (id: BeltItem) => BELT_UI[id].rule();
+/** Its rule in one line. */
+export const beltRule = (id: BeltItem) => t(`tip.belt.${id}`, BELT_UI[id].numbers);
 
 /** Why a belt item cannot be used, worded for the item. */
 export function beltError(id: BeltItem, err: string): string {

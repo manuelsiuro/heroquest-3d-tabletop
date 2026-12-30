@@ -228,9 +228,10 @@ describe('a device at the table', () => {
     // without a story of its own
     // (the wall's line is cut now and then)
     let sent = 0;
-    await playDay({ ...wire, send: (by, order) => (++sent % 5 || wall.link.cut(), wire.send(by, order)) }, dayOf(new Date()));
+    const day = dayOf(new Date());
+    await playDay({ ...wire, send: (by, order) => (++sent % 5 || wall.link.cut(), wire.send(by, order)) }, day);
     await show();
-    expect(ana.view.screen).toMatchObject({ of: { day: dayOf(new Date()) } });
+    expect(ana.view.screen).toMatchObject({ of: { day } });
     const [pack] = getBundledScenarios();
     const title = `quest.${pack.chapters[0].quest.id}.title`;
     expect(await playTale(wire, pack.id, 1)).toBe(true);

@@ -1,7 +1,8 @@
 import type { EventCardId } from '../../content/events';
 import { echoById } from '../../engine/echoes';
 import type { HeroClass, RoomKind } from '../../engine/types';
-import { t, useLang } from '../../i18n';
+import { t } from '../../i18n';
+import { useLang } from '../useLang';
 import { eventDesc, eventIsGood, roomIsGood } from '../contentText';
 import { Icon, type IconName } from '../forge/icons';
 import { TraderPortrait } from '../market/Trader';

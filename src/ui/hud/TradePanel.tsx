@@ -1,7 +1,8 @@
 // Trading with a trader met in a quest: the same counter as at the camp, for the hero beside them.
 import type { GameState, Goods, HeroClass, TraderState } from '../../engine/types';
 import { heroById } from '../../engine/queries';
-import { t, useLang } from '../../i18n';
+import { t } from '../../i18n';
+import { useLang } from '../useLang';
 import { Modal } from '../components/Modal';
 import { FramedPortrait } from '../forge/parts';
 import { HeroStats, Purse } from '../market/HeroBar';

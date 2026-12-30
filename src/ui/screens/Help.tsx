@@ -1,6 +1,7 @@
 // How to play: a page a subject (help/pages.tsx), and a search over them all.
 import { useDeferredValue, useLayoutEffect, useRef, useState } from 'react';
-import { t, useLang } from '../../i18n';
+import { t } from '../../i18n';
+import { useLang } from '../useLang';
 import { inQuery, plainWords } from '../../lib/words';
 import { Modal } from '../components/Modal';
 import { Icon } from '../forge/icons';

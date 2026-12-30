@@ -8,7 +8,8 @@ import { listSaveSlots, loadQuest, type SaveSlotSummary } from '../../game/saves
 import { useSettings } from '../../game/settings';
 import { dayOf } from '../../engine/daily';
 import { loadBook } from '../../game/book';
-import { landKey, t, useLang } from '../../i18n';
+import { landKey, t } from '../../i18n';
+import { useLang } from '../useLang';
 import { installWay, promptInstall, useInstall } from '../install';
 import { Confirm, Modal } from '../components/Modal';
 import { Icon, type IconName } from '../forge/icons';

@@ -23,7 +23,6 @@ export default {
   'lan.closed.version': 'L’hôte a une autre version du jeu. Recharge cette page.',
   'lan.closed.full': 'Trop d’appareils sont déjà à cette table.',
   'lan.closed.closed': 'L’hôte a fermé la table.',
-  'lan.closed.flood': 'Cet appareil a envoyé trop de messages à la fois.',
   'lan.reload': 'Recharger',
   'lan.noTable': 'Aucune table n’est encore ouverte',
   'lan.noTable.text': 'L’hôte en ouvre une sur son ordinateur. Cette page continue toute seule.',

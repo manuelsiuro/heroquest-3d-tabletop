@@ -4,7 +4,8 @@
 import { LEVEL_BODY } from '../../content/growth';
 import { gainOptions, pendingPicks, xpProgress } from '../../engine/growth';
 import type { Gain, GrowthStat, HeroGrowth, HeroState } from '../../engine/types';
-import { t, useLang } from '../../i18n';
+import { t } from '../../i18n';
+import { useLang } from '../useLang';
 import { Modal } from '../components/Modal';
 import { gainName, gainRule, isTalent } from '../contentText';
 import { Icon } from '../forge/icons';

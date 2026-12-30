@@ -2,7 +2,8 @@
 // (screens/game/goal.ts) while it is out of sight. A tap moves the view there.
 import { useEffect, useRef, type RefObject } from 'react';
 import type { Board } from '../screens/game/board';
-import { t, useLang } from '../../i18n';
+import { t } from '../../i18n';
+import { useLang } from '../useLang';
 import { Icon } from '../forge/icons';
 import { uiScale } from '../forge/rem';
 import { edgePoint, type Box, type NextSpot } from '../screens/game/goal';

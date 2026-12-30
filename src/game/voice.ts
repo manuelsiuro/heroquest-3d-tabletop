@@ -3,8 +3,8 @@
 // names those that exist, each with the hash of the text it was made from: a line whose words have
 // changed since stays silent, as does a missing file or one the browser cannot decode. The words are
 // always on screen; nothing here waits for the voice or fails without it.
-import { useEffect, useState } from 'react';
-import { getLang, t, useLang } from '../i18n';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { getLang, onLang, t } from '../i18n';
 import { audio } from './audio';
 
 /** A spoken line: the hash of its text, and of its file (in the address, so a new take replaces a kept one). */
@@ -144,7 +144,7 @@ const heard = new Set<string>();
  * `polite`: silent while another line is being read.
  */
 export function useVoice(key: string | null, o: { once?: boolean; through?: boolean; polite?: boolean; id?: number } = {}) {
-  const lang = useLang();
+  const lang = useSyncExternalStore(onLang, getLang, getLang);
   const { once, through, polite, id } = o;
   useEffect(() => {
     if (!key || (once && heard.has(key))) return;

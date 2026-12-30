@@ -1,13 +1,10 @@
 // The quest as it is played: its state, the steps that move it on (each played on the board, written in
 // the chronicle, then saved), the undo of a walk, the company's journeys, and its end.
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { DIFFICULTY_DEFS, difficultyOf } from '../../../content/difficulty';
 import type { FindId } from '../../../content/finds/finds';
-import { questById } from '../../../content/quests';
 import type { Campaign } from '../../../engine/campaign';
-import { cloneState } from '../../../engine/clone';
+import { afterLook, allowsUndo, canTakeBack, goldOf } from '../../../engine/play';
 import { boardOfState, visibleOf } from '../../../engine/queries';
-import { lookedAt } from '../../../engine/finds/carry';
 import { step } from '../../../engine/reducer';
 import { newTally, tally, type Tally } from '../../../engine/tally';
 import { travelGoesOn } from '../../../engine/travel';
@@ -18,18 +15,13 @@ import { upFor } from '../../../table/feed';
 import type { Settings } from '../../../game/settings';
 import { t } from '../../../i18n';
 import type { DiceTray } from '../../../render/dice3d';
-import { linesFor, newNarration, type LogLine } from '../../chronicle';
-import { questText, ref } from '../../text';
+import { firstLine, telling, withLines, type LogLine } from '../../chronicle';
 import type { Board, BoardMade } from './board';
 import { followTableAudio } from './tableAudio';
 import { questEnd, type QuestEnd } from './questEnd';
 import type { RemoteQuest } from './remote';
 import { useFeedback } from './useFeedback';
 
-/** The chronicle keeps this many lines. */
-const LOG_LINES = 200;
-
-const mayUndo = (s: GameState) => DIFFICULTY_DEFS[difficultyOf(s.difficulty)].allowUndo;
 const isOver = (s: GameState) => s.phase === 'won' || s.phase === 'lost';
 
 /** What the taps, the bars and the keys play with: the same functions at every render. */
@@ -78,17 +70,14 @@ export function useQuestPlay(o: {
   const [travelling, setTravelling] = useState(false);
   const travelRef = useRef(false);
   const busy = playing || travelling;
-  const [log, setLog] = useState<LogLine[]>(() => {
-    const { id } = questById(o.start.questId);
-    return (resume?.log as LogLine[] | undefined) ?? [{ id: 0, round: 1, tone: 'info', text: ref('log.start', { quest: questText(id, 'title'), goal: questText(id, 'goal') }) }];
-  });
+  const [log, setLog] = useState<LogLine[]>(() => (resume?.log as LogLine[] | undefined) ?? [firstLine(o.start.questId)]);
   // the chronicle as saved with each step (the state above is what renders)
   const logRef = useRef(log);
   /** Where the last walk can be taken back to. */
   const [undoState, setUndoState] = useState<GameState | null>(null);
   const undoRef = useRef<GameState | null>(null);
   // the campaign is only updated when a quest ends, so its purse is the quest's starting gold
-  const startGold = useRef(o.remote?.startGold ?? resume?.startGold ?? o.campaign.party.reduce((a, h) => a + h.gold, 0));
+  const startGold = useRef(o.remote?.startGold ?? resume?.startGold ?? goldOf(o.campaign.party));
   const tallyRef = useRef<Tally>(structuredClone(o.remote?.tally) ?? resume?.tally ?? { ...newTally(), ...(resume ? { partial: true } : {}) });
   const feedback = useFeedback({ world, tray, settings, busy, resumed: resume ? o.start : null, pouch: o.campaign.pouch });
   const { hooks, tell, settle, showToast } = feedback;
@@ -123,18 +112,16 @@ export function useQuestPlay(o: {
       setPlaying(true);
       if (ours) latest.current.onStep();
       const st = settings.current;
-      let round = prev.round;
       tally(tallyRef.current, res.events, res.state);
       const ended = isOver(res.state) ? over(res.state) : null;
       // the chronicle's memory of this step (an event card and the lines it leads to)
-      const nar = newNarration();
+      const linesOf = telling(prev.round, res.state);
       const told: string[] = [];
       const onEvent = (e: GameEvent) => {
-        if (e.t === 'phase' && e.phase === 'heroes') round = e.round;
         tell(e, res.state, told);
-        const lines = linesFor([e], res.state, round, nar);
+        const lines = linesOf(e);
         if (lines.length) {
-          logRef.current = [...logRef.current.slice(1 - LOG_LINES), ...lines];
+          logRef.current = withLines(logRef.current, lines);
           setLog(logRef.current);
         }
         latest.current.onEvent(e);
@@ -260,8 +247,7 @@ export function useQuestPlay(o: {
         audio.play('error');
         return null;
       }
-      // only a pure walk can be taken back, with no discovery or event (and never in Grimdark)
-      setUndo(mayUndo(prev) && a.a === 'move' && res.events.length > 0 && res.events.every((e) => e.t === 'step') ? prev : null);
+      setUndo(canTakeBack(prev, a, res.events) ? prev : null);
       await play(prev, res);
       return res.events;
     },
@@ -306,11 +292,7 @@ export function useQuestPlay(o: {
         if (remote.mine.includes(hero) && ids.length) void remote.send({ o: 'look', hero, ids });
         return;
       }
-      const seen = (s: GameState) => {
-        const next = cloneState(s);
-        lookedAt(next.heroes.find((h) => h.id === hero)!, ids);
-        return next;
-      };
+      const seen = (s: GameState) => afterLook(s, hero, ids);
       goOnWith(seen(sRef.current));
       // (a walk taken back does not make them new again)
       if (undoRef.current) setUndo(seen(undoRef.current));
@@ -326,7 +308,7 @@ export function useQuestPlay(o: {
       return;
     }
     const prev = undoRef.current;
-    if (!prev || busyRef.current || !mayUndo(sRef.current)) return;
+    if (!prev || busyRef.current || !allowsUndo(sRef.current)) return;
     setUndo(null);
     goOnWith(prev);
     world.current?.sync(prev, visibleOf(prev));
@@ -358,5 +340,5 @@ export function useQuestPlay(o: {
   useEffect(() => {
     if (hands !== undefined) goOnWith(sRef.current);
   }, [goOnWith, hands]);
-  return { s, busy, travelling: travelling || Boolean(o.remote?.travelling), log, canUndo: Boolean((o.remote ? o.remote.mayUndo : mayUndo(s) && undoState) && !busy && s.phase === 'heroes'), feedback, table };
+  return { s, busy, travelling: travelling || Boolean(o.remote?.travelling), log, canUndo: Boolean((o.remote ? o.remote.mayUndo : allowsUndo(s) && undoState) && !busy && s.phase === 'heroes'), feedback, table };
 }

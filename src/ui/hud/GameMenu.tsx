@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { t, useLang } from '../../i18n';
+import { t } from '../../i18n';
+import { useLang } from '../useLang';
 import { Confirm, Modal } from '../components/Modal';
 
 export function GameMenu(props: { /** What leaving is called where nothing is lost by it. */ leave?: string; onResume(): void; onHelp(): void; onSettings(): void; onLeave(): void }) {

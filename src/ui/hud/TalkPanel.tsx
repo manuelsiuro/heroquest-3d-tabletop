@@ -8,7 +8,8 @@ import { greeting, nodeOf, pledge, replies, speakers, talkFacts, talksOf } from 
 import type { GameState, HeroState } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { useVoice } from '../../game/voice';
-import { t, useLang } from '../../i18n';
+import { t } from '../../i18n';
+import { useLang } from '../useLang';
 import { replyText } from '../contentText';
 import { folkName, folkTitle, tr } from '../text';
 import { Modal } from '../components/Modal';

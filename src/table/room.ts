@@ -6,7 +6,6 @@ import { DELVE_MUTATORS, HERO_ORDER, type Action, type GameState, type HeroClass
 import { COMPANY_FLOORS, COMPANY_SIZES, delveId, isDelve, parseDelveId } from '../content/delve/spec';
 import { questDepth } from '../content/depth';
 import { deedOfWay } from '../content/deeds';
-import { DIFFICULTY_DEFS, difficultyOf } from '../content/difficulty';
 import { questById } from '../content/quests';
 import { isWorld } from '../content/world/ids';
 import type { PlaceId } from '../content/world/places';
@@ -16,11 +15,10 @@ import type { CampAction } from '../engine/camp/actions';
 import { companyAfter, questGame } from '../engine/camp/quest';
 import { campStep } from '../engine/camp/step';
 import { campDepth, newCampaign, unlockedQuests, type Campaign } from '../engine/campaign';
-import { cloneState } from '../engine/clone';
 import { dailyGame, dailyOf } from '../engine/daily';
-import { lookedAt } from '../engine/finds/carry';
 import { questHere, returnBoard, setOutOn, villageSeed, worldOf } from '../engine/journey';
 import { noted } from '../engine/logbook';
+import { afterLook, canTakeBack, goldOf, goldWon } from '../engine/play';
 import { boardOfState } from '../engine/queries';
 import { beginAgain, mayBeginAgain } from '../engine/reckoning';
 import { step } from '../engine/reducer';
@@ -33,8 +31,7 @@ import { runOfCampaign, runOfPack } from '../scenario/companies';
 import { chapterGame, faultsOf } from '../scenario/customScenarios';
 import type { ScenarioPack } from '../scenario/pack';
 import { afterScenarioChapter, isCampaign } from '../scenario/run';
-import { linesFor, newNarration } from '../ui/chronicle';
-import { questText, ref } from '../ui/text';
+import { firstLine, telling, withLines } from '../ui/chronicle';
 import { chapterNow, companyOf, companyOut, isToday, talePaused } from './plays';
 import { came, cannotSeat, dropped, gone, headOf, playerOf, seat } from './seats';
 import type { ChatLine, HostOrder, News, Order, PlayerId, Quest, Room, RoomResult, Turn, Vote } from './types';
@@ -48,9 +45,8 @@ export interface Clock {
   pack(id: string): ScenarioPack | null;
 }
 
-/** What the table remembers of its words, its chronicle and each player's last orders. */
+/** What the table remembers of its words and each player's last orders. */
 const CHAT_LINES = 200;
-const LOG_LINES = 200;
 const ORDERS_KEPT = 40;
 
 /** The most who may play at one table: as many as there are heroes. */
@@ -173,11 +169,7 @@ const ORDERS: { [O in Order['o']]: Rule<O> } = {
     const { quest } = t.room;
     if (!quest) return 'lan.err.noQuest';
     if (playerOf(t.room, hero) !== by) return 'lan.err.notYours';
-    const seen = (s: GameState) => {
-      const next = cloneState(s);
-      lookedAt(next.heroes.find((h) => h.id === hero)!, ids);
-      return next;
-    };
+    const seen = (s: GameState) => afterLook(s, hero, ids);
     t.tell({ n: 'look' }, { quest: { ...quest, state: seen(quest.state), ...(quest.undo ? { undo: { ...quest.undo, state: seen(quest.undo.state) } } : {}) } });
     return null;
   },
@@ -395,7 +387,7 @@ function perform(t: Telling, by: PlayerId, order: Order, clock: Clock): string |
       return null;
     }
     case 'daily':
-      begun(t, dailyGame(dailyOf(order.day)), { day: order.day }, clock);
+      begun(t, dailyGame(dailyOf(order.day)), { day: order.day });
       return null;
     case 'tale':
       return tale(t, order, clock);
@@ -411,10 +403,9 @@ function perform(t: Telling, by: PlayerId, order: Order, clock: Clock): string |
 }
 
 /** A quest is on the table, with the company that has set out on it. */
-function begun(t: Telling, state: GameState, { day, ...change }: Partial<Room> & { day?: string }, { now }: Clock) {
+function begun(t: Telling, state: GameState, { day, ...change }: Partial<Room> & { day?: string } = {}) {
   const id = state.questId;
-  const first = { id: now * 1000, round: 1, tone: 'info' as const, text: ref('log.start', { quest: questText(id, 'title'), goal: questText(id, 'goal') }) };
-  t.tell({ n: 'setOut', quest: id }, { ...change, over: null, way: [], vote: null, quest: { id: t.room.rev + 1, state, log: [first], tally: newTally(), startGold: state.heroes.reduce((n, h) => n + h.gold, 0), ...(day ? { day } : {}) } });
+  t.tell({ n: 'setOut', quest: id }, { ...change, over: null, way: [], vote: null, quest: { id: t.room.rev + 1, state, log: [firstLine(id)], tally: newTally(), startGold: goldOf(state.heroes), ...(day ? { day } : {}) } });
 }
 
 /** A scenario from its beginning. The one before is over with it; the land's own company stays as it is. */
@@ -433,7 +424,7 @@ function tale(t: Telling, { pack: id, own, difficulty = 'standard' }: Order & { 
 function chapter(t: Telling, clock: Clock) {
   const { pack, run } = t.room;
   const state = chapterGame(pack!, run!, chapterNow(t.room), (quest) => (quest.peaceful ? villageSeed(run!.campaign, quest.id) : clock.seed()));
-  begun(t, state, {}, clock);
+  begun(t, state);
 }
 
 function setOut(t: Telling, { quest: id, onMap = false, mutators }: Order & { o: 'setOut' }, clock: Clock): string | null {
@@ -443,7 +434,7 @@ function setOut(t: Telling, { quest: id, onMap = false, mutators }: Order & { o:
   const rules = parseDelveId(id)?.floor ? over?.state.mutators : mutators;
   // (a village stays the same between two visits)
   const seed = questById(id).peaceful ? villageSeed(campaign, id) : clock.seed();
-  begun(t, questGame(campaign, id, seed, rules), { campaign }, clock);
+  begun(t, questGame(campaign, id, seed, rules), { campaign });
   return null;
 }
 
@@ -460,14 +451,13 @@ function play(t: Telling, by: PlayerId, hero: HeroClass, a: Action, clock: Clock
   if (error) return error;
   const own = structuredClone(quest.tally);
   tally(own, events, state);
-  const mayUndo = DIFFICULTY_DEFS[difficultyOf(state.difficulty)].allowUndo && a.a === 'move' && events.length > 0 && events.every((e) => e.t === 'step');
   const goal = a.a === 'travel' ? a.y * boardOfState(state).w + a.x : 0;
   const next: Quest = {
     ...quest,
     state,
     tally: own,
-    log: [...quest.log, ...chronicle(from.round, events, state)].slice(-LOG_LINES),
-    ...(mayUndo ? { undo: { by, state: from } } : {}),
+    log: withLines(quest.log, events.flatMap(telling(from.round, state))),
+    ...(canTakeBack(from, a, events) ? { undo: { by, state: from } } : {}),
     ...(a.a === 'travel' && travelGoesOn(events, state, a.hero, goal) ? { travel: { hero: a.hero, x: a.x, y: a.y, by } } : {}),
   };
   t.tell({ n: 'quest', by, hero, a, events }, { quest: next });
@@ -475,20 +465,11 @@ function play(t: Telling, by: PlayerId, hero: HeroClass, a: Action, clock: Clock
   return null;
 }
 
-/** The lines of a step, told as the game's screen tells them: one event after the other. */
-function chronicle(round: number, events: Parameters<typeof linesFor>[0], s: GameState) {
-  const nar = newNarration();
-  return events.flatMap((e) => {
-    if (e.t === 'phase' && e.phase === 'heroes') round = e.round;
-    return linesFor([e], s, round, nar);
-  });
-}
-
 /** The quest is over: the company goes home with what it has. */
 function end(t: Telling, { state, tally: own, startGold, day }: Quest, { now }: Clock) {
   const { peaceful } = questById(state.questId);
   const out = companyOut(t.room);
-  const gold = Math.max(0, state.heroes.reduce((n, h) => n + (h.alive ? h.gold : 0), 0) - startGold);
+  const gold = goldWon(state, startGold);
   const over = { state, won: state.phase === 'won', gold, tally: own, before: out.party };
   const done = (change: Partial<Room>) => t.tell({ n: 'over' }, { ...change, quest: null, vote: null });
   if (t.room.at === 'tale' && !day) {

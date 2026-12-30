@@ -43,8 +43,8 @@ const PACKAGES: Record<string, RegExp | null> = {
   bot: null,
   'editor/core': null,
   'editor/runtime': null,
-  // (useLang and useSettings, the two hooks below the interface)
-  'src/i18n': /^react$/,
+  'src/i18n': null,
+  // (useSettings and useVoice, the hooks below the interface)
   'src/game': /^react$/,
   'src/render': /^three(\/|$)/,
   'src/ui': /^(react|react-dom|qrcode-generator)(\/|$)/,

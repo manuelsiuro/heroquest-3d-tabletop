@@ -1,7 +1,8 @@
 // Holds a quest back until the miniatures it needs are loaded, and offers a
 // retry when the download fails (first visit on a bad connection).
 import { ReactNode, useEffect, useState } from 'react';
-import { t, useLang } from '../../i18n';
+import { t } from '../../i18n';
+import { useLang } from '../useLang';
 import { useDevice } from './device';
 import { loadFigures, loadQuestFigures } from '../../render/models';
 

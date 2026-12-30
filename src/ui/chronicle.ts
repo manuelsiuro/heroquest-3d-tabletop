@@ -11,7 +11,7 @@ import type { TrophyId } from '../content/trophies';
 import { foesAwake, monsterVisible, questOf, visibleOf } from '../engine/queries';
 import { BELT_ITEMS, type BeltItem, type Biome, type ConsumableId, type GameEvent, type GameState, type HeroClass, type ItemId, type ValuableId } from '../engine/types';
 import { BELT_UI, EVENT_TOLD_BY_DESC, eventDescParams, eventIsGood, eventIsQuiet, gainKey, roomIsGood } from './contentText';
-import { TextRef, actorName, captiveName, folkName, heroName, monsterName, ref } from './text';
+import { TextRef, actorName, captiveName, folkName, heroName, monsterName, questText, ref } from './text';
 import { goodsKey, gradedName } from './goodsText';
 import { openAir } from '../content/world/openAir';
 import { hasKey, messageKey, phaseKey } from '../i18n';
@@ -389,4 +389,20 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
     write?.(e, scribe);
   }
   return out;
+}
+
+/** The chronicle keeps this many lines. */
+const LOG_LINES = 200;
+export const withLines = (log: readonly LogLine[], lines: readonly LogLine[]): LogLine[] => [...log, ...lines].slice(-LOG_LINES);
+
+/** The line every quest's chronicle opens with. */
+export const firstLine = (questId: string): LogLine => ({ id: 0, round: 1, tone: 'info', text: ref('log.start', { quest: questText(questId, 'title'), goal: questText(questId, 'goal') }) });
+
+/** Tells a step one event after the other: `round` is the one it began in, `s` how it left things. */
+export function telling(round: number, s: GameState): (e: GameEvent) => LogLine[] {
+  const nar = newNarration();
+  return (e) => {
+    if (e.t === 'phase' && e.phase === 'heroes') round = e.round;
+    return linesFor([e], s, round, nar);
+  };
 }

@@ -1,5 +1,6 @@
 import { ReactNode, useEffect, useRef } from 'react';
-import { useLang, t } from '../../i18n';
+import { t } from '../../i18n';
+import { useLang } from '../useLang';
 import { Icon } from '../forge/icons';
 import { inField } from './hooks';
 

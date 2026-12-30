@@ -3,7 +3,7 @@
 import { isDelve } from '../../content/delve/spec';
 import { HEROES } from '../../content/heroes';
 import { EDGE_OPEN, EDGE_WALL } from '../../engine/board';
-import { boardOfState, folkOf, questOf, visibleOf } from '../../engine/queries';
+import { boardOfState, folkOf, monsterVisible, questOf, visibleOf } from '../../engine/queries';
 import { sidequestSpot } from '../../engine/sidequest';
 import type { GameState } from '../../engine/types';
 
@@ -183,12 +183,11 @@ export function drawLevelMap(cv: HTMLCanvasElement, s: GameState, cell: number, 
   g.setTransform(dpr, 0, 0, dpr, -box.x * cell * dpr, -box.y * cell * dpr);
   drawGround(g, s, cell, box);
   drawMarks(g, s, cell);
-  const b = boardOfState(s);
   const vis = visibleOf(s);
   const { dot, shape } = signs(g, cell);
-  // foes in sight now (triangles for colorblind clarity, larger diamonds for bosses)
+  // foes the company sees now, not one that lurks or stands in the dark (triangles for colorblind clarity, larger diamonds for bosses)
   for (const m of s.monsters) {
-    if (!m.alive || !vis[m.y * b.w + m.x]) continue;
+    if (!monsterVisible(s, vis, m)) continue;
     const r = cell * (m.boss ? 0.44 : 0.34);
     shape(m.x, m.y, m.boss ? diamond(r) : [[0, -r], [r * 0.9, r * 0.78], [-r * 0.9, r * 0.78]], FOE, '#1a0a06', cell / 10);
   }

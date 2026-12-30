@@ -498,10 +498,11 @@ describe('scenarios', () => {
     await act(now);
     expect(await now.send({ o: 'abandon' })).toBeNull();
     expect(await now.send({ o: 'turn', to: 'land' })).toBeNull();
-    expect(await now.send({ o: 'daily', day: dayOf(new Date()) })).toBeNull();
+    const day = dayOf(new Date());
+    expect(await now.send({ o: 'daily', day })).toBeNull();
     const vault = await act(now);
     now = await again();
-    expect(now.state.room!.quest!.day).toBe(dayOf(new Date()));
+    expect(now.state.room!.quest!.day).toBe(day);
     expect(unlike(now.state.room!.quest!.state, vault.quest!.state)).toBeNull();
     // what was put aside is still there
     expect(await now.send({ o: 'abandon' })).toBeNull();

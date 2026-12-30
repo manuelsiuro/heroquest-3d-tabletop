@@ -18,10 +18,9 @@ import type { Shown } from '../../table/protocol';
 import { stairs } from '../../table/room';
 import { playerOf } from '../../table/seats';
 import type { PlayerId } from '../../table/types';
-import { LevelUp } from '../camp/LevelUp';
 import { RoadScene } from '../camp/Road';
+import { Waiting } from '../camp/Waiting';
 import { useDevice } from '../components/device';
-import { TrinketOffer } from '../hud/TrinketOffer';
 import { CampaignScreen } from '../screens/Campaign';
 import type { RemoteQuest } from '../screens/game/remote';
 import { Market } from '../screens/Market';
@@ -102,7 +101,7 @@ function Up({ campaign, onLog, onHelp, onSettings, ...props }: Props & { campaig
   const follow = useMemo(() => session.follow, [session, mapKey]);
   const toTable = () => go({ id: 'table' });
   const setOut = (quest: string, onMap = false) => void order({ o: 'setOut', quest, ...(onMap ? { onMap } : {}) });
-  const waiting = <Waiting {...props} campaign={campaign} away={away !== null} later={view.later} onLater={() => session.putOff(true)} />;
+  const waiting = <TableWaits {...props} campaign={campaign} away={away !== null} later={view.later} onLater={() => session.putOff(true)} />;
   const logOpener = { unread: unread(campaign, away?.facts), onOpen: () => onLog(away) };
   switch (screen.id) {
     case 'quest':
@@ -213,7 +212,7 @@ function Up({ campaign, onLog, onHelp, onSettings, ...props }: Props & { campaig
             run={{ ...room.run!, campaign }}
             act={act}
             mine={mine}
-            waiting={(later, onLater) => <Waiting {...props} campaign={campaign} away={away !== null} later={later} onLater={onLater} />}
+            waiting={(later, onLater) => <TableWaits {...props} campaign={campaign} away={away !== null} later={later} onLater={onLater} />}
             onStart={() => void order({ o: 'chapter' })}
             onBack={toTable}
           />
@@ -279,20 +278,18 @@ function ChapterResults({ session, room, screen, waiting }: Props & { screen: Vi
 }
 
 /** What waits between two quests: the road's scene for everybody, a trinket and the levels for whose they are. */
-function Waiting({ session, view, room, campaign, away, later, onLater }: Props & { campaign: Campaign; away: boolean; later: boolean; onLater(): void }) {
+function TableWaits({ session, view, room, campaign, away, later, onLater }: Props & { campaign: Campaign; away: boolean; later: boolean; onLater(): void }) {
   const { road } = view;
   const { act, mine } = session;
   const { pendingTrinket: offer } = campaign;
-  if (offer) {
-    if (mine.includes(offer.hero)) return <TrinketOffer offer={offer} worn={campaign.party.find((p) => p.cls === offer.hero)?.trinket} onPick={(pick) => act({ t: 'trinket', hero: offer.hero, pick })} />;
+  if (offer && !mine.includes(offer.hero))
     return (
       <p className="forge-ui f-plate pointer-events-none fixed left-1/2 z-40 w-max max-w-[calc(100vw-24px)] -translate-x-1/2 px-4 py-2 text-[#f0dcb4]" style={{ bottom: 'calc(var(--safe-bottom) + 16px)' }} role="status">
         {t('lan.told.trinket', { name: nameOf(room, playerOf(room, offer.hero)) })}
       </p>
     );
-  }
-  if (road || (campaign.road && !away)) return <RoadScene key="road" campaign={road?.before ?? campaign} act={act} told={road?.told ?? null} onDone={session.roadRead} />;
-  return away || later ? null : <LevelUp campaign={campaign} who={mine} act={act} onLater={onLater} />;
+  if (!offer && (road || (campaign.road && !away))) return <RoadScene key="road" campaign={road?.before ?? campaign} act={act} told={road?.told ?? null} onDone={session.roadRead} />;
+  return <Waiting campaign={campaign} who={mine} later={later || away} onLater={onLater} act={act} />;
 }
 
 /** The quest on the board. */

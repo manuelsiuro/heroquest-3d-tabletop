@@ -23,7 +23,6 @@ export default {
   'lan.closed.version': 'The host has another version of the game. Load this page again.',
   'lan.closed.full': 'Too many devices are at this table.',
   'lan.closed.closed': 'The host has closed the table.',
-  'lan.closed.flood': 'This device said too much at once.',
   'lan.reload': 'Load again',
   'lan.noTable': 'No table is open yet',
   'lan.noTable.text': 'The host opens one on their computer. This page goes on by itself.',

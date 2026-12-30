@@ -6,7 +6,7 @@ import type { Campaign } from '../../engine/campaign';
 import { afterScenarioChapter, chapterPrint, hasCamp, isCampaign } from '../../scenario/run';
 import { chapterStore, forgetRun, saveRun } from '../../game/saves';
 import { voice } from '../../game/voice';
-import { useLang } from '../../i18n';
+import { useLang } from '../useLang';
 import { gameFigures } from '../../render/models';
 import { FigureGate } from '../components/FigureGate';
 import { TabsModal } from '../components/TabsModal';

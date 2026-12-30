@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef } from 'react';
-import { t, useLang } from '../../i18n';
+import { t } from '../../i18n';
+import { useLang } from '../useLang';
 import type { LogLine, Tone } from '../chronicle';
 import { cap, tr } from '../text';
 import { Icon } from '../forge/icons';

@@ -2,7 +2,8 @@
 // list with their full titles (the floor's briefing, the results). A written quest has one only for a puzzle.
 
 import type { GameState } from '../../engine/types';
-import { t, useLang } from '../../i18n';
+import { t } from '../../i18n';
+import { useLang } from '../useLang';
 import { Icon } from '../forge/icons';
 import { sidequestLines, type SidequestLine } from '../sidequests';
 

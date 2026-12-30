@@ -1,4 +1,3 @@
-import { useSyncExternalStore } from 'react';
 import { CREATURE_RULES } from '../content/bestiary/creatures';
 import { BOSS_ACTS, MOVE_IDS, MOVES } from '../content/bosses';
 import { CATALOGUE } from '../content/catalogue';
@@ -109,16 +108,14 @@ function speak(l: Lang) {
   if (changed) notify();
 }
 
-function subscribeLang(f: () => void) {
+/** Tells `f` when the language or its loaded table changes, until what it gives back is called. */
+export function onLang(f: () => void) {
   listeners.add(f);
   return () => listeners.delete(f);
 }
 
-/** Re-renders the component when the language or loaded locale table changes. */
-export function useLang(): Lang {
-  useSyncExternalStore(subscribeLang, () => revision, () => revision);
-  return lang;
-}
+/** How often `onLang` has told: a table that comes later changes the words, not the language. */
+export const langRevision = (): number => revision;
 
 export type Params = Record<string, string | number>;
 

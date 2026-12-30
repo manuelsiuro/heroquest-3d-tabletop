@@ -2,7 +2,8 @@
 // leaves them. Shown in a quest once the step's animation is over, and on the results screen when
 // the quest ended with the choice still open. Phones: the three cards stack; wider: side by side.
 import type { TrinketId, TrinketOffer as Offer } from '../../engine/types';
-import { t, useLang } from '../../i18n';
+import { t } from '../../i18n';
+import { useLang } from '../useLang';
 import { Modal } from '../components/Modal';
 import { trinketRule } from '../contentText';
 import { ItemArt } from '../forge/itemArt';

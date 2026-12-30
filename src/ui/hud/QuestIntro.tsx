@@ -1,4 +1,5 @@
-import { t, useLang } from '../../i18n';
+import { t } from '../../i18n';
+import { useLang } from '../useLang';
 import { useVoice } from '../../game/voice';
 import { chapterName, questT, questText } from '../text';
 import { questById } from '../../content/quests';
