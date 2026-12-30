@@ -42,7 +42,7 @@ def model(path, kind='tts'):
 # ---------------------------------------------------------------- sound
 
 # words the model reads wrongly whatever the seed, spelt for it as they are said
-SPELT = {'gît': 'gi', 'battant': 'battante'}
+SPELT = {'gît': 'gi', 'battant': 'battante', 'les m': 'les M', 'harengs': 'harans', 'bouts': 'bous', 'reliure': 'relyure'}
 
 
 def spoken(text):
@@ -96,6 +96,14 @@ def slow(a, count, most):
         return a
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(RATE), '-ac', '1', '-i', '-', '-af', f'rubberband=tempo={tempo:.3f}:formant=preserved', '-f', 'f32le', '-'], input=a.astype(np.float32).tobytes(), capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.float32)
+
+
+def breathe(a, most=1.2):
+    """No silence longer than `most` seconds: a line does not stop halfway."""
+    for s, e in reversed(quiet_runs(a, most)):
+        cut, mid = (e - s) - int(most * RATE), (s + e) // 2
+        a = np.concatenate([a[:mid - cut // 2], a[mid + cut - cut // 2:]])
+    return a
 
 
 def encode(a, dst):
@@ -183,13 +191,21 @@ def sounds(ws, lang):
 
 
 NUMBERS = {'en': {'11': 'eleven', '9': 'nine', '8': 'eight', '3': 'three', '4': 'four', '2': 'two', '31': 'thirtyone', '412': 'fourhundredandtwelve', '40': 'forty',
-                  '14': 'fourteen', '23': 'twentythree', '30': 'thirty', '45': 'fortyfive', '50': 'fifty', '70': 'seventy'},
+                  '14': 'fourteen', '23': 'twentythree', '30': 'thirty', '45': 'fortyfive', '50': 'fifty', '70': 'seventy',
+                  '19': 'nineteen', '20': 'twenty', '22': 'twentytwo', '39': 'thirtynine', '60': 'sixty', '312': 'threehundredandtwelve', '400': 'fourhundred', 'mr': 'mister'},
            'fr': {'11': 'onze', '9': 'neuf', '8': 'huit', '3': 'trois', '4': 'quatre', '2': 'deux', '31': 'trenteetun', '412': 'quatrecentdouze',
-                  '14': 'quatorze', '40': 'quarante', '23': 'vingttrois', '30': 'trente', '45': 'quarantecinq', '50': 'cinquante', '70': 'soixantedix'}}
+                  '14': 'quatorze', '40': 'quarante', '23': 'vingttrois', '30': 'trente', '45': 'quarantecinq', '50': 'cinquante', '70': 'soixantedix',
+                  '10': 'dix', '19': 'dixneuf', '20': 'vingt', '22': 'vingtdeux', '39': 'trenteneuf', '76': 'soixanteseize', '90': 'quatrevingtdix', '312': 'troiscentdouze', '400': 'quatrecents'}}
 
 
 # pairs that sound alike, or so nearly that the listener cannot tell (« c’est en supplément »)
-SAME = {('papiers', 'papier'), ('en', 'un'), ('l essieu', 'les cieux'), ('l essieu grince', 'les cieux grincent')}
+SAME = {('papiers', 'papier'), ('en', 'un'), ('l essieu', 'les cieux'), ('l essieu grince', 'les cieux grincent'),
+        ('ns', 'ends'), ('am', 'm'), ('are', 're'), ('', 's'), ('practise', 'practice'), ('practising', 'practicing'), ('favourite', 'favorite'), ('flour', 'flower'),
+        ('aunt', 'ant'), ('mam', 'ma am'), ('boughs', 'bows'),
+        ('leurs papiers', 'leur papier'), ('cent', 'sans'), ('comptes', 'contes'), ('trois cent douze cols', 'troiscentdouze colle'), ('cuiller', 'cuillère'),
+        ('pin', 'pain'), ('pins', 'pains'), ('harengs', 'harans'), ('assoira', 'asseiera'),
+        # (a hum is not a word: the listener leaves it out)
+        ('hm hm hm', ''), ('mmm', ''), ('mmm', 'hum'), ('faim', 'fin'), ('dix par an dix', 'dix parents dix'), ('aux fers', 'au fer'), ('paraît', 'parait'), ('chant', 'champ'), ('poêles', 'poils')}
 
 
 def misheard(text, heard, lang):
@@ -213,10 +229,19 @@ def misheard(text, heard, lang):
     return out
 
 
+def long(slip):
+    """More than a word or two: a part of the line is missing, or something else was said."""
+    return max(len(words(s)) for s in slip) > 5
+
+
 def named(text):
     """The invented names in a line: the listener is told only these, for its hint has room for few."""
     return [n for n in NAMES if re.search(rf'\b{n}\b', text)]
 
 
-def listen(ear, path, lang, told=()):
-    return ear.generate(str(path), language=lang, temperature=0.0, initial_prompt=', '.join(told) or None).text.strip()
+def listen(ear, path, lang, told=(), text=''):
+    """What is heard. Told the names, the listener may leave out a whole sentence of `text`: it then listens again without them."""
+    heard = ear.generate(str(path), language=lang, temperature=0.0, initial_prompt=', '.join(told) or None).text.strip()
+    if told and any(long(slip) for slip in misheard(text, heard, lang)):
+        return listen(ear, path, lang)
+    return heard

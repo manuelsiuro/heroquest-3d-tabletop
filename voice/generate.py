@@ -27,7 +27,7 @@ import mlx.core as mx
 import numpy as np
 import soundfile as sf
 
-from speech import HERE, LANG, PAUSE, RATE, TAKES, audio, encode, listen, measure, misheard, model, named, pcm, pitch, plain, slow, spoken, trim, words
+from speech import HERE, LANG, PAUSE, RATE, TAKES, audio, breathe, encode, listen, long, measure, misheard, model, named, pcm, pitch, plain, slow, spoken, trim, words
 
 MODELS = Path(sys.argv[1])
 TRIES = 4
@@ -91,7 +91,7 @@ def speak(m, job, k):
         mx.random.seed(d['seed'] + 7919 * k + i)
         # about 12 characters a second at the slowest, 12.5 tokens each: a clip that runs on is cut there
         a = trim(audio(m.generate(text=spoken(p), ref_audio=str(ref_path(job['voice'], job['lang'])), ref_text=said, lang_code=LANG[job['lang']], max_tokens=int(len(p) / 7 * 12.5) + 40)))
-        a = slow(a, len(words(p)), cfg['pace'].get(job['role'], FASTEST[job['lang']]))
+        a = breathe(slow(a, len(words(p)), cfg['pace'].get(job['role'], FASTEST[job['lang']])))
         parts += [np.zeros(int(PAUSE * RATE), np.float32), a] if parts else [a]
     return np.concatenate(parts)
 
@@ -99,7 +99,8 @@ def speak(m, job, k):
 def faults(job, m, wrong, ref_hz):
     out = [f'heard "{b}" for "{a}"' for a, b in wrong]
     n = len(words(job['text']))
-    if n > 6 and not 95 <= m['wpm'] <= FASTEST[job['lang']] + 5:
+    # (« Do you want me to say it? » is many words and few letters: fast only when both are)
+    if n > 6 and (m['wpm'] < 95 or m['wpm'] > FASTEST[job['lang']] + 5 and len(job['text']) / m['seconds'] > 22):
         out.append(f"{m['wpm']} words a minute")
     if m['longest'] > 1.3:
         out.append(f"a gap of {m['longest']} s")
@@ -117,8 +118,11 @@ def faults(job, m, wrong, ref_hz):
 
 def passes(job, bad):
     """Clean, or one word in 25 misheard after every try: names and rare words are not always known to the listener."""
-    slips = sum(f.startswith('heard') for f in bad)
-    return slips == len(bad) and slips <= len(words(job['text'])) // 25
+    slips = [re.fullmatch('heard "(.*)" for "(.*)"', f) for f in bad]
+    # (a sentence left out is one difference too, but no slip)
+    if not all(slips) or any(long(m.groups()) for m in slips):
+        return False
+    return len(slips) <= len(words(job['text'])) // 25
 
 
 def make(jobs, book, path):
@@ -142,7 +146,7 @@ def make(jobs, book, path):
             with model(MODELS / 'whisper', 'stt') as ear:
                 for j in left:
                     clip = TAKES / 'try' / f"{j['id']}.ogg"
-                    heard = listen(ear, clip, j['lang'], named(j['text']))
+                    heard = listen(ear, clip, j['lang'], named(j['text']), j['text'])
                     facts = measure(clip, j['text'])
                     bad = faults(j, facts, misheard(j['text'], heard, j['lang']), hz(j))
                     old = best.get(j['id'])

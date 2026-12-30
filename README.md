@@ -557,10 +557,8 @@ trigger tells (`msg.*`), a victory. The words are always on screen; the voice on
 `src/game/voice.ts` plays one line at a time, with the music lowered under it, and stops when the text
 goes, the screen changes or the page is hidden. `useVoice(key)` reads the text a component shows.
 
-- **Made so far**: 821 lines in each language, Harrow Vale's and what every land shares (the heroes, the talks by the fire, the
-  road). The four other lands are cast in `voice/voices.json` and partly
-  recorded (masters, greetings, briefings, outcomes, some of the talk; more in English than in French): a line without a recording is silent.
-  `npx tsx voice/lines.ts --count` counts all there is to say.
+- **Made**: all of it, 2,327 lines in each language: Harrow Vale, the four other lands, and what every land shares (the
+  heroes, the talks by the fire, the road). `npx tsx voice/lines.ts --count` counts what there is to say.
 - `public/voice/manifest.json` lists the lines that exist, each with a hash of the text it was made
   from: **a text that is edited falls silent** until its line is made again. A missing file does nothing.
   With an empty manifest there are no voices, and Settings does not show their volume.
@@ -590,7 +588,7 @@ npx tsx voice/pack.ts                                # the good ones into public
 
 After an edit to a text, run the last lines again: only what changed is made. `generate.py` lists the
 lines that still fail; they are not shipped.
-The lines made so far, in both languages, are about 3 h 59 of speech and 59 MB. None is fetched before it is
+The lines, in both languages, are about 13 h 50 of speech and 202 MB. None is fetched before it is
 played. A word the model reads wrongly whatever the seed is respelt for it in `SPELT` (`voice/speech.py`).
 
 ## The five lands (the open air)
