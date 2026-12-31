@@ -8,7 +8,8 @@ held by other creatures in each game: 283 to meet, and 255 finds to win, wear an
 lie the Deep Vaults: generated floors with their own rooms, locks, treasure, side quests and levels for the heroes. The company gains levels
 and talents, grows close by the fire, has finds made to order and wakes relics; every story ends on a choice of the
 player's, and can be begun again, harder, in the same land or another. The story is read aloud in every land,
-in both languages. A level editor makes whole campaigns of one's own, which the game imports and plays. In English and French. Nothing is downloaded from an asset
+in both languages. A level editor makes whole campaigns of one's own, which the game imports and plays. Two to four players can share a company at home, each on their own screen or
+around a TV, and the game plays the heroes nobody takes (see Playing together). In English and French. Nothing is downloaded from an asset
 store: the figures are built by Blender scripts kept in this repo, the music was generated with
 Stable Audio 3 from prompts kept in this repo (`music/`), the voices with Qwen3-TTS from descriptions in words
 (`voice/`), and the dungeon, its textures, the
@@ -71,7 +72,7 @@ npm run delve:wins # the bot's win rates on generated floors
 | `bot` | The scripted players of the tests, the balance scripts and the editor's simulator: `bot.ts` plays a quest, `turn.ts` one hero's turn (`goals.ts` where to go, `actions.ts` what to do there, `doors.ts`, `sidequests.ts`), `companion.ts` the turn of a hero no player took at a table of several, `botCamp.ts` trades and dresses between two, `fuzz.ts` takes any legal action and `fuzzRoad.ts` travels a land at random; `kits.json` what companies hold as a campaign goes on. |
 | `docs` | `story.md`: Harrow Vale's story, its facts that must not move, the voices, and the words of both languages to use for each thing. `worlds.md`: the four other lands, their stories, and why they are built as they are. `scenery.md`: the list of the scenery. |
 | `tests` | Vitest suites; in some, the bot plays Harrow Vale's chapters over many seeds. `regions/`: a suite for each other land; `editor/`: the level editor's. |
-| `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`), `items.ts` (the plain items' pictures), `catalogue.ts` (the catalogue's models), `program.ts` and `programCheck.ts` (the program that hosts a table), `dev/cycles.ts` (import cycles, and the layers: its table `MAY` says what each folder may import), `dev/rulesHash.ts` (rules fingerprint, and the generated floors' `delve-gen-*` lines), `dev/delve.ts`, `delveRun.ts`, `delveWins.ts`, `delveBench.ts`, `dailyWins.ts` (generated floors: maps, a run, the bot's win rates, timings, the coming days' vaults), `dev/valeRun.ts` and `dev/valeGold.ts` (the lands: the bot's win rates in side quests and ambushes, a company's gold), `campaignRun.ts` (a land's campaign with one kept company), `dev/fuzz.ts` (the random player), `dev/scenerySheet.ts` (one picture of several scenery models), `dev/devServer.ts` (the dev dashboard's back end). |
+| `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`), `items.ts` (the plain items' pictures), `catalogue.ts` (the catalogue's models), `program.ts` and `programCheck.ts` (the program that hosts a table), `dev/cycles.ts` (import cycles, and the layers: its table `MAY` says what each folder may import), `dev/rulesHash.ts` (rules fingerprint, and the generated floors' `delve-gen-*` lines), `dev/delve.ts`, `delveRun.ts`, `delveWins.ts`, `delveBench.ts`, `dailyWins.ts` (generated floors: maps, a run, the bot's win rates, timings, the coming days' vaults), `dev/valeRun.ts` and `dev/valeGold.ts` (the lands: the bot's win rates in side quests and ambushes, a company's gold), `campaignRun.ts` (a land's campaign with one kept company), `dev/companionWins.ts` (quests won by four players, by two and by one with companions), `dev/lanBots.ts`, `lanRun.ts` and `lanSoak.ts` (a table of several: see Playing together), `dev/fuzz.ts` (the random player), `dev/scenerySheet.ts` (one picture of several scenery models), `dev/devServer.ts` (the dev dashboard's back end). |
 | `dev` | The dev dashboard (`/dev/` on `npm run dev`, see Dev dashboard): `index.ts` (the dashboard), one page per tool (`characters`, `voices`, `catalogue`, `scenery`, `props`, `setpieces`, `environments`, `vale` (the lands' maps), `fx`, `dice`, `title`, `portraits`, `spells`, `audio`, `music`, `table` (a table of several), `checks`), `sceneHash.ts` (scene fingerprint), `uiSweep.ts` (layout check: `uiStory.ts` its looks at a company far into the story, `uiSteps.ts` how it walks, `uiAudit.ts` what it finds), `stage.ts` (the 3D stage the previews share) and `kit/` (the tool list, the look and controls, what the two galleries share, the checks). Not part of the build. |
 
 The folders are layers, and each imports only from those it may (types too); `npm run cycles` fails on
@@ -1114,7 +1115,8 @@ offers the program (`ui/screens/Together.tsx`, `lib/programs.ts`: the releases b
   A player comes back by their device, by the number they chose (when sitting down or later, on the table's page:
   `ui/lan/Number.tsx`), or by the leader's yes.
 - **The company.** The four heroes always play, and only a hero's player acts, buys or chooses for them. Players take
-  as many as they like; each has at least one once a quest begins. What concerns everybody is put to a vote (`votes.ts`); the leader breaks a tie.
+  as many as they like; whoever has none gets a free one as a quest begins. What concerns everybody is put to a
+  vote (`votes.ts`); the leader breaks a tie.
 - **Companions** (`table/seats.ts`, `bot/companion.ts`, `server/companions.ts`). The host plays the heroes nobody
   took, and those of a player gone for a minute (`LEND_AFTER`) until they are back. They act once the players have
   had their turns, or before if somebody sends them ahead (*Companions first*, in a fight). They follow the nearest
@@ -1140,7 +1142,7 @@ made anywhere, but a Mac's needs a Mac to sign it. They are not signed by a know
 ask the first time; the READ ME in the folder says what to press.
 
 To work on it: the dashboard's **Table of several** page, or `npm run lan` and `npx tsx scripts/dev/lanBots.ts`
-(bots that sit down beside you; `--lead --play=delve|daily|<scenario>` to play alone, with a shared screen to
+(bots that sit down beside you and take a hero each; `--lead --play=delve|daily|<scenario>` to play alone, with a shared screen to
 watch). `scripts/dev/lanRun.ts` plays whole campaigns through sockets and measures the host.
 `scripts/dev/lanSoak.ts` is a long evening on a bad network (lines that lag, stand still and break, a host that is
 killed), table after table, for as many minutes as asked.
@@ -1321,7 +1323,7 @@ step by step among it.
   - anything at all: `fuzz` (a short run of the random player and the random traveller);
   - walking and leaving: `walkEnds` (nobody ends where nobody can stand) and `exit` (in every campaign quest that brings something or someone out, a friend on the stairs blocks nobody);
   - the editor: `tests/editor` (map work and ready pieces, open-air places, conversations and texts, the campaign's tools, quick fixes, hostile files, storage, the bundled scenarios);
-  - playing together: `table` (seats, rights, votes, random orders from four players), `host` (real sockets, cut lines, a host that is killed, its saves) `lan` (the devices' screens, the phone without 3D) and `sameRules` (a quest comes out the same alone and at a table). The test host's dice are the same at each run (`seed` of `startHost`);
+  - playing together: `table` (seats, rights, votes, random orders from four players), `companions` (who they are, when they act, what they leave to the players, quests seen through beside them), `host` (real sockets, cut lines, a host that is killed, its saves), `lan` (the devices' screens, the phone without 3D) and `sameRules` (a quest comes out the same alone and at a table). The test host's dice are the same at each run (`seed` of `startHost`);
   - scenarios in the game: `customScenarios`, `scenarioCampaign` (company, camp, conditions, saves, import) and `scenarioTalks`;
   - the generator: `delveGen` and `roomShapes` (its floors pass `validateQuest`; past bugs stay fixed);
   - the animator: `animMirror` replays quests and floors and checks the animator's copy of the state against the rules after every step;

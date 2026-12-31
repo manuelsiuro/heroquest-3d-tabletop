@@ -108,6 +108,7 @@ const read = (system: Program): string => {
 ${en}
 
 The others need nothing: they scan the code on that page, on the same Wi-Fi.
+The game plays the heroes nobody takes.
 To stop: "Stop the program" at the foot of the page, or close the small window.
 Everything is saved on this computer, apart from this folder: a newer version finds it again.
 
@@ -118,6 +119,7 @@ LES CAVEAUX DE CENDRE, DE 2 À 4 JOUEURS À LA MAISON
 ${fr}
 
 Les autres n'ont besoin de rien : ils scannent le code de cette page, sur le même Wi-Fi.
+Le jeu joue les héros que personne ne prend.
 Pour arrêter : « Arrêter le programme » en bas de la page, ou ferme la petite fenêtre.
 Tout est enregistré sur cet ordinateur, hors de ce dossier : une nouvelle version le retrouve.
 `;

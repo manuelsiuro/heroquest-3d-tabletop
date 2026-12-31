@@ -104,6 +104,7 @@ One word for one thing, on labels as in help and tips:
 - **guard / garde**; blows **together / ensemble**; **hold / entrave** (to hold / entraver), which a boss then **resists / résiste**; a boss's two **acts / actes** and its **great move / grand coup**.
 - **trophy / trophée**, in the **pouch / bourse aux trophées**; **fitting / ferrure**; **order / commande**; to **break down / démonter**.
 - **Reckoning / échéance**: each time the account falls due and the story begins again, said so wherever it first appears; **oath / serment**, sworn / prêté, laid down / on y renonce.
+- **companion / compagnon**: at a table of several, a hero the game plays because no player does.
 - **wound / blessure**: what stays after a quest until it is tended; what a blow takes is Body / points de Corps.
 
 *De Hanne*, never *d’Hanne*; *Thornwood* takes no article.
