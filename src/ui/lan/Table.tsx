@@ -217,12 +217,17 @@ function Seat({ hero, room, you, onSeat }: { hero: HeroClass; room: Shown; you: 
           {t('lan.table.leave')}
         </button>
       )}
-      {others.length > 0 && <span className="text-[0.84rem] text-[#cdbb98]" aria-hidden="true">{t('lan.table.giveTo')}</span>}
-      {others.map((p) => (
-        <button key={p.id} className="f-ghost size-11" title={t('lan.table.give', { name: p.name })} aria-label={t('lan.table.give', { name: p.name })} onClick={() => onSeat(p.id)}>
-          <Dot {...p} size={24} />
-        </button>
-      ))}
+      {others.length > 0 && (
+        // (the words stay beside the players they are about)
+        <span className="flex items-center gap-[inherit]">
+          <span className="text-[0.84rem] text-[#cdbb98]" aria-hidden="true">{t('lan.table.giveTo')}</span>
+          {others.map((p) => (
+            <button key={p.id} className="f-ghost size-11" title={t('lan.table.give', { name: p.name })} aria-label={t('lan.table.give', { name: p.name })} onClick={() => onSeat(p.id)}>
+              <Dot {...p} size={24} />
+            </button>
+          ))}
+        </span>
+      )}
     </li>
   );
 }

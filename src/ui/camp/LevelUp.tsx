@@ -255,7 +255,7 @@ function Gains({ taken, onClose }: { taken: Taken[]; onClose(): void }) {
     >
       <ul className={`flex flex-wrap justify-center gap-3 ${taken.length > 2 ? 'max-sm:grid max-sm:grid-cols-2' : ''}`}>
         {taken.map(({ h, gain }, i) => (
-          <li key={h.cls} className="rise-gain f-socket flex min-w-0 max-sm:[--change:1rem] max-sm:!px-1.5 flex-col items-center gap-2 px-3 py-4 text-center sm:w-[11.5rem] [@media(max-height:520px)]:w-[9.5rem] [@media(max-height:520px)]:!py-2" style={{ '--i': i } as CSSProperties}>
+          <li key={h.cls} className={`rise-gain f-socket flex min-w-0 max-sm:[--change:1rem] ${taken.length > 2 ? 'max-sm:!px-1.5' : ''} flex-col items-center gap-2 px-3 py-4 text-center sm:w-[11.5rem] [@media(max-height:520px)]:w-[9.5rem] [@media(max-height:520px)]:!py-2`} style={{ '--i': i } as CSSProperties}>
             <FramedPortrait cls={h.cls} size={64} hot />
             <span className="f-title text-[0.98rem] leading-tight">{t(`hero.${h.cls}.name`)}</span>
             {isTalent(gain) ? (

@@ -136,6 +136,11 @@ export class FlatBoard implements Board {
     };
     this.glide = requestAnimationFrame(step);
   }
+  /** (whose turn it is shows in the lights) */
+  setActive(key: string | null, focus = true) {
+    const at = focus && key ? this.figure(key) : null;
+    if (at) this.focus(at.x, at.y);
+  }
   pan(right: number, forward: number) {
     this.look({ x: this.at.x + right, y: this.at.y - forward });
   }

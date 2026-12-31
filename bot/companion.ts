@@ -145,7 +145,8 @@ export function companionTurn(run: BotRun, theirs: ReadonlySet<HeroClass>): void
   }
   if (up() && !me().turn.acted) tryAction(run, threats(run.state).length ? FIGHTS : HELPS, false);
   if (up()) strikeOn(run);
-  if (up() && !threats(run.state).length && !run.state.collapse && !me().relic && !rescueGoal(run.state, me())) {
+  // (a fight too far off to run into is no reason to be left behind)
+  if (up() && !fightGoal(run.state, me(), threats(run.state), led) && !run.state.collapse && !me().relic && !rescueGoal(run.state, me())) {
     follow(run, led);
     // (somebody to help where it has come to)
     if (up() && !me().turn.acted) tryAction(run, threats(run.state).length ? FIGHTS : HELPS, false);

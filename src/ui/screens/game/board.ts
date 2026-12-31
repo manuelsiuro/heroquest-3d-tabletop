@@ -10,7 +10,7 @@ import type { PickResult, World } from '../../../render/scene/world';
 
 export type Board = Pick<
   World,
-  'alive' | 'sync' | 'wait' | 'focus' | 'pan' | 'rotate' | 'zoom' | 'setView' | 'setHighlights' | 'setTargets' | 'setPlans' | 'setOmens' | 'tileOnScreen' | 'screenOf' | 'speechOf'
+  'alive' | 'sync' | 'wait' | 'focus' | 'pan' | 'rotate' | 'zoom' | 'setView' | 'setActive' | 'setHighlights' | 'setTargets' | 'setPlans' | 'setOmens' | 'tileOnScreen' | 'screenOf' | 'speechOf'
 >;
 
 export interface BoardOptions {

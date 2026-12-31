@@ -1690,6 +1690,15 @@
     left: 46%;
   }
 }
+/* (upright, the market, the spells and the campfire stand along the bottom: under the tools at the top right) */
+@media (max-aspect-ratio: 9/10) {
+  .lan-corner[data-up='camp']:not(.lan-corner-wall) {
+    top: calc(var(--safe-top) + 116px);
+    right: calc(env(safe-area-inset-right) + 16px);
+    bottom: auto;
+    left: auto;
+  }
+}
 /* (on a small screen the panels reach the bottom, and the top right is free) */
 @media (max-width: 640px), (max-height: 520px) {
   .lan-corner:is([data-up='table'], [data-up='opening'], [data-up='market'], [data-up='journal'], [data-up='results'], [data-up='again'], [data-up='delve'], [data-up='descend'], [data-up='daily'], [data-up='tales'], [data-up='prologue'], [data-up='epilogue'], [data-up='rest']) {
@@ -1710,6 +1719,10 @@
 /* (on a small screen an open window has its own buttons where this one is) */
 @media (max-width: 900px), (max-height: 520px) {
   body:has([aria-modal='true']) .lan-corner {
+    display: none;
+  }
+  /* (and in a quest, a foe's card or a question over the actions) */
+  body:has([data-ask], .f-plate.pointer-events-auto[role='tooltip']) .lan-corner[data-up='quest']:not(.lan-corner-wall) {
     display: none;
   }
 }

@@ -171,6 +171,7 @@ export function useQuestPlay(o: {
         if (!h || h.turn.done) return refuse('err.cannotSelect');
         chosen.current = a.hero;
         goOnWith(sRef.current);
+        world.current?.setActive(`hero:${a.hero}`);
         audio.play('select');
         return [];
       }
@@ -183,7 +184,7 @@ export function useQuestPlay(o: {
       if (pumping.current) await new Promise<void>((done) => still.current.push(done));
       return brought.current;
     },
-    [goOnWith, refuse]
+    [goOnWith, refuse, world]
   );
 
   /** At a table of several, everybody's steps come from the host and are shown one after the other. */
@@ -196,6 +197,7 @@ export function useQuestPlay(o: {
     const pump = async () => {
       if (pumping.current) return;
       pumping.current = true;
+      let away = false;
       while (on && latest.current.remote) {
         const next = feed.next();
         if (!next) break;
@@ -214,6 +216,7 @@ export function useQuestPlay(o: {
           const ours = next.by === remote.you;
           if (ours) brought.current = next.events;
           await show.current(sRef.current, { state: next.state, events: next.events }, ours);
+          away ||= next.events.some((e) => (e.t === 'select' ? !remote.mine.includes(e.hero) : e.t === 'step' && e.who.kind === 'hero' && !remote.mine.includes(e.who.id)));
         } else {
           logRef.current = next.log;
           setLog(next.log);
@@ -224,6 +227,9 @@ export function useQuestPlay(o: {
         }
         latest.current.remote?.shown(next.rev);
       }
+      // (the view went to somebody else's hero: back to one of the player's own who has still to act)
+      const { phase, active, heroes } = sRef.current;
+      if (on && away && phase === 'heroes' && latest.current.remote?.mine.includes(active) && !heroes.find((h) => h.id === active)!.turn.done) world.current?.setActive(`hero:${active}`);
       pumping.current = false;
       for (const done of still.current.splice(0)) done();
     };

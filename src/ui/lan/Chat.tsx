@@ -85,6 +85,18 @@ function ChatPanel({ session, room, muted, onMute, onMark, onClose }: { session:
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
   }, [room.chat.length]);
+  // a phone's keyboard makes the page shorter while the chat is open (or else it slides the words out of sight)
+  useEffect(() => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name=viewport]');
+    const was = meta?.content;
+    if (meta) meta.content += ', interactive-widget=resizes-content';
+    const last = () => end.current?.scrollIntoView({ block: 'end' });
+    window.addEventListener('resize', last);
+    return () => {
+      window.removeEventListener('resize', last);
+      if (meta && was) meta.content = was;
+    };
+  }, []);
   const say = async () => {
     const words = text.trim();
     if (!words) return;

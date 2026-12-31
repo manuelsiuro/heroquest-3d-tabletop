@@ -196,6 +196,25 @@ describe('what they do', () => {
     expect(me.y * b.w + me.x).not.toBe(at);
   });
 
+  it('goes after the company when a fight is too far off to run into', () => {
+    // (as found on real phones: the company with the bell-ringer, the companion a graveyard away)
+    const q = questById('bellfield');
+    const s = createGame(q, kitFor(q.order, 1), 1);
+    const at: Record<HeroClass, [number, number]> = { sellsword: [21, 4], runesmith: [21, 3], ranger: [20, 4], arcanist: [8, 12] };
+    const open = new Set(['d2', 'd3', 'd6', 'd7', 'd9', 'd10']);
+    const state = {
+      ...s,
+      active: 'arcanist' as const,
+      explored: s.explored.map(() => 1),
+      doors: s.doors.map((d) => (open.has(d.id) ? { ...d, open: true } : d)),
+      heroes: s.heroes.map((h) => ({ ...h, x: at[h.id][0], y: at[h.id][1] })),
+      monsters: s.monsters.slice(0, 1).map((m) => ({ ...m, x: 20, y: 3, aware: true })),
+    };
+    const run = { state, events: [], actions: [] };
+    companionTurn(run, new Set<HeroClass>(['arcanist']));
+    expect(run.state.heroes.find((h) => h.id === 'arcanist')!.x).toBeGreaterThan(10);
+  });
+
   it('does nothing for a hero who is not a companion', async () => {
     const t = await new Table(2).inQuest();
     const { state } = t.room().quest!;
